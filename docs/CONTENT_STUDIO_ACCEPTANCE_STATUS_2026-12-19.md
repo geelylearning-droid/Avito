@@ -2,7 +2,7 @@
 
 > **Historical/evidence document, not the live project brief or task queue.** It contains chronological implementation notes and CI references. Do not read it end-to-end at the start of each cycle. Current product state and priorities are in [Project context](PROJECT_CONTEXT.md) and [Roadmap](ROADMAP.md). Some early entries may describe intermediate UI states later superseded; use current code and authoritative product decisions when they conflict.
 
-Updated: 2026-12-19
+Updated: 2026-12-20
 
 This document separates implemented functionality from a completed manager acceptance run. It does not claim that Content Studio is production-ready.
 
@@ -17,6 +17,10 @@ This document separates implemented functionality from a completed manager accep
 - Optional owner decisions are recorded against exact versions; they do not gate generation, saving or export.
 - Manager decisions use an inline history-card form. The reviewer label is an entered label, not identity verification.
 - Structured characteristics, title, and description have separate copy actions.
+
+## Latest repository verification — 2026-12-20
+
+- Main commit `878d07bfc2910fe1354f80415bf85174b709c637` passed CI run #5310: repository sanity, TypeScript, 1,231 tests passed, 1 skipped, 0 failed. Security scan #500 also passed. This is repository-level evidence only; browser/operator and live PostgreSQL restart acceptance remain deferred.
 
 ## Code-level verification
 
