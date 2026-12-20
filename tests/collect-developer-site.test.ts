@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { collectDeveloperSiteCandidates } from "../src/integrations/property-collector/collect-developer-site.js";
+import { isClearlyComplexScopedPage } from "../src/application/property/resolve-complex-seed.js";
 import type { RawHttpResponse } from "../src/integrations/property-collector/safe-http-fetcher.js";
 
 const origin = "https://developer-fixture.example.org";
@@ -219,4 +220,51 @@ test("downloads discovered RTF documents as immutable original artifacts", async
   const raw = result.rawArtifacts.find(item => item.artifactId === artifact?.id);
   assert.deepEqual(Array.from(raw?.content ?? []), Array.from(bytes));
   assert.equal(raw?.fileName, "project-passport.rtf");
+});
+
+test("autonomous intake reuses seed fetch and quarantines untyped or narrower-scope pages", async () => {
+  const seedUrl = origin + "/project";
+  const seedHtml = `<html><body>
+    <script type="application/ld+json">{"@type":"ApartmentComplex","name":"ЖК Речной парк","address":{"addressLocality":"Воронеж"}}</script>
+    <a href="/about">О проекте</a><a href="/apartments">Квартиры и планировки</a>
+  </body></html>`;
+  const aboutHtml = `<script type="application/ld+json">{"@type":"ApartmentComplex","name":"ЖК Речной парк","description":"Описание проекта"}</script>`;
+  const apartmentsHtml = `<script type="application/ld+json">{"@type":"Apartment","name":"Квартира 12","floorSize":{"value":54}}</script>`;
+  const requests: string[] = [];
+  let id = 0;
+  const result = await collectDeveloperSiteCandidates(seedUrl, {
+    source: {
+      id: "secondary-intake-source", kind: "SECONDARY", authority: "SECONDARY",
+      evidenceClass: "D", title: "User-supplied public URL", url: seedUrl,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-20T12:00:00.000Z",
+    },
+    allowSecondarySource: true,
+    strictSubjectHints: true,
+    seedPageSnapshot: {
+      finalUrl: seedUrl,
+      body: seedHtml,
+      bodyBytes: new Uint8Array(Buffer.from(seedHtml)),
+      contentType: "text/html; charset=utf-8",
+    },
+    observedAt: "2026-12-20T12:00:00.000Z",
+    seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-1" },
+    assignPage: ({ extraction }) => extraction && isClearlyComplexScopedPage(extraction)
+      ? { scope: "COMPLEX", subjectId: "complex-1" }
+      : undefined,
+    createId: kind => kind + "-auto-" + (++id),
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async url => {
+        requests.push(url.pathname);
+        const body = url.pathname === "/about" ? aboutHtml : url.pathname === "/apartments" ? apartmentsHtml : "";
+        return { statusCode: body ? 200 : 404, headers: { "content-type": "text/html; charset=utf-8" }, body };
+      },
+    },
+  });
+  assert.equal(requests.includes("/project"), false, "seed HTML must be reused, not fetched again");
+  assert.ok(requests.includes("/about"));
+  assert.ok(requests.includes("/apartments"));
+  assert.ok(result.factCandidates.length > 0);
+  assert.ok(result.factCandidates.every(fact => fact.scope === "COMPLEX" && fact.subjectId === "complex-1"));
+  assert.ok(result.unassignedPages.some(page => page.url.endsWith("/apartments")));
 });
