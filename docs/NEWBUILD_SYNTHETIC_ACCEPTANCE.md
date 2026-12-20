@@ -113,7 +113,7 @@ The existing deterministic copy pipeline remains the owner of generation:
 - Buyer Brief is passed through the existing passport-to-copywriter path;
 - FACT_FIRST / LIFESTYLE / INVESTMENT are editorial angles, not separate generators;
 - generated claims must map to the selected LOT or explicitly allowed parent-scope facts;
-- existing new-build acceptance and seven-dimension Description Intelligence remain the quality gates.
+- Existing New Build Acceptance and seven-dimension Description Intelligence remain optional editorial diagnostics; they do not gate draft creation, editing or export. Factual-claim integrity remains enforced by the existing provenance pipeline.
 
 The operations skill does not generate another description, invent property fields or replace editorial diagnostics. A synthetic presentation asset in a test fixture is not evidence that a real presentation exists.
 
