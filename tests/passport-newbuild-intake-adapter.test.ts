@@ -757,6 +757,110 @@ test("passport aliases select only the editorial angles supported by the selecte
   assert.deepEqual(ownerOccupier.input?.requiredAngles, ["FACT_FIRST", "LIFESTYLE"]);
 });
 
+test("passport generation does not request investment copy for an owner-occupier who rejects renting", async () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    schemaVersion: "1.1",
+    evidence: [...snapshot.evidence, {
+      id: "evidence-4",
+      sourceId: "source-2",
+      locatorKind: "TEXT_EXCERPT",
+      locator: "inventory/lot-1/price",
+      excerpt: "Лот 1-1204 — актуальная цена 12 400 000 ₽",
+    }],
+    facts: [...snapshot.facts,
+      {
+        id: "fact-lot-price",
+        factKey: "lot.price",
+        scope: "LOT",
+        subjectId: "lot-1",
+        rawValue: "12 400 000 ₽",
+        normalizedValue: 12400000,
+        unit: "RUB",
+        sourceId: "source-2",
+        evidenceId: "evidence-4",
+        status: "VERIFIED",
+        extractionMethod: "MANUAL",
+        confidence: 1,
+        observedAt: timestamp,
+        reviewedBy: "test-operator",
+        reviewedAt: timestamp,
+        checkedAt: timestamp,
+        checkedBy: "test-operator",
+        checkEvidenceId: "evidence-4",
+      },
+      {
+        id: "fact-lot-kitchen",
+        factKey: "lot.kitchen_area",
+        scope: "LOT",
+        subjectId: "lot-1",
+        rawValue: "18,2 м²",
+        normalizedValue: 18.2,
+        unit: "m²",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        status: "VERIFIED",
+        extractionMethod: "DOCUMENT_PARSE",
+        confidence: 0.99,
+        observedAt: timestamp,
+        reviewedBy: "test-operator",
+        reviewedAt: timestamp,
+      },
+    ],
+  });
+  const buyerBrief = {
+    primaryGoal: "Найти квартиру для собственного проживания",
+    concerns: ["Не хочу сдавать квартиру в аренду и заниматься арендаторами"],
+  };
+  let receivedAngles: readonly string[] = [];
+  let receivedAllowedFacts: Readonly<Record<string, string | number>> = {};
+  const model: CopywriterModel = {
+    async generate(input) {
+      receivedAngles = input.requiredAngles;
+      receivedAllowedFacts = input.allowedFacts;
+      // Deliberately return an extra angle to verify the shared pipeline
+      // filters model output against the passport-derived required set.
+      return [
+        {
+          angle: "FACT_FIRST",
+          title: "Квартира 42,6 м² в ЖК Пример",
+          description: "ЖК Пример. Площадь квартиры — 42,6 м². Лот в продаже.",
+          usedFactKeys: ["complex", "areaM2", "availability"],
+        },
+        {
+          angle: "LIFESTYLE",
+          title: "Кухня 18,2 м²",
+          description: "Кухня площадью 18,2 м² позволяет организовать отдельную зону для приготовления еды.",
+          usedFactKeys: ["kitchenAreaM2"],
+        },
+        {
+          angle: "INVESTMENT",
+          title: "Цена квартиры 12,4 млн ₽",
+          description: "Цена квартиры — 12 400 000 ₽. Сопоставьте цену с будущим арендным доходом.",
+          usedFactKeys: ["priceRubles"],
+        },
+      ];
+    },
+  };
+  const result = await generateNewBuildVariantsFromLatestPassport(
+    { async getLatestVersion() { return version; } },
+    model,
+    {
+      passportId: version.passportId,
+      selectedLotId: "lot-1",
+      constructionStage: "UNDER_CONSTRUCTION",
+      buyerBrief,
+    },
+  );
+
+  assert.equal(result.status, "READY_TO_GENERATE");
+  assert.deepEqual(receivedAngles, ["FACT_FIRST", "LIFESTYLE"]);
+  assert.equal(receivedAllowedFacts.priceRubles, 12400000, "a verified current price may be present without implying investment intent");
+  assert.deepEqual(result.variants.map((variant) => variant.angle), ["FACT_FIRST", "LIFESTYLE"]);
+  assert.equal(result.variants.some((variant) => variant.angle === "INVESTMENT"), false);
+});
+
 test("passport copywriter preparation uses only approved selected-lot facts and preserves evidence lineage", () => {
   const snapshot = passport();
   const version = versionFromPassport({
