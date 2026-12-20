@@ -47,6 +47,50 @@ test("loads source-labelled owner DOCX context from immutable bytes without upgr
   assert.equal(loaded.issues.length, 0);
 });
 
+
+
+test("truncates owner context without splitting a Unicode surrogate pair", async () => {
+  const bytes = Buffer.from("synthetic docx bytes for unicode boundary");
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const version = {
+    id: "version-unicode", passportId: "passport-unicode", version: 1, status: "DRAFT",
+    createdAt: "2026-12-20T10:00:00.000Z", createdBy: "manager",
+    snapshot: {
+      schemaVersion: "1.1", passportId: "passport-unicode", createdAt: "2026-12-20T09:00:00.000Z",
+      complex: { id: "complex-unicode", name: "ЖК Пример", city: "Воронеж" }, buildings: [], lots: [],
+      sources: [{ id: "source-unicode", kind: "OPERATOR", authority: "OPERATOR_CONFIRMATION", evidenceClass: "E",
+        title: "Unicode boundary fixture", accessStatus: "ALLOWED", registeredAt: "2026-12-20T09:00:00.000Z" }],
+      artifacts: [{ id: "artifact-unicode", sourceId: "source-unicode", storageRef: "artifact:artifact-unicode",
+        mediaType: DOCX, sha256, byteSize: bytes.length, capturedAt: "2026-12-20T09:30:00.000Z" }],
+      evidence: [], facts: [], applicability: [], media: [],
+    },
+  } as unknown as PropertyPassportVersion;
+
+  const loaded = await loadPassportOwnerContext(version, {
+    async getUploadArtifact() {
+      return {
+        artifactId: "artifact-unicode", passportId: "passport-unicode", sourceId: "source-unicode",
+        fileName: "unicode.docx", mediaType: DOCX, byteSize: bytes.length, sha256,
+        uploadedBy: "manager", uploadedAt: "2026-12-20T09:30:00.000Z", content: bytes,
+      };
+    },
+  }, async () => ({
+    format: "DOCX",
+    blocks: [{ kind: "PARAGRAPH", locator: "paragraph[0]", text: "A".repeat(11_999) + "😀" + "Z" }],
+    warnings: [], diagnostics: { blockCount: 1, tableCount: 0, rowCount: 0, cellCount: 0, hyperlinkCount: 0 },
+  }));
+
+  const material = loaded.materials[0];
+  assert.ok(material);
+  assert.equal(material.truncated, true);
+  assert.equal(material.text.length, 11_999);
+  assert.equal(material.text.endsWith("A"), true);
+  const lastCodeUnit = material.text.charCodeAt(material.text.length - 1);
+  assert.equal(lastCodeUnit >= 0xd800 && lastCodeUnit <= 0xdbff, false,
+    "truncated text must not end with an unmatched high surrogate");
+  assert.equal(loaded.issues.some((issue) => issue.code === "owner_context_document_truncated"), true);
+});
+
 test("rejects owner context bytes when their hash or passport artifact metadata does not match", async () => {
   const bytes = Buffer.from("tampered bytes");
   const version = {

@@ -19,6 +19,18 @@ export interface PassportOwnerContextResult {
 type StorePort = { getUploadArtifact?: PostgresPropertyPassportStore["getUploadArtifact"] };
 type Extractor = typeof extractDocxDocument;
 
+function truncateAtCodePointBoundary(value: string, maxCodeUnits: number): string {
+  let end = Math.max(0, Math.min(value.length, Math.floor(maxCodeUnits)));
+  if (end > 0 && end < value.length) {
+    const previous = value.charCodeAt(end - 1);
+    const next = value.charCodeAt(end);
+    const splitsSurrogatePair = previous >= 0xd800 && previous <= 0xdbff &&
+      next >= 0xdc00 && next <= 0xdfff;
+    if (splitsSurrogatePair) end -= 1;
+  }
+  return value.slice(0, end).trimEnd();
+}
+
 function documentText(extraction: Awaited<ReturnType<Extractor>>): string {
   return extraction.blocks.map((block) => {
     if (block.kind === "TABLE") {
@@ -110,7 +122,7 @@ export async function loadPassportOwnerContext(
       }
       const limit = Math.min(perDocumentBudget, remaining);
       const truncated = fullText.length > limit;
-      const text = truncated ? fullText.slice(0, limit).trimEnd() : fullText;
+      const text = truncated ? truncateAtCodePointBoundary(fullText, limit) : fullText;
       result.materials.push({
         artifactId: metadata.id, sourceId: source.id, sourceTitle: source.title,
         sourceKind: source.kind, sourceAuthority: source.authority, evidenceClass: source.evidenceClass,
