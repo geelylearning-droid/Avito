@@ -651,6 +651,39 @@ function versionFromPassport(snapshot: PropertyPassportDraft): PropertyPassportV
   };
 }
 
+test("passport copywriter preserves verified kitchen area as a distinct buyer argument fact", () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    schemaVersion: "1.1",
+    facts: [...snapshot.facts, {
+      id: "fact-kitchen-area",
+      factKey: "lot.kitchen_area",
+      scope: "LOT",
+      subjectId: "lot-1",
+      rawValue: "13,4 м²",
+      normalizedValue: 13.4,
+      unit: "m²",
+      sourceId: "source-1",
+      evidenceId: "evidence-1",
+      status: "VERIFIED",
+      extractionMethod: "DOCUMENT_PARSE",
+      confidence: 0.99,
+      observedAt: timestamp,
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  });
+  const result = preparePassportNewBuildCopywriterInput({
+    version,
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+  assert.equal(result.status, "READY_TO_GENERATE");
+  assert.equal(result.input?.facts.find((fact) => fact.key === "kitchenAreaM2")?.value, 13.4);
+  assert.equal(result.issues.some((issue) => issue.code === "passport_fact_key_not_mapped"), false);
+});
+
 test("passport copywriter preparation uses only approved selected-lot facts and preserves evidence lineage", () => {
   const snapshot = passport();
   const version = versionFromPassport({
