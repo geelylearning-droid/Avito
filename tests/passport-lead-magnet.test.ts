@@ -4,7 +4,7 @@ import type { PropertyPassportVersion } from "../src/domain/property-passport.js
 import { readyLeadMagnetsFromPassportVersion } from "../src/application/property/passport-lead-magnet.js";
 
 const at = "2026-12-19T12:00:00.000Z";
-function passport(status: "DRAFT" | "APPROVED" = "APPROVED", mediaOverrides: Record<string, unknown> = {}): PropertyPassportVersion {
+function passport(status: "DRAFT" | "APPROVED" | "SUPERSEDED" = "APPROVED", mediaOverrides: Record<string, unknown> = {}): PropertyPassportVersion {
   return {
     id: "passport-version-2", passportId: "passport-1", version: 2, status,
     createdAt: at, createdBy: "manager", approvedBy: status === "APPROVED" ? "manager" : undefined,
@@ -57,8 +57,14 @@ test("prefers an exact-lot presentation over a complex-level presentation", () =
   assert.equal(assets[0]?.operationalEvidence?.passportMediaId, "media-lot");
 });
 
-test("does not expose DRAFT, expired or unproven-rights media as ready", () => {
-  assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("DRAFT"), "lot-1", at), []);
+test("uses an explicitly attested presentation from a DRAFT passport without passport-wide approval", () => {
+  const draftAssets = readyLeadMagnetsFromPassportVersion(passport("DRAFT"), "lot-1", at);
+  assert.equal(draftAssets.length, 1);
+  assert.equal(draftAssets[0]?.kind, "PRESENTATION");
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("SUPERSEDED"), "lot-1", at), []);
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("APPROVED", {
+    rightsConfirmedBy: undefined, rightsConfirmedAt: undefined,
+  }), "lot-1", at), []);
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("APPROVED", {
     rightsConfirmedBy: undefined, rightsConfirmedAt: undefined,
   }), "lot-1", at), []);
