@@ -201,4 +201,25 @@ test("audience and buyer profile are optional enrichment, not a required step in
   assert.ok(generation.includes("профиль покупателя не обязателен"), "the manager must not be assigned buyer research as a required task");
   assert.ok(!generation.includes("Например: семья с одним ребёнком"), "the UI must not prompt unsupported demographic stereotypes");
 });
-
+test("presentation attachment requires no separate rights, SLA or approval confirmation", () => {
+  const panelStart = source.indexOf('id="passport-lead-magnet-panel"');
+  const panelEnd = source.indexOf("</details>", panelStart);
+  const panel = source.slice(panelStart, panelEnd);
+  assert.ok(panel.includes('id="passport-lead-magnet-summary"'), "the owner supplies the concrete buyer benefit");
+  assert.ok(!panel.includes("passport-lead-magnet-owner"), "no separate delivery owner field is required");
+  assert.ok(!panel.includes("passport-lead-magnet-valid-until"), "no validity date is required");
+  assert.ok(!panel.includes("passport-lead-magnet-sla"), "no delivery SLA is required");
+  assert.ok(!panel.includes("passport-lead-magnet-process"), "no internal process reference is required");
+  const handlerStart = source.indexOf('document.getElementById("passport-lead-magnet-save").addEventListener');
+  const handlerEnd = source.indexOf('document.getElementById("passport-candidate-results")', handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(!handler.includes("window.confirm"), "attaching an offer must not open a confirmation workflow");
+  assert.ok(!handler.includes("confirmRights") && !handler.includes("confirmApproval"), "the owner attachment itself is the declaration");
+  assert.ok(!handler.includes("passport-approve-version"), "no separate passport approval is required");
+  const routeStart = source.indexOf("const passportLeadMagnetMatch =");
+  const routeEnd = source.indexOf("const passportApprovalMatch =", routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(!route.includes("raw.confirmRights") && !route.includes("raw.confirmApproval"), "the API must not require approval confirmations");
+  assert.ok(!route.includes("raw.slaDuration") && !route.includes("raw.validUntil"), "the API must not require SLA or expiry fields");
+  assert.ok(!route.includes('latest.status !== "DRAFT"'), "a separate draft/approval state must not gate attaching an offer");
+});
