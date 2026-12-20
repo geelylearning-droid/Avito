@@ -1,7 +1,7 @@
 # Content Studio MVP — requirements and implementation map
 
 **Status:** working baseline for decomposition and targeted research.  
-**Verified code checkpoint:** `4fbe2be2ca2232b612d25ad1d3a5147f72c0aed1` (CI run [50662280323](https://github.com/geelylearning-droid/Avito/actions/runs/50662280323): 1,294 passed, 1 skipped; Security scan [50662280352](https://github.com/geelylearning-droid/Avito/actions/runs/50662280352) passed); confirm the live main head at the start of each cycle.  
+**Verified code checkpoint:** `1f37b7a409a3db21154a42adbae5af94d67b3c9f` (CI run [50664451504](https://github.com/geelylearning-droid/Avito/actions/runs/50664451504): repository sanity, TypeScript and full test job passed; Security scan [50664451488](https://github.com/geelylearning-droid/Avito/actions/runs/50664451488) passed); confirm the live main head at the start of each cycle. Editorial acceptance now penalizes omissions only for trusted required facts actually available to the generator; missing mandatory passport facts remain separate readiness blockers and incomplete fixtures remain `NEEDS_DATA`.  
 **Purpose:** identify the minimum complete owner journey, map it to existing implementation, and commission GitHub research only where it can change an implementation decision.
 
 ## 1. Product outcome
