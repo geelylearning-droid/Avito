@@ -263,14 +263,31 @@ test("applicability target selection excludes already-linked current targets and
   const rendererEnd = source.indexOf('document.getElementById("passport-app-create").addEventListener', rendererStart);
   const renderer = source.slice(rendererStart, rendererEnd);
   assert.ok(renderer.includes("const hierarchyEligible=rows.filter"), "target candidates must first be bounded by the real passport hierarchy");
-  assert.ok(renderer.includes("const linkedIds=new Set(existing.filter"), "current relations for the same fact and target scope must be identified");
+  assert.ok(renderer.includes("function currentLinkedIds(factId,targetScope)"), "current relations must be represented as unique target IDs");
+  assert.ok(renderer.includes("const linkedIds=currentLinkedIds(fact?.id,allowedScope)"), "current relations for the same fact and target scope must be identified");
   assert.ok(renderer.includes("a.factId===fact?.id&&a.targetScope===allowedScope"), "existing links for other facts or scopes must not hide valid targets");
   assert.ok(renderer.includes("(!a.effectiveAt||Date.parse(a.effectiveAt)<=now)&&(!a.expiresAt||Date.parse(a.expiresAt)>now)"), "expired or not-yet-effective relations must not hide targets");
   assert.ok(renderer.includes("const eligible=hierarchyEligible.filter(x=>!linkedIds.has(x.id))"), "already-linked targets must not be offered again");
   assert.ok(renderer.includes("доступно для новой связи")&&renderer.includes("уже связано"), "the UI must explain remaining and already-linked counts");
   assert.ok(renderer.includes("targets.onchange=()=>updateStatus"), "the selected count must update as the operator changes selection");
+  assert.ok(renderer.includes("currentLinkedIds(select.value"), "linked counts must count unique objects rather than duplicate relation entries");
   assert.ok(renderer.includes('document.getElementById("passport-app-select-all").onclick='), "bulk selection must be wired without accumulating duplicate listeners");
   assert.ok(renderer.includes("for(const option of targets.options)option.selected=true"), "bulk selection must only select the remaining eligible targets");
   assert.ok(renderer.includes('document.getElementById("passport-app-clear").onclick='), "clear action must be wired");
   assert.ok(renderer.includes("for(const option of targets.options)option.selected=false"), "clear action must not persist a relationship");
 });
+test("applicability fact selection previews its exact source and evidence before creating a relation", () => {
+  assert.ok(source.includes('id="passport-app-fact-evidence"'), "the applicability workspace must expose a fact evidence preview");
+  const rendererStart = source.indexOf("function passportRenderApplicability()");
+  const rendererEnd = source.indexOf('document.getElementById("passport-app-create").addEventListener', rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes("function updateFactEvidence()"), "the preview must be rendered from the selected fact");
+  assert.ok(renderer.includes("find(item=>item.id===fact.sourceId)"), "the preview must resolve the exact registered source");
+  assert.ok(renderer.includes("find(item=>item.id===fact.evidenceId)"), "the preview must resolve the exact evidence record");
+  assert.ok(renderer.includes("passportSafeSourceUrl(source?.url)"), "external source links must use the existing safe URL policy");
+  assert.ok(renderer.includes("evidence?.locator")&&renderer.includes("evidence?.excerpt"), "the preview must show locator and source excerpt");
+  assert.ok(renderer.includes("select.onchange=()=>{updateTargets();updateFactEvidence();}"), "changing the source fact must refresh the evidence preview");
+  assert.ok(renderer.includes("updateTargets();updateFactEvidence();"), "the preview must be initialized for the default selected fact");
+  assert.ok(renderer.includes("Фрагмент доказательства не сохранён."), "missing excerpts must be shown honestly rather than inferred");
+});
+

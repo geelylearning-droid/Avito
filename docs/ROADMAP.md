@@ -134,3 +134,8 @@ The separate passport-readiness preflight panel, refresh requests and readiness 
 ### Applicability selection efficiency
 
 The existing passport applicability workspace now filters the target picker to descendants allowed by the selected fact's hierarchy and removes targets already covered by a current relation for that same fact and target scope. Expired and not-yet-effective relations do not suppress a target. The operator sees available, already-linked and selected counts; bulk-select applies only to the remaining eligible targets and still requires an explicit rationale plus the existing versioned create action. This reduces duplicate attempts and selection effort without inferring that a fact applies to every child or creating a relation automatically.
+
+
+### Applicability decision context
+
+Before creating an applicability relation, the operator can now inspect the selected fact's exact source title, authority, evidence class, locator and captured excerpt in the same workspace. The preview resolves source/evidence by the fact's own IDs and applies the existing safe-URL policy; it does not infer a rationale or create a relation. Current linked-target counts are unique object counts, even if legacy snapshots contain overlapping relation entries.

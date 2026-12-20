@@ -227,7 +227,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <details class="result" id="passport-applicability-tools" style="margin-top:18px;padding:18px">
         <summary style="cursor:pointer;font-weight:700">Применимость фактов — только если сведения ЖК или корпуса относятся к выбранной квартире</summary>
         <p class="hint">Явно укажите, на какие конкретные корпуса или квартиры распространяется подтверждённый факт. Связи можно отозвать; старые версии сохраняются.</p>
-        <label for="passport-app-fact">Исходный факт</label><select id="passport-app-fact" class="field"></select>
+        <label for="passport-app-fact">Исходный факт</label><select id="passport-app-fact" class="field"></select><div class="photo-card" id="passport-app-fact-evidence" aria-live="polite"></div>
         <label for="passport-app-scope">Уровень объектов</label><select id="passport-app-scope" class="field"><option value="BUILDING">Корпуса</option><option value="LOT">Квартиры</option></select>
         <label for="passport-app-targets">Конкретные объекты (можно выбрать несколько)</label><select id="passport-app-targets" class="field" multiple size="4"></select><div class="result-actions"><button class="copy" type="button" id="passport-app-select-all">Выбрать все подходящие</button><button class="copy" type="button" id="passport-app-clear">Снять выбор</button></div><p class="hint">Кнопка выбирает только объекты текущего ЖК/корпуса. Связь сохранится после нажатия «Создать связь» с указанным основанием.</p><p class="hint" id="passport-app-target-status" aria-live="polite"></p>
         <label for="passport-app-rationale">Основание применимости</label><textarea id="passport-app-rationale" class="field" rows="2" maxlength="1000" placeholder="На каком основании факт распространяется на выбранные объекты?"></textarea>
@@ -1346,13 +1346,13 @@ function passportRenderReviewCards(facts){
 }
 function passportRenderApplicability(){
  if(!passportWorkspaceState)return;
- const p=passportWorkspaceState.passport,select=document.getElementById("passport-app-fact"),scope=document.getElementById("passport-app-scope"),targets=document.getElementById("passport-app-targets"),targetStatus=document.getElementById("passport-app-target-status");
+ const p=passportWorkspaceState.passport,select=document.getElementById("passport-app-fact"),scope=document.getElementById("passport-app-scope"),targets=document.getElementById("passport-app-targets"),targetStatus=document.getElementById("passport-app-target-status"),factEvidence=document.getElementById("passport-app-fact-evidence");
  const facts=(p.facts||[]).filter(f=>f.scope!=="LOT"&&["VERIFIED","OPERATOR_CONFIRMED"].includes(f.status));
  select.innerHTML=facts.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.factKey)+' · '+esc(String(f.normalizedValue??""))+' · '+esc(f.scope)+'</option>').join("")||'<option value="">Нет подтверждённых фактов ЖК/корпуса</option>';
  const existing=p.applicability||[];
- function currentLinkedCount(factId,targetScope){
+ function currentLinkedIds(factId,targetScope){
   const now=Date.now();
-  return existing.filter(a=>a.factId===factId&&a.targetScope===targetScope&&(!a.effectiveAt||Date.parse(a.effectiveAt)<=now)&&(!a.expiresAt||Date.parse(a.expiresAt)>now)).reduce((count,a)=>count+a.targetSubjectIds.length,0);
+  return new Set(existing.filter(a=>a.factId===factId&&a.targetScope===targetScope&&(!a.effectiveAt||Date.parse(a.effectiveAt)<=now)&&(!a.expiresAt||Date.parse(a.expiresAt)>now)).flatMap(a=>a.targetSubjectIds));
  }
  function updateStatus(eligibleCount,linkedCount){
   const selected=[...targets.selectedOptions].length;
@@ -1368,16 +1368,30 @@ function passportRenderApplicability(){
   const rows=allowedScope==="BUILDING"?(p.buildings||[]):(p.lots||[]);
   const hierarchyEligible=rows.filter(x=>fact?.scope==="COMPLEX"?(allowedScope==="BUILDING"?x.complexId===fact.subjectId:(p.buildings||[]).some(b=>b.id===x.buildingId&&b.complexId===fact.subjectId)):x.buildingId===fact?.subjectId);
   const now=Date.now();
-  const linkedIds=new Set(existing.filter(a=>a.factId===fact?.id&&a.targetScope===allowedScope&&(!a.effectiveAt||Date.parse(a.effectiveAt)<=now)&&(!a.expiresAt||Date.parse(a.expiresAt)>now)).flatMap(a=>a.targetSubjectIds));
+  const linkedIds=currentLinkedIds(fact?.id,allowedScope);
   const eligible=hierarchyEligible.filter(x=>!linkedIds.has(x.id));
   targets.innerHTML=eligible.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.unitReference||x.id)+'</option>').join("");
   updateStatus(eligible.length,linkedIds.size);
  }
- select.onchange=updateTargets;scope.onchange=updateTargets;
- targets.onchange=()=>updateStatus(targets.options.length,currentLinkedCount(select.value,facts.find(f=>f.id===select.value)?.scope==="BUILDING"?"LOT":scope.value));
- updateTargets();
- document.getElementById("passport-app-select-all").onclick=()=>{for(const option of targets.options)option.selected=true;updateStatus(targets.options.length,currentLinkedCount(select.value,facts.find(f=>f.id===select.value)?.scope==="BUILDING"?"LOT":scope.value));};
- document.getElementById("passport-app-clear").onclick=()=>{for(const option of targets.options)option.selected=false;updateStatus(targets.options.length,currentLinkedCount(select.value,facts.find(f=>f.id===select.value)?.scope==="BUILDING"?"LOT":scope.value));};
+ function updateFactEvidence(){
+  const fact=facts.find(f=>f.id===select.value);
+  if(!fact){factEvidence.innerHTML='<p class="muted">Выберите подтверждённый факт, чтобы увидеть его источник и доказательство.</p>';return;}
+  const source=(p.sources||[]).find(item=>item.id===fact.sourceId);
+  const evidence=(p.evidence||[]).find(item=>item.id===fact.evidenceId);
+  const sourceUrl=passportSafeSourceUrl(source?.url);
+  const sourceLabel=esc(source?.title||source?.id||"Источник не указан");
+  const sourceLink=sourceUrl?'<a href="'+esc(sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+sourceLabel+'</a>':sourceLabel;
+  factEvidence.innerHTML='<strong>'+esc(fact.factKey)+' · '+esc(String(fact.normalizedValue??fact.rawValue??""))+(fact.unit?' '+esc(fact.unit):"")+'</strong>'+
+   '<p class="photo-feedback">Объект-источник: '+esc(passportScopeLabel(fact.scope))+' · '+esc(fact.subjectId)+'</p>'+
+   '<p class="photo-feedback">Источник: '+sourceLink+' · authority: '+esc(source?.authority||"—")+' · класс: '+esc(source?.evidenceClass||"—")+'</p>'+
+   '<p class="photo-feedback">Доказательство: '+esc(evidence?.locatorKind||"—")+' · '+esc(evidence?.locator||"—")+'</p>'+
+   (evidence?.excerpt?'<blockquote>'+esc(evidence.excerpt)+'</blockquote>':'<p class="photo-feedback">Фрагмент доказательства не сохранён.</p>');
+ }
+ select.onchange=()=>{updateTargets();updateFactEvidence();};scope.onchange=updateTargets;
+ targets.onchange=()=>updateStatus(targets.options.length,currentLinkedIds(select.value,facts.find(f=>f.id===select.value)?.scope==="BUILDING"?"LOT":scope.value).size);
+ updateTargets();updateFactEvidence();
+ document.getElementById("passport-app-select-all").onclick=()=>{for(const option of targets.options)option.selected=true;updateStatus(targets.options.length,currentLinkedIds(select.value,facts.find(f=>f.id===select.value)?.scope==="BUILDING"?"LOT":scope.value).size);};
+ document.getElementById("passport-app-clear").onclick=()=>{for(const option of targets.options)option.selected=false;updateStatus(targets.options.length,currentLinkedIds(select.value,facts.find(f=>f.id===select.value)?.scope==="BUILDING"?"LOT":scope.value).size);};
  document.getElementById("passport-app-existing").innerHTML=existing.map(a=>{
   const fact=(p.facts||[]).find(f=>f.id===a.factId);
   const names=a.targetSubjectIds.map(id=>(p.buildings||[]).find(x=>x.id===id)?.name||(p.lots||[]).find(x=>x.id===id)?.unitReference||id);
