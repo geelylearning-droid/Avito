@@ -175,3 +175,10 @@ The passport upload control accepts up to 10 DOCX files in one selection (each u
 ### Official developer DOCX collection — 2026-12-20
 
 The official-site collector downloads up to three discovered same-origin DOCX documents per run (5 MiB per file), validates their ZIP signature, and persists the original bytes as passport upload artifacts with source URL, SHA-256, filename and uploader metadata. The latest downloaded DOCX is selected and its existing extraction workflow is invoked automatically after collection. PDF and other document links remain discoverable but are not downloaded or parsed by this DOCX increment. Assignment-only follow-up runs do not redownload documents.
+
+
+## PDF passport ingestion — implementation checkpoint (2026-12-20)
+
+A PDF text-only path is now being connected to the existing passport document workflow. The implementation package adds isolated PDF.js extraction, page/line locators, explicit value-to-subject mapping, original-byte storage with SHA-256 metadata, stored-document re-extraction and DRAFT version persistence. DOCX and PDF share the passport UI controls; PDF uploads are limited to 10 MiB and 100 pages. Scanned pages are surfaced as requiring OCR; OCR is deliberately not included. All imported facts remain CANDIDATE.
+
+**Verification status:** implementation and regression tests are being committed; the previous parser-only CI run exposed a worker heap limit that is being increased. Do not mark PDF workflow accepted until the new CI run passes and a browser/PostgreSQL operator flow has been exercised. XLSX remains deferred.

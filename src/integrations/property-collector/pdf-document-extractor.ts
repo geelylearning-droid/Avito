@@ -37,7 +37,7 @@ const MAX_TEXT_ITEMS = 30_000;
 function runIsolatedParser(bytes: Uint8Array, timeoutMs: number, maxPages: number): Promise<PdfWorkerResult> {
   const worker = new Worker(new URL("./pdf-extraction-worker.js", import.meta.url), {
     workerData: { bytes: Buffer.from(bytes), maxPages },
-    resourceLimits: { maxOldGenerationSizeMb: 160, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
+    resourceLimits: { maxOldGenerationSizeMb: 512, maxYoungGenerationSizeMb: 64, stackSizeMb: 4 },
   });
   return new Promise((resolve, reject) => {
     let settled = false;
