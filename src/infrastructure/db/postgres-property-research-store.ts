@@ -198,6 +198,17 @@ export class PostgresPropertyResearchStore {
     } finally { client.release(); }
   }
 
+  async touchRun(runId: string): Promise<void> {
+    if (!runId.trim()) throw new Error("Research run ID is required.");
+    const client = await this.pool.connect();
+    try {
+      await client.query(
+        "UPDATE property_research_runs SET updated_at=$2 WHERE run_id=$1 AND status='RUNNING'",
+        [runId, this.now()],
+      );
+    } finally { client.release(); }
+  }
+
   async hasPassportVersion(versionId: string): Promise<boolean> {
     if (!versionId.trim()) return false;
     const client = await this.pool.connect();
