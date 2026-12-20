@@ -31,6 +31,15 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     assert.deepEqual(scenario.variants.map((variant) => variant.angle), [
       "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
     ]);
+    const titleProofPatterns: Record<string, RegExp> = {
+      "first-home": /10,4 м²|16,8 м²/u,
+      "family": /14,2 м²|11,8 м²|19,6 м²/u,
+      "investor-incomplete": /900 м/u,
+    };
+    assert.ok(
+      scenario.variants.every((variant) => titleProofPatterns[scenario.id]!.test(variant.title)),
+      scenario.id + ": every angle must carry a numeric, buyer-relevant differentiator in its headline",
+    );
     for (const variant of scenario.variants) {
       assert.ok(variant.strategyMap);
       assert.equal(variant.strategyMap.buyerNeed, scenario.fixture.buyerBrief.primaryGoal);
