@@ -311,7 +311,7 @@ test("changing lot or construction stage invalidates stale generation output and
 
   for (const selector of ["passport-copy-lot", "passport-copy-stage"]) {
     const handlerStart = source.indexOf('document.getElementById("' + selector + '").addEventListener("change"');
-    const handlerEnd = source.indexOf("\\n", handlerStart);
+    const handlerEnd = source.indexOf(";", handlerStart) + 1;
     const handler = source.slice(handlerStart, handlerEnd);
     assert.ok(handler.includes("passportInvalidateGeneratedDraftForSelectionChange"),
       selector + " changes must invalidate the previous generation result");
