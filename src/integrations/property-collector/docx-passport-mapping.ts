@@ -49,7 +49,7 @@ export function buildDocxPassportMappingItems(blocks: readonly EditableDocumentB
           if (!cell.text?.trim()) continue;
           if (labelCell && cell.locator === labelCell.locator) {
             items.push({ locator: cell.locator, text: cell.text, kind: "Ячейка таблицы", isLabelCell: true });
-          } else if (valueCell && cell.locator === valueCell.locator) {
+          } else if (labelCell && valueCell && cell.locator === valueCell.locator) {
             items.push({
               locator: cell.locator,
               text: cell.text,
