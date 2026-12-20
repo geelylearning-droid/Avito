@@ -279,6 +279,9 @@ test("presentation offer does not require generator-side asset readiness evidenc
   });
   assert.equal(result.quality.cta.present, true);
   assert.equal(result.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
+  assert.equal(result.quality.issues.some((issue) => issue.code === "cta_generic"), false);
+  assert.equal(result.quality.issues.some((issue) => issue.code === "multiple_cta"), false);
+  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "GOOD");
 });
 
 test("rhetorical-question hooks are reviewed even when they mention a verified fact", () => {
