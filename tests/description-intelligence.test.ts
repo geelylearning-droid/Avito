@@ -194,12 +194,12 @@ test("characteristics overlap is explicitly not checked when the structured sect
   assert.equal(result.characteristicsOverlap.status, "NOT_CHECKED");
 });
 
-test("ready lead magnet is optional, but a promised unavailable asset blocks the draft", () => {
+test("ready lead magnet is optional, and a promised unavailable asset is only an advisory", () => {
   const promised = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите «Видео» — отправлю видеообзор квартиры."),
     facts,
   });
-  assert.equal(promised.verdict, "BLOCK");
+  assert.equal(promised.verdict, "REVIEW");
   const available = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите «Видео» — отправлю видеообзор квартиры."),
     facts,
@@ -591,23 +591,27 @@ test("readability flags sentences above 25 words without blocking otherwise revi
 });
 
 
-test("production lead magnet readiness requires passport asset, rights, owner, current approval, Avito channel and confirmed SLA", () => {
+test("lead magnet readiness needs an attached passport asset and concrete buyer benefit, not separate approval or SLA", () => {
   const valid = {
-    kind: "PRESENTATION" as const, title: "Презентация", ready: true, approved: true, deliverable: true,
-    deliverySla: "в течение 15 минут", deliverableSummary: "планировку и условия сделки",
+    kind: "PRESENTATION" as const,
+    title: "Подробная презентация ЖК",
+    ready: true,
+    approved: true,
+    deliverable: true,
+    deliverableSummary: "Планировки, инфраструктура и условия покупки",
     operationalEvidence: {
-      passportMediaId: "media-1", passportArtifactId: "artifact-1", assetLocator: "artifact:presentation-1",
-      sha256: "a".repeat(64), ownerId: "manager-1", rightsStatus: "CONFIRMED" as const,
-      approvalStatus: "APPROVED" as const, approvedBy: "manager-1", approvedAt: at, validUntil: "2027-01-01T00:00:00.000Z",
-      deliveryChannels: ["AVITO_CHAT"] as const,
-      sla: { duration: "15 минут", confirmedBy: "manager-1", confirmedAt: at, processRef: "ops/avito-chat/presentation-v1" },
+      passportMediaId: "media-1",
+      passportArtifactId: "artifact-1",
+      passportVersionId: "passport-version-2",
+      passportVersion: 2,
+      assetLocator: "artifact:presentation-1",
+      sha256: "a".repeat(64),
     },
   };
   assert.equal(isOperationallyReadyLeadMagnet(valid, at), true);
   assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, syntheticOnly: true } }, at), false);
-  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, ownerId: "" } }, at), false);
-  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, rightsStatus: "PENDING" } }, at), false);
-  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, deliveryChannels: ["EMAIL"] } }, at), false);
-  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, validUntil: at } }, at), false);
-  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, sla: { ...valid.operationalEvidence.sla, processRef: "" } } }, at), false);
+  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, deliverableSummary: "" }, at), false);
+  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, passportArtifactId: "" } }, at), false);
+  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, sha256: "bad" } }, at), false);
+  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, assetLocator: "" } }, at), false);
 });
