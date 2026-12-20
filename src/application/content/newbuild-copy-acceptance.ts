@@ -179,8 +179,6 @@ export function evaluateNewBuildCopyAcceptance(input: {
   // A NEW_BUILD listing must exchange the first contact for one concrete,
   // operationally ready buyer benefit; a generic chat invitation is not enough.
   // Lead magnets are optional commercial enhancements, never prerequisites.
-  const primaryLeadMagnetMissing = false;
-  const unverifiedLeadMagnetPromise = false;
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
   const genericHeading = GENERIC_HEADINGS.test(description);

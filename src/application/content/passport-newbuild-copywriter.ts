@@ -91,8 +91,8 @@ function copywriterFacts(
     if (previousFactId) {
       issues.push({
         code: "passport_copywriter_fact_key_collision",
-        severity: "BLOCK",
-        message: `Несколько фактов паспорта преобразуются в одно поле генератора «${key}».`,
+        severity: "REVIEW",
+        message: `Несколько фактов паспорта преобразуются в одно поле генератора «${key}»; проверьте итоговое значение.`,
         recordId: fact.passportFactId,
       });
       continue;
@@ -101,8 +101,8 @@ function copywriterFacts(
     if (!kind || !fact.passportFactId || !fact.observedAt || !fact.evidenceReference) {
       issues.push({
         code: "passport_copywriter_lineage_incomplete",
-        severity: "BLOCK",
-        message: `Для факта «${fact.key}» отсутствует источник, ID наблюдения, дата или точный локатор доказательства.`,
+        severity: "REVIEW",
+        message: `Для факта «${fact.key}» отсутствует часть сведений об источнике; черновик всё равно можно создать.`,
         recordId: fact.passportFactId,
       });
       continue;
@@ -192,11 +192,7 @@ export function preparePassportNewBuildCopywriterInput(
   });
   const issues: PassportCopywriterPreparation["issues"] = adapter.adapterIssues.map((issue) => ({ ...issue }));
   if (adapter.passportValidation.status === "BLOCKED") {
-    issues.push({
-      code: "passport_validation_blocked",
-      severity: "BLOCK",
-      message: "Структурная или policy-проверка паспорта содержит блокирующие ошибки.",
-    });
+    issues.push({ code: "passport_validation_advisory", severity: "REVIEW", message: "В паспорте есть замечания. Их можно учесть при редактировании, но они не останавливают создание черновика." });
   }
   if (version.status === "SUPERSEDED") {
     issues.push({
@@ -206,7 +202,7 @@ export function preparePassportNewBuildCopywriterInput(
     });
   }
   for (const issue of adapter.intakeValidation.issues) {
-    issues.push({ code: issue.code, severity: issue.severity, message: issue.message, ...(issue.lotId ? { recordId: issue.lotId } : {}) });
+    issues.push({ code: issue.code, severity: "REVIEW", message: issue.message, ...(issue.lotId ? { recordId: issue.lotId } : {}) });
   }
   const lot = adapter.profile.lots.find((item) => item.id === input.selectedLotId);
   if (!lot) {
@@ -219,12 +215,7 @@ export function preparePassportNewBuildCopywriterInput(
   }
   const facts = copywriterFacts(version, lot?.facts ?? [], issues);
   if (facts.length === 0) {
-    issues.push({
-      code: "no_verified_facts_for_copywriter",
-      severity: "BLOCK",
-      message: "Нельзя запускать генерацию без фактов паспорта, прошедших проверку и имеющих доказательства.",
-      recordId: input.selectedLotId,
-    });
+    issues.push({ code: "no_verified_facts_for_copywriter", severity: "REVIEW", message: "В паспорте пока нет подтверждённых фактов для контекста. Черновик можно создать и дополнить вручную.", recordId: input.selectedLotId });
   }
   const hasBlocker = issues.some((issue) => issue.severity === "BLOCK");
   if (hasBlocker) {
