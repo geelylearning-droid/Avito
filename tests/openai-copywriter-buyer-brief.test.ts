@@ -170,7 +170,7 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.match(request!.instructions, /Use attached asset metadata only to describe optional secondary services/i);
   assert.match(request!.instructions, /CTA POLICY \(Avito-first\)/i);
   assert.match(request!.instructions, /Owner-defined hierarchy/i);
-  assert.match(request!.instructions, /the owner is responsible for preparing and delivering/i);
+  assert.match(request!.instructions, /owner is responsible for preparing and delivering/i);
   assert.match(request!.instructions, /Do not claim specific presentation contents or delivery timing unless supplied/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
   assert.match(request!.instructions, /Missing presentation file setup never blocks drafting, editing, saving or export/i);

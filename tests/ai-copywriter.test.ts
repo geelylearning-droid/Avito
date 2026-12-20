@@ -778,6 +778,12 @@ test("copy critique receives the same Buyer Brief and ready lead-magnet assets a
     deliverable: true,
     deliverySla: "в течение 10 минут",
     deliverableSummary: "планировку с размерами",
+    operationalEvidence: {
+      passportMediaId: "media-floor-plan",
+      passportArtifactId: "artifact-floor-plan",
+      assetLocator: "artifact:artifact-floor-plan",
+      sha256: "c".repeat(64),
+    },
   };
   const model: CopywriterModel = {
     async generate() {
