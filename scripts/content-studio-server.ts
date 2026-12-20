@@ -1364,6 +1364,9 @@ passportCopyResults.addEventListener("click",async(event)=>{
   finally{exportDocxButton.disabled=false;}
   return;
  }
+});
+passportCopyResults.addEventListener("click",async(event)=>{
+ const target=event.target instanceof Element?event.target:null;
  const copyButton=target?.closest("button[data-copy-passport]");
  if(copyButton){
   const kind=copyButton.getAttribute("data-copy-passport");
@@ -3764,7 +3767,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && req.url === "/api/property-passport/export-docx") {
-      const raw = await readBody(req, 30_000);
+      const raw = await readBody(req, 150_000);
       if (!isObject(raw) ||
           typeof raw.title !== "string" || !raw.title.trim() || raw.title.length > 200 ||
           typeof raw.description !== "string" || !raw.description.trim() || raw.description.length > 20_000 ||
