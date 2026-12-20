@@ -80,7 +80,7 @@ export function isLeadMagnetBoundToPassportVersion(
   version: PropertyPassportVersion | undefined,
 ): boolean {
   const evidence = asset.operationalEvidence;
-  if (!version || !evidence || version.status !== "APPROVED" ||
+  if (!version || !evidence || version.status === "SUPERSEDED" ||
       version.id !== evidence.passportVersionId ||
       version.version !== evidence.passportVersion ||
       version.snapshot.passportId !== version.passportId) return false;
