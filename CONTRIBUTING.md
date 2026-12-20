@@ -22,6 +22,11 @@ This repository follows the mandatory [Development method](docs/DEVELOPMENT_METH
 - Do not reduce necessary regression coverage to save time; eliminate waste through batching, reuse and focused diagnosis instead.
 - Keep documentation and owner-facing updates concise; do not create process documents or status messages that add no operational value.
 
+
+## Permanent anti-waste operating rules
+
+The method is a standing default, not a topic to renegotiate every day. Do not repeat process retrospectives unless a failure recurs, a measured bottleneck appears, product priorities change materially, or an incident exposes a missing safeguard. Before coding, name the operator outcome, evidence/root cause, smallest complete change and acceptance criteria. Batch related code, tests and docs; reuse context; avoid repeated discovery, unchanged CI polling and progress narration. Preserve all risk-based verification and security controls. See [Development method](docs/DEVELOPMENT_METHOD.md) for the full mandatory controls.
+
 ## Quality and safety
 
 - Tests must protect meaningful behavior or a demonstrated/high-impact risk; do not optimize for test count.
