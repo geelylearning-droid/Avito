@@ -1748,7 +1748,6 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
   await passportRefreshFactRegistry();
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==data.version.version)return;
   passportStatus.textContent=(action==="RECHECK"?"Актуальность перепроверена, факт остался кандидатом. ":action==="CORRECT"?"Исправление добавлено как отдельное наблюдение. ":"Решение сохранено. ")+"Создана DRAFT-версия v"+data.version.version+". Остальные факты нужно проверить отдельно.";
-  await 
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==data.version.version)return;
   await passportRefreshVersions();
  }catch(error){if(typeof requestedPassportId==="string"&&passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)passportStatus.textContent=error.message;button.disabled=false;}
