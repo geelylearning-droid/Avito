@@ -1498,3 +1498,32 @@ test("primary draft ranking follows the explicit Buyer Brief goal when editorial
   ], buyerBrief);
   assert.deepEqual(ranked.map((item) => item.angle), ["LIFESTYLE", "FACT_FIRST", "INVESTMENT"]);
 });
+
+test("primary draft ranking orders hard requirements, preferences and concerns when quality is tied", () => {
+  const make = (angle: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT", buyerNeed: string | null) => ({
+    angle,
+    content: {
+      complianceStatus: "REVIEW",
+      generator: { strategyMap: { buyerNeed } },
+    },
+    critique: { verdict: "REVIEW", issues: [] },
+    newBuildAcceptance: {
+      status: "NOT_READY",
+      score: 5,
+      criteria: [{ key: "HOOK", score: 1, maximumScore: 2 }],
+      hardBlockers: [],
+    },
+  }) as unknown as ReviewedContent;
+  const buyerBrief = {
+    hardRequirements: ["Нужна отдельная спальня"],
+    preferences: ["Желательна гардеробная"],
+    concerns: ["Нужно проверить шумоизоляцию"],
+  };
+  const ranked = rankReviewedVariants([
+    make("FACT_FIRST", "Нужно проверить шумоизоляцию"),
+    make("INVESTMENT", "Нужна отдельная спальня"),
+    make("LIFESTYLE", "Желательна гардеробная"),
+  ], buyerBrief);
+  assert.deepEqual(ranked.map((item) => item.angle), ["INVESTMENT", "LIFESTYLE", "FACT_FIRST"]);
+});
+
