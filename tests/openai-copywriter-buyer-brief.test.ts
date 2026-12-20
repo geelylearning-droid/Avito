@@ -167,10 +167,12 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   const payload = JSON.parse(request!.input) as { leadMagnetAssets: typeof asset[] };
   assert.deepEqual(payload.leadMagnetAssets, [asset]);
   assert.match(request!.instructions, /leadMagnetAssets is supplied/i);
-  assert.match(request!.instructions, /ready, approved and deliverable flags/i);
+  assert.match(request!.instructions, /owner-attached entry/i);
   assert.match(request!.instructions, /CTA POLICY \(Avito-first\)/i);
   assert.match(request!.instructions, /Owner-defined hierarchy/i);
-  assert.match(request!.instructions, /Name its exact deliverable and confirmed SLA/i);
+  assert.match(request!.instructions, /Name its exact deliverable/i);
+  assert.match(request!.instructions, /No separate passport approval or SLA is required/i);
+  assert.match(request!.instructions, /Mention a delivery timeframe only when deliverySla is explicitly supplied/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
   assert.match(request!.instructions, /missing offer setup never marks the copy NOT_READY/i);
   assert.match(request!.instructions, /never guarantee bank approval/i);
