@@ -2744,19 +2744,43 @@ const server = createServer(async (req, res) => {
       if (!isObject(raw) || typeof raw.seedUrl !== "string" || !raw.seedUrl.trim() || raw.seedUrl.length > 2_000) {
         sendJson(res, 400, { error: "Передайте одну публичную ссылку на страницу проекта.", code: "SEED_URL_REQUIRED" }); return;
       }
+      const runId = randomUUID();
+      const seedUrl = raw.seedUrl.trim();
+      const researchRun = {
+        runId,
+        inputKind: "PUBLIC_URL" as const,
+        inputValue: seedUrl,
+        status: "RUNNING" as const,
+        checkpoint: { phase: "STARTED", seedUrl },
+        sourceCount: 0,
+        fetchCount: 0,
+        cacheHitCount: 0,
+      };
       try {
-        const seedUrl = raw.seedUrl.trim();
+        if (propertyResearchStore) await propertyResearchStore.saveRun(researchRun);
         const seed = await fetchPublicHtml(seedUrl, {
           hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
           maxBytes: 2 * 1024 * 1024,
           maxRedirects: 4,
           ...(propertyResearchStore ? { researchStore: propertyResearchStore, cacheTtlMs: 6 * 60 * 60 * 1000 } : {}),
         });
+        if (propertyResearchStore) await propertyResearchStore.saveRun({
+          ...researchRun,
+          checkpoint: { phase: "SEED_FETCHED", seedUrl, finalUrl: seed.finalUrl, contentType: seed.contentType },
+          fetchCount: 1,
+        });
         const extraction = extractStructuredPropertyPage(seed.body, seed.finalUrl);
         const identity = resolveComplexSeedIdentity(extraction, seed.finalUrl);
         if (identity.status !== "RESOLVED") {
+          if (propertyResearchStore) await propertyResearchStore.saveRun({
+            ...researchRun,
+            status: "PAUSED",
+            checkpoint: { phase: "IDENTITY_REVIEW_REQUIRED", seedUrl, finalUrl: seed.finalUrl, missing: identity.missing, diagnostics: extraction.diagnostics },
+            fetchCount: 1,
+          });
           sendJson(res, 422, {
             code: "IDENTITY_NOT_RESOLVED",
+            runId,
             error: identity.reason,
             missing: identity.missing,
             diagnostics: extraction.diagnostics,
@@ -2823,7 +2847,17 @@ const server = createServer(async (req, res) => {
             ...(propertyResearchStore ? { researchStore: propertyResearchStore, cacheTtlMs: 6 * 60 * 60 * 1000 } : {}),
           },
         }, new PostgresPropertyPassportStore(pool));
+        if (propertyResearchStore) await propertyResearchStore.saveRun({
+          ...researchRun,
+          passportId: result.passport.passportId,
+          status: "COMPLETED",
+          checkpoint: { phase: "PASSPORT_DRAFT_SAVED", seedUrl, finalUrl: seed.finalUrl, versionId: result.persistence.versionId, version: result.persistence.version, factCandidateCount: result.collection.factCandidates.length, unassignedPageCount: result.collection.unassignedPages.length },
+          sourceCount: result.collection.pages.length + 1,
+          fetchCount: 1 + result.collection.pages.length,
+          cacheHitCount: 0,
+        });
         sendJson(res, 201, {
+          runId,
           passportId: result.passport.passportId,
           passport: result.passport,
           version: { id: result.persistence.versionId, version: result.persistence.version, status: "DRAFT" },
@@ -2839,7 +2873,15 @@ const server = createServer(async (req, res) => {
           note: "Паспорт создан автоматически. Источник пока классифицирован как SECONDARY: его официальность не подтверждена. Все извлечённые сведения остаются CANDIDATE; страницы без явного структурированного scope не привязаны.",
         });
       } catch (error) {
-        sendJson(res, 422, { error: error instanceof Error ? error.message : "Автоматический сбор паспорта не выполнен.", code: "INTAKE_FAILED" });
+        if (propertyResearchStore) {
+          await propertyResearchStore.saveRun({
+            ...researchRun,
+            status: "FAILED",
+            checkpoint: { phase: "FAILED", seedUrl, message: error instanceof Error ? error.message : "Unknown intake failure" },
+            fetchCount: 0,
+          }).catch(() => undefined);
+        }
+        sendJson(res, 422, { runId, error: error instanceof Error ? error.message : "Автоматический сбор паспорта не выполнен.", code: "INTAKE_FAILED" });
       }
       return;
     }
