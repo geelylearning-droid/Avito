@@ -1053,6 +1053,119 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(selectedHistory.versions.find(version => version.id === editBody.versionId)?.selected, true);
         assert.ok(selectedHistory.versions.some(version => version.id === selectedId),
           "HTTP edit must preserve earlier versions");
+        // The owner can attach an optional presentation to a DRAFT passport and
+        // generate from that exact version without a separate approval or SLA step.
+        const latestBeforeOffer = await passportStore.getLatestVersion(multiPhasePassportId);
+        assert.equal(latestBeforeOffer?.version, 6);
+        const offerSource = {
+          id: "source-owner-presentation",
+          kind: "OPERATOR" as const,
+          authority: "OPERATOR_CONFIRMATION" as const,
+          evidenceClass: "C" as const,
+          title: "Owner-selected ЖК presentation",
+          accessStatus: "ALLOWED" as const,
+          registeredAt: new Date().toISOString(),
+        };
+        const offerArtifact = {
+          id: "artifact-owner-presentation",
+          sourceId: offerSource.id,
+          storageRef: "artifact:owner-presentation",
+          mediaType: "application/pdf",
+          sha256: "b".repeat(64),
+          byteSize: 4096,
+          capturedAt: new Date().toISOString(),
+        };
+        const versionSeven: PropertyPassportVersion = {
+          id: "multi-phase-version-7-" + randomUUID(),
+          passportId: multiPhasePassportId,
+          version: 7,
+          status: "DRAFT",
+          snapshot: {
+            ...latestBeforeOffer!.snapshot,
+            sources: [...latestBeforeOffer!.snapshot.sources, offerSource],
+            artifacts: [...latestBeforeOffer!.snapshot.artifacts, offerArtifact],
+          },
+          createdAt: new Date().toISOString(),
+          createdBy: "owner",
+        };
+        const savedVersionSeven = await passportStore.saveVersion({ version: versionSeven, rawArtifacts: [] });
+        assert.notEqual(savedVersionSeven.validation.status, "BLOCKED");
+        const offerAttachResponse = await fetch(studioUrl + "/api/property-passport/" + multiPhasePassportId + "/lead-magnet", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            expectedVersion: 7,
+            artifactId: offerArtifact.id,
+            subjectScope: "COMPLEX",
+            subjectId: latestBeforeOffer!.snapshot.complex.id,
+            kind: "PRESENTATION",
+            title: "Подробная презентация ЖК",
+            deliverableSummary: "Планировки, инфраструктура и условия покупки",
+          }),
+        });
+        assert.equal(offerAttachResponse.status, 201,
+          "attaching a presentation must not require separate rights, approval or SLA confirmations");
+        const offerAttachBody = await offerAttachResponse.json() as {
+          version: { id: string; version: number; status: string };
+          note: string;
+        };
+        assert.equal(offerAttachBody.version.version, 8);
+        assert.equal(offerAttachBody.version.status, "DRAFT");
+        assert.match(offerAttachBody.note, /без отдельного утверждения/i);
+        const offerPassport = await passportStore.getLatestVersion(multiPhasePassportId);
+        assert.equal(offerPassport?.version, 8);
+        assert.equal(offerPassport?.status, "DRAFT");
+
+        const generatedWithOfferResponse = await fetch(studioUrl + "/api/property-passport/draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: multiPhasePassportId,
+            expectedPassportVersion: 8,
+            selectedLotId: lotOneId,
+            constructionStage: "UNDER_CONSTRUCTION",
+          }),
+        });
+        assert.equal(generatedWithOfferResponse.status, 200,
+          "a DRAFT passport with an owner-attached presentation must generate without approval");
+        const generatedWithOfferBody = await generatedWithOfferResponse.json() as {
+          passportVersion: number;
+          saved: boolean;
+          variants: Array<{ id: string }>;
+        };
+        assert.equal(generatedWithOfferBody.passportVersion, 8);
+        assert.equal(generatedWithOfferBody.saved, true);
+        const offerHistoryResponse = await fetch(studioUrl + "/api/objects/" + lotOneId + "/versions", { cache: "no-store" });
+        assert.equal(offerHistoryResponse.status, 200);
+        const offerHistoryBody = await offerHistoryResponse.json() as {
+          versions: Array<{ id: string; generator?: Record<string, unknown> }>;
+        };
+        const persistedOfferDraft = offerHistoryBody.versions.find(item => item.id === generatedWithOfferBody.variants[0]?.id);
+        assert.ok(persistedOfferDraft, "the draft generated with a presentation must persist");
+        const offerAttestations = persistedOfferDraft?.generator?.leadMagnetAttestations as Array<{
+          kind?: string;
+          title?: string;
+          deliverableSummary?: string;
+          deliverySla?: string;
+          operationalEvidence?: {
+            passportVersionId?: string;
+            passportVersion?: number;
+            passportArtifactId?: string;
+            approvedBy?: string;
+            ownerId?: string;
+          };
+        }> | undefined;
+        assert.equal(offerAttestations?.length, 1);
+        assert.equal(offerAttestations?.[0]?.kind, "PRESENTATION");
+        assert.equal(offerAttestations?.[0]?.title, "Подробная презентация ЖК");
+        assert.equal(offerAttestations?.[0]?.deliverableSummary, "Планировки, инфраструктура и условия покупки");
+        assert.equal(offerAttestations?.[0]?.deliverySla, undefined, "a delivery SLA is not required");
+        assert.equal(offerAttestations?.[0]?.operationalEvidence?.passportVersionId, offerAttachBody.version.id);
+        assert.equal(offerAttestations?.[0]?.operationalEvidence?.passportVersion, 8);
+        assert.equal(offerAttestations?.[0]?.operationalEvidence?.passportArtifactId, offerArtifact.id);
+        assert.equal(offerAttestations?.[0]?.operationalEvidence?.approvedBy, undefined);
+        assert.equal(offerAttestations?.[0]?.operationalEvidence?.ownerId, undefined);
+
       } finally {
         await stopChild(studio);
       }
