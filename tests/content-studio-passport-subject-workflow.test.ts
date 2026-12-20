@@ -85,7 +85,7 @@ test("passport DOCX intake supports sequential multi-file upload with per-versio
   const catchStart = uploadHandler.indexOf("}catch(error){");
   const catchEnd = uploadHandler.indexOf("}finally{", catchStart);
   const failurePath = uploadHandler.slice(catchStart, catchEnd);
-  assert.ok(failurePath.includes("if(uploaded)fileInput.value=\"\""), "a partially completed batch clears the original selection to prevent duplicate uploads on retry");
+  assert.ok(failurePath.includes("if(serverCommitted)fileInput.value=\"\""), "a partially completed batch clears the original selection to prevent duplicate uploads on retry");
   assert.ok(failurePath.includes("Выберите только оставшиеся документы"), "the operator is told to retry only files that were not uploaded");
   assert.ok(uploadHandler.includes("let uploaded=0,serverCommitted=0,lastData=null"), "the client tracks server-confirmed uploads separately from UI progress");
   assert.ok(uploadHandler.includes("serverCommitted++"), "a successful HTTP response is recorded before later local concurrency checks");
