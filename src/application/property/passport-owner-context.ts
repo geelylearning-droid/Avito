@@ -2,9 +2,11 @@ import { createHash } from "node:crypto";
 import type { PropertyPassportVersion } from "../../domain/property-passport.js";
 import type { OwnerContextMaterial, OwnerContextSourceReference } from "../content/ai-copywriter.js";
 import { extractDocxDocument } from "../../integrations/property-collector/docx-document-extractor.js";
+import { extractRtfDocument } from "../../integrations/property-collector/rtf-document-extractor.js";
 import type { PostgresPropertyPassportStore, StoredPassportUploadArtifact } from "../../infrastructure/db/postgres-property-passport-store.js";
 
 const DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const RTF_MEDIA_TYPES = new Set(["application/rtf", "text/rtf"]);
 const MAX_CONTEXT_CHARACTERS = 32_000;
 const MAX_DOCUMENT_CHARACTERS = 12_000;
 const MAX_DOCUMENTS = 8;
@@ -40,14 +42,14 @@ export async function loadPassportOwnerContext(
   const result: PassportOwnerContextResult = { materials: [], sources: [], issues: [] };
   const snapshot = version.snapshot;
   const documents = snapshot.artifacts
-    .filter((artifact) => artifact.mediaType === DOCX_MEDIA_TYPE)
+    .filter((artifact) => artifact.mediaType === DOCX_MEDIA_TYPE || RTF_MEDIA_TYPES.has(artifact.mediaType))
     .sort((a, b) => b.capturedAt.localeCompare(a.capturedAt) || b.id.localeCompare(a.id));
   if (!documents.length) return result;
   if (!store.getUploadArtifact) {
     result.issues.push({
       code: "owner_context_store_unavailable",
       severity: "REVIEW",
-      message: "Хранилище не предоставляет чтение оригиналов DOCX; генерация продолжена без исследовательских материалов.",
+      message: "Хранилище не предоставляет чтение оригиналов DOCX/RTF; генерация продолжена без исследовательских материалов.",
     });
     return result;
   }
@@ -56,7 +58,7 @@ export async function loadPassportOwnerContext(
   let remaining = MAX_CONTEXT_CHARACTERS;
   if (documents.length > MAX_DOCUMENTS) result.issues.push({
     code: "owner_context_document_limit", severity: "REVIEW",
-    message: "В паспорте " + documents.length + " DOCX-источников; в генерацию включены " + MAX_DOCUMENTS + " самых новых по времени загрузки.",
+    message: "В паспорте " + documents.length + " DOCX/RTF-источников; в генерацию включены " + MAX_DOCUMENTS + " самых новых по времени загрузки.",
   });
 
   // Give every selected source a fair share instead of letting old/large files consume the whole budget.
@@ -64,19 +66,19 @@ export async function loadPassportOwnerContext(
     const source = snapshot.sources.find((item) => item.id === metadata.sourceId);
     if (!source || source.accessStatus !== "ALLOWED") {
       result.issues.push({ code: "owner_context_source_unavailable", severity: "REVIEW",
-        message: "DOCX-материал пропущен: источник отсутствует в паспорте или не разрешён для использования.", recordId: metadata.id });
+        message: "DOCX/RTF-материал пропущен: источник отсутствует в паспорте или не разрешён для использования.", recordId: metadata.id });
       continue;
     }
     let stored: StoredPassportUploadArtifact | undefined;
     try { stored = await store.getUploadArtifact(version.passportId, metadata.id); }
     catch {
       result.issues.push({ code: "owner_context_artifact_unavailable", severity: "REVIEW",
-        message: "Не удалось получить сохранённый DOCX-материал; генерация продолжена без него.", recordId: metadata.id });
+        message: "Не удалось получить сохранённый DOCX/RTF-материал; генерация продолжена без него.", recordId: metadata.id });
       continue;
     }
     if (!stored) {
       result.issues.push({ code: "owner_context_artifact_missing", severity: "REVIEW",
-        message: "Оригинальный DOCX не найден в хранилище; генерация продолжена без него.", recordId: metadata.id });
+        message: "Оригинальный DOCX/RTF не найден в хранилище; генерация продолжена без него.", recordId: metadata.id });
       continue;
     }
     const actualHash = createHash("sha256").update(stored.content).digest("hex");
@@ -88,20 +90,22 @@ export async function loadPassportOwnerContext(
       metadata.storageRef === "artifact:" + metadata.id;
     if (!consistent) {
       result.issues.push({ code: "owner_context_artifact_integrity_mismatch", severity: "REVIEW",
-        message: "DOCX-материал пропущен: метаданные или SHA-256 не совпадают с текущей версией паспорта.", recordId: metadata.id });
+        message: "DOCX/RTF-материал пропущен: метаданные или SHA-256 не совпадают с текущей версией паспорта.", recordId: metadata.id });
       continue;
     }
     if (remaining <= 0) {
       result.issues.push({ code: "owner_context_budget_exceeded", severity: "REVIEW",
-        message: "Лимит объёма контекста исчерпан; остальные DOCX-материалы не переданы модели.", recordId: metadata.id });
+        message: "Лимит объёма контекста исчерпан; остальные DOCX/RTF-материалы не переданы модели.", recordId: metadata.id });
       break;
     }
     try {
-      const extraction = await extractor(stored.content);
+      const extraction = metadata.mediaType === DOCX_MEDIA_TYPE
+        ? await extractor(stored.content)
+        : await extractRtfDocument(stored.content);
       const fullText = documentText(extraction);
       if (!fullText) {
         result.issues.push({ code: "owner_context_empty_document", severity: "REVIEW",
-          message: "В DOCX не найден поддерживаемый текст; материал не передан модели.", recordId: metadata.id });
+          message: "В DOCX/RTF не найден поддерживаемый текст; материал не передан модели.", recordId: metadata.id });
         continue;
       }
       const limit = Math.min(perDocumentBudget, remaining);
@@ -119,10 +123,10 @@ export async function loadPassportOwnerContext(
       });
       remaining -= text.length;
       if (truncated) result.issues.push({ code: "owner_context_document_truncated", severity: "REVIEW",
-        message: "DOCX-материал передан частично из-за ограничения размера контекста.", recordId: metadata.id });
+        message: "DOCX/RTF-материал передан частично из-за ограничения размера контекста.", recordId: metadata.id });
     } catch {
       result.issues.push({ code: "owner_context_extraction_failed", severity: "REVIEW",
-        message: "Не удалось повторно извлечь текст DOCX; генерация продолжена без этого материала.", recordId: metadata.id });
+        message: "Не удалось повторно извлечь текст DOCX/RTF; генерация продолжена без этого материала.", recordId: metadata.id });
     }
   }
   return result;

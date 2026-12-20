@@ -174,3 +174,45 @@ test("shares the context budget across the eight newest DOCX sources instead of 
   assert.ok(loaded.materials.every((material) => material.truncated));
   assert.equal(loaded.issues.filter((issue) => issue.code === "owner_context_document_truncated").length, 8);
 });
+
+
+test("loads RTF research materials into bounded owner context from immutable original bytes", async () => {
+  const bytes = Buffer.from(
+    "{\\rtf1\\ansi\\ansicpg1251 ЖК Пример\\par Покупатели сравнивают сроки сдачи и первоначальный взнос.\\par\\trowd\\cellx1000\\cellx2000\\pard\\intbl Параметр\\cell Значение\\cell\\row}",
+    "utf8",
+  );
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const version = {
+    id: "version-rtf", passportId: "passport-rtf", version: 3, status: "DRAFT",
+    createdAt: "2026-12-20T10:00:00.000Z", createdBy: "manager",
+    snapshot: {
+      schemaVersion: "1.1", passportId: "passport-rtf", createdAt: "2026-12-20T09:00:00.000Z",
+      complex: { id: "complex-rtf", name: "ЖК Пример", city: "Воронеж" }, buildings: [], lots: [],
+      sources: [{ id: "source-rtf", kind: "OPERATOR", authority: "OPERATOR_CONFIRMATION", evidenceClass: "E",
+        title: "Исследование аудитории RTF", accessStatus: "ALLOWED", registeredAt: "2026-12-20T09:00:00.000Z" }],
+      artifacts: [{ id: "artifact-rtf", sourceId: "source-rtf", storageRef: "artifact:artifact-rtf",
+        mediaType: "application/rtf", sha256, byteSize: bytes.length, capturedAt: "2026-12-20T09:30:00.000Z" }],
+      evidence: [], facts: [], applicability: [], media: [],
+    },
+  } as unknown as PropertyPassportVersion;
+
+  const loaded = await loadPassportOwnerContext(version, {
+    async getUploadArtifact(passportId, artifactId) {
+      assert.equal(passportId, "passport-rtf");
+      assert.equal(artifactId, "artifact-rtf");
+      return {
+        artifactId, passportId, sourceId: "source-rtf", fileName: "research.rtf",
+        mediaType: "application/rtf", byteSize: bytes.length, sha256,
+        uploadedBy: "manager", uploadedAt: "2026-12-20T09:30:00.000Z", content: bytes,
+      };
+    },
+  });
+
+  assert.equal(loaded.materials.length, 1);
+  assert.equal(loaded.materials[0]?.artifactId, "artifact-rtf");
+  assert.match(loaded.materials[0]!.text, /ЖК Пример/);
+  assert.match(loaded.materials[0]!.text, /сроки сдачи и первоначальный взнос/);
+  assert.match(loaded.materials[0]!.text, /Параметр \\| Значение/);
+  assert.equal(loaded.sources[0]?.sha256, sha256);
+  assert.equal(loaded.issues.length, 0);
+});
