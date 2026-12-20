@@ -4,7 +4,7 @@
 - Current `main`: `27267987e6e5fcf6e16b91c8da77d83cc4a5eecd` (`test: align passport navigation assertion with simplified workflow`).
 - Latest CI for this exact commit: **passed**. TypeScript check and test suite passed; repository-sanity job passed. Test summary: **1,216 passed, 1 skipped, 0 failed**.
 - Latest security scan for the same commit: **passed**; the secret scan completed successfully.
-- Recent workflow changes now keep passport approval out of the owner journey, exercise a complete HTTP listing lifecycle, and describe the final working stage as editing/export rather than approval.
+- Recent workflow changes keep passport approval out of the owner journey, exercise a complete HTTP listing lifecycle, and simplify presentation attachment to an owner-selected artifact plus buyer-benefit summary—without a separate approval or SLA workflow. The final working stage is editing/export rather than approval.
 - Current stage: **late MVP implementation / repository verification**. The passport-first NEW_BUILD workflow, generation, primary-draft presentation, editing/versioning and Avito-field export are implemented in the repository. This is not yet browser/operator acceptance or production readiness.
 - Next work remains one user-visible workflow improvement at a time. Do not reopen approval gates, add another generator/critic, or expand CRM, publication automation, financial analytics or hosting. Browser/runtime evidence remains deferred under the existing no-owner-setup constraint.
 
