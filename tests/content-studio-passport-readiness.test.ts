@@ -120,9 +120,13 @@ test("passport generation starts directly from the selected lot and stage withou
   assert.ok(!source.includes('id="passport-copy-readiness"'), "the operator journey must not include a separate readiness panel");
   assert.ok(!source.includes("passportRefreshCopyReadiness"), "lot and stage changes must not trigger redundant preflight requests");
   assert.ok(!source.includes("/readiness"), "the operator journey must not call a readiness endpoint");
-  assert.ok(source.includes('document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;'), "changing the lot still invalidates an in-flight generation");
-  assert.ok(source.includes('document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;passportUpdateGenerateAvailability();});'), "changing the lot updates generation availability and invalidates in-flight work");
-  assert.ok(source.includes('document.getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;passportUpdateGenerateAvailability();});'), "changing the stage updates generation availability and invalidates in-flight work");
+  const invalidationStart = source.indexOf("function passportInvalidateGeneratedDraftForSelectionChange");
+  const invalidationEnd = source.indexOf("function passportRenderCopyLotOptions", invalidationStart);
+  const invalidation = source.slice(invalidationStart, invalidationEnd);
+  assert.ok(invalidation.includes("passportGenerationRequestSequence++"), "changing either selection invalidates an in-flight generation");
+  assert.ok(invalidation.includes("passportUpdateGenerateAvailability()"), "selection changes refresh generation availability");
+  assert.ok(source.includes('document.getElementById("passport-copy-lot").addEventListener("change",passportInvalidateGeneratedDraftForSelectionChange)'), "lot changes use the shared invalidation handler");
+  assert.ok(source.includes('document.getElementById("passport-copy-stage").addEventListener("change",passportInvalidateGeneratedDraftForSelectionChange)'), "stage changes use the shared invalidation handler");
   const generationStart = source.indexOf("async function passportGenerateFromSelectedLot");
   const generationEnd = source.indexOf("function passportFormatValue", generationStart);
   const generation = source.slice(generationStart, generationEnd);

@@ -1035,9 +1035,11 @@ function passportInvalidateGeneratedDraftForSelectionChange(){
  const hadGeneratedOutput=results.childElementCount>0;
  const wasGenerating=status.textContent==="Готовим основной черновик…";
  results.innerHTML="";
- status.textContent=hadGeneratedOutput||wasGenerating
-  ?"Параметры изменены. Предыдущий результат скрыт; создайте новый черновик."
-  :"";
+ if(hadGeneratedOutput||wasGenerating){
+  status.textContent="Параметры изменены. Предыдущий результат скрыт; создайте новый черновик.";
+ }else{
+  status.textContent="";
+ }
  passportUpdateGenerateAvailability();
 }
 function passportRenderCopyLotOptions(resetSelection=false){
