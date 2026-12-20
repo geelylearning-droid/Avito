@@ -104,7 +104,7 @@ test("maps an already stored DOCX into a new DRAFT without duplicating its binar
     }],
     createdAt: "2026-12-18T15:00:00.000Z",
     createId: (kind) => `${kind}-repeat`,
-  }, store), /No new valid DOCX mappings/i);
+  }, store), /No new valid document mappings/i);
 });
 
 test("rejects a passport snapshot whose artifact metadata does not match the stored DOCX", async () => {
@@ -137,5 +137,63 @@ test("rejects a passport snapshot whose artifact metadata does not match the sto
     mappings: [{ locator: "block[0]", fieldKey: "property.name", scope: "COMPLEX", subjectId: "complex-1" }],
     createdAt: "2026-12-18T14:00:00.000Z",
     createId: (kind) => kind,
-  }, store), /does not match the stored DOCX bytes/i);
+  }, store), /does not match the stored document bytes/i);
+});
+
+test("re-extracts a stored RTF artifact and maps a CANDIDATE fact without duplicating its bytes", async () => {
+  const rtf = Buffer.from("{\\rtf1\\ansi ЖК Пример}", "utf8");
+  const rtfHash = createHash("sha256").update(rtf).digest("hex");
+  const rtfPassport = {
+    ...passport,
+    artifacts: [{
+      id: "artifact-1",
+      sourceId: "source-1",
+      storageRef: "artifact:artifact-1",
+      mediaType: "application/rtf",
+      sha256: rtfHash,
+      byteSize: rtf.byteLength,
+      capturedAt: uploadedAt,
+    }],
+  };
+  let saved: { version: { version: number }; rawArtifacts: readonly unknown[] } | undefined;
+  const store = {
+    async getUploadArtifact() {
+      return {
+        artifactId: "artifact-1",
+        passportId: rtfPassport.passportId,
+        sourceId: "source-1",
+        fileName: "passport.rtf",
+        mediaType: "application/rtf",
+        byteSize: rtf.byteLength,
+        sha256: rtfHash,
+        uploadedBy: "manager-1",
+        uploadedAt,
+        content: rtf,
+      };
+    },
+    async saveVersion(input: { version: { version: number }; rawArtifacts: readonly unknown[] }) {
+      saved = input;
+      return {
+        versionId: "version-2",
+        passportId: rtfPassport.passportId,
+        version: 2,
+        artifactCount: 0,
+        validation: { status: "NEEDS_REVIEW" as const, issues: [] },
+      };
+    },
+  };
+  const result = await mapStoredDocxIntoPassport({
+    passport: rtfPassport,
+    artifactId: "artifact-1",
+    versionNumber: 2,
+    uploadedBy: "manager-2",
+    mappings: [{ locator: "paragraph[0]", fieldKey: "property.name", scope: "COMPLEX", subjectId: "complex-1" }],
+    createdAt: "2026-12-18T14:00:00.000Z",
+    createId: (kind) => kind + "-rtf",
+  }, store);
+
+  assert.equal(result.extraction.format, "RTF");
+  assert.equal(result.mapping.factCandidates[0]?.rawValue, "ЖК Пример");
+  assert.equal(result.mapping.factCandidates[0]?.status, "CANDIDATE");
+  assert.equal(saved?.rawArtifacts.length, 0);
 });

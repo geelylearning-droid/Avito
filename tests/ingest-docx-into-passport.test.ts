@@ -98,3 +98,39 @@ test("rejects unregistered or unauthorized document sources and invalid subject 
     mappings: [{ locator: "block[0]", fieldKey: "property.name", scope: "LOT", subjectId: "missing-lot" }],
   }, store), /does not exist in scope LOT/i);
 });
+
+test("ingests RTF bytes as an immutable artifact and maps a CANDIDATE fact", async () => {
+  const rtf = Buffer.from("{\\rtf1\\ansi ЖК Пример}", "utf8");
+  let id = 0;
+  let saved: Parameters<Parameters<typeof ingestDocxIntoPassport>[1]["saveVersion"]>[0] | undefined;
+  const store = {
+    async saveVersion(input: Parameters<Parameters<typeof ingestDocxIntoPassport>[1]["saveVersion"]>[0]) {
+      saved = input;
+      return {
+        versionId: input.version.id,
+        passportId: input.version.passportId,
+        version: input.version.version,
+        artifactCount: input.rawArtifacts.length,
+        validation: { status: "NEEDS_REVIEW" as const, issues: [] },
+      };
+    },
+  };
+  const result = await ingestDocxIntoPassport({
+    passport,
+    sourceId: "source-doc",
+    versionNumber: 1,
+    fileName: "passport.rtf",
+    uploadedBy: "manager-1",
+    bytes: rtf,
+    mappings: [{ locator: "paragraph[0]", fieldKey: "property.name", scope: "COMPLEX", subjectId: "complex-1" }],
+    capturedAt: "2026-12-18T13:00:00.000Z",
+    createId: (kind) => kind + "-" + (++id),
+  }, store);
+
+  assert.equal(result.passport.artifacts[0]?.mediaType, "application/rtf");
+  assert.equal(result.passport.artifacts[0]?.sha256, createHash("sha256").update(rtf).digest("hex"));
+  assert.equal(result.mapping.factCandidates[0]?.rawValue, "ЖК Пример");
+  assert.equal(result.mapping.factCandidates[0]?.status, "CANDIDATE");
+  assert.equal(saved?.rawArtifacts[0]?.fileName, "passport.rtf");
+  assert.deepEqual(saved?.rawArtifacts[0]?.content, rtf);
+});
