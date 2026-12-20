@@ -37,7 +37,7 @@ test("passport readiness endpoint reuses the exact generation preflight without 
   assert.ok(!body.includes("OpenAICopywriterModel"), "preflight must not initialize or call the model");
 });
 
-test("passport readiness fails closed while checking, on errors, and for stale responses", () => {
+test("passport readiness remains informational while stale responses are ignored", () => {
   assert.ok(source.includes("let passportCopyReadinessBlocked=false,passportCopyReadinessRequest=0"), "preflight must start informational, not blocking");
   assert.ok(source.includes("const requestId=++passportCopyReadinessRequest"), "each refresh must get a request sequence");
   assert.ok(source.includes("if(requestId!==passportCopyReadinessRequest)return"), "stale responses must not overwrite the latest lot/stage state");
@@ -183,7 +183,7 @@ test("audience and buyer profile are optional enrichment, not a required step in
 });
 
 test("passport preflight remains advisory when the intake readiness report contains blockers", () => {
-  assert.ok(source.includes("const blocked=false"), "preflight findings must not disable the generation action");
+  assert.ok(source.includes("passportCopyReadinessBlocked=false;"), "preflight findings must not disable the generation action");
   assert.ok(!source.includes("ГЕНЕРАЦИЯ ЗАБЛОКИРОВАНА"), "the interface must not describe diagnostic findings as a generation block");
   assert.ok(source.includes("Что стоит дополнить"), "the interface frames missing information as optional improvement");
 });
