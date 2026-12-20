@@ -89,3 +89,9 @@ test("DOCX mapping UI preserves a recognized unit when saving the selected value
   assert.ok(source.includes("data-unit="), "mapping controls retain the parsed unit");
   assert.ok(source.includes('...(select.dataset.unit&&select.dataset.unitFieldKey===fieldKey?{unit:select.dataset.unit}:{})'), "the unit is sent with the explicit fact mapping");
 });
+
+
+test("passport document mapping keeps source-status cells visible but non-mappable", () => {
+  assert.ok(source.includes("item.isStatusCell"), "source-status cells are context only");
+  assert.ok(source.includes("Статус источника: "), "the status is shown with the suggested value");
+});

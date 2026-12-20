@@ -32,12 +32,14 @@ export interface DocxPassportCandidateResult {
 function resolveLocator(
   extraction: EditableDocumentExtraction,
   locator: string,
-): { text: string; tableCell: boolean } | undefined {
+): { text: string; tableCell: boolean; rowExcerpt?: string } | undefined {
   for (const block of extraction.blocks) {
     if (block.locator === locator && block.text) return { text: block.text, tableCell: false };
     for (const row of block.rows ?? []) {
-      for (const cell of row.cells) {
-        if (cell.locator === locator && cell.text) return { text: cell.text, tableCell: true };
+      const cell = row.cells.find((item) => item.locator === locator && item.text);
+      if (cell?.text) {
+        const rowExcerpt = row.cells.map((item) => item.text?.trim()).filter(Boolean).join(" | ");
+        return { text: cell.text, tableCell: true, ...(rowExcerpt ? { rowExcerpt } : {}) };
       }
     }
   }
@@ -98,7 +100,7 @@ export function mapDocxToPassportCandidates(
       artifactId: context.artifactId,
       locatorKind: located.tableCell ? "TABLE_CELL" : "TEXT_EXCERPT",
       locator: mapping.locator,
-      excerpt: located.text.slice(0, 500),
+      excerpt: (located.rowExcerpt ?? located.text).slice(0, 500),
     });
     factCandidates.push({
       id: context.createId("fact"),

@@ -191,3 +191,40 @@ test("suggests exact inline paragraph label/value pairs and leaves partial label
   assert.equal(items[2]?.text, "6 500 000 руб.");
   assert.equal(items[2]?.suggestion?.fieldKey, "property.price");
 });
+
+
+test("maps three-cell source-status rows and keeps status as context", () => {
+  const items = buildDocxPassportMappingItems([{
+    kind: "TABLE",
+    locator: "table-status",
+    rows: [
+      {
+        rowIndex: 0,
+        cells: [
+          { rowIndex: 0, cellIndex: 0, text: "Название проекта", locator: "table-status/row[0]/cell[0]" },
+          { rowIndex: 0, cellIndex: 1, text: "ЖК «Северный парк»", locator: "table-status/row[0]/cell[1]" },
+          { rowIndex: 0, cellIndex: 2, text: "Подтверждено в проектном документе", locator: "table-status/row[0]/cell[2]" },
+        ],
+      },
+      {
+        rowIndex: 1,
+        cells: [
+          { rowIndex: 1, cellIndex: 0, text: "Застройщик", locator: "table-status/row[1]/cell[0]" },
+          { rowIndex: 1, cellIndex: 1, text: "ООО СЗ «Вектор»", locator: "table-status/row[1]/cell[1]" },
+          { rowIndex: 1, cellIndex: 2, text: "РАСХОЖДЕНИЕ — требуется сверка", locator: "table-status/row[1]/cell[2]" },
+        ],
+      },
+    ],
+  }]);
+
+  assert.equal(items[0]?.isLabelCell, true);
+  assert.equal(items[1]?.suggestion?.fieldKey, "property.name");
+  assert.equal(items[1]?.statusContext, "Подтверждено в проектном документе");
+  assert.equal(items[2]?.isStatusCell, true);
+  assert.equal(items[4]?.suggestion?.fieldKey, "property.developer");
+  assert.equal(items[4]?.statusContext, "РАСХОЖДЕНИЕ — требуется сверка");
+  assert.equal(items[5]?.isStatusCell, true);
+
+  const mappings = buildDocxPassportSuggestedMappings(items, { scope: "COMPLEX", subjectId: "complex-synthetic" });
+  assert.deepEqual(mappings.map((item) => item.fieldKey), ["property.name", "property.developer"]);
+});

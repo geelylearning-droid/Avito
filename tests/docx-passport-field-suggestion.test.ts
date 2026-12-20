@@ -16,6 +16,7 @@ test("maps exact DOCX labels to existing passport fields", () => {
     ["Застройщик", "COMPLEX", "property.developer"],
     ["Наименование застройщика", "COMPLEX", "property.developer"],
     ["Название жилого комплекса", "COMPLEX", "property.name"],
+    ["Название проекта", "COMPLEX", "property.name"],
     ["Наименование ЖК", "COMPLEX", "property.name"],
     ["Описание ЖК", "COMPLEX", "property.description"],
     ["Адрес корпуса", "BUILDING", "property.street"],

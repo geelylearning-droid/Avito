@@ -16,7 +16,7 @@ const RULES: readonly (DocxPassportFieldSuggestion & { aliases: readonly string[
   { aliases: ["город квартиры", "город расположения квартиры"], scope: "LOT", fieldKey: "property.city", label: "Город квартиры" },
   { aliases: ["адрес квартиры", "улица квартиры"], scope: "LOT", fieldKey: "property.street", label: "Адрес квартиры" },
   { aliases: ["застройщик", "девелопер", "наименование застройщика"], scope: "COMPLEX", fieldKey: "property.developer", label: "Застройщик" },
-  { aliases: ["название жк", "наименование жк", "жк", "жилой комплекс", "название жилого комплекса"], scope: "COMPLEX", fieldKey: "property.name", label: "Название ЖК" },
+  { aliases: ["название жк", "наименование жк", "жк", "жилой комплекс", "название жилого комплекса", "название проекта", "наименование проекта"], scope: "COMPLEX", fieldKey: "property.name", label: "Название ЖК" },
   { aliases: ["описание жк", "описание жилого комплекса", "описание проекта"], scope: "COMPLEX", fieldKey: "property.description", label: "Описание ЖК" },
   { aliases: ["город жк", "город расположения жк"], scope: "COMPLEX", fieldKey: "property.city", label: "Город ЖК" },
   { aliases: ["адрес жк", "адрес жилого комплекса", "улица жк"], scope: "COMPLEX", fieldKey: "property.street", label: "Адрес ЖК" },

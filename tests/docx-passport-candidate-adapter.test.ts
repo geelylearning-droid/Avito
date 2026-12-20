@@ -115,3 +115,40 @@ test("uses an inline paragraph value only when the selected field matches its ex
   assert.equal(mismatchedField.factCandidates[0]?.rawValue, "Площадь квартиры: 42,6 м²",
     "the label is stripped only when the chosen field and scope match the exact suggestion");
 });
+
+
+test("preserves the full label/value/source-status row as candidate evidence", () => {
+  const statusExtraction: EditableDocumentExtraction = {
+    format: "DOCX",
+    blocks: [{
+      kind: "TABLE",
+      locator: "table-status",
+      rows: [{
+        rowIndex: 0,
+        cells: [
+          { rowIndex: 0, cellIndex: 0, text: "Застройщик", locator: "table-status/row[0]/cell[0]" },
+          { rowIndex: 0, cellIndex: 1, text: "ООО СЗ «Вектор»", locator: "table-status/row[0]/cell[1]" },
+          { rowIndex: 0, cellIndex: 2, text: "РАСХОЖДЕНИЕ — требуется сверка", locator: "table-status/row[0]/cell[2]" },
+        ],
+      }],
+    }],
+    warnings: [],
+    diagnostics: { blockCount: 1, tableCount: 1, rowCount: 1, cellCount: 3, hyperlinkCount: 0 },
+  };
+  const result = mapDocxToPassportCandidates(statusExtraction, [{
+    locator: "table-status/row[0]/cell[1]",
+    fieldKey: "property.developer",
+    scope: "COMPLEX",
+    subjectId: "complex-synthetic",
+  }], {
+    sourceId: "source-status",
+    artifactId: "artifact-status",
+    observedAt: "2026-12-20T10:00:00.000Z",
+    createId: (kind) => "status-" + kind,
+  });
+
+  assert.equal(result.factCandidates[0]?.factKey, "complex.developer");
+  assert.equal(result.factCandidates[0]?.rawValue, "ООО СЗ «Вектор»");
+  assert.equal(result.factCandidates[0]?.status, "CANDIDATE");
+  assert.equal(result.evidence[0]?.excerpt, "Застройщик | ООО СЗ «Вектор» | РАСХОЖДЕНИЕ — требуется сверка");
+});

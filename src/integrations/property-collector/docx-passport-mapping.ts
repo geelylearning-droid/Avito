@@ -7,7 +7,9 @@ export interface DocxPassportMappingItem {
   kind: string;
   isLabelCell: boolean;
   isUnitCell?: boolean;
+  isStatusCell?: boolean;
   context?: string;
+  statusContext?: string;
   unit?: string;
   suggestion?: DocxPassportFieldSuggestion;
 }
@@ -23,11 +25,20 @@ function isKnownUnit(fieldKey: string, value: string): boolean {
   return false;
 }
 
+function isRecognizedSourceStatus(value: string): boolean {
+  const status = value.toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\s+/g, " ").trim();
+  return [
+    "подтверждено", "заявлено", "указан", "требует", "расхождение", "срок уже",
+    "проверить", "не подтвержден", "не указан", "не добавлять", "нужен", "нужно",
+    "в одном источнике", "в источниках встречаются",
+  ].some((prefix) => status.startsWith(prefix));
+}
+
 /**
  * Converts extracted document blocks into value candidates.
  * Exact inline paragraph label/value pairs, two-cell label/value rows and
- * three-cell label/value/unit rows are supported only when labels are exact
- * and any trailing unit is recognized for that field.
+ * three-cell label/value/unit or label/value/source-status rows are supported
+ * only when labels are exact and the trailing context is recognized.
  */
 export function buildDocxPassportMappingItems(blocks: readonly EditableDocumentBlock[]): DocxPassportMappingItem[] {
   const items: DocxPassportMappingItem[] = [];
@@ -39,12 +50,18 @@ export function buildDocxPassportMappingItems(blocks: readonly EditableDocumentB
         const allPopulated = rowCells.length > 0 && rowCells.every((cell) => Boolean(cell.text?.trim()));
         const twoCellLabelValue = rowCells.length === 2 && allPopulated;
         const labelSuggestion = rowCells[0]?.text ? suggestDocxPassportField(rowCells[0].text) : undefined;
+        const thirdCellText = rowCells[2]?.text;
         const threeCellLabelValueUnit = rowCells.length === 3 && allPopulated && Boolean(
-          labelSuggestion && rowCells[2]?.text && isKnownUnit(labelSuggestion.fieldKey, rowCells[2].text),
+          labelSuggestion && thirdCellText && isKnownUnit(labelSuggestion.fieldKey, thirdCellText),
         );
-        const labelCell = twoCellLabelValue || threeCellLabelValueUnit ? rowCells[0] : undefined;
+        const threeCellLabelValueStatus = rowCells.length === 3 && allPopulated && Boolean(
+          labelSuggestion && thirdCellText && isRecognizedSourceStatus(thirdCellText),
+        );
+        const supportedThreeCellRow = threeCellLabelValueUnit || threeCellLabelValueStatus;
+        const labelCell = twoCellLabelValue || supportedThreeCellRow ? rowCells[0] : undefined;
         const valueCell = labelCell ? rowCells[1] : undefined;
         const unitCell = threeCellLabelValueUnit ? rowCells[2] : undefined;
+        const statusCell = threeCellLabelValueStatus ? rowCells[2] : undefined;
 
         for (const cell of rowCells) {
           if (!cell.text?.trim()) continue;
@@ -59,9 +76,12 @@ export function buildDocxPassportMappingItems(blocks: readonly EditableDocumentB
               context: labelCell.text,
               suggestion: labelSuggestion,
               ...(unitCell?.text ? { unit: unitCell.text.trim() } : {}),
+              ...(statusCell?.text ? { statusContext: statusCell.text.trim() } : {}),
             });
           } else if (unitCell && cell.locator === unitCell.locator) {
             items.push({ locator: cell.locator, text: cell.text, kind: "Единица измерения", isLabelCell: false, isUnitCell: true });
+          } else if (statusCell && cell.locator === statusCell.locator) {
+            items.push({ locator: cell.locator, text: cell.text, kind: "Статус источника", isLabelCell: false, isStatusCell: true });
           } else {
             items.push({ locator: cell.locator, text: cell.text, kind: "Ячейка таблицы", isLabelCell: false });
           }
