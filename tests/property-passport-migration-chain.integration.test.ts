@@ -1111,7 +1111,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         };
         assert.equal(offerAttachBody.version.version, 8);
         assert.equal(offerAttachBody.version.status, "DRAFT");
-        assert.match(offerAttachBody.note, /без отдельного утверждения/i);
+        assert.match(offerAttachBody.note, /отдельное утверждение не требуется/i);
         const offerPassport = await passportStore.getLatestVersion(multiPhasePassportId);
         assert.equal(offerPassport?.version, 8);
         assert.equal(offerPassport?.status, "DRAFT");
