@@ -111,7 +111,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /sequence of buyer decisions, not a pile of property facts/i);
     assert.match(request.instructions, /named person accepts responsibility for this exact lot/i);
     assert.match(request.instructions, /tangible intermediate information product/i);
-    assert.match(request.instructions, /bound to the current passport version with a real delivery SLA/i);
+    assert.match(request.instructions, /exact asset is attached to the current passport version and its deliverable summary is supplied/i);
     assert.match(request.instructions, /exact lot → practical use → honest limitations → building\/complex → location/i);
     assert.match(request.instructions, /ANGLE STRATEGY/i);
     assert.match(request.instructions, /must differ in the buyer argument and information order/i);
