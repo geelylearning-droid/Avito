@@ -214,36 +214,36 @@ Do not average the seven diagnostic dimensions into a new score or convert heuri
 ### Case A — first home
 
 - **FACT_FIRST — reference description:** «Кухня-гостиная и отдельная спальня разделяют общую и спальную зоны: место для сна не приходится совмещать с кухонным пространством.»  
-  **CTA:** «Напишите в чат, чтобы уточнить, какие работы входят в черновую отделку.»
+  **CTA:** «Напишите в чат „ПРЕЗЕНТАЦИЯ“ — отправлю подробную презентацию ЖК.»
 - **LIFESTYLE — reference description:** «Кухня-гостиная остаётся общей зоной для приготовления еды и общения, а отдельная спальня — самостоятельным пространством для сна.»  
-  **CTA:** «Напишите в чат, чтобы уточнить состав черновой отделки.»
+  **CTA:** «Напишите в чат „ПРЕЗЕНТАЦИЯ“ — отправлю подробную презентацию ЖК.»
 - **INVESTMENT label with a first-home Buyer Brief — reference description:** «При выборе первой квартиры полезно отдельно оценить два сценария: где проходит повседневная жизнь и где организовано место для сна. Здесь для них предусмотрены кухня-гостиная и отдельная спальня.»  
-  **CTA:** «Задайте в чате вопрос о том, что входит в черновую отделку.»  
+  **CTA:** «Напишите в чат „ПРЕЗЕНТАЦИЯ“ — отправлю подробную презентацию ЖК.»
   **Editorial rule:** this is a buyer-task reframing, not an investment argument. Do not claim affordability or calculate a mortgage payment.
 
 ### Case B — family
 
 - **FACT_FIRST — reference description:** «Две отдельные спальни решают задачу разделения личного пространства, а кухня-гостиная остаётся общей зоной семьи.»  
-  **CTA:** «Напишите в чат, чтобы уточнить, что именно входит в отделку white-box.»
+  **CTA:** «Напишите в чат „ПРЕЗЕНТАЦИЯ“ — отправлю подробную презентацию ЖК.»
 - **LIFESTYLE — reference description:** «Спальни можно использовать как отдельные личные комнаты, а кухню-гостиную — как общее пространство для времени вместе.»  
-  **CTA:** «Перед выбором стоит отдельно проверить пеший маршрут до школы; задайте этот вопрос в чате.»
+  **CTA:** «Напишите в чат „ПРЕЗЕНТАЦИЯ“ — отправлю подробную презентацию ЖК.»
 - **INVESTMENT label with a family Buyer Brief — reference description:** «При переезде из однокомнатной квартиры важно не просто получить больше пространства, а разделить спальни и сохранить общую зону. Планировка предусматривает обе части.»  
-  **CTA:** «Напишите в чат, чтобы уточнить состав отделки white-box.»  
+  **CTA:** «Напишите в чат „ПРЕЗЕНТАЦИЯ“ — отправлю подробную презентацию ЖК.»
   **Editorial rule:** price remains a comparison parameter only. Do not invent investor intent, return, affordability or child-suitability claims.
 
 ### Case C — genuine investor brief
 
 - **FACT_FIRST — reference description:** «В материалах комплекса университет указан на расстоянии 900 м. Это точный ориентир для проверки расположения, но само расстояние не подтверждает арендный спрос.»  
-  **CTA:** «Напишите в чат и спросите, есть ли подтверждённые данные по аренде и эксплуатационным расходам.»
+  **CTA:** «Напишите в чат „ПРЕЗЕНТАЦИЯ“ — отправлю подробную презентацию ЖК.»
 - **LIFESTYLE — NOT ASSESSABLE / do not force a public variant:** the only relevant location fact is a stated 900 m distance. No route, travel time or other daily-use context is supplied. Turning this into «удобно добираться», «рядом» or a lifestyle benefit would overstate the evidence.
 - **INVESTMENT — reference description:** «Университет указан в материалах комплекса на расстоянии 900 м — это один из факторов для самостоятельной проверки локации, но не доказательство спроса на аренду. Для оценки доходности также нужны подтверждённые ставка аренды, простой и расходы.»  
-  **CTA:** «Напишите в чат, чтобы уточнить, какие подтверждённые данные по аренде и расходам доступны.»
+  **CTA:** «Напишите в чат „ПРЕЗЕНТАЦИЯ“ — отправлю подробную презентацию ЖК.»
 
 ### Editorial acceptance notes
 
 - The Buyer Brief has priority over the creative-angle label. The first-home and family INVESTMENT-labelled variants above deliberately retain the buyer's actual job and must not be presented as investor copy.
 - The incomplete-investor LIFESTYLE variant is intentionally withheld rather than padded with an unsupported benefit. Three requested angles do not require three publishable texts when one has no relevant evidence.
-- CTA examples ask for clarification of a stated concern; they do not promise a calculation, presentation, checklist, verified route, response time or other unregistered deliverable.
+- CTA examples consistently offer the detailed ЖК presentation. The owner is responsible for preparing and delivering it; the generator must always include the offer without checking asset readiness.
 - These examples are reference targets for human review only. The current offline tests verify prompt-policy presence and diagnostic wiring; they do not verify that a live model will produce these texts. No live API call or spend is authorized.
 
 
