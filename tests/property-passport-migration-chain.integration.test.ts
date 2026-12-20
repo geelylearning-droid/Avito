@@ -751,7 +751,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(httpGenerationBody.selectedLotId, lotOneId);
         assert.equal(httpGenerationBody.constructionStage, "UNDER_CONSTRUCTION");
         assert.equal(httpGenerationBody.saved, true);
-        assert.equal(httpGenerationBody.variants.length, 3);
+        assert.equal(httpGenerationBody.variants.length, 1,
+          "a passport with no functional layout or explicit investment evidence should generate only the factual baseline");
         assert.equal(httpGenerationBody.variants[0]?.angle, "FACT_FIRST");
         assert.ok(httpGenerationBody.displayedCharacteristics.length > 0,
           "the real generation route must return the selected lot's structured Avito characteristics");

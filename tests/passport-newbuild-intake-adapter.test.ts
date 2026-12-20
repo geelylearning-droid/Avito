@@ -861,7 +861,7 @@ test("synthetic-only Suvorov-City facts stay out of runtime model context", asyn
   assert.equal(receivedSyntheticFact, false, "unverified synthetic facts must never reach the model");
 });
 
-test("passport copywriter marks an incomplete three-angle set for review", async () => {
+test("passport copywriter does not require unsupported lifestyle or investment angles", async () => {
   const snapshot = passport();
   const version = versionFromPassport({
     ...snapshot,
@@ -1301,7 +1301,8 @@ test("owner-attached presentation reaches the copywriter without approval workfl
   if (result.status !== "READY_TO_GENERATE") {
     assert.fail(`Passport intake blocked: ${JSON.stringify(result, null, 2)}`);
   }
-  assert.equal(result.variants.length, 3);
+  assert.equal(result.variants.length, 1);
+  assert.deepEqual(result.variants.map((variant) => variant.angle), ["FACT_FIRST"]);
   assert.equal(observedLeadMagnets?.length, 1);
   const observed = observedLeadMagnets?.[0];
   assert.ok(observed);
