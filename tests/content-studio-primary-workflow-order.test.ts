@@ -24,8 +24,7 @@ test("the passport-first operator journey is not preceded or interrupted by opti
 
 test("the owner workflow does not expose a manager passport-approval step", () => {
   const approvalPanel = source.match(/<div class="result"[^>]*id="passport-approval-panel"[^>]*>/);
-  assert.ok(approvalPanel, "the legacy approval panel remains addressable for compatibility");
-  assert.match(approvalPanel[0], /\bhidden\b/, "passport-wide manager approval must not appear as an operator step");
+  assert.equal(approvalPanel, null, "the manager approval panel must be absent from the operator interface");
 
   const introStart = source.indexOf('<section id="newbuild-workflow-intro"');
   const introEnd = source.indexOf("</section>", introStart);

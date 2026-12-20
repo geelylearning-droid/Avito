@@ -1,7 +1,7 @@
 # Roadmap — Content Studio MVP
 ## Current verified checkpoint — 2026-12-20
 
-Last fully verified code baseline: `8bd0e86439f50d1eac954479bd2515dd249a2edc`. CI run [50627586210](https://github.com/geelylearning-droid/Avito/actions/runs/50627399524) passed repository sanity, TypeScript and **1,257 tests passed, 1 skipped, 0 failed**. Security scan [50627586160](https://github.com/geelylearning-droid/Avito/actions/runs/50627399549) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
+Last fully verified code baseline: `8bd0e86439f50d1eac954479bd2515dd249a2edc`. CI run [50627586210](https://github.com/geelylearning-droid/Avito/actions/runs/50627586210) passed repository sanity, TypeScript and **1,257 tests passed, 1 skipped, 0 failed**. Security scan [50627586160](https://github.com/geelylearning-droid/Avito/actions/runs/50627586160) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
 
 The generation availability fix is verified: the UI requires an active passport, exact lot and explicit construction stage; selection changes and generation completion use one shared rule.
 
