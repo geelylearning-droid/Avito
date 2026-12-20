@@ -658,9 +658,7 @@ function wireCardActions(){
   if(!card)return;
   const title=card.querySelector("input")?.value||"";
   const description=card.querySelector("textarea")?.value||"";
-  navigator.clipboard.writeText(title+"\
-\
-"+description)
+  navigator.clipboard.writeText(title+"\\n\\n"+description)
    .then(()=>btn.textContent="Скопировано").catch(()=>btn.textContent="Не удалось скопировать");
  }));
  cards.querySelectorAll("[data-save]").forEach(btn=>btn.addEventListener("click",async()=>{
@@ -840,8 +838,7 @@ competitorForm.addEventListener("submit",async e=>{e.preventDefault();competitor
 refreshCompetitors();
 refreshObjects();
 refreshFinancialCenter();
-loadHistory.addEventListener("click",async()=>{if(!savedObjects.value)return;loadHistory.disabled=true;try{const id=savedObjects.value;const objectResponse=await fetch("/api/objects/"+encodeURIComponent(id));const objectData=await objectResponse.json();if(!objectResponse.ok)throw new Error(objectData.error||"Ошибка загрузки объекта");for(const [key,value] of Object.entries(objectData.object||{})){const field=form.elements.namedItem(key);if(field&&value!=null)field.value=Array.isArray(value)?value.join("
-"):String(value);}form.elements.namedItem("propertyId").value=id;await loadListingsForObject(id);const r=await fetch("/api/objects/"+encodeURIComponent(id)+"/versions");const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка загрузки");renderVersions(d.versions||[]);empty.style.display="none";meta.textContent=(d.versions||[]).length+" сохранённых версий · карточка загружена";}catch(e){notice.textContent=e.message;notice.style.display="block";}finally{loadHistory.disabled=false;}});
+loadHistory.addEventListener("click",async()=>{if(!savedObjects.value)return;loadHistory.disabled=true;try{const id=savedObjects.value;const objectResponse=await fetch("/api/objects/"+encodeURIComponent(id));const objectData=await objectResponse.json();if(!objectResponse.ok)throw new Error(objectData.error||"Ошибка загрузки объекта");for(const [key,value] of Object.entries(objectData.object||{})){const field=form.elements.namedItem(key);if(field&&value!=null)field.value=Array.isArray(value)?value.join("\n"):String(value);}form.elements.namedItem("propertyId").value=id;await loadListingsForObject(id);const r=await fetch("/api/objects/"+encodeURIComponent(id)+"/versions");const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка загрузки");renderVersions(d.versions||[]);empty.style.display="none";meta.textContent=(d.versions||[]).length+" сохранённых версий · карточка загружена";}catch(e){notice.textContent=e.message;notice.style.display="block";}finally{loadHistory.disabled=false;}});
 
 photoButton.addEventListener("click",async()=>{
  const files=Array.from(photoFiles.files||[]);
@@ -1275,16 +1272,12 @@ passportCopyResults.addEventListener("click",async(event)=>{
   if(!card)return;
   const value=kind==="title"?card?.querySelector("[data-passport-edit-title]")?.value:
    kind==="description"?card?.querySelector("[data-passport-edit-description]")?.value:
-   kind==="structured"?[...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("
-"):
+   kind==="structured"?[...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("\n"):
    kind==="all"?[
     card?.querySelector("[data-passport-edit-title]")?.value||"",
     card?.querySelector("[data-passport-edit-description]")?.value||"",
-    [...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("
-")
-   ].filter(Boolean).join("
-
-"):null;
+    [...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("\n")
+   ].filter(Boolean).join("\n\n"):null;
   if(typeof value!=="string"||!value.trim())return;
   try{
    await navigator.clipboard.writeText(value.trim());
@@ -1504,7 +1497,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   passportRenderDocxArtifactOptions();passportRenderLeadMagnetChoices();
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;
   passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+" · фактов "+(data.passport.facts||[]).length+".";
-  if(passportArtifactId){try{await passportLoadStoredDocxExtraction(passportArtifactId);}catch(error){passportStatus.textContent="Паспорт открыт, но структуру документа восстановить не удалось: "+(error instanceof Error?error.message:"ошибка чтения документа");}}
+  if(passportArtifactId){try{await passportLoadStoredDocxExtraction(passportArtifactId);}catch(error){passportStatus.textContent="Паспорт открыт, но структуру DOCX восстановить не удалось: "+(error instanceof Error?error.message:"ошибка чтения документа");}}
   await passportRefreshVersions();await passportRefreshFactRegistry();
  }catch(error){passportStatus.textContent=error.message;}
  finally{button.disabled=false;}
@@ -1863,8 +1856,7 @@ function parseBuyerBriefInput(raw: Record<string, unknown>): BuyerBriefInput | u
   const primaryGoal = optionalText(raw.buyerPrimaryGoal);
   const parseLines = (value: unknown, label: string): string[] => {
     if (typeof value !== "string") return [];
-    const items = value.split(/\r?
-/).map((item) => item.trim()).filter(Boolean);
+    const items = value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
     if (items.length > 10 || items.some((item) => item.length > 240)) {
       throw new Error(label + ": не более 10 пунктов, каждый до 240 символов");
     }
@@ -1935,8 +1927,7 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
   const buyerPrimaryGoal = optionalText(raw.buyerPrimaryGoal);
   const parseBuyerLines = (value: unknown, label: string): string[] => {
     if (typeof value !== "string") return [];
-    const items = value.split(/\r?
-/).map((item) => item.trim()).filter(Boolean);
+    const items = value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
     if (items.length > 10 || items.some((item) => item.length > 240)) throw new Error(label + ": не более 10 пунктов, каждый до 240 символов");
     return items;
   };
@@ -1967,10 +1958,8 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
   add("rooms", rooms); add("areaM2", area); add("complex", optionalText(raw.complex));
   add("address", optionalText(raw.address)); add("floor", floor); add("floorsTotal", floorsTotal);
   add("priceRubles", price); add("kitchenAreaM2", kitchenArea);
-  const features = typeof raw.features === "string" ? raw.features.split(/\r?
-/).map(x => x.trim()).filter(Boolean).slice(0, 20) : [];
-  const transport = typeof raw.transport === "string" ? raw.transport.split(/\r?
-/).map(x => x.trim()).filter(Boolean).slice(0, 20) : [];
+  const features = typeof raw.features === "string" ? raw.features.split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 20) : [];
+  const transport = typeof raw.transport === "string" ? raw.transport.split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 20) : [];
   features.forEach((value, i) => add("feature" + (i + 1), value));
   transport.forEach((value, i) => add("transport" + (i + 1), value));
   const id = typeof raw.propertyId === "string" && /^[0-9a-f-]{36}$/i.test(raw.propertyId) ? raw.propertyId : randomUUID();
@@ -3760,8 +3749,7 @@ const server = createServer(async (req, res) => {
         generationRaw = {
           ...raw,
           complexFacts: [raw.complexFacts, raw.features, raw.transport]
-            .filter((value) => typeof value === "string" && value.trim()).join("
-"),
+            .filter((value) => typeof value === "string" && value.trim()).join("\n"),
         };
       }
       if (raw.marketType === "NEW_BUILD" && raw.listingScope === "MULTI_LOT_SERIES") {
@@ -3790,8 +3778,7 @@ const server = createServer(async (req, res) => {
           floorsTotal: factValue("floorsTotal"),
           price: factValue("priceRubles"),
           kitchenArea: factValue("kitchenAreaM2"),
-          features: additionalFacts.join("
-"),
+          features: additionalFacts.join("\n"),
         };
       }
       if (raw.marketType === "NEW_BUILD" && raw.listingScope === "COMPLEX_CARD" && !String(generationRaw.features ?? "").trim() && typeof raw.complexFacts === "string") generationRaw = { ...generationRaw, features: raw.complexFacts };
@@ -3996,10 +3983,7 @@ const server = createServer(async (req, res) => {
   }
 });
 server.listen(port, host, () => {
-  process.stdout.write("Content Studio: http://" + host + ":" + port + "
-");
-  if (authConfigured) process.stdout.write("Content Studio access authentication: enabled
-");
-  if (!apiKey) process.stdout.write("Set OPENAI_API_KEY to enable generation.
-");
+  process.stdout.write("Content Studio: http://" + host + ":" + port + "\n");
+  if (authConfigured) process.stdout.write("Content Studio access authentication: enabled\n");
+  if (!apiKey) process.stdout.write("Set OPENAI_API_KEY to enable generation.\n");
 });
