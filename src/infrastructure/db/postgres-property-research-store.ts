@@ -152,6 +152,64 @@ export class PostgresPropertyResearchStore {
     } finally { client.release(); }
   }
 
+  /**
+   * Atomically claims one abandoned RUNNING intake for the same input.
+   * The updated_at lease prevents two concurrent retries from claiming it.
+   */
+  async claimStaleRunForInput(inputValue: string, staleBefore: Date): Promise<ResearchRunRecord | null> {
+    if (!inputValue.trim() || !Number.isFinite(staleBefore.getTime())) {
+      throw new Error("A valid research input and stale cutoff are required.");
+    }
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query(
+        `WITH candidate AS (
+           SELECT run_id FROM property_research_runs
+           WHERE input_kind='PUBLIC_URL' AND input_value=$1
+             AND status='RUNNING' AND updated_at < $2
+           ORDER BY updated_at ASC
+           FOR UPDATE SKIP LOCKED
+           LIMIT 1
+         )
+         UPDATE property_research_runs AS run
+         SET updated_at=$3
+         FROM candidate
+         WHERE run.run_id=candidate.run_id
+         RETURNING run.run_id, run.passport_id, run.input_kind, run.input_value, run.status,
+                   run.checkpoint, run.resolved_complex_name, run.resolved_city,
+                   run.source_count, run.fetch_count, run.cache_hit_count`,
+        [inputValue, staleBefore, this.now()],
+      );
+      const row = result.rows[0];
+      if (!row) return null;
+      return {
+        runId: String(row.run_id),
+        ...(row.passport_id ? { passportId: String(row.passport_id) } : {}),
+        inputKind: String(row.input_kind) as ResearchRunRecord["inputKind"],
+        inputValue: String(row.input_value),
+        status: String(row.status) as ResearchRunRecord["status"],
+        checkpoint: safeJson(row.checkpoint),
+        ...(row.resolved_complex_name ? { resolvedComplexName: String(row.resolved_complex_name) } : {}),
+        ...(row.resolved_city ? { resolvedCity: String(row.resolved_city) } : {}),
+        sourceCount: Number(row.source_count),
+        fetchCount: Number(row.fetch_count),
+        cacheHitCount: Number(row.cache_hit_count),
+      };
+    } finally { client.release(); }
+  }
+
+  async hasPassportVersion(versionId: string): Promise<boolean> {
+    if (!versionId.trim()) return false;
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query(
+        "SELECT 1 FROM property_passport_versions WHERE version_id=$1 LIMIT 1",
+        [versionId],
+      );
+      return result.rows.length > 0;
+    } finally { client.release(); }
+  }
+
   async loadRun(runId: string): Promise<ResearchRunRecord | null> {
     const client = await this.pool.connect();
     try {
