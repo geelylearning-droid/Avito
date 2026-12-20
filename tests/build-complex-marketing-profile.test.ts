@@ -119,6 +119,7 @@ test("does not derive amenity advantages from explicit negative values", () => {
     ...input.facts[2]!,
     id: "fact-park-absent",
     factKey: "complex.park",
+    status: "CANDIDATE" as const,
     normalizedValue: "Отсутствует",
     rawValue: "Отсутствует",
   };
