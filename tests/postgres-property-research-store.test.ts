@@ -108,35 +108,89 @@ test("research run can be saved and loaded with checkpoint and counters", async 
 });
 
 
-test("recoverable research runs are claimed atomically with a database lease", async () => {
+test("startOrClaimRun creates a new run when no active or recoverable run exists", async () => {
+  const pool = new FakePool();
+  const store = new PostgresPropertyResearchStore(pool as never, () => new Date("2026-12-21T12:00:00Z"));
+  const result = await store.startOrClaimRun({
+    runId: "run-new",
+    inputKind: "PUBLIC_URL",
+    inputValue: "https://example.org/project",
+    status: "RUNNING",
+    checkpoint: { phase: "STARTED" },
+    sourceCount: 0,
+    fetchCount: 0,
+    cacheHitCount: 0,
+  }, new Date("2026-12-21T11:58:00Z"));
+  assert.equal(result.disposition, "STARTED");
+  assert.equal(result.run.runId, "run-new");
+  assert.match(pool.client.calls[1]?.sql ?? "", /pg_advisory_xact_lock/);
+  assert.match(pool.client.calls[3]?.sql ?? "", /INSERT INTO property_research_runs/);
+  assert.equal(pool.client.calls.at(-1)?.sql, "COMMIT");
+});
+
+test("startOrClaimRun returns IN_PROGRESS instead of creating a duplicate active run", async () => {
   const pool = new FakePool();
   const store = new PostgresPropertyResearchStore(pool as never, () => new Date("2026-12-21T12:00:00Z"));
   pool.client.rows = [{
-    run_id: "run-stale",
+    run_id: "run-active",
     passport_id: null,
     input_kind: "PUBLIC_URL",
     input_value: "https://example.org/project",
     status: "RUNNING",
-    checkpoint: { phase: "SEED_FETCHED" },
+    checkpoint: { phase: "COLLECTING" },
+    resolved_complex_name: null,
+    resolved_city: null,
+    source_count: 1,
+    fetch_count: 2,
+    cache_hit_count: 1,
+    updated_at: "2026-12-21T11:59:30Z",
+  }];
+  const result = await store.startOrClaimRun({
+    runId: "run-new",
+    inputKind: "PUBLIC_URL",
+    inputValue: "https://example.org/project",
+    status: "RUNNING",
+    checkpoint: { phase: "STARTED" },
+    sourceCount: 0,
+    fetchCount: 0,
+    cacheHitCount: 0,
+  }, new Date("2026-12-21T11:58:00Z"));
+  assert.equal(result.disposition, "IN_PROGRESS");
+  assert.equal(result.run.runId, "run-active");
+  assert.equal(pool.client.calls.some(call => call.sql.includes("INSERT INTO property_research_runs")), false);
+});
+
+test("startOrClaimRun reclaims stale or checkpointed failed runs", async () => {
+  const pool = new FakePool();
+  const store = new PostgresPropertyResearchStore(pool as never, () => new Date("2026-12-21T12:00:00Z"));
+  pool.client.rows = [{
+    run_id: "run-failed",
+    passport_id: null,
+    input_kind: "PUBLIC_URL",
+    input_value: "https://example.org/project",
+    status: "FAILED",
+    checkpoint: { phase: "FAILED", lastSafeCheckpoint: { phase: "SEED_FETCHED" } },
     resolved_complex_name: null,
     resolved_city: null,
     source_count: 1,
     fetch_count: 1,
     cache_hit_count: 0,
+    updated_at: "2026-12-21T11:50:00Z",
   }];
-  const cutoff = new Date("2026-12-21T11:58:00Z");
-  const claimed = await store.claimRecoverableRunForInput("https://example.org/project", cutoff);
-  assert.equal(claimed?.runId, "run-stale");
-  assert.equal(claimed?.checkpoint.phase, "SEED_FETCHED");
-  assert.match(pool.client.calls[0]?.sql ?? "", /FOR UPDATE SKIP LOCKED/);
-  assert.match(pool.client.calls[0]?.sql ?? "", /status='RUNNING'/);
-  assert.match(pool.client.calls[0]?.sql ?? "", /status='FAILED'/);
-  assert.match(pool.client.calls[0]?.sql ?? "", /SET status='RUNNING'/);
-  assert.deepEqual(pool.client.calls[0]?.params, [
-    "https://example.org/project",
-    cutoff,
-    new Date("2026-12-21T12:00:00Z"),
-  ]);
+  const result = await store.startOrClaimRun({
+    runId: "run-new",
+    inputKind: "PUBLIC_URL",
+    inputValue: "https://example.org/project",
+    status: "RUNNING",
+    checkpoint: { phase: "STARTED" },
+    sourceCount: 0,
+    fetchCount: 0,
+    cacheHitCount: 0,
+  }, new Date("2026-12-21T11:58:00Z"));
+  assert.equal(result.disposition, "RECOVERED");
+  assert.equal(result.run.runId, "run-failed");
+  assert.equal(result.run.status, "RUNNING");
+  assert.match(pool.client.calls.at(-2)?.sql ?? "", /SET status='RUNNING'/);
 });
 
 test("passport version existence can be checked before replaying a persistence checkpoint", async () => {
