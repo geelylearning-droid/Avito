@@ -9,7 +9,7 @@ The passport is a platform-independent property data and evidence record. It may
 - Platform/category fields (for example, Avito category and Avito room-count field) belong to a channel-specific publication profile, not to the underlying property fact.
 - Copywriting and gallery skills consume approved passport facts; they do not upgrade fact status.
 - The current TypeScript domain model is primarily a new-build graph: COMPLEX → BUILDING → LOT. Do not claim it fully models resale/rental until those subject types and their required fields are implemented.
-- Human approval of a passport version is distinct from approval to publish a particular listing or landing page.
+- Passport status metadata is retained for version provenance; it is not a prerequisite for generating, editing, saving or exporting a listing. The owner decides whether to place the listing on Avito.
 
 ## 2. Canonical fact-status vocabulary
 
@@ -114,7 +114,7 @@ Structural validity is not READY_FOR_COPY.
 The current TypeScript validator returns only `VALID`, `NEEDS_REVIEW` or `BLOCKED` for passport structural/policy validation. `READY_FOR_COPY`, `NEEDS_DATA`, `BLOCKED_BY_CONFLICTS` and `INVALID_PASSPORT` below are workflow-level derived outcomes for a selected publication target; they are not current persisted enum values or API statuses. Do not claim that the current API already returns them or write them into `PassportFactStatus`.
 
 
-Return `READY_FOR_COPY` only if all of the following hold for the selected target:
+The labels in this section are descriptive completeness diagnostics, not permission states or workflow gates. They must never block generation, editing, saving or export. Return `READY_FOR_COPY` only when all of the following hold for the selected target:
 1. Target subject and publication scope are unambiguous.
 2. Every critical field required by the selected publication profile is present.
 3. Every factual claim planned for copy is supported by VERIFIED or policy-permitted OPERATOR_CONFIRMED observations with source/evidence/provenance.
