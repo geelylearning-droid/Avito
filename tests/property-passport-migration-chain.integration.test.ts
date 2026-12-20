@@ -587,6 +587,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           CONTENT_STUDIO_ACCESS_PASSWORD: "",
           PORT: String(port),
           OPENAI_API_KEY: "",
+          CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE: "1",
         },
         stdio: ["ignore", "pipe", "pipe"],
       });
@@ -705,6 +706,48 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           deterministicModel,
           { passportId: multiPhasePassportId, selectedLotId: lotOneId, constructionStage: "UNDER_CONSTRUCTION" },
         );
+
+        // Exercise the real HTTP generation route with a deterministic test model:
+        // no API key, paid inference, or alternate persistence path is involved.
+        const httpGenerationResponse = await fetch(studioUrl + "/api/property-passport/draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: multiPhasePassportId,
+            expectedPassportVersion: 6,
+            selectedLotId: lotOneId,
+            constructionStage: "UNDER_CONSTRUCTION",
+          }),
+        });
+        assert.equal(httpGenerationResponse.status, 200,
+          "the real passport generation route must work with the deterministic fixture model");
+        const httpGenerationBody = await httpGenerationResponse.json() as {
+          passportId: string; passportVersion: number; selectedLotId: string;
+          constructionStage: string; saved: boolean;
+          variants: Array<{ id: string; angle: string; title: string; description: string }>;
+        };
+        assert.equal(httpGenerationBody.passportId, multiPhasePassportId);
+        assert.equal(httpGenerationBody.passportVersion, 6);
+        assert.equal(httpGenerationBody.selectedLotId, lotOneId);
+        assert.equal(httpGenerationBody.constructionStage, "UNDER_CONSTRUCTION");
+        assert.equal(httpGenerationBody.saved, true);
+        assert.equal(httpGenerationBody.variants.length, 3);
+        assert.equal(httpGenerationBody.variants[0]?.angle, "FACT_FIRST");
+        const httpPrimaryDraft = httpGenerationBody.variants[0]!;
+        assert.ok(httpPrimaryDraft.id);
+        const generatedHttpHistory = await fetch(studioUrl + "/api/objects/" + lotOneId + "/versions", { cache: "no-store" });
+        assert.equal(generatedHttpHistory.status, 200);
+        const generatedHttpHistoryBody = await generatedHttpHistory.json() as {
+          versions: Array<{ id: string; title: string; description: string; generator?: Record<string, unknown> }>;
+        };
+        const persistedHttpPrimary = generatedHttpHistoryBody.versions.find(item => item.id === httpPrimaryDraft.id);
+        assert.ok(persistedHttpPrimary, "HTTP-generated primary draft must persist in PostgreSQL history");
+        assert.equal(persistedHttpPrimary?.title, httpPrimaryDraft.title);
+        assert.equal(persistedHttpPrimary?.description, httpPrimaryDraft.description);
+        assert.equal(persistedHttpPrimary?.generator?.passportId, multiPhasePassportId);
+        assert.equal(persistedHttpPrimary?.generator?.selectedLotId, lotOneId);
+        assert.equal(persistedHttpPrimary?.generator?.constructionStage, "UNDER_CONSTRUCTION");
+
         assert.equal(generated.status, "READY_TO_GENERATE", JSON.stringify(generated.issues));
         assert.equal(generated.variants.length, 3);
         assert.equal(generated.variants[0]?.angle, "FACT_FIRST");
@@ -728,9 +771,10 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           provenance: { area: { source: "operator", sourceRecordId: "SYN-LOT-AREA",
             observedAt: createdAt, evidenceReference: "evidence-area" } },
         };
-        const approvedEditSourceId = generated.variants[0]!.content.id;
+        const approvedEditSourceId = httpPrimaryDraft.id;
         const approvedEditSource: ContentVersion = {
           ...generated.variants[0]!.content,
+          id: approvedEditSourceId,
           title: "Approved source title",
           description: "Approved source description.",
           generator: {
