@@ -1580,7 +1580,7 @@ document.getElementById("passport-developer-collect").addEventListener("click",a
   const collectedDocxId=data.collection.downloadedDocuments?.[0]?.artifactId;
   if(collectedDocxId)await passportLoadStoredDocxExtraction(collectedDocxId);
   passportRenderDeveloperPageMappings(data.collection.unassignedPages||[]);
-  status.textContent="Сохранена версия v"+data.persistence.version+": кандидатов фактов "+(data.collection.factCandidates||[]).length+", DOCX загружено "+(data.collection.downloadedDocuments||[]).length+", документов обнаружено "+(data.collection.discoveredDocuments||[]).length+", страниц без привязки "+(data.collection.unassignedPages||[]).length+". Проверьте извлечённые фрагменты и кандидаты.";
+  status.textContent="Сохранена версия v"+data.persistence.version+": кандидатов фактов "+(data.collection.factCandidates||[]).length+", DOCX/RTF загружено "+(data.collection.downloadedDocuments||[]).length+", документов обнаружено "+(data.collection.discoveredDocuments||[]).length+", страниц без привязки "+(data.collection.unassignedPages||[]).length+". Проверьте извлечённые фрагменты и кандидаты.";
   passportStatus.textContent="Сбор сайта завершён. Создана новая DRAFT-версия паспорта.";
  }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка сбора сайта";}
  finally{button.disabled=false;}

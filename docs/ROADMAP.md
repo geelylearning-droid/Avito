@@ -172,9 +172,9 @@ When the passport contains multiple buildings or apartments, selecting the exact
 The passport upload control accepts up to 10 DOCX files in one selection (each up to 5 MB) and stores them sequentially as immutable passport versions, using the latest returned version for each next upload. The most recently uploaded document opens for mapping; all uploaded documents remain selectable in the existing document picker. A failed later upload reports how many earlier documents were saved, preserving partial progress instead of hiding it. This removes repetitive file-picker cycles while retaining per-file extraction and source evidence.
 
 
-### Official developer DOCX collection — 2026-12-20
+### Official developer editable-document collection — 2026-12-20
 
-The official-site collector downloads up to three discovered same-origin DOCX documents per run (5 MiB per file), validates their ZIP signature, and persists the original bytes as passport upload artifacts with source URL, SHA-256, filename and uploader metadata. The latest downloaded DOCX is selected and its existing extraction workflow is invoked automatically after collection. PDF and other document links remain discoverable but are not downloaded or parsed by this DOCX increment. Assignment-only follow-up runs do not redownload documents.
+The official-site collector downloads up to three discovered same-origin DOCX or RTF documents per run (5 MiB per file), validates DOCX ZIP signatures and RTF headers, and persists original bytes as passport artifacts with source URL, SHA-256, filename, media type and uploader metadata. The latest downloaded editable document is selected and its format-specific extraction runs through the shared stored-artifact endpoint. PDF and other document links remain discoverable but are not downloaded or parsed. Assignment-only follow-up runs do not redownload documents.
 
 ### Форматы документов в MVP — решение владельца, 2026-12-20
 
@@ -184,10 +184,12 @@ The official-site collector downloads up to three discovered same-origin DOCX do
 - XLSX остаётся отложенным.
 
 
-### RTF implementation — parser selection and current boundary — 2026-12-20
+### RTF implementation — end-to-end integration — 2026-12-20
 
-- DOCX upload, collection, stored re-extraction and passport mapping remain the working path; the PDF cleanup CI run `50624471158` passed typecheck, tests and repository sanity.
-- RTF is the next implementation target, but parser selection is not complete. The commonly used npm `rtf-parser@1.3.3` lacks table support and is inactive; `rtf.js@3.0.9` is a rendering-oriented DOM integration. Neither is acceptable as a direct drop-in for evidence-grade passport extraction.
-- Selected parser: MIT `rtf-parser-tt@0.7.0`, wrapped in a project-owned WASM adapter that accepts original bytes (including Windows-1251) rather than lossy JS strings. Its output is normalized into ordered paragraphs and table rows/cells; no HTML renderer or custom RTF parser is introduced.
-- No partial text-only RTF path will be shipped. Acceptance remains end-to-end: original bytes/hash → extracted ordered paragraphs and table cells → stored re-extraction → explicit mapping → CANDIDATE facts with provenance.
-- The shared editable-document extraction contract is DOCX-only until a real RTF extractor is integrated; PDF remains excluded from MVP.
+- Implemented the byte-oriented MIT `rtf-parser-tt@0.7.0` WebAssembly adapter. The isolated Node worker receives original bytes, runs with bounded memory/stack and a 10-second default timeout, and returns structured parser output; it does not fetch URLs or render embedded content.
+- The authenticated passport upload accepts DOCX and RTF (up to 10 files per batch, 5 MiB each). Original bytes, filename, media type, uploader, timestamp and SHA-256 are persisted as immutable artifacts.
+- The official developer-site collector discovers and downloads same-origin DOCX and RTF files, validates the appropriate file signature/header, and stores the original artifact with source URL and provenance. The latest editable artifact is selected for stored extraction.
+- Stored artifact re-extraction dispatches by media type. Extracted paragraphs and table cells receive stable locators; explicit operator mappings create evidence-linked CANDIDATE facts in a new immutable DRAFT passport version. Stored binaries are not duplicated when mappings are saved.
+- Coverage includes Windows-1251 bytes, Unicode/Russian text, table-cell boundaries, malformed input, binary-run skipping, original-byte persistence, stored re-extraction, explicit mapping, candidate status and DOCX regression. The latest full CI run before the byte-assertion correction passed typecheck but failed two collector tests because Node's strict deep equality distinguishes Buffer from Uint8Array; the correction now compares byte values. Re-run CI is pending.
+- Known parser boundary: upstream table separators are normalized from tabs/newlines. Ambiguous literal tabbed paragraphs and malformed/unsupported table structures produce warnings; review the original artifact before mapping such content. This is not a guarantee of lossless handling of every RTF feature.
+- PDF remains excluded from MVP; XLSX remains deferred. Browser/operator acceptance on real developer files and live database restart persistence remain unverified.

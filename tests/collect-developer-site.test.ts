@@ -35,7 +35,7 @@ test("downloads discovered same-origin DOCX documents as durable passport artifa
   assert.equal(artifact?.originUrl, `${origin}/documents/project-passport.docx`);
   assert.equal(artifact?.mediaType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
   const raw = result.rawArtifacts.find(item => item.artifactId === artifact?.id);
-  assert.deepEqual(Buffer.from(raw?.content ?? []), bytes);
+  assert.deepEqual(Array.from(raw?.content ?? []), Array.from(bytes));
   assert.equal(raw?.fileName, "project-passport.docx");
   assert.equal(raw?.uploadedBy, "manager-1");
 });
@@ -217,6 +217,6 @@ test("downloads discovered RTF documents as immutable original artifacts", async
   assert.equal(artifact?.mediaType, "application/rtf");
   assert.equal(artifact?.originUrl, origin + "/documents/project-passport.rtf");
   const raw = result.rawArtifacts.find(item => item.artifactId === artifact?.id);
-  assert.deepEqual(new Uint8Array(raw?.content ?? []), bytes);
+  assert.deepEqual(Array.from(raw?.content ?? []), Array.from(bytes));
   assert.equal(raw?.fileName, "project-passport.rtf");
 });
