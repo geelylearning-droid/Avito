@@ -124,3 +124,49 @@ test("bulk DOCX suggestions apply only to the explicitly selected subject and ma
   ]);
   assert.deepEqual(buildDocxPassportSuggestedMappings(items, { scope: "LOT", subjectId: "" }), []);
 });
+
+
+test("maps a three-cell label/value/unit row and preserves the explicit unit", async () => {
+  const { buildDocxPassportMappingItems, buildDocxPassportSuggestedMappings } =
+    await import("../src/integrations/property-collector/docx-passport-mapping.js");
+  const items = buildDocxPassportMappingItems([{
+    kind: "TABLE",
+    locator: "table[1]",
+    rows: [{
+      rowIndex: 0,
+      cells: [
+        { rowIndex: 0, cellIndex: 0, text: "Общая площадь", locator: "table[1]/row[0]/cell[0]" },
+        { rowIndex: 0, cellIndex: 1, text: "68,4", locator: "table[1]/row[0]/cell[1]" },
+        { rowIndex: 0, cellIndex: 2, text: "м²", locator: "table[1]/row[0]/cell[2]" },
+      ],
+    }],
+  }]);
+  assert.equal(items.length, 3);
+  assert.equal(items[0]?.isLabelCell, true);
+  assert.equal(items[1]?.suggestion?.fieldKey, "property.area");
+  assert.equal(items[1]?.unit, "м²");
+  assert.equal(items[2]?.isUnitCell, true);
+  assert.deepEqual(buildDocxPassportSuggestedMappings(items, { scope: "LOT", subjectId: "lot-1" }), [
+    { locator: "table[1]/row[0]/cell[1]", fieldKey: "property.area", scope: "LOT", subjectId: "lot-1", unit: "м²" },
+  ]);
+});
+
+test("does not infer a three-cell row when its trailing unit is unknown", async () => {
+  const { buildDocxPassportMappingItems } =
+    await import("../src/integrations/property-collector/docx-passport-mapping.js");
+  const items = buildDocxPassportMappingItems([{
+    kind: "TABLE",
+    locator: "table[2]",
+    rows: [{
+      rowIndex: 0,
+      cells: [
+        { rowIndex: 0, cellIndex: 0, text: "Общая площадь", locator: "table[2]/row[0]/cell[0]" },
+        { rowIndex: 0, cellIndex: 1, text: "68,4", locator: "table[2]/row[0]/cell[1]" },
+        { rowIndex: 0, cellIndex: 2, text: "условных единиц", locator: "table[2]/row[0]/cell[2]" },
+      ],
+    }],
+  }]);
+  assert.equal(items[0]?.isLabelCell, false);
+  assert.equal(items[1]?.suggestion, undefined);
+  assert.equal(items[2]?.isUnitCell, undefined);
+});
