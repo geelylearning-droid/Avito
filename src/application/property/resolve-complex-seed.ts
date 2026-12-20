@@ -11,9 +11,10 @@ export type ComplexSeedIdentityResult =
   | { status: "RESOLVED"; identity: ResolvedComplexSeedIdentity }
   | { status: "UNRESOLVED"; missing: Array<"COMPLEX_NAME" | "CITY">; reason: string };
 
-function uniqueValues(candidates: readonly PageFieldCandidate[], fieldKey: string): string[] {
+function uniqueValues(candidates: readonly PageFieldCandidate[], fieldKey: string, locatorSuffix?: string): string[] {
   return [...new Set(candidates
-    .filter((candidate) => candidate.subjectHint === "COMPLEX" && candidate.fieldKey === fieldKey)
+    .filter((candidate) => candidate.subjectHint === "COMPLEX" && candidate.fieldKey === fieldKey &&
+      (!locatorSuffix || candidate.locator.endsWith(locatorSuffix)))
     .map((candidate) => candidate.value.trim())
     .filter(Boolean))];
 }
@@ -26,8 +27,8 @@ export function resolveComplexSeedIdentity(
   extraction: StructuredPageExtraction,
   finalUrl: string,
 ): ComplexSeedIdentityResult {
-  const names = uniqueValues(extraction.candidates, "property.name");
-  const cities = uniqueValues(extraction.candidates, "property.city");
+  const names = uniqueValues(extraction.candidates, "property.name", "/name");
+  const cities = uniqueValues(extraction.candidates, "property.city", "/address.addressLocality");
   const developers = uniqueValues(extraction.candidates, "property.developer");
 
   if (names.length !== 1 || cities.length !== 1) {
