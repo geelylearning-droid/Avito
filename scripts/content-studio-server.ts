@@ -1662,8 +1662,9 @@ passportUploadButton.addEventListener("click",async()=>{
   passportStatus.textContent="Загружено документов: "+uploaded+". Последний документ выбран для сопоставления; остальные доступны в списке документов. Однозначные поля предложены автоматически; проверьте их и вручную сопоставьте только оставшиеся фрагменты. Все значения остаются кандидатами до проверки.";
  }catch(error){
   if(passportWorkspaceState?.passportId===requestedPassportId){
+   if(uploaded)fileInput.value="";
    try{if(uploaded){await passportRefreshFactRegistry();await passportRefreshVersions();}}catch{}
-   passportStatus.textContent=(uploaded?"Успешно загружено "+uploaded+" из "+files.length+" документов. ":"")+ (error instanceof Error?error.message:"Не удалось загрузить документы");
+   passportStatus.textContent=(uploaded?"Успешно загружено "+uploaded+" из "+files.length+" документов. Выберите только оставшиеся документы для повторной загрузки. ":"")+ (error instanceof Error?error.message:"Не удалось загрузить документы");
   }
  }finally{passportUploadButton.disabled=false;}
 });

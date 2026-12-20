@@ -79,6 +79,14 @@ test("passport DOCX intake supports sequential multi-file upload with per-versio
   assert.ok(source.includes("passportWorkspaceState?.version!==fileExpectedVersion"), "concurrent passport changes are detected between files using each sequential version");
   assert.ok(source.includes('Успешно загружено "+uploaded+" из "+files.length+" документов.'), "partial batches report completed uploads when a later file fails");
   assert.ok(source.includes("fileInput.value=\"\""), "the file picker resets after a completed batch");
+  const uploadStart = source.indexOf("passportUploadButton.addEventListener(\"click\"");
+  const uploadEnd = source.indexOf("passportMapButton.addEventListener(\"click\"", uploadStart);
+  const uploadHandler = source.slice(uploadStart, uploadEnd);
+  const catchStart = uploadHandler.indexOf("}catch(error){");
+  const catchEnd = uploadHandler.indexOf("}finally{", catchStart);
+  const failurePath = uploadHandler.slice(catchStart, catchEnd);
+  assert.ok(failurePath.includes("if(uploaded)fileInput.value=\"\""), "a partially completed batch clears the original selection to prevent duplicate uploads on retry");
+  assert.ok(failurePath.includes("Выберите только оставшиеся документы"), "the operator is told to retry only files that were not uploaded");
 });
 
 
