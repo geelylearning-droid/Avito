@@ -1039,6 +1039,7 @@ function passportRenderCopyLotOptions(resetSelection=false){
  const lots=passportWorkspaceState?.passport?.lots||[];
  select.innerHTML='<option value="">Выберите квартиру</option>'+(lots.map(lot=>'<option value="'+esc(lot.id)+'">'+esc(lot.unitReference||lot.id)+'</option>').join("")||'<option value="" disabled>В паспорте нет квартир</option>');
  if(!resetSelection&&lots.some(lot=>lot.id===previous))select.value=previous;
+ else if(lots.length===1)select.value=lots[0].id;
  else select.value="";
  passportUpdateGenerateAvailability();
 }

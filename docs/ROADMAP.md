@@ -152,7 +152,8 @@ Applicability fact choices now include the human-readable source subject (ЖК n
 
 ## Generation action requires both lot and construction stage — 2026-12-20
 
-- The passport-backed generation button now has one shared availability rule: an active passport, an explicitly selected lot and an explicitly selected construction stage (including UNKNOWN) are all required before the action is enabled.
+- The passport-backed generation button now has one shared availability rule: an active passport, an exact lot and an explicitly selected construction stage (including UNKNOWN) are all required before the action is enabled.
+- If the passport contains exactly one apartment, the workspace selects that unambiguous lot automatically. With multiple apartments it leaves the choice empty; the owner must select the exact lot. Construction stage remains an explicit per-generation choice and is never inferred.
 - Changing either selection recalculates availability and still invalidates any in-flight generation. Adding a new lot may select it, but no longer bypasses the construction-stage choice.
 - The server-side generation handler continues to validate both values; this change aligns the UI with that existing contract and avoids a misleading enabled action.
 - Focused regression coverage updated in tests/content-studio-passport-readiness.test.ts. Verified on main by CI run [50619704345](https://github.com/geelylearning-droid/Avito/actions/runs/50619704345): TypeScript and 1,245 tests passed, 1 skipped, 0 failed; repository sanity passed. Security scan [50619704413](https://github.com/geelylearning-droid/Avito/actions/runs/50619704413) passed.

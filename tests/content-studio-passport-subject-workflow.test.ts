@@ -70,3 +70,16 @@ test("passport DOCX intake supports sequential multi-file upload with per-versio
   assert.ok(source.includes('Успешно загружено "+uploaded+" из "+files.length+" документов.'), "partial batches report completed uploads when a later file fails");
   assert.ok(source.includes("fileInput.value=\"\""), "the file picker resets after a completed batch");
 });
+
+
+test("passport generation auto-selects the only exact lot but never guesses among multiple lots", () => {
+  const start = source.indexOf("function passportRenderCopyLotOptions(resetSelection=false)");
+  const end = source.indexOf("\nfunction ", start + 10);
+  const renderer = source.slice(start, end);
+  assert.ok(renderer.includes("else if(lots.length===1)select.value=lots[0].id"),
+    "a passport with exactly one apartment should not require a redundant manual selection");
+  assert.ok(renderer.includes("else select.value=\"\""),
+    "multiple apartments must remain unselected until the owner chooses the exact lot");
+  assert.ok(source.includes('<option value="" selected>Выберите стадию</option>'),
+    "construction stage remains an explicit per-generation choice, including UNKNOWN");
+});
