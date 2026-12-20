@@ -12,7 +12,7 @@ test("passport generation never reports publication approval from automated chec
   assert.ok(route.includes('managerDecision: "NOT_REVIEWED"'), "a generated draft has no manager decision yet");
   assert.ok(route.includes("publicationReady: true"), "export availability must not be coupled to automated acceptance");
   assert.ok(route.includes("variant.content.complianceStatus === \"PASSED\""), "editorial quality remains separately reported");
-  assert.ok(source.includes("Система выбрала основной черновик"), "the operator sees the system-selected primary draft rather than an approval workflow");
+  assert.ok(source.includes("Система выбрала основной вариант по полноте аргументации и редакторскому качеству"), "the operator sees the system-selected primary draft rather than an approval workflow");
   assert.ok(!source.includes("решение менеджера: не принято"), "the operator UI must not ask for a manager decision");
 });
 
@@ -78,7 +78,7 @@ test("passport generation presents one primary draft as the manager task, not va
   assert.ok(source.includes("<h3>Основной черновик</h3>"), "the main result must be presented as the primary draft, not a draft awaiting approval");
   assert.ok(source.includes("Замечания по исходным данным ("), "non-blocking intake notes must not displace the primary result");
   assert.ok(source.includes("const issueDetails=issueCards?"), "non-blocking notes must be placed in a collapsed details section");
-  assert.ok(source.includes("а не прогноз конверсии"), "editorial quality ranking must not be presented as proven conversion performance");
+  assert.ok(source.includes("Это не прогноз конверсии"), "editorial quality ranking must not be presented as proven conversion performance");
   assert.ok(source.includes("Дополнительные редакционные варианты — необязательно"), "additional variants remain available only on demand");
   assert.ok(source.includes('status.textContent="Основной черновик создан · паспорт v"'), "the completion message must report the primary result, not make the manager process variant counts");
   assert.ok(source.includes('status.textContent="Готовим основной черновик…"'), "generation progress must describe the work rather than a preflight check");
