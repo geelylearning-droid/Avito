@@ -16,6 +16,16 @@ test("passport generation never reports publication approval from automated chec
   assert.ok(!source.includes("решение менеджера: не принято"), "the operator UI must not ask for a manager decision");
 });
 
+test("copying a saved listing exports the visible text without a review or persistence preflight", () => {
+  const copyHandlerStart = source.indexOf('cards.querySelectorAll("[data-copy]")');
+  const copyHandlerEnd = source.indexOf('cards.querySelectorAll("[data-save]")', copyHandlerStart);
+  const handler = source.slice(copyHandlerStart, copyHandlerEnd);
+  assert.ok(handler.includes('navigator.clipboard.writeText(title+"\\\\n\\\\n"+description)'), "copy must use the text currently visible in the editor");
+  assert.ok(!handler.includes("fetch("), "copying must not trigger an extra server round trip");
+  assert.ok(!handler.includes("savedVersionMatches"), "unsaved visible edits can be copied without first saving a new version");
+  assert.ok(!handler.includes("newBuildAcceptance"), "editorial diagnostics must not participate in export");
+});
+
 test("passport copywriter preparation has one unambiguous module import", () => {
   const importLine = 'import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";';
   assert.equal(source.split(importLine).length - 1, 1, "the shared preflight helper must be imported exactly once");
