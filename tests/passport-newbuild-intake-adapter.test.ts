@@ -689,6 +689,13 @@ test("passport aliases select only the editorial angles supported by the selecte
   const version = versionFromPassport({
     ...snapshot,
     schemaVersion: "1.1",
+    evidence: [...snapshot.evidence, {
+      id: "evidence-4",
+      sourceId: "source-2",
+      locatorKind: "TEXT_EXCERPT",
+      locator: "inventory/lot-1/price",
+      excerpt: "Лот 1-1204 — актуальная цена 12 400 000 ₽",
+    }],
     facts: [...snapshot.facts,
       {
         id: "fact-lot-price",
@@ -699,13 +706,16 @@ test("passport aliases select only the editorial angles supported by the selecte
         normalizedValue: 12400000,
         unit: "RUB",
         sourceId: "source-2",
-        evidenceId: "evidence-2",
+        evidenceId: "evidence-4",
         status: "VERIFIED",
         extractionMethod: "MANUAL",
         confidence: 1,
         observedAt: timestamp,
         reviewedBy: "manager-1",
         reviewedAt: timestamp,
+        checkedAt: timestamp,
+        checkedBy: "manager-1",
+        checkEvidenceId: "evidence-4",
       },
       {
         id: "fact-lot-kitchen",
