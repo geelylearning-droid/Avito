@@ -950,7 +950,7 @@ function passportRenderMappingRows(blocks){
   const matchingSubjects=suggestion?passportSubjectsForScope(suggestion.scope):[];
   const suggestedChoice=suggestion&&matchingSubjects.length===1?choices.find(choice=>choice.value===suggestion.scope+"|"+suggestion.fieldKey+"|"+matchingSubjects[0].id):undefined;
   const suggestionNote=suggestion?'<p class="hint">Предложение системы по подписи «'+esc(item.context)+'»: '+esc(suggestion.label)+'. '+(suggestedChoice?"Проверьте выбранное сопоставление перед сохранением.":"Выберите точный корпус или квартиру — система не угадывает объект.")+'</p>':(item.context?'<p class="hint">Подпись строки: '+esc(item.context)+'</p>':"");
-  const mappingControl=(item.isLabelCell||item.isUnitCell)?'<p class="hint">'+(item.isUnitCell?'Единица измерения — контекст значения.':'Подпись поля — только контекст, сопоставлять нужно значение.')+'</p>':'<select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'" data-unit="'+esc(item.unit||"")+'" data-unit-field-key="'+esc(item.suggestion?.fieldKey||"")+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'" '+(suggestedChoice?.value===choice.value?"selected":"")+'>'+esc(choice.label)+'</option>').join("")+'</select>';
+  const mappingControl=item.isLabelCell?'<p class="hint">Подпись поля — только контекст, сопоставлять нужно значение.</p>':'<select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'" '+(suggestedChoice?.value===choice.value?"selected":"")+'>'+esc(choice.label)+'</option>').join("")+'</select>';
   return '<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div>'+suggestionNote+'<p style="white-space:pre-wrap">'+esc(item.text)+'</p>'+mappingControl+'</article>';
  }).join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
  passportMapButton.disabled=items.length===0||choices.length===0;
@@ -1636,7 +1636,7 @@ passportMapButton.addEventListener("click",async()=>{
  passportMappingRows.querySelectorAll("[data-passport-mapping]").forEach(select=>{
   if(!select.value)return;
   const [scope,fieldKey,subjectId]=select.value.split("|");
-  if(scope&&fieldKey&&subjectId)mappings.push({locator:select.dataset.locator,fieldKey,scope,subjectId,...(select.dataset.unit&&select.dataset.unitFieldKey===fieldKey?{unit:select.dataset.unit}:{})});
+  if(scope&&fieldKey&&subjectId)mappings.push({locator:select.dataset.locator,fieldKey,scope,subjectId});
  });
  if(!mappings.length){passportStatus.textContent="Выберите хотя бы одно сопоставление.";return;}
  passportMapButton.disabled=true;passportStatus.textContent="Сохраняем выбранные характеристики как кандидаты…";

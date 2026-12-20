@@ -1333,3 +1333,40 @@ test("owner-attached presentation reaches the copywriter without approval workfl
   assert.equal(operationalEvidence?.approvedBy, undefined, "a separate manager approval is not required");
   assert.equal(operationalEvidence?.ownerId, undefined, "no separate delivery owner record is required");
 });
+
+test("passport copywriter blocks ambiguous aliases for the same output field", () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    schemaVersion: "1.1",
+    facts: [...snapshot.facts, {
+      id: "fact-area-alias",
+      factKey: "areaM2",
+      scope: "LOT",
+      subjectId: "lot-1",
+      rawValue: "51,2 м²",
+      normalizedValue: 51.2,
+      unit: "m²",
+      sourceId: "source-1",
+      evidenceId: "evidence-1",
+      status: "VERIFIED",
+      extractionMethod: "MANUAL",
+      confidence: 1,
+      observedAt: timestamp,
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  });
+
+  const result = preparePassportNewBuildCopywriterInput({
+    version,
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+
+  assert.equal(result.status, "BLOCKED");
+  assert.equal(result.input, undefined);
+  assert.ok(result.issues.some((issue) =>
+    issue.code === "passport_copywriter_fact_key_collision" && issue.severity === "BLOCK",
+  ));
+});

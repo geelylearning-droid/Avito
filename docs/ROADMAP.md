@@ -199,8 +199,3 @@ The official-site collector downloads up to three discovered same-origin DOCX or
 - Coverage includes Windows-1251 bytes, Unicode/Russian text, table-cell boundaries, malformed input, binary-run skipping, original-byte persistence, stored re-extraction, explicit mapping, candidate status and DOCX regression. Full CI is green: run [50627586210](https://github.com/geelylearning-droid/Avito/actions/runs/50627586210) passed TypeScript and **1,257 tests, 1 skipped, 0 failed**; security scan [50627586160](https://github.com/geelylearning-droid/Avito/actions/runs/50627586160) passed.
 - Known parser boundary: upstream table separators are normalized from tabs/newlines. Ambiguous literal tabbed paragraphs and malformed/unsupported table structures produce warnings; review the original artifact before mapping such content. This is not a guarantee of lossless handling of every RTF feature.
 - PDF remains excluded from MVP; XLSX remains deferred. Browser/operator acceptance on real developer files and live database restart persistence remain unverified.
-
-
-### DOCX three-column label/value/unit tables — 2026-12-20
-
-The passport mapper now handles the common three-cell developer-table shape “label | value | unit” when the label exactly matches a supported field and the trailing unit is explicitly recognized for that field. The value cell alone is mappable; label and unit remain visible context, and the original unit is carried into the candidate fact. Unknown units and other multi-column rows remain manual rather than guessed. This removes a repetitive mapping step without weakening exact subject selection or candidate review.

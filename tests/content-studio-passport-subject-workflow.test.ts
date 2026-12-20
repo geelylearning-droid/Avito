@@ -83,9 +83,3 @@ test("passport generation auto-selects the only exact lot but never guesses amon
   assert.ok(source.includes('<option value="" selected>Выберите стадию</option>'),
     "construction stage remains an explicit per-generation choice, including UNKNOWN");
 });
-
-
-test("DOCX mapping UI preserves a recognized unit when saving the selected value", () => {
-  assert.ok(source.includes("data-unit="), "mapping controls retain the parsed unit");
-  assert.ok(source.includes('...(select.dataset.unit&&select.dataset.unitFieldKey===fieldKey?{unit:select.dataset.unit}:{})'), "the unit is sent with the explicit fact mapping");
-});

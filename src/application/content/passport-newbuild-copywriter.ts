@@ -92,7 +92,7 @@ function copywriterFacts(
     if (previousFactId) {
       issues.push({
         code: "passport_copywriter_fact_key_collision",
-        severity: "REVIEW",
+        severity: "BLOCK",
         message: `Несколько фактов паспорта преобразуются в одно поле генератора «${key}»; проверьте итоговое значение.`,
         recordId: fact.passportFactId,
       });
