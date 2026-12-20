@@ -438,3 +438,12 @@ variant strategy contracts. The fake model deliberately branches on the brief;
 it does not prove that the live OpenAI model will independently produce equally
 useful distinctions, nor does it measure persuasion, conversion or publication
 readiness. No live API call or spend is authorized.
+
+
+## Benchmark follow-up — integrated first-screen proof (2026-12-20)
+
+**Finding from the manual review of the nine canned synthetic outputs:** the variants sometimes split the first-screen requirements across angles. FACT_FIRST carried the ЖК identity and basic unit parameters but omitted the buyer-relevant proof; LIFESTYLE carried the functional feature but omitted the ЖК identity and core parameters. In some cases, the title also used a generic area/price instead of quantifying the buyer-relevant feature. The angle diagnostics alone did not expose this split as clearly as the approved HOOK/BUYER_PAIN rubric.
+
+**Smallest correction:** the existing OpenAI prompt now requires the first 200 description characters to combine the exact ЖК, at least two available core parameters and a verified feature tied to a supplied Buyer Brief priority. The title must quantify a buyer-relevant verified differentiator when one is supported. The opening should use a second relevant fact when available to extend the title rather than mechanically repeat it; missing evidence must not be invented or padded.
+
+**Evidence boundary:** the nine texts are canned fake-model fixtures. This change tightens the request contract and is covered by a mocked-request regression; it does not demonstrate live-model output quality, persuasion, conversion or publication readiness. No live API request or spend was made.
