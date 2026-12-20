@@ -166,17 +166,20 @@ export function evaluateNewBuildCopyAcceptance(input: {
     trusted(fact) && factExpressed(fact, content.title),
   );
   const titleFactKeys = titleFacts.map((fact) => fact.key);
-  const titleHasNumericProof = titleFacts.some((fact) =>
-    /^\d+(?:[.,]\d+)?$/.test(String(fact.value).trim()));
   const baselineTitleFacts = new Set([
     "rooms", "roomCount", "areaM2", "floor", "floorsTotal", "price", "priceRubles",
   ]);
-  const titleHasBuyerProof = titleFactKeys.some((key) =>
+  const buyerRelevantTitleFactKeys = titleFactKeys.filter((key) =>
     !baselineTitleFacts.has(key) &&
     (relevantBriefItems.length === 0 || relevantBriefItems.some((item) =>
       item.evidenceStatus === "GROUNDED" && item.evidenceFactKeys.includes(key))),
   );
-  const titleHasDistinctiveProof = titleHasNumericProof && titleHasBuyerProof;
+  // The number must quantify the same buyer-relevant differentiator. A generic
+  // area or price elsewhere in the title cannot validate an unquantified feature.
+  const titleHasDistinctiveProof = titleFacts.some((fact) =>
+    buyerRelevantTitleFactKeys.includes(fact.key) &&
+    /^\d+(?:[.,]\d+)?$/.test(String(fact.value).trim()),
+  );
   const painFactInOpening = relevantBriefItems.some((item) =>
     item.evidenceStatus === "GROUNDED" &&
     item.evidenceFactKeys.some((key) => {

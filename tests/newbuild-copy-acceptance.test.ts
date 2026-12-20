@@ -472,3 +472,23 @@ test("buyer-fit wording must explain a practical use, not merely attach a fact t
     "a grounded price alone must not count as an explanation of buyer value",
   );
 });
+
+
+test("headline number must quantify the buyer-relevant differentiator itself", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content("ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+      title: "1-комнатная квартира 42,6 м² за 8 950 000 ₽ с отдельной спальней",
+    },
+    facts: [...completeFacts, fact("separateBedroom", "отдельная спальня")],
+    asOf: at,
+    leadMagnetAssets,
+    passportVersion,
+  });
+  assert.equal(
+    report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed,
+    false,
+    "generic area and price cannot numerically substantiate an unquantified differentiator",
+  );
+  assert.ok(report.hardBlockers.includes("title_missing_buyer_relevant_distinction"));
+});
