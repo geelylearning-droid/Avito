@@ -1,4 +1,5 @@
 import type { HostRateLimiter, HostRateLimitLease } from "./host-rate-limiter.js";
+import type { PostgresPropertyResearchStore } from "../../infrastructure/db/postgres-property-research-store.js";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -32,6 +33,9 @@ export interface SafeHtmlFetchOptions {
     options: { timeoutMs: number; maxBytes: number },
   ) => Promise<RawHttpResponse>;
   acceptedContentTypes?: readonly string[];
+  researchStore?: Pick<PostgresPropertyResearchStore, "getFreshResponse" | "putResponse">;
+  cacheTtlMs?: number;
+  now?: () => Date;
 }
 
 export interface RawHttpResponse {
@@ -230,9 +234,33 @@ export async function fetchPublicHtml(
   }
 
   let currentUrl = validatePublicHttpUrl(input);
+  const cacheTtlMs = options.cacheTtlMs ?? 6 * 60 * 60 * 1000;
+  const now = options.now ?? (() => new Date());
+  if (!Number.isSafeInteger(cacheTtlMs) || cacheTtlMs < 0) throw new Error("Cache TTL must be a non-negative safe integer.");
   const allowedOrigins = options.allowedOrigins?.map((origin) => validatePublicHttpUrl(origin).origin);
   if (allowedOrigins && !allowedOrigins.includes(currentUrl.origin)) {
     throw new Error("Requested URL is outside the configured allowed origins.");
+  }
+  if (allowedOrigins && !allowedOrigins.includes(currentUrl.origin)) {
+    throw new Error("Requested URL is outside the configured allowed origins.");
+  }
+  if (options.researchStore) {
+    const cached = await options.researchStore.getFreshResponse(currentUrl.toString());
+    if (cached) {
+      const accepted = options.acceptedContentTypes ?? ["text/html", "application/xhtml+xml"];
+      if (cached.statusCode === 200 && accepted.includes(cached.contentType.toLowerCase()) &&
+          cached.body.byteLength <= maxBytes) {
+        const bodyBytes = Buffer.from(cached.body);
+        return {
+          finalUrl: cached.url,
+          statusCode: cached.statusCode,
+          contentType: cached.contentType,
+          body: bodyBytes.toString("utf8"),
+          bodyBytes,
+          resolvedAddresses: [],
+        };
+      }
+    }
   }
   const leases = new Map<string, HostRateLimitLease>();
   try {
@@ -281,6 +309,19 @@ export async function fetchPublicHtml(
       const byteLength = bodyBytes.byteLength;
       if (byteLength > maxBytes) throw new Error("Public page exceeds the configured response-size limit.");
 
+      const fetchedAt = now();
+      if (options.researchStore && cacheTtlMs > 0) {
+        await options.researchStore.putResponse({
+          url: currentUrl.toString(),
+          statusCode: response.statusCode,
+          contentType,
+          body: bodyBytes,
+          ...(response.headers.etag ? { etag: response.headers.etag } : {}),
+          ...(response.headers["last-modified"] ? { lastModified: response.headers["last-modified"] } : {}),
+          fetchedAt: fetchedAt.toISOString(),
+          expiresAt: new Date(fetchedAt.getTime() + cacheTtlMs).toISOString(),
+        });
+      }
       return {
         finalUrl: currentUrl.toString(),
         statusCode: response.statusCode,
