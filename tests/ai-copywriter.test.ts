@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createReviewedVariants, rankReviewedVariants, type ReviewedContent } from "../src/application/content/content-pipeline.js";
 import { analyzeDescriptionIntelligence } from "../src/application/content/description-intelligence.js";
-import { critiqueCopy } from "../src/application/content/copy-critic.js";
+import { critiqueCopy, requiredNewBuildCopyAngles } from "../src/application/content/copy-critic.js";
 import { generateCopyVariants, type CopywriterModel } from "../src/application/content/ai-copywriter.js";
 
 const property = {
@@ -11,6 +11,33 @@ const property = {
   transportFacts: [], targetAudiences: [], provenance: {},
   createdAt: "2026-10-29T00:00:00Z", updatedAt: "2026-10-29T00:00:00Z",
 } as const;
+
+test("passport copy angles are limited to evidence-backed buyer-relevant alternatives", () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const facts = [
+    { key: "areaM2", value: 42.6, provenance },
+    { key: "kitchenAreaM2", value: 18.2, provenance },
+    { key: "priceRubles", value: 12400000, provenance },
+  ];
+  assert.deepEqual(
+    requiredNewBuildCopyAngles(facts, { primaryGoal: "Оценить цену входа для сдачи в аренду" }),
+    ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
+  );
+  assert.deepEqual(
+    requiredNewBuildCopyAngles([{ key: "areaM2", value: 42.6, provenance }], {
+      primaryGoal: "Найти квартиру для собственного проживания",
+    }),
+    ["FACT_FIRST"],
+  );
+  assert.deepEqual(
+    requiredNewBuildCopyAngles(facts, { primaryGoal: "Найти квартиру для собственного проживания" }),
+    ["FACT_FIRST", "LIFESTYLE"],
+  );
+});
 
 test("reviewed content persists the buyer strategy map alongside grounded claims", async () => {
   const strategyMap = {

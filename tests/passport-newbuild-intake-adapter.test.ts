@@ -896,16 +896,12 @@ test("passport copywriter marks an incomplete three-angle set for review", async
     },
   );
   assert.equal(result.variants.length, 1);
-  assert.ok(result.issues.some((issue) =>
-    issue.code === "copy_variant_set_incomplete" &&
-    issue.message.includes("LIFESTYLE") &&
-    issue.message.includes("INVESTMENT"),
-  ));
-  // Incomplete angle sets remain visible as review notes; acceptance findings do not block drafts.
+  assert.equal(result.issues.some((issue) => issue.code === "copy_variant_set_incomplete"), false);
+  assert.deepEqual(result.variants.map((variant) => variant.angle), ["FACT_FIRST"]);
   assert.notEqual(result.variants[0]?.content.complianceStatus, "BLOCKED");
 });
 
-test("approved passport facts produce three editorial variants with preserved claim provenance", async () => {
+test("passport generation keeps only buyer-relevant angles and preserves claim provenance", async () => {
   const baseSnapshot = passport();
   const snapshot: PropertyPassportDraft = {
     ...baseSnapshot,
@@ -922,7 +918,7 @@ test("approved passport facts produce three editorial variants with preserved cl
   };
   const model: CopywriterModel = {
     async generate(input) {
-      assert.deepEqual(input.requiredAngles, ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"]);
+      assert.deepEqual(input.requiredAngles, ["FACT_FIRST"]);
       assert.deepEqual(input.buyerBrief, {
         audienceContext: "Покупатель работает из дома",
         primaryGoal: "Найти квартиру с отдельным рабочим местом",
@@ -976,13 +972,11 @@ test("approved passport facts produce three editorial variants with preserved cl
   );
 
   assert.equal(result.status, "READY_TO_GENERATE", JSON.stringify(result.issues));
-  assert.equal(result.variants.length, 3);
-  assert.deepEqual(result.variants.map((variant) => variant.angle), [
-    "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
-  ]);
+  assert.equal(result.variants.length, 1);
+  assert.deepEqual(result.variants.map((variant) => variant.angle), ["FACT_FIRST"]);
   assert.deepEqual(
     result.variants.map((variant) => variant.critique.intelligence.characteristicsOverlap.status),
-    ["REVIEW", "PASS", "PASS"],
+    ["REVIEW"],
   );
   const areaClaim = result.variants[0]?.content.claims.find((claim) => claim.claim === "areaM2=42.6");
   assert.equal(areaClaim?.provenance.sourceRecordId, "fact-lot-1");
@@ -1076,7 +1070,7 @@ test("synthetic Buyer Brief comparison forwards two distinct buyer scenarios wit
   }
 
   assert.equal(results.every((result) => result.status === "READY_TO_GENERATE"), true);
-  assert.deepEqual(results.map((result) => result.variants.length), [3, 3]);
+  assert.deepEqual(results.map((result) => result.variants.length), [1, 1]);
   assert.equal(observed.length, 2);
   assert.deepEqual(observed.map((entry) => entry.buyerBrief), briefs);
   assert.notDeepEqual(observed[0]?.buyerBrief, observed[1]?.buyerBrief);

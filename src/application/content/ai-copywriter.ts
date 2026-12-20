@@ -67,6 +67,8 @@ export interface CopywriterInput {
   passportVersion?: PropertyPassportVersion;
   /** Exact values shown in the listing's structured characteristics section, when available. */
   displayedCharacteristics?: readonly string[];
+  /** Optional per-object editorial angles; generic flows retain the standard three-angle default. */
+  requiredAngles?: CopyVariant["angle"][];
   /** Owner-supplied research and prior material; context only, never admissible property evidence. */
   ownerContext?: readonly OwnerContextMaterial[];
   /** Segment-matched historical conversion hypotheses; observational only, never property evidence. */
@@ -103,12 +105,15 @@ export async function generateCopyVariants(
   model: CopywriterModel,
   input: CopywriterInput,
 ): Promise<CopyVariant[]> {
-  return model.generate({
+  const requiredAngles = input.requiredAngles?.length
+    ? [...input.requiredAngles]
+    : ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as CopyVariant["angle"][];
+  const generated = await model.generate({
     allowedFacts: allowedFacts(input.facts),
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.searchIntent ? { searchIntent: input.searchIntent } : {}),
     ...(input.maxTitleLength !== undefined ? { maxTitleLength: input.maxTitleLength } : {}),
-    requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
+    requiredAngles,
     ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
     ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets.map(({ kind, title, ready, approved, deliverable, deliverySla, deliverableSummary }) => ({ kind, title, ready, approved, deliverable, ...(deliverySla ? { deliverySla } : {}), ...(deliverableSummary ? { deliverableSummary } : {}) })) } : {}),
@@ -116,6 +121,7 @@ export async function generateCopyVariants(
     ...(input.ownerContext?.length ? { ownerContext: input.ownerContext } : {}),
     ...(input.performanceContext ? { performanceContext: input.performanceContext } : {}),
   });
+  return generated.filter((variant) => requiredAngles.includes(variant.angle));
 }
 
 export function variantToContentVersion(

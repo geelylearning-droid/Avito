@@ -10,6 +10,7 @@ import { toNewBuildIntakeProfile } from "../../integrations/property-collector/p
 import { readyLeadMagnetsFromPassportVersion } from "../property/passport-lead-magnet.js";
 import type { ListingConversionObservation } from "./listing-conversion-intelligence.js";
 import { buildCopywriterPerformanceContext } from "./copywriter-performance-context.js";
+import { requiredNewBuildCopyAngles } from "./copy-critic.js";
 
 export interface PassportCopywriterPreparation {
   status: "READY_TO_GENERATE" | "BLOCKED";
@@ -266,6 +267,7 @@ export function preparePassportNewBuildCopywriterInput(
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
     displayedCharacteristics: buildDisplayedCharacteristics(facts),
+    requiredAngles: requiredNewBuildCopyAngles(facts, input.buyerBrief),
     ...(input.maxTitleLength !== undefined ? { maxTitleLength: input.maxTitleLength } : {}),
     newBuild: true,
     ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),
@@ -302,14 +304,14 @@ export async function generateNewBuildVariantsFromLatestPassport(
   const performanceContext = buildCopywriterPerformanceContext(prepared.input.property, performanceObservations);
   if (performanceContext) prepared.input = { ...prepared.input, performanceContext };
   let variants = await createReviewedVariants(model, prepared.input);
-  const requiredAngles = ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as const;
+  const requiredAngles = prepared.input.requiredAngles ?? ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as const;
   const returnedAngles = new Set(variants.map((variant) => variant.angle));
   const missingAngles = requiredAngles.filter((angle) => !returnedAngles.has(angle));
   if (missingAngles.length > 0) {
     prepared.issues.push({
       code: "copy_variant_set_incomplete",
       severity: "REVIEW",
-      message: "Генератор вернул не все три обязательных угла подачи. Отсутствуют: " + missingAngles.join(", ") + ". Набор нельзя считать полноценным результатом.",
+      message: "Генератор не вернул все запрошенные и релевантные углы подачи. Отсутствуют: " + missingAngles.join(", ") + ". Набор нельзя считать полноценным результатом.",
     });
     for (const variant of variants) {
       if (variant.content.complianceStatus === "PASSED") variant.content.complianceStatus = "REVIEW";

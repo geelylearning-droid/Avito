@@ -75,6 +75,19 @@ The positive deterministic lifecycle is covered at repository level: exact passp
 
 For detailed historical implementation evidence, see [Content Studio acceptance evidence](CONTENT_STUDIO_ACCEPTANCE_STATUS_2026-12-19.md). For the dated product assessment, see [Product audit snapshot](CONTENT_STUDIO_PRODUCT_AUDIT_2026-12-19.md). Neither document is the live task queue.
 
+### Context-sensitive editorial variants — P1.45
+
+**Implemented in code; CI verification pending.**
+
+Passport-backed new-build generation now requests only angles that can add value for the selected lot and buyer task:
+- FACT_FIRST is the stable baseline.
+- LIFESTYLE is requested only when trusted facts include a functional/room-specific feature (not total area alone).
+- INVESTMENT is requested only when a trusted entry-price/financial parameter exists and the Buyer Brief explicitly describes an investment or financial-analysis task.
+- Generic/non-passport copywriting keeps its existing three-angle default.
+- Unexpected model angles are discarded at the shared copywriter boundary; missing requested angles remain a review issue. The UI continues to show one ranked primary draft, with relevant alternatives collapsed.
+
+This avoids spending model output on an investment narrative for an owner-occupier or a lifestyle narrative unsupported by the lot. It does not infer investment intent, create missing property evidence, or predict conversion. The deterministic synthetic benchmark may still exercise all three angles directly to test each critic path independently.
+
 ## 5. Immediate development priority
 
 Development follows the mandatory [Development method](DEVELOPMENT_METHOD.md), including the owner-confirmed operating contract: optimize for completed operator outcomes, not code volume or arbitrary token targets. Batch relevant reads, reuse unchanged context, complete discovery before writes, assemble one coherent package, and verify proportionately. Never save time by weakening source provenance, version history, factual grounding, security or required regression coverage. Do not introduce publication-permission gates or extra manager steps.

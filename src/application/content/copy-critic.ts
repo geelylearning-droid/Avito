@@ -100,6 +100,37 @@ function isTrustedAngleFact(fact: VerifiedPropertyFact): boolean {
     (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt);
 }
 
+function buyerBriefSupportsInvestment(brief?: BuyerBriefInput): boolean {
+  if (!brief) return false;
+  const buyerGoalText = [
+    brief.primaryGoal,
+    brief.audienceContext,
+    ...(brief.hardRequirements ?? []),
+    ...(brief.preferences ?? []),
+    ...(brief.concerns ?? []),
+  ].filter(Boolean).join(" ");
+  return /(?:инвестиц|инвестор|доходност|окупаемост|арендн[а-яё]*\s+доход|сдава[а-яё]*\s+в\s+аренд|для\s+сдач[а-яё]*\s+в\s+аренд|финансов[а-яё]*\s+анализ|цен[а-яё]*\s+входа|инвестиц[а-яё]*\s+цел)/i.test(buyerGoalText);
+}
+
+/** Select only editorial angles supported by this passport and buyer task. */
+export function requiredNewBuildCopyAngles(
+  facts: readonly VerifiedPropertyFact[],
+  buyerBrief?: BuyerBriefInput,
+): CopyAngle[] {
+  const angles: CopyAngle[] = ["FACT_FIRST"];
+  const hasLifestyleEvidence = facts.some((fact) =>
+    isTrustedAngleFact(fact) &&
+    /(?:^kitchen(?:Living)?AreaM2$|^bedroom(?:One|Two)?AreaM2$|layout|storage|pantry|balcony|loggia|courtyard|yard|ceiling|window|terrace)/i.test(fact.key),
+  );
+  if (hasLifestyleEvidence) angles.push("LIFESTYLE");
+  const hasEntryParameter = facts.some((fact) =>
+    isTrustedAngleFact(fact) &&
+    /^(?:priceRubles|price|pricePerM2|purchaseCost|downPayment|equityContribution)$/i.test(fact.key),
+  );
+  if (hasEntryParameter && buyerBriefSupportsInvestment(buyerBrief)) angles.push("INVESTMENT");
+  return angles;
+}
+
 function evaluateAngleConformance(
   angle: CopyAngle,
   content: ContentVersion,
@@ -173,15 +204,7 @@ function evaluateAngleConformance(
       isVerifiedFactExpressedInText(fact, text),
     );
     hasAngleEvidence = entryFacts.length > 0 || unsupportedReturnLanguage;
-    const buyerGoalText = [
-      buyerBrief?.primaryGoal,
-      buyerBrief?.audienceContext,
-      ...(buyerBrief?.hardRequirements ?? []),
-      ...(buyerBrief?.preferences ?? []),
-      ...(buyerBrief?.concerns ?? []),
-    ].filter(Boolean).join(" ");
-    // JavaScript \\w is ASCII-only; use explicit Cyrillic ranges for Russian buyer briefs.
-    const buyerGoalSupportsInvestment = /(?:инвестиц|инвестор|доходност|окупаемост|арендн[а-яё]*\s+доход|сдава[а-яё]*\s+в\s+аренд|для\s+сдач[а-яё]*\s+в\s+аренд|финансов[а-яё]*\s+анализ|цен[а-яё]*\s+входа|инвестиц[а-яё]*\s+цел)/i.test(buyerGoalText);
+    const buyerGoalSupportsInvestment = buyerBriefSupportsInvestment(buyerBrief);
     checks = [
       { id: "KNOWN_ENTRY_PARAMETER", passed: entryFacts.length > 0, evidence: entryFacts.map((fact) => "fact:" + fact.key), failure: "Инвестиционный угол должен опираться хотя бы на один известный параметр входа: цену, стоимость за м² или подтверждённый взнос." },
       { id: "NO_UNSUPPORTED_RETURN_PROMISE", passed: !unsupportedReturnLanguage, evidence: unsupportedReturnLanguage ? [] : ["no unsupported rent/yield/return promise detected"], failure: "Уберите неподтверждённые обещания дохода, аренды, окупаемости или роста стоимости." },
