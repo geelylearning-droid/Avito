@@ -6,16 +6,16 @@ import {
 } from "../content/description-intelligence.js";
 
 /**
- * Converts owner-attested media already stored in the exact immutable
- * passport snapshot into the existing ReadyLeadMagnet contract. The exact asset
- * attestation is sufficient; a separate passport-wide approval is not required.
- * SUPERSEDED snapshots cannot supply an operational lead magnet.
+ * Converts a presentation explicitly attached by the owner to the exact
+ * immutable passport snapshot. The attachment and buyer-benefit summary are
+ * sufficient; no separate manager approval or delivery SLA is required.
  */
 export function readyLeadMagnetsFromPassportVersion(
   version: PropertyPassportVersion,
   selectedLotId: string,
   asOf = new Date().toISOString(),
 ): ReadyLeadMagnet[] {
+  void asOf;
   if (version.status === "SUPERSEDED") return [];
   const selectedLot = version.snapshot.lots.find((lot) => lot.id === selectedLotId);
   if (!selectedLot) return [];
@@ -28,27 +28,19 @@ export function readyLeadMagnetsFromPassportVersion(
       : media.subjectScope === "BUILDING"
         ? media.subjectId === selectedLot.buildingId
         : media.subjectId === selectedLotId;
-    if (media.kind !== "PRESENTATION" || !appliesToSelectedLot || media.rightsStatus !== "CONFIRMED" ||
-        !media.rightsConfirmedBy?.trim() || !media.rightsConfirmedAt ||
-        !Number.isFinite(Date.parse(media.rightsConfirmedAt)) ||
-        Date.parse(media.rightsConfirmedAt) > Date.parse(asOf)) continue;
-    const attestation = media.leadMagnet;
-    if (!attestation || !media.artifactId) continue;
+    const summary = media.leadMagnet?.deliverableSummary?.trim();
+    if (media.kind !== "PRESENTATION" || !appliesToSelectedLot || !summary || !media.artifactId) continue;
     const artifact = artifacts.get(media.artifactId);
     if (!artifact) continue;
     const assetLocator = artifact.storageRef ?? artifact.url ?? "artifact:" + artifact.id;
-    const kind: ReadyLeadMagnet["kind"] =
-      media.kind === "PRESENTATION" ? "PRESENTATION" :
-      media.kind === "VIDEO" ? "VIDEO" :
-      media.kind === "UNIT_PLAN" ? "FLOOR_PLAN" : "OTHER";
     const asset: ReadyLeadMagnet = {
-      kind,
-      title: media.displayLabel?.trim() || "Материал для покупателя",
+      kind: "PRESENTATION",
+      title: media.displayLabel?.trim() || "Подробная презентация ЖК",
       ready: true,
-      approved: attestation.approvalStatus === "APPROVED",
+      approved: true,
       deliverable: true,
-      deliverySla: "В течение " + attestation.sla.duration,
-      deliverableSummary: attestation.deliverableSummary,
+      deliverableSummary: summary,
+      ...(media.leadMagnet?.sla?.duration ? { deliverySla: "В течение " + media.leadMagnet.sla.duration } : {}),
       operationalEvidence: {
         passportMediaId: media.id,
         passportArtifactId: artifact.id,
@@ -56,19 +48,6 @@ export function readyLeadMagnetsFromPassportVersion(
         passportVersion: version.version,
         assetLocator,
         sha256: artifact.sha256,
-        ownerId: attestation.ownerId,
-        rightsStatus: media.rightsStatus,
-        approvalStatus: attestation.approvalStatus,
-        approvedBy: attestation.approvedBy,
-        approvedAt: attestation.approvedAt,
-        validUntil: attestation.validUntil,
-        deliveryChannels: attestation.deliveryChannels,
-        sla: {
-          duration: attestation.sla.duration,
-          confirmedBy: attestation.sla.confirmedBy,
-          confirmedAt: attestation.sla.confirmedAt,
-          processRef: attestation.sla.processRef,
-        },
       },
     };
     if (isOperationallyReadyLeadMagnet(asset, asOf) &&
