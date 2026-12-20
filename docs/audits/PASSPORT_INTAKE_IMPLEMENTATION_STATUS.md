@@ -27,6 +27,14 @@
 - `tests/resolve-complex-seed.test.ts`: explicit structured identity, missing/untyped data, ambiguous names, region-vs-city and generic Place.
 - `tests/collect-developer-site.test.ts`: seed response reuse and strict scope quarantine for discovered pages.
 
+## Additional persistence foundation added in this branch
+
+Migration `0060_property_research_cache_and_runs.sql` now defines:
+- `property_research_source_cache`: URL-keyed public-response cache with content hash, byte-size integrity check, expiry, ETag and Last-Modified metadata.
+- `property_research_runs`: durable run state and JSONB checkpoints, counters for fetches/cache hits, and resumable status values.
+
+This is schema groundwork only. The runtime does not yet read/write these tables, enforce cache policy, or resume a run. Do not describe persistent caching or durable resume as operational until the store, application workflow, tests and API integration are implemented.
+
 ## Not implemented yet
 
 | Capability | Status | Why it remains open |
