@@ -731,7 +731,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            passportId: multiPhasePassportId, passportVersion: 6, selectedLotId: lotOneId,
+            passportId: multiPhasePassportId, passportVersion: 6, sourcePassportVersion: 6, selectedLotId: lotOneId,
             constructionStage: "UNDER_CONSTRUCTION", originalVersionId: approvedEditSourceId,
             angle: "FACT_FIRST", title: "Re-reviewed successor title",
             description: "Re-reviewed successor description based on the verified lot area.",
