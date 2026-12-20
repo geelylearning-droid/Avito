@@ -123,6 +123,21 @@ test("explicit Buyer Brief facts become relevant arguments even without a broad 
   assert.equal(result.buyerFit.verificationQuestions[0]?.factKey, "renovation");
 });
 
+test("Buyer Brief keeps price per square metre separate from total property price", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Цена за квадратный метр — отдельный критерий покупателя. Напишите в чат."),
+    facts: [
+      { key: "pricePerM2", value: 145000, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+      { key: "priceRubles", value: 8500000, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+    ],
+    buyerBrief: { hardRequirements: ["Цена за квадратный метр не выше рыночной"] },
+  });
+  assert.deepEqual(result.buyerBrief.items[0]?.evidenceFactKeys, ["pricePerM2"]);
+  assert.ok(result.buyerFit.relevantFactKeys.includes("pricePerM2"));
+  assert.equal(result.buyerFit.relevantFactKeys.includes("priceRubles"), false);
+  assert.equal(result.buyerFit.verificationQuestions.some((question) => question.factKey === "pricePerM2"), false);
+});
+
 test("missing Buyer Brief keeps the conservative existing BuyerFit behavior", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите для просмотра."),
