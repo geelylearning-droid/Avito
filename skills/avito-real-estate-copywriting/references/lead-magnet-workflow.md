@@ -17,7 +17,18 @@ Examples:
 - “How does this project compare?” → a fair, like-for-like comparison with dated sources.
 - “What is actually around the building?” → a map with named, verified facilities and clearly defined routes/distances.
 
-A generic brochure or presentation is not automatically a strong magnet. It becomes useful only when its contents answer the buyer's question for the exact object or project.
+A generic brochure or presentation is not automatically a strong magnet. The system should use the attached project context to explain its concrete buyer value for the exact object or project.
+
+### Current MVP selection rule — owner decision
+
+For NEW_BUILD, the system automatically selects one concrete buyer benefit in this order:
+1. Detailed ЖК presentation or an evidence-based catalogue of Voronezh developers.
+2. The best currently available mortgage comparison/calculation, once its live data is connected.
+3. Real viewing booking, once an actual schedule and fulfilment process is connected.
+
+The manager does not choose offers or run A/B tests. In the current MVP, a presentation attached to the exact passport scope with a concise buyer-benefit description is sufficient; no separate passport approval, rights-confirmation form, owner assignment or delivery SLA is required. The model may use attached project context to express why the presentation is useful, but must not invent its contents or promise a delivery time. If no qualifying offer is attached, omit the lead magnet or use a truthful ordinary chat CTA. Never block generation, editing, saving or export.
+
+
 
 ## 2. Distinguish a lead magnet from a commercial offer
 

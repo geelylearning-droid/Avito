@@ -1,12 +1,13 @@
 # Roadmap — Content Studio MVP
 ## Current verified checkpoint — 2026-12-20
 
-The latest `main` commit is `27267987e6e5fcf6e16b91c8da77d83cc4a5eecd`. Its CI completed successfully: repository sanity passed; TypeScript and tests passed (**1,216 passed, 1 skipped, 0 failed**). The security scan for the same commit also passed.
+Current verified code baseline: `73b0e8940f2c58bd572fa425b1c109817b320c20`. CI passed: repository sanity, TypeScript and **1,220 tests passed, 1 skipped, 0 failed**. The security scan also passed.
 
-Recent commits complete the latest owner-flow simplification: passport approval is removed from the operator journey, the HTTP listing lifecycle is covered, and the navigation describes editing/export rather than approval. The project is in **late MVP implementation with repository-level verification**, not in accepted browser/operator release. Core passport-backed generation, editing, immutable version history and Avito export exist; real browser usability, live PostgreSQL restart persistence and real-material operator acceptance remain unverified.
+The owner-selected presentation flow works from a DRAFT passport. Attaching the exact asset and buyer-benefit description is sufficient; there is no separate passport approval, rights-confirmation form, manager assignment or delivery-SLA requirement. Missing presentation or offer metadata remains advisory and never blocks drafting, editing, saving or export.
 
-The next development cycle must still select one concrete user-visible friction from the current workflow and complete it as one coherent package. Passing CI is not a substitute for that outcome. Continue repository-verifiable work without asking the owner to provision infrastructure or perform technical setup.
+The project remains in **late MVP implementation with repository-level verification**, not accepted browser/operator release. Core passport-backed generation, editing, immutable version history and Avito export exist; real browser usability, live PostgreSQL restart persistence and real-material operator acceptance remain unverified.
 
+The next development cycle must select one concrete user-visible friction from the current workflow and complete it as one coherent package. Avoid fragmenting related changes into a sequence of commits and overlapping CI runs.
 
 **Last consolidated:** 2026-12-19  
 **Current product:** Avito Content Studio / AI Copywriter for new-build listings.  

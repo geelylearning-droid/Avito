@@ -42,16 +42,16 @@ The operator's explicit Buyer Brief priorities outrank default segment heuristic
 ## 3. Listing-generation workflow
 
 1. **Route and validate scope.** Confirm NEW_BUILD and whether the content describes one lot, the whole complex or a series. Never mix lot-specific and complex-wide facts.
-2. **Validate the passport.** Identify missing, stale, conflicting and unverified fields. Return a collection list instead of filling gaps. Block duplicate lot/media IDs, repeated fact keys within one lot or the complex passport, and empty/non-finite fact values; these can otherwise make evidence mapping ambiguous or mix lots.
+2. **Read the passport.** Use facts that are present and applicable to the selected lot. Omit missing or unverified claims and keep useful data notes secondary to the draft; do not return a collection list instead of generating. Only malformed object identity or structural corruption that makes the selected lot ambiguous may stop that operation. Missing facts, optional media or offer metadata never block drafting, editing, saving or export.
 3. **Select positioning.** Use the operator's audience, primary goal, hard requirements, preferences and concerns first. Use one main audience/positioning; segment defaults are secondary.
 4. **Build the first-screen offer.** The opening lines should combine the actual object identity with the strongest relevant, evidenced fact. A concern without evidence becomes a practical question or follow-up, not a persuasive promise.
 5. **Draft the title and description.** Use exact property parameters and natural search language. No keyword tails, stuffing, unsupported urgency, generic hype or copied competitor text.
 6. **Structure the description.** Cover the lot and layout; building/complex and courtyard; verified location; construction stage and handover timing; purchase/transaction conditions; one useful next step. Omit blocks with no evidence. Order arguments by the operator's priorities and the buyer's material concerns.
 7. **Edit for clarity.** Shorten, simplify and remove filler while preserving every material fact, number, condition and date. The imported 15–30% reduction and sentence-length thresholds are editorial heuristics, not hard product limits.
-8. **Keep claims grounded and offers truthful.** Compare text claims with the canonical facts and current category rules. An unavailable or stale presentation/lead-magnet asset suppresses only that specific offer CTA; it never blocks generation, editing, saving or export. Use a truthful ordinary CTA or omit the offer when no deliverable is confirmed.
+8. **Keep claims grounded and offers truthful.** Compare text claims with the canonical facts and current category rules. An owner-attached presentation for the exact passport scope may be offered without separate passport approval, rights-confirmation or SLA. If no presentation is attached, omit that offer; it never blocks generation, editing, saving or export. Do not invent its contents or a delivery time.
 9. **Return the listing package.** Title, description, selected positioning, used fact keys and optional editorial suggestions. The owner decides whether to place the listing; no separate system or manager approval is required.
 
-A presentation, plan, video, payment calculation or other lead magnet may be offered only if the exact asset/data exists, is current and can actually be delivered by the operator.
+A presentation is eligible when its exact asset is attached to the selected passport scope and the owner has supplied a concise buyer-benefit description. The system selects it automatically. Mortgage calculations, viewing bookings and other personalized services require their actual data and fulfilment processes before they can be promised.
 
 ## 4. Gallery planning workflow
 

@@ -374,16 +374,15 @@ Developer URL / manager files
   → explicit fact applicability resolution
   → conflict / freshness review
   → Complex → Building → Lot passport builder
-  → human approval
   → existing NewBuild Intake
   → existing copywriting + gallery + acceptance pipeline
 ```
 
-Canonical scopes are Complex, Building and Lot. Every candidate fact retains raw and normalized values, exact source locator, authority, retrieval/effective dates, extraction method and status. Schema 1.1 adds explicit finite-target applicability relations without rewriting a fact's source scope, and evidence-backed `checkedAt` / `checkedBy` / `checkEvidenceId` rechecks for volatile offer facts. LLM/OCR output is a candidate, not verification. Field-specific authority and freshness rules replace global last-write-wins. Specific LOT / MULTI_LOT_SERIES offers require exactly one fresh (≤24h), verified AVAILABLE status with a named reviewer and traceable check-evidence locator; the main NewBuild Intake and copy acceptance gates enforce it, and availability cannot be inherited from project/building scope.
+Canonical scopes are Complex, Building and Lot. Every candidate fact retains raw and normalized values, exact source locator, authority, retrieval/effective dates, extraction method and status. Schema 1.1 adds explicit finite-target applicability relations without rewriting a fact's source scope, and evidence-backed `checkedAt` / `checkedBy` / `checkEvidenceId` rechecks for volatile offer facts. LLM/OCR output is a candidate, not verification. Field-specific authority and freshness rules replace global last-write-wins. Specific LOT / MULTI_LOT_SERIES availability may be claimed only when fresh evidence is present and scoped to that exact lot or series. Missing or stale availability means omit the claim or describe it as unknown; it never blocks drafting, editing, saving or export. The owner decides whether the saved listing is ready to publish.
 
 Reuse policy: audit MIT-licensed PropertyWebScraper as the primary extraction-engine candidate; assess MIT realtor-agent skills for patterns and isolated reusable components; keep Avito MCP as a separate future integration candidate. Do not copy immoJUMP skills into a third-party product because its current license restricts product integration/redistribution. Do not copy repositories without a confirmed compatible license. No third-party code is adopted until source commit, license, dependency, security and test compatibility are reviewed.
 
-The first release is bounded, read-oriented and human-reviewed. It does not bypass login/CAPTCHA/anti-bot controls, does not publish to Avito, and does not alter RESALE/RENTAL workflows. SSRF protection, host throttling, file limits, untrusted-content isolation and rights/provenance checks are mandatory.
+The first release is bounded and read-oriented. Source facts retain provenance and can be reviewed, but a separate passport-level manager approval is not required for listing generation. Owner-selected presentation assets can be offered without a separate rights-confirmation or SLA workflow. Missing or unverified optional data never blocks drafting, editing, saving or export. The system does not publish to Avito and does not alter RESALE/RENTAL workflows. Technical protections remain invisible infrastructure, not publication controls.
 
 
 ### Implemented collector adapters (first slice)

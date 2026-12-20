@@ -1,13 +1,12 @@
 # Project context — read this first
 ## Verified repository checkpoint — 2026-12-20
 
-- Current `main`: `27267987e6e5fcf6e16b91c8da77d83cc4a5eecd` (`test: align passport navigation assertion with simplified workflow`).
-- Latest CI for this exact commit: **passed**. TypeScript check and test suite passed; repository-sanity job passed. Test summary: **1,216 passed, 1 skipped, 0 failed**.
-- Latest security scan for the same commit: **passed**; the secret scan completed successfully.
-- Recent workflow changes keep passport approval out of the owner journey, exercise a complete HTTP listing lifecycle, and simplify presentation attachment to an owner-selected artifact plus buyer-benefit summary—without a separate approval or SLA workflow. The final working stage is editing/export rather than approval.
-- Current stage: **late MVP implementation / repository verification**. The passport-first NEW_BUILD workflow, generation, primary-draft presentation, editing/versioning and Avito-field export are implemented in the repository. This is not yet browser/operator acceptance or production readiness.
-- Next work remains one user-visible workflow improvement at a time. Do not reopen approval gates, add another generator/critic, or expand CRM, publication automation, financial analytics or hosting. Browser/runtime evidence remains deferred under the existing no-owner-setup constraint.
-
+- Current verified code baseline: `73b0e8940f2c58bd572fa425b1c109817b320c20`.
+- CI passed: repository sanity, TypeScript and **1,220 tests passed, 1 skipped, 0 failed**. Security scan passed.
+- The owner-selected presentation flow works from a DRAFT passport. Attaching the exact artifact and a concise buyer-benefit description is sufficient; no separate passport approval, rights-confirmation form, owner assignment or delivery SLA is required.
+- Missing offers and optional media metadata are advisory, not generation/export gates. A concrete attached asset and buyer benefit remain the minimum offer data.
+- Current stage: **late MVP implementation / repository verification**. Browser/operator acceptance, live PostgreSQL restart persistence and real-material operator acceptance remain unverified.
+- Continue one coherent user-visible improvement at a time. Do not reopen approval gates, add another generator/critic, or expand CRM, publication automation, financial analytics or hosting.
 
 **Purpose:** This is the short operational briefing for continuing work on the Avito Content Studio project. Read this first at the start of a development cycle. It is intentionally concise and contains only current decisions, state and next priorities.
 
