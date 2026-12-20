@@ -764,7 +764,6 @@ function passportInvalidateExportCardsForPassport(passportId,latestVersion){
   const sourceVersion=Number(card.getAttribute("data-passport-version"));
   const sourceStale=!Number.isInteger(sourceVersion)||sourceVersion!==Number(latestVersion);
   card.setAttribute("data-passport-source-current",sourceStale?"false":"true");
-  if(sourceStale)card.setAttribute("data-export-approved","false");
   card.querySelectorAll("button[data-copy-passport]").forEach(button=>{button.disabled=false;});
    if(sourceStale){
     const status=card.querySelector("[data-version-export-status]")||card.querySelector("[data-passport-edit-status]");

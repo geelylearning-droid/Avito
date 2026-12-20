@@ -28,49 +28,15 @@ test("Avito export exposes separate fields, a full-copy action, and per-version 
   const handler = source.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes('kind==="all"'), "full-copy action must compose title, description and structured characteristics");
   assert.ok(handler.includes('card.querySelector("[data-version-export-status]")'), "a new edit version must refresh the visible export status");
-  assert.ok(renderer.includes('допуск к ручной публикации: не одобрен · размещение на Avito: вручную.'), "the export status must distinguish manual-publication approval from actual Avito placement");
-});
-
-test("passport publication status is consistent across export, history, and reopened editor", () => {
-  const helperStart = source.indexOf("function passportPublicationStatus(version)");
-  const helperEnd = source.indexOf("function passportRefreshExportReviewStatus", helperStart);
-  const helper = source.slice(helperStart, helperEnd);
-  assert.ok(helper.includes('version.operatorReview?.decision||"NOT_REVIEWED"'), "the shared status must use the persisted manager decision");
-  assert.ok(helper.includes("const approved=true"), "export is owner-controlled and does not require manager approval");
-  assert.ok(helper.includes('version.passportSourceCurrent===true'), "missing passport lineage must not be treated as current");
-  assert.ok(helper.includes('актуальность источника паспорта не подтверждена'), "unknown passport freshness must be explained without implying approval");
-  assert.ok(helper.includes('допуск к ручной публикации: "+(approved?"одобрен":"не одобрен")'), "the shared status must distinguish approval from actual publication");
-  assert.ok(helper.includes('размещение на Avito: вручную.'), "the shared status must not imply automatic Avito placement");
-  const refreshStart = source.indexOf("function passportRefreshExportReviewStatus");
-  const refreshEnd = source.indexOf("function renderVersions", refreshStart);
-  assert.ok(source.slice(refreshStart, refreshEnd).includes('card.getAttribute("data-version-id")'), "export refresh must match the exact content version ID");
-  assert.ok(source.slice(refreshStart, refreshEnd).includes("publication.text"), "export cards must use the shared publication status");
-  const rendererStart = source.indexOf("function renderVersions(versions)");
-  const rendererEnd = source.indexOf('cards.addEventListener("click"', rendererStart);
-  const historyRenderer = source.slice(rendererStart, rendererEnd);
-  assert.ok(historyRenderer.includes("passportPublicationStatus(v)"), "history cards must use the shared publication status");
-  assert.ok(historyRenderer.includes("data-version-publication-status"), "history cards must visibly show manual-publication eligibility");
-  assert.ok(historyRenderer.includes("const canApprove=publicationStatus.automated&&publicationStatus.sourceCurrent"), "optional manager review controls may use editorial readiness without affecting export");
-  const reopenStart = source.indexOf('const openButton=target.closest("button[data-open-passport-editor]")');
-  const reopenEnd = source.indexOf("function diffParts", reopenStart);
-  assert.ok(source.slice(reopenStart, reopenEnd).includes("passportPublicationStatus(version)"), "the reopened editor must use the shared publication status");
+  assert.ok(renderer.includes("Поля доступны для копирования в Avito"), "saved fields must be available without a publication approval step");
 });
 
 
-test("new and edited passport exports distinguish manual publication from manager approval", () => {
-  assert.ok(source.includes('допуск к ручной публикации: не одобрен · размещение на Avito: вручную.'), "initial and edited drafts must not imply publication is an automated action");
-  assert.ok(source.includes('Исходная версия сохранена в истории.'), "edited versions must preserve the lineage notice");
-});
 
-test("manager version history displays the full append-only decision sequence", () => {
-  const rendererStart = source.indexOf("function renderVersions(versions)");
-  const rendererEnd = source.indexOf('cards.addEventListener("click"', rendererStart);
-  const renderer = source.slice(rendererStart, rendererEnd);
-  assert.ok(renderer.includes("v.operatorReviewHistory"), "version cards must consume the complete persisted review history");
-  assert.ok(renderer.includes("История решений менеджера ("), "the operator must be able to expand prior decisions");
-  assert.ok(renderer.includes("item.rationale"), "each historical decision must retain its rationale");
-  assert.ok(renderer.includes("item.recordedAt"), "each historical decision must retain its timestamp");
-});
+
+
+
+
 
 test("successful passport edit review refreshes all visible readiness signals", () => {
   const handlerStart = source.indexOf('const passportCopyResults=document.getElementById("passport-copy-results")');

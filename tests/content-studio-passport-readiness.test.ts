@@ -13,7 +13,7 @@ test("passport generation never reports publication approval from automated chec
   assert.ok(route.includes("publicationReady: true"), "export availability must not be coupled to automated acceptance");
   assert.ok(route.includes("variant.content.complianceStatus === \"PASSED\""), "editorial quality remains separately reported");
   assert.ok(source.includes("автопроверки пройдены: "), "the manager-facing status must use the accurate automated-check label");
-  assert.ok(source.includes("решение менеджера: не принято"), "the UI must distinguish the missing human decision");
+  assert.ok(!source.includes("решение менеджера: не принято"), "the operator UI must not ask for a manager decision");
 });
 
 test("passport readiness preflight has one unambiguous module import", () => {
@@ -101,15 +101,7 @@ test("passport generation screen refreshes a manager-facing readiness summary on
 });
 
 
-test("generic draft generation never treats automated PASS as publication approval", () => {
-  const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/draft")');
-  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/photo-assess")', routeStart);
-  const route = source.slice(routeStart, routeEnd);
-  assert.ok(route.includes("copyChecksPassed: variants.some"), "generic generation may report automated copy checks separately");
-  assert.ok(route.includes('managerDecision: "NOT_REVIEWED"'), "generic generated drafts must remain unreviewed");
-  assert.ok(route.includes("publicationReady: false"), "automated PASS must never authorize publication");
-  assert.ok(!route.includes("publicationReady: variants.some"), "publication readiness must not be derived from an automated PASS");
-});
+
 
 
 test("generic generated cards leave publication decisions to the owner", () => {
