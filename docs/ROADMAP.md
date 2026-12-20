@@ -1,7 +1,9 @@
 # Roadmap — Content Studio MVP
 ## Current verified checkpoint — 2026-12-20
 
-Current verified main baseline: `e0b2c62608d0685836b734cc3e6edeee09779890`. CI run #5319 passed repository sanity, TypeScript and **1,234 tests passed, 1 skipped, 0 failed**. Security scan #509 passed on the same verified code-and-documentation commit.
+Current verified main baseline: `d30e52357602bd55771d3ee4019c974c351f524f`. CI run [50619704345](https://github.com/geelylearning-droid/Avito/actions/runs/50619704345) passed repository sanity, TypeScript and **1,245 tests passed, 1 skipped, 0 failed**. Security scan [50619704413](https://github.com/geelylearning-droid/Avito/actions/runs/50619704413) passed on the same commit.
+
+The generation availability fix is verified: the UI requires an active passport, exact lot and explicit construction stage; selection changes and generation completion use one shared rule.
 
 DOCX field suggestions are limited to true two-cell label/value rows with both cells populated; multi-column or partially empty rows are not auto-interpreted. Suggestions cover the existing passport fields for area, rooms, price, currency, apartment name/description, city, address, developer, complex/building description and address, and postal code. DOCX import is split into focused modules: `docx-passport-field-suggestion.ts` recognizes exact field labels; `docx-passport-mapping.ts` builds mapping candidates and applies recognized suggestions. Unit tests cover exact matches, Russian normalization, ambiguous partial labels, empty cells, ordinary text blocks and explicit target selection. In simple two-cell rows, the label cell is context only and has no mapping control; only the value cell can be mapped. Batch application requires the operator to choose an exact passport subject; only suggestions with the same scope are applied, and Building/Lot targets are never guessed. Generic area/price/room labels require exact matches to avoid confusing total area/price with kitchen area or price per square metre. Exact building/lot targets are never guessed.
 
@@ -153,4 +155,4 @@ Applicability fact choices now include the human-readable source subject (ЖК n
 - The passport-backed generation button now has one shared availability rule: an active passport, an explicitly selected lot and an explicitly selected construction stage (including UNKNOWN) are all required before the action is enabled.
 - Changing either selection recalculates availability and still invalidates any in-flight generation. Adding a new lot may select it, but no longer bypasses the construction-stage choice.
 - The server-side generation handler continues to validate both values; this change aligns the UI with that existing contract and avoids a misleading enabled action.
-- Focused regression coverage updated in tests/content-studio-passport-readiness.test.ts. CI verification for this package is pending.
+- Focused regression coverage updated in tests/content-studio-passport-readiness.test.ts. Verified on main by CI run [50619704345](https://github.com/geelylearning-droid/Avito/actions/runs/50619704345): TypeScript and 1,245 tests passed, 1 skipped, 0 failed; repository sanity passed. Security scan [50619704413](https://github.com/geelylearning-droid/Avito/actions/runs/50619704413) passed.

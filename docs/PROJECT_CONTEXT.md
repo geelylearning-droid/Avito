@@ -1,8 +1,9 @@
 # Project context — read this first
 ## Verified repository checkpoint — 2026-12-20
 
-- Current verified main baseline: `e0b2c62608d0685836b734cc3e6edeee09779890`.
-- CI run #5319 passed: repository sanity, TypeScript and **1,234 tests passed, 1 skipped, 0 failed**. Security scan #509 passed on the same verified code-and-documentation commit.
+- Current verified main baseline: `d30e52357602bd55771d3ee4019c974c351f524f`.
+- CI run [50619704345](https://github.com/geelylearning-droid/Avito/actions/runs/50619704345) passed repository sanity, TypeScript and **1,245 tests passed, 1 skipped, 0 failed**. Security scan [50619704413](https://github.com/geelylearning-droid/Avito/actions/runs/50619704413) passed on the same commit.
+- The latest generation UI fix keeps the action disabled until a passport, exact lot and construction stage (including explicit UNKNOWN) are selected; lot/stage changes and generation completion share the same availability rule.
 - DOCX suggestions cover existing passport fields for area, rooms, price, currency, apartment name/description, city, address, developer, complex/building description and address, and postal code. DOCX field recognition and mapping-item construction live in separate modules with tests for exact labels, normalization, ambiguous labels, empty cells and ordinary text blocks. Batch application requires an explicitly selected passport subject and applies only matching-scope suggestions. The label cell is context only; only the value cell can be mapped. They apply only to true two-cell rows with both cells populated; generic area/price/room labels require exact matches, and ambiguous building/lot targets remain explicit.
 - Avito export is direct and owner-controlled: saved versions remain exportable after passport changes, and no compliance/readiness badge or approval state gates copy. Editorial notes are optional and collapsed; actual Avito placement remains manual.
 - The owner-selected presentation flow works from a DRAFT passport. Attaching the exact artifact and a concise buyer-benefit description is sufficient; no separate passport approval, rights-confirmation form, owner assignment or delivery SLA is required.

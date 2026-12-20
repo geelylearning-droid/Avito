@@ -27,7 +27,7 @@ This document separates implemented functionality from a completed manager accep
 
 ## Latest repository verification — 2026-12-20
 
-- Main commit `878d07bfc2910fe1354f80415bf85174b709c637` passed CI run #5310: repository sanity, TypeScript, 1,231 tests passed, 1 skipped, 0 failed. Security scan #500 also passed. This is repository-level evidence only; browser/operator and live PostgreSQL restart acceptance remain deferred.
+- Main commit `d30e52357602bd55771d3ee4019c974c351f524f` passed CI run [50619704345](https://github.com/geelylearning-droid/Avito/actions/runs/50619704345): repository sanity, TypeScript, **1,245 tests passed, 1 skipped, 0 failed**. Security scan [50619704413](https://github.com/geelylearning-droid/Avito/actions/runs/50619704413) also passed. This is repository-level evidence only; browser/operator and live PostgreSQL restart acceptance remain deferred.
 
 ## Code-level verification
 
