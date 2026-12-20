@@ -184,7 +184,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   // Its preparation/delivery is the owner's responsibility, not generator readiness.
   // Do not infer presentation contents, file attachment or delivery timing.
   const presentationOfferPresent =
-    /(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)[^.!?\\n]{0,80}подробн[а-яё]*\\s+презентац[а-яё]*\\s+(?:жк|жилого\\s+комплекса)|подробн[а-яё]*\\s+презентац[а-яё]*\\s+(?:жк|жилого\\s+комплекса)[^.!?\\n]{0,80}(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)/i.test(ctaText);
+    /(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)[^.!?\n]{0,80}подробн[а-яё]*\\s+презентац[а-яё]*\\s+(?:жк|жилого\\s+комплекса)|подробн[а-яё]*\\s+презентац[а-яё]*\\s+(?:жк|жилого\\s+комплекса)[^.!?\n]{0,80}(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)/i.test(ctaText);
   const ctaSpecific = presentationOfferPresent &&
     !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
   const ctaDescribesValue = presentationOfferPresent;
