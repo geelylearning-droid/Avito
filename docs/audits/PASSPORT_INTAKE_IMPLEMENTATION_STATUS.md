@@ -33,7 +33,7 @@ Migration `0060_property_research_cache_and_runs.sql` defines:
 - `property_research_source_cache`: URL-keyed public-response cache with content hash, byte-size integrity check, expiry, ETag and Last-Modified metadata.
 - `property_research_runs`: durable run state and JSONB checkpoints, counters for fetches/cache hits, and resumable status values.
 
-`src/infrastructure/db/postgres-property-research-store.ts` implements PostgreSQL cache reads/writes and research-run save/load. `fetchPublicHtml` now accepts this store: it checks a fresh entry before DNS/network access and stores successful bounded responses with a six-hour default TTL. The authenticated URL intake and existing collection route inject the shared PostgreSQL adapter when DATABASE_URL is configured. Fetcher tests cover cache hit (no DNS/network), cache miss/write, and TTL=0; store tests cover canonicalization, expiry, integrity and run checkpoint persistence. CI has not yet run on the latest PR head, and migration 0060 has not been applied to the target database. Conditional HTTP revalidation and automatic orchestration resume are not implemented.
+`src/infrastructure/db/postgres-property-research-store.ts` implements PostgreSQL cache reads/writes and research-run save/load. `fetchPublicHtml` now accepts this store: it checks a fresh entry before DNS/network access and stores successful bounded responses with a six-hour default TTL. The authenticated URL intake and existing collection route inject the shared PostgreSQL adapter when DATABASE_URL is configured. The intake now persists RUNNING, PAUSED (identity exception), COMPLETED and FAILED lifecycle states with phase checkpoints; fetch and cache-hit counters are instrumented. The response returns a runId, and authenticated GET /api/property-research-runs/:id reads its persisted state. Fetcher tests cover cache hit (no DNS/network), cache miss/write, TTL=0 and instrumentation; store tests cover canonicalization, expiry, integrity and run checkpoint persistence. CI has not yet run on the latest PR head, and migration 0060 has not been applied to the target database. Conditional HTTP revalidation and automatic restart/resume from a checkpoint are not implemented.
 
 ## Not implemented yet
 
@@ -43,7 +43,7 @@ Migration `0060_property_research_cache_and_runs.sql` defines:
 | Official-source verification | NOT_IMPLEMENTED | A user-provided URL is not proof of domain ownership or developer authority |
 | Wider field extraction | PARTIAL | Current extractor covers JSON-LD and selected metadata; most real estate facts need source-specific parsers |
 | Source cache / content fingerprints | WIRED_PENDING_CI_AND_MIGRATION | Safe fetcher and intake/collection routes use PostgreSQL cache when DATABASE_URL is configured; CI and migration application remain release gates |
-| Durable research checkpoints / resume | STORAGE_ADAPTER_ONLY | Run save/load and checkpoint persistence exist; orchestration/resume worker and API integration remain open |
+| Durable research checkpoints / resume | LIFECYCLE_TRACKING_ONLY | Intake persists run lifecycle, phase checkpoints and counters; status can be read by runId, but automatic restart/resume is not implemented |
 | Incremental diff refresh | NOT_IMPLEMENTED | No persisted source-to-fact dependency graph yet |
 | Buyer Intelligence collection | NOT_IMPLEMENTED | No CRM/review research connector is active in the runtime slice |
 | Walking-route enrichment | NOT_IMPLEMENTED | No route adapter wired into this workflow |
@@ -62,6 +62,6 @@ Migration `0060_property_research_cache_and_runs.sql` defines:
 1. Close CI and fix every regression.
 2. Add fixture-driven end-to-end intake tests and real-site smoke acceptance.
 3. Add a no-cost search adapter strategy only after evaluating access policy and reliability; never silently scrape search engines or bypass blocks.
-4. Wire the PostgreSQL cache adapter into safe fetching and the run store into intake orchestration; add tests for cache hit/miss/expiry/integrity and checkpoint resume.
-5. Add source-authority verification and incremental refresh.
-6. Replace page-level manual mapping with passport-level exception review.
+4. Implement safe automatic resume: reclaim stale RUNNING records, validate checkpoint version and source identity, and continue only idempotent unfinished phases.
+5. Add conditional HTTP revalidation and source-authority verification.
+6. Add incremental diff refresh and replace page-level manual mapping with passport-level exception review.
