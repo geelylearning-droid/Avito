@@ -150,9 +150,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
     isLeadMagnetBoundToPassportVersion(asset, input.passportVersion) &&
     ["PRESENTATION", "PAYMENT_CALCULATION"].includes(asset.kind));
   const selectedAsset = readyAssets.find((asset) => assetMatchesCopy(asset, description));
-  // The SLA is verified against the configured lead-magnet asset below. Exclude
-  // this operational promise from property-fact numeric matching so e.g. "15
-  // minutes" is not mistaken for an unverified walking-time claim.
+  // If the owner supplied an optional delivery timeframe, exclude it from
+  // property-fact numeric matching so it is not mistaken for a walking-time claim.
   const integrityContent = selectedAsset?.deliverySla
     ? { ...content, description: description.replaceAll(selectedAsset.deliverySla, "в подтверждённый срок") }
     : content;
@@ -170,8 +169,10 @@ export function evaluateNewBuildCopyAcceptance(input: {
       return factExpressed(fact, opening);
     }));
   const ctaActionCount = countPrimaryCtaActions(extractCtaSentences(description).join(" "));
-  const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
-  const ctaSpecific = !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
+  const ctaExactlyOne = selectedAsset
+    ? ctaActionCount === 1 && intelligence.quality.cta.isFinal
+    : ctaActionCount <= 1 && (ctaActionCount === 0 || intelligence.quality.cta.isFinal);
+  const ctaSpecific = !selectedAsset || !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
   const slaInCopy = !!selectedAsset?.deliverySla &&
     description.toLocaleLowerCase("ru").includes(selectedAsset.deliverySla.toLocaleLowerCase("ru"));
   const ctaDescribesValue = !!selectedAsset?.deliverableSummary &&
@@ -267,7 +268,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
       criterion: "LEAD_MAGNET",
       passed: ctaExactlyOne && ctaSpecific && (!selectedAsset || (ctaDescribesValue && slaInCopy)),
       evidence: [...(selectedAsset ? [selectedAsset.deliverableSummary ?? "", selectedAsset.deliverySla ?? ""] : ["no_offer_attached"]), ...(ctaExactlyOne ? ["one_primary_action"] : [])],
-      failure: "Оставьте один понятный следующий шаг; наличие готового материала или SLA необязательно.",
+      failure: "Если предложение прикреплено — назовите конкретный результат для покупателя; обычный CTA необязателен, а SLA указывается только при наличии.",
     },
     {
       id: "C1_CLAIMS_AND_LANGUAGE",
@@ -314,7 +315,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (phoneSolicitation) blockers.push("phone_solicitation");
   if (servicePhrases) blockers.push("service_text_in_description");
   if (genericHeading) blockers.push("generic_section_heading");
-  if (ctaActionCount !== 1) blockers.push("cta_count_must_equal_one");
+  if (!ctaExactlyOne) blockers.push("cta_count_must_equal_one");
   if (!ctaSpecific) blockers.push("cta_not_specific");
   // An attached offer can improve the copy, but its operational readiness is not
   // a generation/export permission gate.
