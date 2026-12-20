@@ -699,25 +699,16 @@ async function openPassportForHistory(passportId){
  await passportRefreshVersions();await passportRefreshFactRegistry();
  return data.version.version;
 }
-function passportPublicationStatus(version){
- return {approved:true,sourceCurrent:true,text:"Версия "+version.id+" сохранена. Заголовок, описание и характеристики доступны для копирования в Avito. Публикация на Avito выполняется вручную; решение о ней остаётся за владельцем."};
+function passportExportStatusText(version){
+ return "Версия "+version.id+" сохранена. Заголовок, описание и характеристики доступны для копирования в Avito. Публикация выполняется вручную; решение остаётся за владельцем.";
 }
-function passportRefreshExportReviewStatus(versions){
+function passportUpdateExportStatus(versions){
  const cards=document.querySelectorAll("#passport-copy-results article[data-version-id]");
  cards.forEach(card=>{
   const version=versions.find(item=>item.id===card.getAttribute("data-version-id"));
   const status=card.querySelector("[data-version-export-status]");
-  if(!version){
-   card.setAttribute("data-export-approved","false");
-   card.querySelectorAll("button[data-copy-passport]").forEach(button=>{button.disabled=true;});
-   return;
-  }
-  const publication=passportPublicationStatus(version);
-  const exportAllowed=true;
-  card.setAttribute("data-passport-source-current",publication.sourceCurrent?"true":"false");
-  card.setAttribute("data-export-approved",exportAllowed?"true":"false");
-  card.querySelectorAll("button[data-copy-passport]").forEach(button=>{button.disabled=!exportAllowed;});
-  if(status)status.textContent=publication.text+" Можно переносить в Avito вручную.";
+  if(status)status.textContent=version?passportExportStatusText(version):"Сохранённая версия доступна для копирования в Avito.";
+  card.querySelectorAll("button[data-copy-passport]").forEach(button=>{button.disabled=false;});
  });
 }
 function passportInvalidateExportCardsForPassport(passportId,latestVersion){
@@ -725,30 +716,24 @@ function passportInvalidateExportCardsForPassport(passportId,latestVersion){
  cards.forEach(card=>{
   if(card.getAttribute("data-passport-id")!==passportId)return;
   const sourceVersion=Number(card.getAttribute("data-passport-version"));
-  const sourceStale=!Number.isInteger(sourceVersion)||sourceVersion!==Number(latestVersion);
-  card.setAttribute("data-passport-source-current",sourceStale?"false":"true");
-  card.querySelectorAll("button[data-copy-passport]").forEach(button=>{button.disabled=false;});
-   if(sourceStale){
-    const status=card.querySelector("[data-version-export-status]")||card.querySelector("[data-passport-edit-status]");
-    if(status&&!status.textContent.includes("паспорт обновлён"))status.textContent+=" · Паспорт обновлён после генерации; исходная версия сохранена в истории.";
-   }
+  if(!Number.isInteger(sourceVersion)||sourceVersion!==Number(latestVersion)){
+   const status=card.querySelector("[data-version-export-status]")||card.querySelector("[data-passport-edit-status]");
+   if(status&&!status.textContent.includes("паспорт обновлён"))status.textContent+=" · Паспорт обновлён после генерации; исходная версия сохранена в истории. Экспорт остаётся доступен.";
+  }
  });
 }
 function renderVersions(versions){
  activeHistory=versions;
- passportRefreshExportReviewStatus(versions);
+ passportUpdateExportStatus(versions);
  cards.innerHTML=versions.map(v=>{
-  const generator=v.generator||{},acceptance=generator.newBuildAcceptance||null;
-  const acceptanceLabel=acceptance?.status||"НЕ СОХРАНЁН";
-  const publicationStatus=passportPublicationStatus(v);
+  const generator=v.generator||{};
+  const exportStatusText=passportExportStatusText(v);
   const passportButton=generator.passportId&&generator.passportVersion&&generator.selectedLotId
    ?'<button class="copy" type="button" data-open-passport-editor>Открыть в редакторе паспорта</button>':"";
   const passportBound=!!(generator.passportId&&generator.passportVersion);
-  return '<article class="result" data-version-id="'+esc(v.id)+'" data-property-id="'+esc(v.propertyId)+'" data-passport-bound="'+(passportBound?"true":"false")+'" data-export-approved="'+(publicationStatus.approved?"true":"false")+'"><div class="result-top"><span class="angle">'+esc(v.angle||"СОХРАНЁННАЯ ВЕРСИЯ")+'</span><span class="verdict '+(v.complianceStatus==="BLOCKED"?"block":v.complianceStatus==="REVIEW"?"review":"ok")+'">'+esc(v.complianceStatus)+'</span>'+(v.selected?" · ВЫБРАННЫЙ":"")+'</div>'+
-   '<div class="facts"><strong>Редакторская диагностика:</strong> '+esc(v.complianceStatus)+' · <strong>New Build Acceptance:</strong> '+esc(acceptanceLabel)+' · замечания не ограничивают экспорт</div>'+
-   '<p class="hint" data-version-publication-status>'+esc(publicationStatus.text)+'</p>'+
-   (acceptance?'<p class="hint">Редакторская оценка: '+esc(String(acceptance.score))+'/'+esc(String(acceptance.maximumScore))+' · замечания: '+esc(String((acceptance.hardBlockers||[]).length))+' · оценка справочная и не ограничивает экспорт.</p>':'<p class="hint">Редакторская оценка не сохранена. Это не влияет на экспорт.</p>')+
-   (v.passportSourceCurrent===false?'<p class="hint">Паспорт обновлён после генерации. Эта сохранённая версия остаётся доступна в истории и для экспорта.</p>':"")+
+  return '<article class="result" data-version-id="'+esc(v.id)+'" data-property-id="'+esc(v.propertyId)+'" data-passport-bound="'+(passportBound?"true":"false")+'"><div class="result-top"><strong>Сохранённая версия</strong><span class="muted">'+(v.selected?"Основная · ":"")+esc(v.angle||"Вариант")+'</span></div>'+
+   '<p class="hint" data-version-publication-status>'+esc(exportStatusText)+'</p>'+
+   (v.passportSourceCurrent===false?'<p class="hint">Паспорт обновлён после генерации. Эта сохранённая версия остаётся доступна для редактирования и экспорта.</p>':"")+
    '<input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea>'+
    '<div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button><button class="copy" type="button" data-select>Выбрать основной</button><button class="copy" type="button" data-assign>Зафиксировать применение</button>'+passportButton+'</div>'+
    '<div class="facts">Сохранено: '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</div></article>';
@@ -762,7 +747,7 @@ function renderVersions(versions){
   try{
    const r=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions/"+encodeURIComponent(id)+"/select",{method:"POST"});
    const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось выбрать вариант");
-   historyStatus.textContent="Основной вариант выбран. Это не означает одобрение менеджером и не разрешает публикацию.";
+   historyStatus.textContent="Основной вариант выбран.";
    const refreshed=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions"),data=await refreshed.json();
    renderVersions(data.versions||[]);
   }catch(e){notice.textContent=e.message;notice.style.display="block";}finally{btn.disabled=false;}
@@ -790,7 +775,7 @@ cards.addEventListener("click",async(event)=>{
    lotSelect.value=meta.selectedLotId;
    document.getElementById("passport-copy-stage").value=meta.constructionStage||"UNKNOWN";
    const results=document.getElementById("passport-copy-results");
-   results.innerHTML='<article class="result" data-passport-source-current="'+(version.passportSourceCurrent===false?"false":"true")+'" data-export-saved-title="'+esc(version.title)+'" data-export-saved-description="'+esc(version.description)+'" data-version-id="'+esc(version.id)+'" data-angle="'+esc(meta.angle||version.angle||"FACT_FIRST")+'" data-passport-id="'+esc(meta.passportId)+'" data-passport-version="'+esc(currentVersion)+'" data-source-passport-version="'+esc(sourcePassportVersion)+'" data-selected-lot-id="'+esc(meta.selectedLotId)+'" data-construction-stage="'+esc(meta.constructionStage||"UNKNOWN")+'"><div class="result-top"><strong>Открытая сохранённая версия</strong><span class="verdict '+(version.complianceStatus==="PASSED"?"ok":version.complianceStatus==="BLOCKED"?"block":"review")+'">'+esc(version.complianceStatus)+'</span></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(version.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(version.description)+'</textarea></div><details class="facts" open><summary>Характеристики для Avito ('+(meta.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(meta.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button><p class="hint" data-version-export-status>Сохранённая версия доступна для копирования. Решение о публикации остаётся за владельцем.</p><div class="result-actions"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать объявление целиком</button></div><button class="copy" type="button" data-passport-edit-save>Сохранить новую версию</button><p class="hint" data-passport-edit-status>Открыта версия '+esc(version.id)+'. Изменения можно сохранить отдельной версией в любой момент.</p></article>';
+   results.innerHTML='<article class="result"  data-export-saved-title="'+esc(version.title)+'" data-export-saved-description="'+esc(version.description)+'" data-version-id="'+esc(version.id)+'" data-angle="'+esc(meta.angle||version.angle||"FACT_FIRST")+'" data-passport-id="'+esc(meta.passportId)+'" data-passport-version="'+esc(currentVersion)+'" data-source-passport-version="'+esc(sourcePassportVersion)+'" data-selected-lot-id="'+esc(meta.selectedLotId)+'" data-construction-stage="'+esc(meta.constructionStage||"UNKNOWN")+'"><div class="result-top"><strong>Открытая сохранённая версия</strong></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(version.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(version.description)+'</textarea></div><details class="facts" open><summary>Характеристики для Avito ('+(meta.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(meta.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button><p class="hint" data-version-export-status>Сохранённая версия доступна для копирования. Решение о публикации остаётся за владельцем.</p><div class="result-actions"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать всё для Avito</button></div><button class="copy" type="button" data-passport-edit-save>Сохранить новую версию</button><p class="hint" data-passport-edit-status>Открыта версия '+esc(version.id)+'. Изменения можно сохранить отдельной версией в любой момент.</p></article>';
    document.getElementById("passport-copy-status").textContent="Редактируется сохранённая версия · квартира "+meta.selectedLotId+" · исходный паспорт v"+sourcePassportVersion+" · актуальный паспорт v"+currentVersion+".";
    if(passportWasUpdated){const note=results.querySelector("[data-passport-edit-status]");if(note)note.textContent="Паспорт обновлён после создания исходного объявления. Новая версия сохраняет исходный снимок паспорта v"+sourcePassportVersion+" останутся в истории.";}
    document.getElementById("passport-workspace").scrollIntoView({behavior:"smooth",block:"start"});
@@ -1071,12 +1056,12 @@ function passportRenderNewBuildAcceptance(report,angleReport){
  }).join("");
  const blockers=(report?.hardBlockers||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
  const questions=(report?.managerQuestions||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
- return '<details data-new-build-acceptance style="margin-top:10px"><summary>'+(report?'Проверка требований покупателя и качества: '+esc(String(report.score))+'/10 · '+esc(report.status):'Диагностика угла продажи')+'</summary>'+
+ return '<details data-new-build-acceptance style="margin-top:10px"><summary>'+(report?'Редакторские подсказки (по желанию): '+esc(String(report.score))+'/10':'Подсказки по углу продажи')+'</summary>'+
   (criteria?'<p><strong>Критерии</strong></p><ul>'+criteria+'</ul>':'')+
-  (blockers?'<p><strong>Блокирующие пробелы</strong></p><ul>'+blockers+'</ul>':'')+
+  (blockers?'<p><strong>Что можно улучшить</strong></p><ul>'+blockers+'</ul>':'')+
   (questions?'<p><strong>Что уточнить</strong></p><ul>'+questions+'</ul>':'')+
   (angleReport?'<p><strong>Соответствие углу продажи: '+esc(angleReport.angle)+' · '+esc(angleReport.status)+'</strong></p>'+(angleReport.checks||[]).map(check=>'<p>'+(check.passed?'✓ ':'! ')+esc(check.id)+' — '+(check.evidence||[]).map(esc).join(', ')+(check.passed?'':'<br>'+esc(check.failure||'Требуется проверка'))+'</p>').join('')+'<p class="muted">'+esc(angleReport.limitation||'')+'</p>':'')+
-  '<p class="muted">Автоматическая редакционная проверка не заменяет проверку сотрудника.</p></details>';
+  '<p class="muted">Подсказки справочные и не ограничивают сохранение или экспорт. Решение о содержании и размещении остаётся за владельцем.</p></details>';
 }
 function passportRenderCopyVariant(variant,saved,context={}){
  const strategy=variant.strategyMap||{};
@@ -1087,13 +1072,11 @@ function passportRenderCopyVariant(variant,saved,context={}){
   return '<li><strong>'+esc(key)+'</strong>'+(fact?': '+esc(fact.claim)+' <span class="muted">· '+esc(fact.provenance?.source||"источник не указан")+' · '+esc(fact.provenance?.sourceRecordId||fact.provenance?.evidenceReference||"ссылка на источник не указана")+'</span>':': факт не найден среди использованных подтверждённых фактов')+'</li>';
  }).join("");
  const issues=variant.critique?.issues||[];
- const statusClass=variant.complianceStatus==="PASSED"?"ok":variant.complianceStatus==="BLOCKED"?"block":"review";
 
  const issueSummary=issues.length
-  ?'<p><strong>Что требует внимания:</strong> '+issues.length+' замечаний критика. '+esc(issues.slice(0,2).map(item=>item.reason||item.message).join(" · "))+'</p>'
-  :'<p><strong>Слабые места:</strong> критик не обнаружил замечаний; это не подтверждает качество реальной конверсией.</p>';
- return '<article class="result" data-passport-source-current="true" data-export-approved="true" data-export-saved-title="'+esc(variant.title)+'" data-export-saved-description="'+esc(variant.description)+'" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'" data-passport-id="'+esc(context.passportId||"")+'" data-passport-version="'+esc(context.passportVersion||"")+'" data-selected-lot-id="'+esc(context.selectedLotId||"")+'" data-construction-stage="'+esc(context.constructionStage||"")+'">'+
-  '<div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+statusClass+'">'+esc(variant.complianceStatus)+'</span></div>'+
+  ?'<p class="hint">Редакторские заметки доступны по желанию ('+issues.length+').</p>'
+  :'<p class="hint">Дополнительные редакторские заметки не требуются.</p>';
+ return '<article class="result" data-export-saved-title="'+esc(variant.title)+'" data-export-saved-description="'+esc(variant.description)+'" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'" data-passport-id="'+esc(context.passportId||"")+'" data-passport-version="'+esc(context.passportVersion||"")+'" data-selected-lot-id="'+esc(context.selectedLotId||"")+'" data-construction-stage="'+esc(context.constructionStage||"")+'">'+
   '<p data-passport-edit-readiness><strong>Черновик:</strong> '+esc(issues.length?"Есть редакторские замечания — при желании их можно учесть.":"Текст подготовлен.")+'</p>'+
   '<div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div>'+
   '<div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div>'+
@@ -1162,7 +1145,7 @@ async function passportGenerateFromSelectedLot(){
   const renderVariant=variant=>passportRenderCopyVariant(variant,data.saved,{passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:data.selectedLotId,constructionStage:data.constructionStage,displayedCharacteristics:data.displayedCharacteristics||[]});
   const variants=data.variants||[];
   const primaryVersionId=variants[0]?.id||"";
-  const structuredCard='<article class="result" data-structured-characteristics data-version-id="'+esc(primaryVersionId)+'" data-selected-lot-id="'+esc(data.selectedLotId)+'" data-passport-id="'+esc(data.passportId)+'" data-passport-version="'+esc(data.passportVersion)+'" data-passport-source-current="true" data-export-approved="false"><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
+  const structuredCard='<article class="result" data-structured-characteristics data-version-id="'+esc(primaryVersionId)+'" data-selected-lot-id="'+esc(data.selectedLotId)+'" data-passport-id="'+esc(data.passportId)+'" data-passport-version="'+esc(data.passportVersion)+'"><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
   const primaryVariant=variants.slice(0,1).map(renderVariant).join("");
   const additionalVariants=variants.slice(1).map(renderVariant).join("");
   const issueDetails=issueCards?'<details class="result" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Замечания по исходным данным ('+(data.issues||[]).length+')</summary>'+issueCards+'</details>':"";
@@ -1327,8 +1310,8 @@ passportCopyResults.addEventListener("click",async(event)=>{
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить новую версию.");
   card.setAttribute("data-version-id",data.versionId);
   card.setAttribute("data-passport-version",String(data.passportVersion));
-  card.setAttribute("data-passport-source-current","true");
-  card.setAttribute("data-export-approved","true");
+  
+  
   card.querySelectorAll("button[data-copy-passport]").forEach(copy=>{copy.disabled=false;});
   const verdict=card.querySelector(".verdict");if(verdict){verdict.textContent="СОХРАНЕНО";verdict.className="verdict review";}
   const exportStatus=card.querySelector("[data-version-export-status]");
