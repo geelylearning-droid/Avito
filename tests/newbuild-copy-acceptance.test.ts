@@ -138,6 +138,25 @@ test("new-build acceptance treats a generic CTA and missing offer as advisory di
   assert.equal(report.status, "READY", JSON.stringify({ score: report.score, checks: report.checks, blockers: report.hardBlockers }));
 });
 
+
+test("a missing optional offer allows a listing draft without a CTA", () => {
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м².";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content(description, "Пара, которой нужна отдельная спальня"),
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
+      concerns: ["Нужна отдельная спальня", "Размер общей зоны", "Ежедневные маршруты"],
+    },
+    leadMagnetAssets: [],
+    passportVersion,
+  });
+  assert.ok(!report.hardBlockers.includes("cta_count_must_equal_one"));
+  assert.ok(!report.hardBlockers.includes("primary_lead_magnet_missing"));
+});
+
 test("new-build acceptance blocks a generic CTA even when the approved asset and SLA are present", () => {
   const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «Презентация», чтобы узнать подробнее: отправим планировку с размерами и условия сделки в течение 15 минут.";
   const report = evaluateNewBuildCopyAcceptance({
@@ -152,7 +171,7 @@ test("new-build acceptance blocks a generic CTA even when the approved asset and
   assert.ok(report.hardBlockers.includes("cta_not_specific"));
 });
 
-test("lead magnet must resolve to the exact approved passport version, media, artifact, rights and checksum", () => {
+test("lead magnet must resolve to the exact passport version, attached media, artifact and checksum", () => {
   const description = "ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут.";
   const withoutSnapshot = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets });
   assert.ok(!withoutSnapshot.hardBlockers.includes("primary_lead_magnet_missing"));
@@ -299,7 +318,7 @@ test("new-build acceptance requires the ЖК and at least two core parameters in
   assert.ok(report.hardBlockers.includes("complex_missing_from_first_screen"));
 });
 
-test("new-build acceptance does not pass a lead magnet without a real asset and confirmed SLA", () => {
+test("new-build acceptance does not treat an unconfigured offer as attached", () => {
   const report = evaluateNewBuildCopyAcceptance({
     content: content("ЖК Метрополь, 12 этаж, 42,6 м². Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут."),
     facts: completeFacts,
