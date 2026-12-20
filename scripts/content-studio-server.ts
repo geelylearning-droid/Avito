@@ -229,7 +229,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <p class="hint">Явно укажите, на какие конкретные корпуса или квартиры распространяется подтверждённый факт. Связи можно отозвать; старые версии сохраняются.</p>
         <label for="passport-app-fact">Исходный факт</label><select id="passport-app-fact" class="field"></select>
         <label for="passport-app-scope">Уровень объектов</label><select id="passport-app-scope" class="field"><option value="BUILDING">Корпуса</option><option value="LOT">Квартиры</option></select>
-        <label for="passport-app-targets">Конкретные объекты (можно выбрать несколько)</label><select id="passport-app-targets" class="field" multiple size="4"></select>
+        <label for="passport-app-targets">Конкретные объекты (можно выбрать несколько)</label><select id="passport-app-targets" class="field" multiple size="4"></select><div class="result-actions"><button class="copy" type="button" id="passport-app-select-all">Выбрать все подходящие</button><button class="copy" type="button" id="passport-app-clear">Снять выбор</button></div><p class="hint">Кнопка выбирает только объекты текущего ЖК/корпуса. Связь сохранится после нажатия «Создать связь» с указанным основанием.</p>
         <label for="passport-app-rationale">Основание применимости</label><textarea id="passport-app-rationale" class="field" rows="2" maxlength="1000" placeholder="На каком основании факт распространяется на выбранные объекты?"></textarea>
         <div class="result-actions"><button class="copy" type="button" id="passport-app-create">Создать связь</button></div>
         <div id="passport-app-existing" class="facts"></div>
@@ -1357,6 +1357,8 @@ function passportRenderApplicability(){
   targets.innerHTML=eligible.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.unitReference||x.id)+'</option>').join("");
  }
  select.onchange=updateTargets;scope.onchange=updateTargets;updateTargets();
+document.getElementById("passport-app-select-all").addEventListener("click",()=>{for(const option of targets.options)option.selected=true;});
+document.getElementById("passport-app-clear").addEventListener("click",()=>{for(const option of targets.options)option.selected=false;});
  const existing=p.applicability||[];
  document.getElementById("passport-app-existing").innerHTML=existing.map(a=>{
   const fact=(p.facts||[]).find(f=>f.id===a.factId);
