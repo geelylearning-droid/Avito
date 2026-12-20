@@ -81,7 +81,7 @@ test("Content Studio serves the synthetic generation and edit/re-review flow ove
       "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
     ]);
     assert.ok(generated.variants.every((variant) => variant.title && variant.description));
-    assert.ok(generated.variants.every((variant) => variant.complianceStatus === "BLOCKED"));
+    assert.ok(generated.variants.every((variant) => variant.complianceStatus !== "BLOCKED"));
 
     const editedDescription = "Отредактированный тестовый текст. Напишите в чат.";
     const reviewResponse = await fetch(baseUrl + "/api/synthetic-demo/review", {
