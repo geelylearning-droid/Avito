@@ -15,6 +15,11 @@ The broader Compliance, Publication Lifecycle, Guardrails and Execution domains 
 - A passing unit suite or endpoint is not proof of operator acceptance. Keep browser, live database, live-model and real-material evidence explicitly distinguished from repository-level verification.
 
 
+## Permanent development-efficiency boundary — 2026-12-20
+
+The implementation process is governed by the [mandatory Development Method](DEVELOPMENT_METHOD.md), including its permanent anti-waste controls. The operating default is stable: no daily process redesign; one evidence-backed operator obstacle per cycle; full-path diagnosis before edits; one coherent package; risk-based tests and one proportionate CI verification; concise evidence-based reporting. Process changes are triggered only by recurring failures, measured bottlenecks, material product changes or incidents. These rules reduce repeated work but never weaken provenance, security, lineage or other high-impact safeguards.
+
+
 
 > **Current implementation boundary:** the active release is Content Studio MVP for passport-backed new-build listings. The Observe/Analyze/Decide/Act/Measure vision below describes the long-term agency platform, not the current scope or permission to build integrations/autonomous actions. For current scope and priorities, follow [Project context](PROJECT_CONTEXT.md) and [Roadmap](ROADMAP.md). For the mandatory delivery process, follow [Development method](DEVELOPMENT_METHOD.md).
 
