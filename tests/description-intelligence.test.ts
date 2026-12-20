@@ -231,10 +231,42 @@ test("missing CTA is reviewed when a ready buyer deliverable is attached", () =>
       approved: true,
       deliverable: true,
       deliverableSummary: "Подробная презентация жилого комплекса",
+      operationalEvidence: {
+        passportMediaId: "media-presentation",
+        passportArtifactId: "artifact-presentation",
+        passportVersionId: "passport-version-1",
+        passportVersion: 1,
+        assetLocator: "artifact:artifact-presentation",
+        sha256: "a".repeat(64),
+      },
     }],
   });
   assert.ok(result.quality.issues.some((issue) => issue.code === "cta_missing"));
   assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
+});
+
+test("synthetic lead magnet metadata does not make CTA mandatory", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м² отделена от спальни и образует отдельную общую зону."),
+    facts,
+    leadMagnetAssets: [{
+      kind: "PRESENTATION",
+      title: "Демо-презентация ЖК",
+      ready: true,
+      approved: true,
+      deliverable: true,
+      deliverableSummary: "Демонстрационная презентация",
+      operationalEvidence: {
+        passportMediaId: "media-demo",
+        passportArtifactId: "artifact-demo",
+        assetLocator: "artifact:artifact-demo",
+        sha256: "b".repeat(64),
+        syntheticOnly: true,
+      },
+    }],
+  });
+  assert.ok(!result.quality.issues.some((issue) => issue.code === "cta_missing"));
+  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NOT_ENOUGH_DATA");
 });
 
 test("rhetorical-question hooks are reviewed even when they mention a verified fact", () => {
