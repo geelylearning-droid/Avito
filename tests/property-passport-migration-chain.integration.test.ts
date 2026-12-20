@@ -723,7 +723,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           "the real passport generation route must work with the deterministic fixture model");
         const httpGenerationBody = await httpGenerationResponse.json() as {
           passportId: string; passportVersion: number; selectedLotId: string;
-          constructionStage: string; saved: boolean;
+          constructionStage: string; saved: boolean; displayedCharacteristics: string[];
           variants: Array<{ id: string; angle: string; title: string; description: string }>;
         };
         assert.equal(httpGenerationBody.passportId, multiPhasePassportId);
@@ -733,6 +733,10 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(httpGenerationBody.saved, true);
         assert.equal(httpGenerationBody.variants.length, 3);
         assert.equal(httpGenerationBody.variants[0]?.angle, "FACT_FIRST");
+        assert.ok(httpGenerationBody.displayedCharacteristics.length > 0,
+          "the real generation route must return the selected lot's structured Avito characteristics");
+        assert.ok(httpGenerationBody.displayedCharacteristics.every(value => typeof value === "string" && value.trim().length > 0),
+          "each exported characteristic must be a non-empty display value");
         const httpPrimaryDraft = httpGenerationBody.variants[0]!;
         assert.ok(httpPrimaryDraft.id);
         const generatedHttpHistory = await fetch(studioUrl + "/api/objects/" + lotOneId + "/versions", { cache: "no-store" });
@@ -747,6 +751,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(persistedHttpPrimary?.generator?.passportId, multiPhasePassportId);
         assert.equal(persistedHttpPrimary?.generator?.selectedLotId, lotOneId);
         assert.equal(persistedHttpPrimary?.generator?.constructionStage, "UNDER_CONSTRUCTION");
+        assert.deepEqual(persistedHttpPrimary?.generator?.displayedCharacteristics, httpGenerationBody.displayedCharacteristics,
+          "the exact structured characteristics returned for export must persist with the generated content version");
 
         assert.equal(generated.status, "READY_TO_GENERATE", JSON.stringify(generated.issues));
         assert.equal(generated.variants.length, 3);
