@@ -974,9 +974,11 @@ function passportRenderMappingRows(blocks){
  for(const block of blocks||[]){
   if(block.kind==="TABLE"){
    for(const row of block.rows||[]){
-    const cells=(row.cells||[]).filter(cell=>cell.text?.trim());
+    const rowCells=row.cells||[];
+    const cells=rowCells.filter(cell=>cell.text?.trim());
+    const simpleLabelValueRow=rowCells.length===2&&rowCells.every(cell=>cell.text?.trim());
     for(const [index,cell] of cells.entries()){
-     const labelCell=cells.length===2&&index===1?cells[0]:undefined;
+     const labelCell=simpleLabelValueRow&&index===1?cells[0]:undefined;
      items.push({locator:cell.locator,text:cell.text,kind:"Ячейка таблицы",...(labelCell?{context:labelCell.text,suggestion:passportSuggestDocxFact(labelCell.text)}:{})});
     }
    }
