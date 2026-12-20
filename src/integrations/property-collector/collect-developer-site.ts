@@ -52,7 +52,7 @@ export interface DeveloperCollectionResult {
 /**
  * Bounded, evidence-first collection from one public developer-site seed URL.
  * Scope assignment is always provided by the caller; extracted values stay CANDIDATE.
- * Documents are reported but not downloaded or parsed by this HTML-only slice.
+ * DOCX and RTF documents are downloaded as original artifacts; parsing is handled by the shared editable-document workflow.
  */
 export async function collectDeveloperSiteCandidates(
   seedUrl: string,
@@ -85,19 +85,21 @@ export async function collectDeveloperSiteCandidates(
   const documentArtifacts: PassportSourceArtifact[] = [];
   const documentRawArtifacts: DeveloperCollectionResult["rawArtifacts"] = [];
   if (!options.onlyAssignedPages) {
-    const docxCandidates = discoveredDocuments.filter((item) => /\.docx$/i.test(new URL(item.url).pathname)).slice(0, 3);
-    for (const candidate of docxCandidates) {
+    const editableCandidates = discoveredDocuments.filter((item) => /\.(?:docx|rtf)$/i.test(new URL(item.url).pathname)).slice(0, 3);
+    for (const candidate of editableCandidates) {
       try {
+        const isRtf = /\.rtf$/i.test(new URL(candidate.url).pathname);
         const document = await fetchPublicHtml(candidate.url, {
           ...fetchOptions,
           maxBytes: 5 * 1024 * 1024,
-          acceptedContentTypes: [
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/octet-stream",
-            "application/zip",
-          ],
+          acceptedContentTypes: isRtf
+            ? ["application/rtf", "text/rtf", "application/octet-stream"]
+            : ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream", "application/zip"],
         });
-        if (document.bodyBytes.byteLength < 4 || document.bodyBytes[0] !== 0x50 || document.bodyBytes[1] !== 0x4b) {
+        if (isRtf) {
+          const header = Buffer.from(document.bodyBytes.subarray(0, 64)).toString("latin1").trimStart();
+          if (!header.startsWith("{\\rtf")) throw new Error("Downloaded RTF does not have a valid RTF document header.");
+        } else if (document.bodyBytes.byteLength < 4 || document.bodyBytes[0] !== 0x50 || document.bodyBytes[1] !== 0x4b) {
           throw new Error("Downloaded DOCX does not have a valid ZIP container signature.");
         }
         const artifactId = options.createId("artifact");
@@ -105,13 +107,15 @@ export async function collectDeveloperSiteCandidates(
         let fileName = pathName;
         try { fileName = decodeURIComponent(pathName); } catch { /* retain URL path segment */ }
         fileName = fileName.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 240);
-        if (!fileName.toLowerCase().endsWith(".docx")) fileName = "developer-document-" + downloadedDocuments.length + ".docx";
+        if (isRtf ? !fileName.toLowerCase().endsWith(".rtf") : !fileName.toLowerCase().endsWith(".docx")) {
+          fileName = "developer-document-" + downloadedDocuments.length + (isRtf ? ".rtf" : ".docx");
+        }
         documentArtifacts.push({
           id: artifactId,
           sourceId: options.source.id,
-          storageRef: `artifact:${artifactId}`,
+          storageRef: "artifact:" + artifactId,
           originUrl: document.finalUrl,
-          mediaType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          mediaType: isRtf ? "application/rtf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
           sha256: createHash("sha256").update(document.bodyBytes).digest("hex"),
           byteSize: document.bodyBytes.byteLength,
           capturedAt: options.observedAt,

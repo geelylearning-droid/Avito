@@ -12,12 +12,14 @@ test("ranks relevant same-origin pages by buyer and property data value", () => 
     <a href="/price">Цены и наличие</a>
     <a href="/location">Как добраться и инфраструктура</a>
     <a href="/documents/declaration.pdf">Проектная декларация PDF</a>
+    <a href="/documents/project-passport.rtf">Паспорт объекта RTF</a>
   `;
   const pages = discoverRelevantPages(html, baseUrl);
   assert.equal(pages[0]?.url, "https://developer.example.org/apartments");
   assert.ok(pages.some((page) => page.url.endsWith("/plans") && page.signals.includes("layouts")));
   assert.ok(pages.some((page) => page.url.endsWith("/price") && page.signals.includes("price_inventory")));
   assert.ok(pages.some((page) => page.kind === "DOCUMENT_CANDIDATE" && page.url.endsWith(".pdf")));
+  assert.ok(pages.some((page) => page.kind === "DOCUMENT_CANDIDATE" && page.url.endsWith(".rtf")));
 });
 
 test("keeps discovery same-origin and excludes unsafe, private and account routes", () => {

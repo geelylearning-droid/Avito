@@ -189,3 +189,34 @@ test("rejects a seed URL outside the registered source origin", async () => {
     assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-1" }),
   }), /registered developer source origin/i);
 });
+
+test("downloads discovered RTF documents as immutable original artifacts", async () => {
+  const html = '<a href="/documents/project-passport.rtf">Документ RTF</a>';
+  const bytes = Buffer.from("{\\rtf1\\ansi Паспорт объекта}", "utf8");
+  let id = 0;
+  const result = await collectDeveloperSiteCandidates(origin + "/", {
+    source: {
+      id: "rtf-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A", title: "Synthetic official developer site", url: origin,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-18T12:00:00.000Z",
+    },
+    observedAt: "2026-12-18T12:00:00.000Z",
+    artifactUploadedBy: "manager-1",
+    createId: kind => kind + "-rtf-" + (++id),
+    assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-1" }),
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async url => url.pathname.endsWith(".rtf")
+        ? { statusCode: 200, headers: { "content-type": "application/rtf" }, body: bytes }
+        : { statusCode: 200, headers: { "content-type": "text/html" }, body: html },
+    },
+  });
+  assert.equal(result.downloadedDocuments.length, 1);
+  assert.equal(result.downloadedDocuments[0]?.fileName, "project-passport.rtf");
+  const artifact = result.artifacts.find(item => item.id === result.downloadedDocuments[0]?.artifactId);
+  assert.equal(artifact?.mediaType, "application/rtf");
+  assert.equal(artifact?.originUrl, origin + "/documents/project-passport.rtf");
+  const raw = result.rawArtifacts.find(item => item.artifactId === artifact?.id);
+  assert.deepEqual(new Uint8Array(raw?.content ?? []), bytes);
+  assert.equal(raw?.fileName, "project-passport.rtf");
+});

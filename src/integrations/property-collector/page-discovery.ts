@@ -90,7 +90,7 @@ function isExcludedPath(pathname: string): boolean {
 }
 
 function isDocumentPath(pathname: string): boolean {
-  return /\.(?:pdf|docx?|xlsx?|pptx?)$/i.test(pathname);
+  return /\.(?:pdf|docx?|rtf|xlsx?|pptx?)$/i.test(pathname);
 }
 
 /**
