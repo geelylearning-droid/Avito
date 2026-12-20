@@ -56,7 +56,7 @@ Use this hierarchy before consulting the broader buyer-outcome library below. It
 2. Comparison/calculation of the best currently available mortgage offer for the buyer's evidenced situation.
 3. Real viewing booking, only with confirmed property access, a responsible person and an actual time slot.
 
-Select one offer only. The system chooses; the manager does not compare options or run A/B tests. The broader library below contains research candidates, not permission to invent extra default CTAs. A candidate is usable only when its evidence, owner, channel and fulfilment SLA are operationally verified. In the current Content Studio MVP, only the passport-bound ЖК presentation has a connected readiness contract; catalogue, mortgage service and viewing booking are not ready until their operational sources are integrated. Never guarantee mortgage approval or imply a viewing slot exists without confirmation.
+Select one offer only. The system chooses; the manager does not compare options or run A/B tests. The broader library below contains research candidates, not permission to invent extra default CTAs. A specific deliverable may be promised only when its asset and delivery details are explicitly supplied. This is an optional offer-quality rule, not a prerequisite for creating or exporting the listing. In the current Content Studio MVP, only the passport-bound ЖК presentation has a connected readiness contract; catalogue, mortgage service and viewing booking are not ready until their operational sources are integrated. Never guarantee mortgage approval or imply a viewing slot exists without confirmation.
 
 ## 4. Lead-magnet library by buyer outcome
 
@@ -236,7 +236,7 @@ A magnet is READY only when:
 - channel, delivery process and realistic SLA are confirmed;
 - material caveats and exclusions are visible.
 
-If not ready, use NEEDS_DATA / NOT_READY in the workflow diagnosis as appropriate. Do not offer the magnet as an available deliverable.
+If the offer is not configured, omit that offer from the copy and use a truthful ordinary CTA or no CTA. A missing lead magnet may be noted as optional setup information, but it must never mark the listing NOT_READY or block generation, editing, saving or export. Do not promise the magnet as an available deliverable until its exact asset is attached.
 
 ## 7. Avito delivery profile
 
