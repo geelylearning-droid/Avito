@@ -70,16 +70,16 @@ The system should synthesize a best-available ICP/JTBD/buyer analysis itself. Th
 - No invented property facts. Unknown or unsupported information stays missing/NEEDS_DATA.
 - Never transfer apartment-specific facts to the ЖК or another apartment.
 - Every fact must retain provenance, scope, freshness and applicability.
-- Stale passport/version state must not be approved or exported.
-- Edits create successor versions; approval is exact-version only.
-- Automated acceptance is separate from the manager's decision.
-- No export of unsaved, stale or unreviewed content.
-- The manager reviews facts and approves the exact draft; the system owns experiments and performance learning.
+- Preserve the exact passport snapshot, lot, construction stage and source-version lineage on every saved draft; historical versions remain editable and exportable.
+- Edits create immutable successor versions without mandatory re-review or acceptance checks.
+- Copy Critic and New Build Acceptance are optional editorial diagnostics, not permission states.
+- Export is available for the current visible text and saved versions; no manager approval, freshness or publication permit is required.
+- The owner decides whether and when to publish. The system owns internal creative generation and any future experiments.
 - No live OpenAI/API spend, paid hosting, Render, Avito/CRM account access, autonomous publication or owner-side technical setup without explicit authorization.
 
 ## Product sequence and current priority
 
-1. **Ready-listing core (current priority):** owner uploads or supplies source material → system builds the passport and evidence map → selects/identifies the exact lot → derives an evidence-labelled buyer/ICP/JTBD brief → creates and checks a ready-to-publish listing package → owner can review the result and export it. Reduce repeated data entry; the system should derive from already supplied evidence.
+1. **Ready-listing core (current priority):** owner uploads or supplies source material → system builds the passport and evidence map → selects/identifies the exact lot → derives an evidence-labelled buyer/ICP/JTBD brief → creates a useful listing package → owner can edit, save and export it. Editorial diagnostics are optional suggestions, not a release gate. Reduce repeated data entry; the system should derive from already supplied evidence.
 2. **Operational automation:** add an operator only if needed; make routine intake, passport refresh, listing preparation and quality checks repeatable without transferring technical work to the owner.
 3. **Platform execution:** connect authorized Avito capabilities for bulk creation, publication, updates and moderation-aware lifecycle management. Keep approval, permissions, audit trail and rollback for external mutations.
 4. **Performance learning:** integrate trustworthy listing-level funnel and qualified-lead outcomes; unify existing title/description/photo experiment capabilities; distinguish observation, matched comparisons and randomized experiments.
