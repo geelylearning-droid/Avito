@@ -27,14 +27,15 @@ export interface ReadyLeadMagnet {
     passportVersion?: number;
     assetLocator: string;
     sha256: string;
-    ownerId: string;
-    rightsStatus: "CONFIRMED" | "PENDING" | "DENIED" | "UNKNOWN";
-    approvalStatus: "APPROVED" | "PENDING" | "REJECTED";
+    /** Legacy optional metadata; not required for an owner-selected attached asset. */
+    ownerId?: string;
+    rightsStatus?: "CONFIRMED" | "PENDING" | "DENIED" | "UNKNOWN";
+    approvalStatus?: "APPROVED" | "PENDING" | "REJECTED";
     approvedBy?: string;
     approvedAt?: string;
-    validUntil: string;
-    deliveryChannels: readonly ("AVITO_CHAT" | "EMAIL" | "OTHER")[];
-    sla: {
+    validUntil?: string;
+    deliveryChannels?: readonly ("AVITO_CHAT" | "EMAIL" | "OTHER")[];
+    sla?: {
       duration: string;
       confirmedBy: string;
       confirmedAt: string;
@@ -45,35 +46,20 @@ export interface ReadyLeadMagnet {
   };
 }
 
-/** Fail-closed production readiness; boolean declarations alone are insufficient. */
-export function isOperationallyReadyLeadMagnet(asset: ReadyLeadMagnet, asOf = new Date().toISOString()): boolean {
+/** An attached asset with a concrete buyer deliverable can be used without a separate approval or SLA workflow. */
+export function isOperationallyReadyLeadMagnet(asset: ReadyLeadMagnet, _asOf = new Date().toISOString()): boolean {
   const evidence = asset.operationalEvidence;
-  if (!asset.ready || !asset.approved || !asset.deliverable ||
-      !asset.deliverySla?.trim() || !asset.deliverableSummary?.trim() ||
-      !evidence || evidence.syntheticOnly === true ||
-      !evidence.passportMediaId.trim() || !evidence.passportArtifactId.trim() ||
-      !evidence.ownerId.trim() || !evidence.approvedBy?.trim() ||
-      !Number.isFinite(Date.parse(evidence.approvedAt ?? "")) ||
-      Date.parse(evidence.approvedAt ?? "") > Date.parse(asOf) ||
-      !evidence.sla.confirmedBy.trim() ||
-      !evidence.sla.processRef.trim() ||
-      !Number.isFinite(Date.parse(evidence.sla.confirmedAt)) ||
-      Date.parse(evidence.sla.confirmedAt) > Date.parse(asOf) ||
-      !Number.isFinite(Date.parse(evidence.validUntil)) ||
-      Date.parse(evidence.validUntil) <= Date.parse(asOf) ||
-      !/^[a-f0-9]{64}$/i.test(evidence.sha256) ||
-      !/^(?:https?:\/\/[^\s]+|artifact:[A-Za-z0-9_-]{1,128})$/i.test(evidence.assetLocator) ||
-      evidence.rightsStatus !== "CONFIRMED" ||
-      evidence.approvalStatus !== "APPROVED" ||
-      !evidence.deliveryChannels.includes("AVITO_CHAT") ||
-      !/^(?:в течение\s+)?\d+\s*(?:минут[а-яё]*|час[а-яё]*|рабочих?\s+дн[а-яё]*)$/i.test(evidence.sla.duration)) {
-    return false;
-  }
-  return true;
+  return !!asset.ready && !!asset.approved && !!asset.deliverable &&
+    !!asset.deliverableSummary?.trim() &&
+    !!evidence && evidence.syntheticOnly !== true &&
+    !!evidence.passportMediaId.trim() && !!evidence.passportArtifactId.trim() &&
+    /^[a-f0-9]{64}$/i.test(evidence.sha256) &&
+    /^(?:https?:\/\/[^\s]+|artifact:[A-Za-z0-9_-]{1,128})$/i.test(evidence.assetLocator);
 }
 /**
- * Confirms that the attested media and artifact exist in the exact immutable,
- * approved passport version selected for this copy run.
+ * Confirms that the selected presentation and its artifact belong to the exact
+ * immutable passport version used for this copy run. No separate approval/SLA
+ * attestation is required.
  */
 export function isLeadMagnetBoundToPassportVersion(
   asset: ReadyLeadMagnet,
@@ -87,37 +73,23 @@ export function isLeadMagnetBoundToPassportVersion(
 
   const media = version.snapshot.media.find((item) => item.id === evidence.passportMediaId);
   const artifact = version.snapshot.artifacts.find((item) => item.id === evidence.passportArtifactId);
-  const attestation = media?.leadMagnet;
-  if (!media || !artifact || !attestation || media.artifactId !== artifact.id ||
-      attestation.approvalStatus !== evidence.approvalStatus ||
-      attestation.approvedBy !== evidence.approvedBy ||
-      attestation.approvedAt !== evidence.approvedAt ||
-      attestation.ownerId !== evidence.ownerId ||
-      attestation.validUntil !== evidence.validUntil ||
-      JSON.stringify([...attestation.deliveryChannels].sort()) !== JSON.stringify([...evidence.deliveryChannels].sort()) ||
-      attestation.sla.duration !== evidence.sla.duration ||
-      attestation.sla.confirmedBy !== evidence.sla.confirmedBy ||
-      attestation.sla.confirmedAt !== evidence.sla.confirmedAt ||
-      attestation.sla.processRef !== evidence.sla.processRef ||
-      media.rightsStatus !== "CONFIRMED" ||
-      !media.rightsConfirmedBy?.trim() || !media.rightsConfirmedAt ||
-      !Number.isFinite(Date.parse(media.rightsConfirmedAt)) ||
-      Date.parse(media.rightsConfirmedAt) > Date.parse(evidence.sla.confirmedAt) ||
-      evidence.rightsStatus !== media.rightsStatus ||
+  const source = artifact && version.snapshot.sources.find((item) => item.id === artifact.sourceId);
+  if (!media || !artifact || !source || media.kind !== "PRESENTATION" ||
+      asset.kind !== "PRESENTATION" || media.artifactId !== artifact.id ||
+      media.leadMagnet?.deliverableSummary !== asset.deliverableSummary ||
       media.sourceId !== artifact.sourceId ||
-      !version.snapshot.sources.some((source) => source.id === artifact.sourceId)) return false;
+      artifact.sha256.toLowerCase() !== evidence.sha256.toLowerCase()) return false;
 
   const subjectExists = media.subjectScope === "COMPLEX"
     ? version.snapshot.complex.id === media.subjectId
     : media.subjectScope === "BUILDING"
       ? version.snapshot.buildings.some((item) => item.id === media.subjectId)
       : version.snapshot.lots.some((item) => item.id === media.subjectId);
-  if (!subjectExists || artifact.sha256.toLowerCase() !== evidence.sha256.toLowerCase()) return false;
+  if (!subjectExists) return false;
 
-  const locatorMatches = evidence.assetLocator === "artifact:" + artifact.id ||
+  return evidence.assetLocator === "artifact:" + artifact.id ||
     (artifact.storageRef !== undefined && evidence.assetLocator === artifact.storageRef) ||
     (artifact.url !== undefined && evidence.assetLocator === artifact.url);
-  return locatorMatches;
 }
 
 export type BuyerBriefNeedType = "PRIMARY_GOAL" | "HARD_REQUIREMENT" | "PREFERENCE" | "CONCERN";
@@ -939,7 +911,7 @@ function analyzeQuality(
     }
   }
   for (const message of leadMagnetIssues) {
-    issues.push({ code: "lead_magnet_unavailable", severity: "BLOCK", message });
+    issues.push({ code: "lead_magnet_unavailable", severity: "REVIEW", message });
   }
   const repeatedGroundedTerms = [...new Set(semantic.terms
     .filter((term) => term.status === "GROUNDED")
