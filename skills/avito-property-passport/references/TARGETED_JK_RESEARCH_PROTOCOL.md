@@ -36,6 +36,8 @@ If the available runtime has no search/browser capability, do not simulate resea
 Use this order. Expand only to resolve a material gap or contradiction.
 
 ### Tier 1 — identity and primary project facts
+
+For ЕИСЖС / наш.дом.рф, use public portal pages and public documents that are actually accessible. Do not assume the machine-readable ЕИСЖС API is an unrestricted free public endpoint: its official description presents it as a professional integration service and points to separate access terms. Do not build against it, request credentials or incur any cost without explicit owner approval. If authorized access is unavailable, use permitted public pages and mark the limitation.
 - Official developer project page and directly linked project pages.
 - Official project declarations, permits and applicable public construction/project registers.
 - Official price/availability material only when current lot-level information is required and the source actually exposes it.
