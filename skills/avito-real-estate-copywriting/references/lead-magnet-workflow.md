@@ -48,6 +48,16 @@ Use the buyer's stated need when available. Otherwise, make a cautious hypothesi
 
 Post-purchase material may be useful for nurture and service, but it is usually mismatched to a first-contact CTA from a person choosing a new-build apartment. Match the magnet to the current job.
 
+## Owner-defined default offer order for NEW_BUILD
+
+Use this hierarchy before consulting the broader buyer-outcome library below. It is the product owner's explicit choice, not a generic brainstorm:
+
+1. Detailed presentation of the advertised ЖК or a current, evidence-based Voronezh developer catalogue.
+2. Comparison/calculation of the best currently available mortgage offer for the buyer's evidenced situation.
+3. Real viewing booking, only with confirmed property access, a responsible person and an actual time slot.
+
+Select one offer only. The system chooses; the manager does not compare options or run A/B tests. The broader library below contains research candidates, not permission to invent extra default CTAs. A candidate is usable only when its evidence, owner, channel and fulfilment SLA are operationally verified. In the current Content Studio MVP, only the passport-bound ЖК presentation has a connected readiness contract; catalogue, mortgage service and viewing booking are not ready until their operational sources are integrated. Never guarantee mortgage approval or imply a viewing slot exists without confirmation.
+
 ## 4. Lead-magnet library by buyer outcome
 
 ### A. Inventory and budget fit

@@ -493,3 +493,6 @@ The owner has defined three core buyer offers in priority order: (1) detailed pr
 ## MVP implementation boundary for the three owner-defined offers — 2026-12-20
 
 The passport media workflow now selects one primary presentation automatically, preferring exact LOT scope over BUILDING and COMPLEX scope. Only a rights-cleared, approved, current presentation with a verified owner, Avito Chat delivery channel and confirmed SLA can be selected. Video and generic media are not primary lead magnets. The current UI no longer describes setup as optional and exposes only the supported presentation offer. Mortgage comparison, developer catalogue and viewing booking remain explicit product offers but are not represented as ready until their live source/process exists: current bank-program data and calculation inputs for mortgage; source-backed methodology and update date for catalogue; confirmed access, responsible person and actual slot for viewing. No fake availability is permitted. Browser acceptance and live delivery are not verified.
+
+
+Verification note for the primary-offer package: commits `05c46af` and `0283f55` are on `main`. GitHub Actions returned no workflow runs for the latest push commit, so CI status is unverified; browser/operator acceptance and live fulfilment are also unverified. Focused regression tests were added but are not claimed as executed.
