@@ -102,12 +102,23 @@ function isTrustedAngleFact(fact: VerifiedPropertyFact): boolean {
 
 function buyerBriefSupportsInvestment(brief?: BuyerBriefInput): boolean {
   if (!brief) return false;
+  const primaryGoal = brief.primaryGoal ?? "";
+  // A stated owner-occupier goal takes precedence over incidental mentions
+  // of renting/investment in a concern or comparison.
+  if (/(?:для\s+(?:собственного|личного)\s+проживан|для\s+себя|перв[а-яё]*\s+квартир[а-яё]*|для\s+жизни)/i.test(primaryGoal)) {
+    return false;
+  }
+  // Do not mistake a concern or hard requirement mentioning rent for an
+  // investment task. Use explicit task/context and buyer-reported behaviour.
   const buyerGoalText = [
     brief.primaryGoal,
     brief.audienceContext,
-    ...(brief.hardRequirements ?? []),
-    ...(brief.preferences ?? []),
-    ...(brief.concerns ?? []),
+    brief.situation,
+    brief.trigger,
+    brief.financialContext,
+    brief.decisionProgress,
+    ...(brief.reportedStatements ?? []),
+    ...(brief.observedActions ?? []),
   ].filter(Boolean).join(" ");
   return /(?:инвестиц|инвестор|доходност|окупаемост|арендн[а-яё]*\s+доход|сдава[а-яё]*\s+в\s+аренд|для\s+сдач[а-яё]*\s+в\s+аренд|финансов[а-яё]*\s+анализ|цен[а-яё]*\s+входа|инвестиц[а-яё]*\s+цел)/i.test(buyerGoalText);
 }

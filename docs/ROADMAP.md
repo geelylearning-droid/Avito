@@ -77,12 +77,13 @@ For detailed historical implementation evidence, see [Content Studio acceptance 
 
 ### Context-sensitive editorial variants — P1.45
 
-**Implemented and verified.** CI run [50634977806](https://github.com/geelylearning-droid/Avito/actions/runs/50634977806) passed TypeScript and 1,269 tests (1 skipped, 0 failed); security scan [50634977776](https://github.com/geelylearning-droid/Avito/actions/runs/50634977776) passed.
+**Implemented; the latest Buyer Brief classification refinement is being verified in CI.** The previous angle-selection implementation passed TypeScript and 1,269 tests (1 skipped, 0 failed) in CI run [50634977806](https://github.com/geelylearning-droid/Avito/actions/runs/50634977806); security scan [50634977776](https://github.com/geelylearning-droid/Avito/actions/runs/50634977776) passed.
 
 Passport-backed new-build generation now requests only angles that can add value for the selected lot and buyer task:
 - FACT_FIRST is the stable baseline.
 - LIFESTYLE is requested only when trusted facts include a functional/room-specific feature (not total area alone), including canonical passport keys such as `lot.kitchen_area`, `lot.layout` and `complex.courtyard`.
 - INVESTMENT is requested only when a trusted entry-price/financial parameter exists (including `lot.price`) and the Buyer Brief explicitly describes an investment or financial-analysis task.
+- Investment intent is read from the primary goal, buyer situation/trigger, financial context, decision progress, reported statements and observed actions. Concerns, preferences and hard requirements are not scanned for investor keywords; an explicit owner-occupier primary goal takes precedence. This prevents a statement such as «не хочу сдавать квартиру» from accidentally triggering an investment narrative.
 - Generic/non-passport copywriting keeps its existing three-angle default.
 - Unexpected model angles are discarded at the shared copywriter boundary; missing requested angles remain a review issue. The UI continues to show one ranked primary draft, with relevant alternatives collapsed.
 
