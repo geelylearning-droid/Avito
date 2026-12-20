@@ -844,7 +844,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           "the original approval must remain attached to the original source version");
         assert.equal(reloadedSuccessor?.operatorReview, undefined,
           "a blocked successor must not receive or inherit a manager decision");
-        assert.equal(reloadedSuccessor?.complianceStatus, "REVIEW");
+        assert.equal(reloadedSuccessor?.complianceStatus, "BLOCKED",
+          "the missing operational primary offer must keep the successor blocked, not merely awaiting human review");
         assert.equal(reloadedSuccessor?.passportSourceCurrent, true);
         assert.equal(reloadedSuccessor?.generator?.passportId, multiPhasePassportId);
         assert.equal(reloadedSuccessor?.generator?.passportVersion, 6);
