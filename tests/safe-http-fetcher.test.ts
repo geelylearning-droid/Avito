@@ -202,3 +202,77 @@ test("rejects an initial URL outside the configured allowed origins before DNS r
   }), /outside the configured allowed origins/i);
   assert.equal(dnsCalls, 0);
 });
+
+
+test("uses a fresh persistent cache entry without DNS or network access", async () => {
+  const cachedBody = Buffer.from("<html>cached page</html>");
+  let dnsCalls = 0;
+  let requestCalls = 0;
+  const store = {
+    getFreshResponse: async (url: string) => {
+      assert.equal(url, "https://developer.example.org/project");
+      return {
+        url,
+        statusCode: 200,
+        contentType: "text/html",
+        body: cachedBody,
+        fetchedAt: "2026-12-21T09:00:00.000Z",
+        expiresAt: "2026-12-21T15:00:00.000Z",
+      };
+    },
+    putResponse: async () => { throw new Error("cache hit must not write"); },
+  };
+  const result = await fetchPublicHtml("https://developer.example.org/project#section", {
+    researchStore: store,
+    resolveHost: async () => { dnsCalls += 1; return publicV4; },
+    request: async () => { requestCalls += 1; return response(); },
+  });
+  assert.equal(result.body, "<html>cached page</html>");
+  assert.deepEqual(result.resolvedAddresses, []);
+  assert.equal(dnsCalls, 0);
+  assert.equal(requestCalls, 0);
+});
+
+test("stores a successful network response in the persistent cache", async () => {
+  let saved: Record<string, unknown> | undefined;
+  const now = new Date("2026-12-21T10:00:00.000Z");
+  const store = {
+    getFreshResponse: async () => null,
+    putResponse: async (value: Record<string, unknown>) => { saved = value; },
+  };
+  const result = await fetchPublicHtml("https://developer.example.org/project", {
+    researchStore: store,
+    cacheTtlMs: 60_000,
+    now: () => now,
+    resolveHost: async () => publicV4,
+    request: async () => response({
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        etag: '"release-1"',
+        "last-modified": "Sun, 20 Dec 2026 10:00:00 GMT",
+      },
+    }),
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(saved?.url, "https://developer.example.org/project");
+  assert.equal(saved?.statusCode, 200);
+  assert.equal(saved?.etag, '"release-1"');
+  assert.equal(saved?.fetchedAt, now.toISOString());
+  assert.equal(saved?.expiresAt, "2026-12-21T10:01:00.000Z");
+  assert.deepEqual(Buffer.from(saved?.body as Uint8Array), Buffer.from(result.bodyBytes));
+});
+
+test("does not cache when cache TTL is zero", async () => {
+  let writes = 0;
+  const store = {
+    getFreshResponse: async () => null,
+    putResponse: async () => { writes += 1; },
+  };
+  await fetchPublicHtml("https://developer.example.org/project", {
+    researchStore: store,
+    cacheTtlMs: 0,
+    resolveHost: async () => publicV4,
+    request: async () => response(),
+  });
+  assert.equal(writes, 0);
+});
