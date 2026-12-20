@@ -1020,7 +1020,7 @@ document.getElementById("passport-subject-add").addEventListener("click",async()
   passportRenderApplicability();
   passportRenderManualFactOptions();
   passportRenderCopyLotOptions();
-  if(data.lotId){document.getElementById("passport-copy-lot").value=data.lotId;}
+  if(data.lotId){document.getElementById("passport-copy-lot").value=data.lotId;document.getElementById("passport-copy-generate").disabled=false;}
   if(passportArtifactId)await passportLoadStoredDocxExtraction(passportArtifactId);
   await passportRefreshVersions();await passportRefreshFactRegistry();
   status.textContent=data.note||("Структура сохранена в версии v"+data.version.version+".");
@@ -1029,14 +1029,14 @@ document.getElementById("passport-subject-add").addEventListener("click",async()
   if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)status.textContent=error instanceof Error?error.message:"Не удалось добавить корпус или квартиру.";
  }finally{button.disabled=false;}
 });
-function passportRenderCopyLotOptions(){
+function passportRenderCopyLotOptions(resetSelection=false){
  const select=document.getElementById("passport-copy-lot");
  const previous=select.value;
  const lots=passportWorkspaceState?.passport?.lots||[];
- select.innerHTML=lots.map(lot=>'<option value="'+esc(lot.id)+'">'+esc(lot.unitReference||lot.id)+'</option>').join("")||'<option value="">В паспорте нет квартир</option>';
- if(lots.some(lot=>lot.id===previous))select.value=previous;
- document.getElementById("passport-copy-generate").disabled=!passportWorkspaceState||lots.length===0;
- 
+ select.innerHTML='<option value="">Выберите квартиру</option>'+(lots.map(lot=>'<option value="'+esc(lot.id)+'">'+esc(lot.unitReference||lot.id)+'</option>').join("")||'<option value="" disabled>В паспорте нет квартир</option>');
+ if(!resetSelection&&lots.some(lot=>lot.id===previous))select.value=previous;
+ else select.value="";
+ document.getElementById("passport-copy-generate").disabled=!passportWorkspaceState||lots.length===0||!select.value;
 }
 function passportRenderNewBuildAcceptance(report,angleReport){
  if(!report&&!angleReport)return "";
@@ -1320,7 +1320,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
 });
  
 document.getElementById("passport-copy-generate").addEventListener("click",passportGenerateFromSelectedLot);
-document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;});
+document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;document.getElementById("passport-copy-generate").disabled=!document.getElementById("passport-copy-lot").value;});
 document.getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;});
 document.getElementById("passport-facts-version").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-scope").addEventListener("change",passportRefreshFactRegistry);
@@ -1465,7 +1465,7 @@ passportCreateButton.addEventListener("click",async()=>{
   passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport,version:data.version.version,status:data.version.status};passportRenderDeveloperPageMappings([]);document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent="Проверьте факты и источники перед утверждением.";
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;passportRenderDocxArtifactOptions();
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
-  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderSubjectOptions();passportRenderManualFactOptions();passportRenderCopyLotOptions();passportRenderLeadMagnetChoices();
+  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderSubjectOptions();passportRenderManualFactOptions();passportRenderCopyLotOptions(true);passportRenderLeadMagnetChoices();
   passportStatus.textContent="Паспорт создан: "+data.passportId+". Теперь загрузите DOCX. Версия 1 сохранена как DRAFT.";
   await passportRefreshFactRegistry();
   await passportRefreshVersions();
