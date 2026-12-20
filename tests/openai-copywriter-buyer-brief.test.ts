@@ -172,6 +172,7 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.match(request!.instructions, /Owner-defined hierarchy/i);
   assert.match(request!.instructions, /Name its exact deliverable and confirmed SLA/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
+  assert.match(request!.instructions, /missing offer setup never marks the copy NOT_READY/i);
   assert.match(request!.instructions, /never guarantee bank approval/i);
   assert.match(request!.instructions, /built-in Avito chat/i);
   assert.match(request!.instructions, /WhatsApp\/Telegram\/another messenger/i);
@@ -332,25 +333,31 @@ test("missing buyer offer does not stop or mark a new-build copy not ready", asy
   let request: { instructions: string; input: string } | undefined;
   globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
     request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
-    const makeVariant = (angle: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT", suffix: string) => ({
+    const makeVariant = (
+      angle: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT",
+      title: string,
+      description: string,
+      primaryArgument: string,
+      narrativeLogic: string,
+    ) => ({
       angle,
-      title: "Квартира 56 м²",
-      description: "Квартира площадью 56 м² в выбранном жилом комплексе.",
+      title,
+      description,
       usedFactKeys: ["areaM2"],
       strategyMap: {
         buyerNeed: null,
-        primaryArgument: "Площадь квартиры как проверяемый параметр " + suffix,
+        primaryArgument,
         supportingFactKeys: ["areaM2"],
         objectionAddressed: null,
-        narrativeLogic: "Сначала показать площадь, затем объяснить её значение " + suffix,
+        narrativeLogic,
       },
     });
     return new Response(JSON.stringify({
       output_text: JSON.stringify({
         variants: [
-          makeVariant("FACT_FIRST", "первый"),
-          makeVariant("LIFESTYLE", "второй"),
-          makeVariant("INVESTMENT", "третий"),
+          makeVariant("FACT_FIRST", "Квартира 56 м²", "Площадь квартиры — 56 м². Этот параметр помогает сопоставить варианты.", "Проверяемая площадь как основа сравнения", "Сначала назвать точную площадь, затем обозначить её роль при сравнении"),
+          makeVariant("LIFESTYLE", "Планировка 56 м²", "На площади 56 м² можно оценить, как организовать повседневные зоны.", "Функциональное использование известной площади", "Начать с возможного сценария использования пространства и связать его с площадью"),
+          makeVariant("INVESTMENT", "Объект 56 м²", "Площадь 56 м² — один из исходных параметров для финансовой оценки без вывода о доходности.", "Известный параметр для due diligence", "Отделить исходную площадь от неизвестных финансовых показателей"),
         ],
       }),
     }), { status: 200, headers: { "Content-Type": "application/json" } });
