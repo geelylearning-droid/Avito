@@ -771,7 +771,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           provenance: { area: { source: "operator", sourceRecordId: "SYN-LOT-AREA",
             observedAt: createdAt, evidenceReference: "evidence-area" } },
         };
-        const approvedEditSourceId = httpPrimaryDraft.id;
+        const approvedEditSourceId = randomUUID();
         const approvedEditSource: ContentVersion = {
           ...generated.variants[0]!.content,
           id: approvedEditSourceId,
