@@ -1369,7 +1369,13 @@ function passportRenderApplicability(){
   const hierarchyEligible=rows.filter(x=>fact?.scope==="COMPLEX"?(allowedScope==="BUILDING"?x.complexId===fact.subjectId:(p.buildings||[]).some(b=>b.id===x.buildingId&&b.complexId===fact.subjectId)):x.buildingId===fact?.subjectId);
   const linkedIds=currentLinkedIds(fact?.id,allowedScope);
   const eligible=hierarchyEligible.filter(x=>!linkedIds.has(x.id));
-  targets.innerHTML=eligible.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.unitReference||x.id)+'</option>').join("");
+  const renderTargetOption=x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.unitReference||x.id)+'</option>';
+  targets.innerHTML=fact?.scope==="COMPLEX"&&allowedScope==="LOT"
+   ?(p.buildings||[]).filter(building=>building.complexId===fact.subjectId).map(building=>{
+     const buildingLots=eligible.filter(lot=>lot.buildingId===building.id);
+     return buildingLots.length?'<optgroup label="'+esc(building.name)+'">'+buildingLots.map(renderTargetOption).join("")+'</optgroup>':"";
+    }).join("")
+   :eligible.map(renderTargetOption).join("");
   updateStatus(eligible.length,linkedIds.size);
  }
  function updateFactEvidence(){

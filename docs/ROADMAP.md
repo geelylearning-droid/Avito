@@ -139,3 +139,6 @@ The existing passport applicability workspace now filters the target picker to d
 ### Applicability decision context
 
 Before creating an applicability relation, the operator can now inspect the selected fact's exact source title, authority, evidence class, locator and captured excerpt in the same workspace. The preview resolves source/evidence by the fact's own IDs and applies the existing safe-URL policy; it does not infer a rationale or create a relation. Current linked-target counts are unique object counts, even if legacy snapshots contain overlapping relation entries.
+
+
+The complex-to-lot applicability picker groups eligible apartments under their exact building labels. This makes multi-building passports easier to navigate while preserving the existing hierarchy filter, current-link exclusion, bulk selection and explicit rationale/versioned save.

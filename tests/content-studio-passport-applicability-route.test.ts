@@ -291,3 +291,14 @@ test("applicability fact selection previews its exact source and evidence before
   assert.ok(renderer.includes("Фрагмент доказательства не сохранён."), "missing excerpts must be shown honestly rather than inferred");
 });
 
+
+test("complex-to-lot applicability targets are grouped under their exact building", () => {
+  const rendererStart = source.indexOf("function passportRenderApplicability()");
+  const rendererEnd = source.indexOf('document.getElementById("passport-app-create").addEventListener', rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes('fact?.scope==="COMPLEX"&&allowedScope==="LOT"'), "grouping must apply only to complex facts targeting lots");
+  assert.ok(renderer.includes('.filter(building=>building.complexId===fact.subjectId)'), "only buildings belonging to the selected complex may be displayed");
+  assert.ok(renderer.includes("eligible.filter(lot=>lot.buildingId===building.id)"), "each group must contain only lots belonging to that exact building");
+  assert.ok(renderer.includes('<optgroup label="'), "the multi-select must visually separate lots by building");
+  assert.ok(renderer.includes('targets.innerHTML=fact?.scope==="COMPLEX"&&allowedScope==="LOT"'), "building grouping must not alter other applicability directions");
+});
