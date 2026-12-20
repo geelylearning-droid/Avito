@@ -156,3 +156,7 @@ Applicability fact choices now include the human-readable source subject (ЖК n
 - Changing either selection recalculates availability and still invalidates any in-flight generation. Adding a new lot may select it, but no longer bypasses the construction-stage choice.
 - The server-side generation handler continues to validate both values; this change aligns the UI with that existing contract and avoids a misleading enabled action.
 - Focused regression coverage updated in tests/content-studio-passport-readiness.test.ts. Verified on main by CI run [50619704345](https://github.com/geelylearning-droid/Avito/actions/runs/50619704345): TypeScript and 1,245 tests passed, 1 skipped, 0 failed; repository sanity passed. Security scan [50619704413](https://github.com/geelylearning-droid/Avito/actions/runs/50619704413) passed.
+
+### DOCX intake friction reduction — 2026-12-20
+
+The DOCX workspace now explains its actual automation: exact label/value suggestions are preselected when there is exactly one passport subject at the required scope. The operator reviews those suggestions and manually maps only ambiguous or unrecognized rows; multi-building and multi-lot targets are never guessed. Extracted values remain CANDIDATE until reviewed. This is a wording/workflow clarity improvement; it does not change mapping or fact-review rules.

@@ -44,3 +44,11 @@ test("subject addition refreshes the selected lot, applicability and readiness f
   assert.ok(handler.includes("await passportRefreshVersions()"));
   assert.ok(handler.includes("await passportRefreshFactRegistry()"));
 });
+
+test("DOCX intake explains automatic exact suggestions and limits manual mapping to ambiguous rows", () => {
+  assert.ok(source.includes("Система автоматически предлагает поля для однозначных подписей"), "the intake explains the automatic mapping already performed");
+  assert.ok(source.includes("Однозначные пары «подпись — значение» уже сопоставлены"), "the mapping instructions do not ask users to repeat automatic work");
+  assert.ok(source.includes("matchingSubjects.length===1"), "a suggestion is preselected only when exactly one subject exists at that scope");
+  assert.ok(source.includes("Выберите точный корпус или квартиру — система не угадывает объект."), "ambiguous multi-subject mapping remains explicit rather than guessed");
+  assert.ok(source.includes("Однозначные поля предложены автоматически; проверьте их и вручную сопоставьте только оставшиеся фрагменты."), "the upload result describes the actual next action");
+});

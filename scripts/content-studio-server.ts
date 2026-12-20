@@ -126,7 +126,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <section id="passport-workspace" style="margin:24px 0 0">
   <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
   <div class="panel" style="position:static;max-width:none">
-    <p class="hint" style="margin-top:0">Создайте паспорт, загрузите DOCX до 5 МБ и вручную сопоставьте фрагменты с характеристиками. Ничего не подтверждается автоматически.</p>
+    <p class="hint" style="margin-top:0">Создайте паспорт и загрузите DOCX до 5 МБ. Система автоматически предлагает поля для однозначных подписей; остальные фрагменты можно сопоставить вручную. Все извлечённые значения остаются кандидатами до проверки.</p>
     <details class="result" style="margin-bottom:16px;padding:12px 16px">
       <summary style="cursor:pointer;font-size:12px;color:#66705f">Открыть паспорт по ID — ручной способ</summary>
       <div class="twocol" style="margin-top:12px">
@@ -179,7 +179,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       </details>
       <div class="results-head"><h2>Фрагменты документа</h2><span class="muted" id="passport-extraction-meta"></span></div>
       <div class="field"><label for="passport-docx-artifact">Документ для сопоставления</label><select id="passport-docx-artifact" class="field" disabled><option value="">Сначала загрузите DOCX</option></select></div>
-      <p class="hint">Для каждого фрагмента выберите, к какой характеристике и конкретному уровню объекта он относится. Не относящиеся к делу фрагменты оставьте без сопоставления.</p>
+      <p class="hint">Однозначные пары «подпись — значение» уже сопоставлены, если для их уровня найден ровно один объект. Проверьте предложения; для неоднозначных фрагментов выберите характеристику и точный корпус или квартиру вручную. Ненужные фрагменты оставьте без сопоставления.</p>
       <div class="field"><label for="passport-docx-target-subject">Применить однозначные подсказки к объекту</label><select id="passport-docx-target-subject" class="field" disabled><option value="">Выберите точный объект</option></select></div>
       <button class="copy" id="passport-docx-apply-suggestions" type="button" disabled>Заполнить сопоставления по этому объекту</button>
       <p class="hint">Заполняются только распознанные подписи с совпадающим уровнем объекта. Неоднозначные строки останутся без выбора.</p>
@@ -1605,7 +1605,7 @@ passportUploadButton.addEventListener("click",async()=>{
   passportReviewFields.hidden=false;
   await passportRefreshFactRegistry();
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==data.version.version)return;
-  passportStatus.textContent="Оригинал сохранён. SHA-256: "+(data.artifact?.sha256||"вычислен сервером")+". Извлечено блоков: "+(data.extraction.diagnostics?.blockCount||0)+". Все значения требуют ручного сопоставления и проверки.";
+  passportStatus.textContent="Оригинал сохранён. SHA-256: "+(data.artifact?.sha256||"вычислен сервером")+". Извлечено блоков: "+(data.extraction.diagnostics?.blockCount||0)+". Однозначные поля предложены автоматически; проверьте их и вручную сопоставьте только оставшиеся фрагменты. Все значения сохраняются как кандидаты до проверки.";
   document.getElementById("passport-extraction-meta").textContent=(data.extraction.diagnostics?.blockCount||0)+" блоков · "+(data.extraction.diagnostics?.tableCount||0)+" таблиц · "+(data.extraction.diagnostics?.cellCount||0)+" ячеек";
   document.getElementById("passport-download-original").href='/api/property-passport/'+encodeURIComponent(requestedPassportId)+'/artifacts/'+encodeURIComponent(data.artifactId);
   if(data.extraction.warnings?.length)passportCandidateResults.innerHTML='<article class="result"><strong>Замечания парсера</strong><ul class="issues">'+data.extraction.warnings.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></article>';

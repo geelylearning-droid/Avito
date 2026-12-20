@@ -578,3 +578,9 @@ The history and editor screens no longer ask the manager to approve, reject or r
 - These are selection and evidence-presentation aids only: they do not infer applicability, create relations automatically or bypass the existing explicit rationale and immutable versioned save.
 - Code commit [81327239](https://github.com/geelylearning-droid/Avito/commit/81327239c29ca5853a6f3e37f5fbbf16ef21d0e2) passed CI run [50616834918](https://github.com/geelylearning-droid/Avito/actions/runs/50616834918) (#5316): 1,234 passed, 1 skipped, 0 failed. Security scan [50616834952](https://github.com/geelylearning-droid/Avito/actions/runs/50616834952) passed.
 - The subsequent documentation reconciliation at [e0b2c626](https://github.com/geelylearning-droid/Avito/commit/e0b2c62608d0685836b734cc3e6edeee09779890) passed CI run [50616995346](https://github.com/geelylearning-droid/Avito/actions/runs/50616995346) (#5319): 1,234 passed, 1 skipped, 0 failed; Security scan #509 passed.
+
+## DOCX mapping interaction clarity — 2026-12-20
+
+- Corrected the passport workspace instructions and post-upload status: exact field suggestions are already selected when there is exactly one subject at the required scope; only ambiguous/unrecognized rows need manual mapping.
+- The UI still requires review of proposed mappings and preserves all imported values as CANDIDATE. It never guesses among multiple buildings/lots or automatically confirms facts.
+- Added a focused source-level regression for the user-facing instructions and unique-subject rule. Browser/operator acceptance remains deferred.
