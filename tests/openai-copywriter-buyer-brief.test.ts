@@ -170,14 +170,18 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
       allowedFacts: { areaM2: 56 },
       maxTitleLength: 50,
       requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
+      newBuild: true,
+      displayedCharacteristics: ["56 м²", "5 этаж"],
       leadMagnetAssets: [asset],
     });
   } finally {
     globalThis.fetch = originalFetch;
   }
   assert.ok(request);
-  const payload = JSON.parse(request!.input) as { leadMagnetAssets: typeof asset[] };
+  const payload = JSON.parse(request!.input) as { leadMagnetAssets: typeof asset[]; newBuild: boolean; displayedCharacteristics: string[] };
   assert.deepEqual(payload.leadMagnetAssets, [asset]);
+  assert.equal(payload.newBuild, true);
+  assert.deepEqual(payload.displayedCharacteristics, ["56 м²", "5 этаж"]);
   assert.match(request!.instructions, /Do not require a leadMagnetAssets entry for the presentation CTA/i);
   assert.match(request!.instructions, /Use attached asset metadata only to describe optional secondary services/i);
   assert.match(request!.instructions, /CTA POLICY \(Avito-first\)/i);
