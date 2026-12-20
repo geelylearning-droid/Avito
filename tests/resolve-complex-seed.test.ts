@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { extractStructuredPropertyPage } from "../src/integrations/property-collector/structured-page-extractor.js";
+import { isClearlyComplexScopedPage, resolveComplexSeedIdentity } from "../src/application/property/resolve-complex-seed.js";
+
+const url = "https://developer.example/projects/river-park";
+const complexMarkup = `<!doctype html><html><head><title>River Park</title></head><body><script type="application/ld+json">
+{"@context":"https://schema.org","@type":"ApartmentComplex","name":"ЖК Речной парк","address":{"@type":"PostalAddress","addressLocality":"Воронеж"},"developer":{"@type":"Organization","name":"Застройщик"}}
+</script></body></html>`;
+
+test("resolves identity only from one complex-typed structured entity", () => {
+  const extraction = extractStructuredPropertyPage(complexMarkup, url);
+  const result = resolveComplexSeedIdentity(extraction, url);
+  assert.equal(result.status, "RESOLVED");
+  if (result.status !== "RESOLVED") return;
+  assert.equal(result.identity.name, "ЖК Речной парк");
+  assert.equal(result.identity.city, "Воронеж");
+  assert.equal(result.identity.developer, "Застройщик");
+});
+
+test("does not resolve identity from page title or untyped metadata", () => {
+  const extraction = extractStructuredPropertyPage(
+    '<html><head><title>ЖК Речной парк — Воронеж</title><meta name="description" content="Жилой комплекс"></head></html>',
+    url,
+  );
+  assert.equal(resolveComplexSeedIdentity(extraction, url).status, "UNRESOLVED");
+});
+
+test("does not resolve identity when multiple complex names are present", () => {
+  const extraction = extractStructuredPropertyPage(`<script type="application/ld+json">
+  [{"@type":"ApartmentComplex","name":"ЖК Северный","address":{"addressLocality":"Воронеж"}},
+   {"@type":"ApartmentComplex","name":"ЖК Южный","address":{"addressLocality":"Воронеж"}}]
+  </script>`, url);
+  assert.equal(resolveComplexSeedIdentity(extraction, url).status, "UNRESOLVED");
+});
+
+test("assigns discovered page to complex only without building or lot entities", () => {
+  const safe = extractStructuredPropertyPage(complexMarkup, url);
+  assert.equal(isClearlyComplexScopedPage(safe), true);
+  const mixed = extractStructuredPropertyPage(`<script type="application/ld+json">
+  [{"@type":"ApartmentComplex","name":"ЖК Речной парк"},
+   {"@type":"Apartment","name":"Квартира 12"}]
+  </script>`, url);
+  assert.equal(isClearlyComplexScopedPage(mixed), false);
+  assert.equal(isClearlyComplexScopedPage(extractStructuredPropertyPage("<html><title>О проекте</title></html>", url)), false);
+});
