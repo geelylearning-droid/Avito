@@ -802,6 +802,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           body: JSON.stringify({
             passportId: staleEditPassportId,
             passportVersion: 1,
+            sourcePassportVersion: 1,
             selectedLotId: propertyId,
             constructionStage: "UNDER_CONSTRUCTION",
             originalVersionId: staleEditOriginalId,
