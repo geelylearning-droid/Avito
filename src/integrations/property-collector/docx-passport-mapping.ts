@@ -116,7 +116,14 @@ export function buildDocxPassportSuggestedMappings(
   target: { scope: DocxPassportFieldScope; subjectId: string },
 ): DocxPassportSuggestedMapping[] {
   if (!target.subjectId.trim()) return [];
-  return items.flatMap((item) => item.suggestion && item.suggestion.scope === target.scope
+  const suggestionCounts = new Map<string, number>();
+  for (const item of items) {
+    if (!item.suggestion || item.suggestion.scope !== target.scope) continue;
+    const count = suggestionCounts.get(item.suggestion.fieldKey) ?? 0;
+    suggestionCounts.set(item.suggestion.fieldKey, count + 1);
+  }
+  return items.flatMap((item) => item.suggestion && item.suggestion.scope === target.scope &&
+      suggestionCounts.get(item.suggestion.fieldKey) === 1
     ? [{
         locator: item.locator,
         fieldKey: item.suggestion.fieldKey,

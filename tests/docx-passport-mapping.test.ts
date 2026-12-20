@@ -228,3 +228,28 @@ test("maps three-cell source-status rows and keeps status as context", () => {
   const mappings = buildDocxPassportSuggestedMappings(items, { scope: "COMPLEX", subjectId: "complex-synthetic" });
   assert.deepEqual(mappings.map((item) => item.fieldKey), ["property.name", "property.developer"]);
 });
+
+test("does not bulk-assign repeated fields from a multi-lot document to one selected lot", () => {
+  const items = buildDocxPassportMappingItems([{
+    kind: "TABLE",
+    locator: "table-multi-lot",
+    rows: [
+      { rowIndex: 0, cells: [
+        { rowIndex: 0, cellIndex: 0, text: "Площадь квартиры", locator: "table-multi-lot/row[0]/cell[0]" },
+        { rowIndex: 0, cellIndex: 1, text: "42,6", locator: "table-multi-lot/row[0]/cell[1]" },
+      ] },
+      { rowIndex: 1, cells: [
+        { rowIndex: 1, cellIndex: 0, text: "Площадь квартиры", locator: "table-multi-lot/row[1]/cell[0]" },
+        { rowIndex: 1, cellIndex: 1, text: "68,4", locator: "table-multi-lot/row[1]/cell[1]" },
+      ] },
+      { rowIndex: 2, cells: [
+        { rowIndex: 2, cellIndex: 0, text: "Застройщик", locator: "table-multi-lot/row[2]/cell[0]" },
+        { rowIndex: 2, cellIndex: 1, text: "Девелопер", locator: "table-multi-lot/row[2]/cell[1]" },
+      ] },
+    ],
+  }]);
+  assert.deepEqual(buildDocxPassportSuggestedMappings(items, { scope: "LOT", subjectId: "lot-101" }), []);
+  assert.deepEqual(buildDocxPassportSuggestedMappings(items, { scope: "COMPLEX", subjectId: "complex-1" }), [
+    { locator: "table-multi-lot/row[2]/cell[1]", fieldKey: "property.developer", scope: "COMPLEX", subjectId: "complex-1" },
+  ]);
+});
