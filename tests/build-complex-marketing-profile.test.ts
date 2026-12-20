@@ -71,6 +71,30 @@ test("builds a marketing profile from supplied passport facts without re-auditin
   assert.ok(profile.uspHypotheses.length > 0);
 });
 
+test("does not merge identical advantages across complex and building scopes", () => {
+  const input = passport();
+  const buildingCourtyard = {
+    ...input.facts[0]!,
+    id: "fact-building-courtyard",
+    factKey: "building.courtyard",
+    scope: "BUILDING" as const,
+    subjectId: "building-1",
+  };
+  const profile = buildComplexMarketingProfile({
+    ...input,
+    facts: [...input.facts.slice(0, 1), buildingCourtyard],
+  });
+
+  const courtyardAdvantages = profile.advantages.filter(
+    (item) => item.title === "Более комфортное внутреннее пространство",
+  );
+  assert.equal(courtyardAdvantages.length, 2);
+  assert.deepEqual(
+    courtyardAdvantages.map((item) => item.supportingFactIds),
+    [["fact-courtyard"], ["fact-building-courtyard"]],
+  );
+});
+
 test("does not invent walking time for destinations without route metrics", () => {
   const profile = buildComplexMarketingProfile(passport(), {
     nearbyDestinations: [{
