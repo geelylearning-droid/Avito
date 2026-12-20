@@ -18,10 +18,10 @@ The north-star is deliberately broader than the first release. Build it as stage
 2. Review facts, provenance, scope, freshness and applicability.
 3. Select the exact apartment and construction stage.
 4. System synthesizes ICP/JTBD, buyer tasks, pains, objections and purchase scenarios from all supplied context and the canonical marketing skills. Buyer Brief is optional enrichment/correction, not a mandatory questionnaire.
-5. Generate through the existing copywriter, Copy Critic and New Build Acceptance. The system may retain alternatives; the manager sees one primary working draft by default and is not asked to run A/B tests or choose a conversion winner.
-6. Edit only when needed; re-review creates a new immutable version with the same passport/lot/stage lineage.
-7. Record the manager's decision against the exact version. Automated PASS is not human approval; approval does not transfer to a successor version.
-8. Export title, description and structured characteristics for manual Avito placement. Export is not publication.
+5. Generate through the existing copywriter. The system selects one primary working draft; alternatives remain optional. Copy Critic and New Build Acceptance may provide editorial diagnostics, but they do not decide whether the owner may use the draft.
+6. Edit when useful; saving creates an immutable successor version with the same passport/lot/stage lineage. Re-review is an optional improvement aid, never an export prerequisite.
+7. Export title, description and structured characteristics for manual Avito placement. Export does not require manager approval, an acceptance score or a publication permit.
+8. The owner decides what to publish and performs placement manually.
 
 ## Current implementation state
 
@@ -33,7 +33,7 @@ Implemented in the repository:
 - Developer-site collection with registered source, bounded same-origin crawl, explicit page-to-subject mapping and CANDIDATE facts; no automatic fact verification.
 - Selected-lot readiness and Buyer Brief/JTBD evidence separation.
 - Existing copywriter pipeline with Copy Critic and New Build Acceptance.
-- Edit/re-review, immutable content versions, history, version-bound manager decisions and Avito-ready export.
+- Editing, immutable content versions, history and Avito-ready export. Manager decisions may be recorded as optional metadata, but are not part of the required operator journey.
 - System-owned alternatives; one primary draft is the default manager experience.
 - Focused CI and disposable PostgreSQL integration coverage for selected repository workflows.
 - A collapsed, optional listing-analytics workspace is available in Content Studio. It calls the existing conversion-intelligence API, filters by complex/type/rooms/area/price per m²/total price, and displays only sufficiently supported matched associations; it is not a causal winner-ranking or live-data guarantee.
