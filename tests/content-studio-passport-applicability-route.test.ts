@@ -75,10 +75,10 @@ test("passport-backed draft endpoint is authenticated and uses only the latest s
   assert.ok(body.includes("publicationReady: true"), "generation must expose export without a publication-readiness gate");
 });
 
-test("Content Studio distinguishes copy checks from employee publication approval", () => {
-  assert.ok(source.includes("автопроверки пройдены:"), "UI must describe automated checks separately");
-  assert.ok(source.includes("решение менеджера: не принято"), "UI must make the missing human decision explicit");
-  assert.ok(!source.includes("к публикации готово:"), "UI must not imply that copy validation authorizes publication");
+test("Content Studio keeps export owner-controlled and removes employee publication approval", () => {
+  assert.ok(source.includes("publicationReady: true"), "saved drafts remain exportable independently of editorial diagnostics");
+  assert.ok(!source.includes("решение менеджера: не принято"), "the operator UI must not ask for a manager decision");
+  assert.ok(!source.includes("data-open-manager-review"), "manager approval is not an operator action");
 });
 
 test("Content Studio exposes passport-backed listing generation for one explicitly selected lot", () => {
