@@ -210,6 +210,33 @@ test("description quality requires a fact-based hook and one clear CTA", () => {
   assert.ok(result.quality.issues.some((issue) => issue.code === "hook_not_grounded"));
 });
 
+test("missing CTA is neutral when no operational offer or concrete next step is attached", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м² отделена от спальни и образует отдельную общую зону."),
+    facts,
+  });
+  assert.equal(result.quality.cta.present, false);
+  assert.ok(!result.quality.issues.some((issue) => issue.code === "cta_missing"));
+  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NOT_ENOUGH_DATA");
+});
+
+test("missing CTA is reviewed when a ready buyer deliverable is attached", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м² отделена от спальни и образует отдельную общую зону."),
+    facts,
+    leadMagnetAssets: [{
+      kind: "PRESENTATION",
+      title: "Презентация ЖК",
+      ready: true,
+      approved: true,
+      deliverable: true,
+      deliverableSummary: "Подробная презентация жилого комплекса",
+    }],
+  });
+  assert.ok(result.quality.issues.some((issue) => issue.code === "cta_missing"));
+  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
+});
+
 test("rhetorical-question hooks are reviewed even when they mention a verified fact", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Нужна ли вам кухня-гостиная 18 м²? Это общая зона для повседневных дел. Напишите в чат, чтобы договориться о просмотре."),

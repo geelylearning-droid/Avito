@@ -953,9 +953,9 @@ function analyzeQuality(
   if (openingIsQuestion) {
     issues.push({ code: "hook_rhetorical_question", severity: "REVIEW", message: "Первое предложение построено как риторический вопрос. Замените вопрос прямым утверждением о подтверждённом факте и его значении для покупателя." });
   }
-  if (!ctaPresent) {
-    issues.push({ code: "cta_missing", severity: "REVIEW", message: "Добавьте один понятный следующий шаг: задать вопрос, запросить готовый материал или договориться о просмотре." });
-  } else {
+  if (!ctaPresent && readyAssets.length > 0) {
+    issues.push({ code: "cta_missing", severity: "REVIEW", message: "Для прикреплённого готового предложения добавьте один понятный CTA, который называет конкретную пользу для покупателя." });
+  } else if (ctaPresent) {
     if (ctaSentences.length > 1 || ctaActionCount > 1) {
       issues.push({ code: "multiple_cta", severity: "REVIEW", message: "Оставьте один основной призыв к действию вместо нескольких конкурирующих просьб." });
     }
@@ -1047,7 +1047,8 @@ function buildQualityDimensions(
     quality.readability.averageSentenceWords > 15 || quality.readability.longSentenceCount > 0 || quality.readability.longParagraphCount > 0 ? "NEEDS_WORK" : "GOOD";
   const ctaGeneric = quality.issues.some((issue) => issue.code === "cta_generic");
   const ctaStatus: DescriptionQualityDimensionStatus =
-    !quality.cta.present || !quality.cta.isFinal || quality.cta.count > 1 || ctaGeneric ? "NEEDS_WORK" : "GOOD";
+    !quality.cta.present ? "NOT_ENOUGH_DATA" :
+    !quality.cta.isFinal || quality.cta.count > 1 || ctaGeneric ? "NEEDS_WORK" : "GOOD";
   return [
     {
       key: "FACTUAL_SUPPORT", label: "Фактическая достоверность", status: factStatus,
@@ -1137,12 +1138,13 @@ function buildQualityDimensions(
     },
     {
       key: "CTA", label: "Призыв к действию", status: ctaStatus,
-      explanation: !quality.cta.present ? "Явный следующий шаг для покупателя не найден." :
+      explanation: !quality.cta.present ? "CTA не добавлен. Это допустимо, пока нет подтверждённого предложения, которое можно выполнить; отсутствие CTA само по себе не считается недостатком." :
         !quality.cta.isFinal ? "Призыв найден, но не завершает описание." :
         quality.cta.count > 1 ? "Обнаружено несколько конкурирующих призывов." :
         ctaGeneric ? "Призыв есть, но сформулирован слишком общо и не предлагает полезного следующего шага." :
         "Найден один конкретный призыв в конце описания.",
-      recommendation: ctaStatus === "GOOD" ? "Оставьте один конкретный и выполнимый следующий шаг." :
+      recommendation: !quality.cta.present ? "Не добавляйте формальный CTA ради оценки. Добавьте его только когда есть конкретный выполнимый следующий шаг или готовое предложение." :
+        ctaStatus === "GOOD" ? "Оставьте один конкретный и выполнимый следующий шаг." :
         "Замените общий призыв конкретным действием или вопросом, связанным с целью либо подтверждённым опасением покупателя.",
       evidence: quality.cta.examples,
     },
