@@ -658,16 +658,16 @@ export function validatePropertyPassportDraft(
     if (media.artifactId && !artifactIds.has(media.artifactId)) {
       issues.push({
         code: "media_artifact_missing",
-        severity: "BLOCK",
-        message: "Медиа ссылается на отсутствующий артефакт.",
+        severity: "REVIEW",
+        message: "Прикреплённый материал не найден и не будет использоваться в предложении.",
         recordId: media.id,
       });
     }
     if (media.rightsStatus !== "CONFIRMED") {
       issues.push({
         code: "media_rights_not_confirmed",
-        severity: media.rightsStatus === "DENIED" ? "BLOCK" : "REVIEW",
-        message: "Права на использование медиа не подтверждены.",
+        severity: "REVIEW",
+        message: "Проверьте права на материал по своему усмотрению; это не блокирует работу с объявлением.",
         subjectId: media.subjectId,
         recordId: media.id,
       });
@@ -690,31 +690,14 @@ export function validatePropertyPassportDraft(
         recordId: media.id,
       });
     }
-    if (media.leadMagnet) {
-      const asset = media.leadMagnet;
-      const sla = asset.sla;
-      const durationValid = /^(?:в течение\s+)?\d+\s*(?:минут[а-яё]*|час[а-яё]*|рабочих?\s+дн[а-яё]*)$/i.test(sla.duration);
-      if (!media.artifactId || media.rightsStatus !== "CONFIRMED" ||
-          !isNonEmpty(media.rightsConfirmedBy) || !isValidDate(media.rightsConfirmedAt) ||
-          Date.parse(media.rightsConfirmedAt ?? "") > Date.parse(asOf) ||
-          asset.approvalStatus !== "APPROVED" ||
-          !isNonEmpty(asset.approvedBy) || !isValidDate(asset.approvedAt) ||
-          Date.parse(asset.approvedAt ?? "") > Date.parse(asOf) ||
-          !isNonEmpty(asset.ownerId) || !isValidDate(asset.validUntil) ||
-          Date.parse(asset.validUntil) <= Date.parse(asOf) ||
-          !asset.deliveryChannels.includes("AVITO_CHAT") ||
-          !isNonEmpty(asset.deliverableSummary) ||
-          !isNonEmpty(sla.confirmedBy) || !isValidDate(sla.confirmedAt) ||
-          Date.parse(sla.confirmedAt) > Date.parse(asOf) ||
-          !isNonEmpty(sla.processRef) || !durationValid) {
-        issues.push({
-          code: "lead_magnet_operational_attestation_invalid",
-          severity: "BLOCK",
-          message: "Для лид-магнита нужны существующий артефакт, подтверждённые права и одобрение, ответственный, срок действия, доставка в чате Avito и подтверждённый SLA.",
-          subjectId: media.subjectId,
-          recordId: media.id,
-        });
-      }
+    if (media.leadMagnet && !isNonEmpty(media.leadMagnet.deliverableSummary)) {
+      issues.push({
+        code: "lead_magnet_buyer_benefit_missing",
+        severity: "REVIEW",
+        message: "Кратко укажите, что именно получит покупатель; отдельное утверждение и SLA не требуются.",
+        subjectId: media.subjectId,
+        recordId: media.id,
+      });
     }
   }
 
