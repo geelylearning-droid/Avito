@@ -2746,6 +2746,12 @@ const server = createServer(async (req, res) => {
       }
       const runId = randomUUID();
       const seedUrl = raw.seedUrl.trim();
+      let fetchCount = 0;
+      let cacheHitCount = 0;
+      const fetchMetrics = {
+        onCacheHit: () => { cacheHitCount += 1; },
+        onNetworkFetch: () => { fetchCount += 1; },
+      };
       const researchRun = {
         runId,
         inputKind: "PUBLIC_URL" as const,
@@ -2763,11 +2769,13 @@ const server = createServer(async (req, res) => {
           maxBytes: 2 * 1024 * 1024,
           maxRedirects: 4,
           ...(propertyResearchStore ? { researchStore: propertyResearchStore, cacheTtlMs: 6 * 60 * 60 * 1000 } : {}),
+          ...fetchMetrics,
         });
         if (propertyResearchStore) await propertyResearchStore.saveRun({
           ...researchRun,
           checkpoint: { phase: "SEED_FETCHED", seedUrl, finalUrl: seed.finalUrl, contentType: seed.contentType },
-          fetchCount: 1,
+          fetchCount,
+          cacheHitCount,
         });
         const extraction = extractStructuredPropertyPage(seed.body, seed.finalUrl);
         const identity = resolveComplexSeedIdentity(extraction, seed.finalUrl);
@@ -2776,7 +2784,8 @@ const server = createServer(async (req, res) => {
             ...researchRun,
             status: "PAUSED",
             checkpoint: { phase: "IDENTITY_REVIEW_REQUIRED", seedUrl, finalUrl: seed.finalUrl, missing: identity.missing, diagnostics: extraction.diagnostics },
-            fetchCount: 1,
+            fetchCount,
+            cacheHitCount,
           });
           sendJson(res, 422, {
             code: "IDENTITY_NOT_RESOLVED",
@@ -2845,6 +2854,7 @@ const server = createServer(async (req, res) => {
             maxBytes: 2 * 1024 * 1024,
             maxRedirects: 4,
             ...(propertyResearchStore ? { researchStore: propertyResearchStore, cacheTtlMs: 6 * 60 * 60 * 1000 } : {}),
+            ...fetchMetrics,
           },
         }, new PostgresPropertyPassportStore(pool));
         if (propertyResearchStore) await propertyResearchStore.saveRun({
@@ -2853,8 +2863,8 @@ const server = createServer(async (req, res) => {
           status: "COMPLETED",
           checkpoint: { phase: "PASSPORT_DRAFT_SAVED", seedUrl, finalUrl: seed.finalUrl, versionId: result.persistence.versionId, version: result.persistence.version, factCandidateCount: result.collection.factCandidates.length, unassignedPageCount: result.collection.unassignedPages.length },
           sourceCount: result.collection.pages.length + 1,
-          fetchCount: 1 + result.collection.pages.length,
-          cacheHitCount: 0,
+          fetchCount,
+          cacheHitCount,
         });
         sendJson(res, 201, {
           runId,
@@ -2878,7 +2888,8 @@ const server = createServer(async (req, res) => {
             ...researchRun,
             status: "FAILED",
             checkpoint: { phase: "FAILED", seedUrl, message: error instanceof Error ? error.message : "Unknown intake failure" },
-            fetchCount: 0,
+            fetchCount,
+            cacheHitCount,
           }).catch(() => undefined);
         }
         sendJson(res, 422, { runId, error: error instanceof Error ? error.message : "Автоматический сбор паспорта не выполнен.", code: "INTAKE_FAILED" });
