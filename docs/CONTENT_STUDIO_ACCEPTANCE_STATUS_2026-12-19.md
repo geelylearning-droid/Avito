@@ -496,3 +496,12 @@ The passport media workflow now selects one primary presentation automatically, 
 
 
 Verification note for the primary-offer package: commits `05c46af` and `0283f55` are on `main`. GitHub Actions returned no workflow runs for the latest push commit, so CI status is unverified; browser/operator acceptance and live fulfilment are also unverified. Focused regression tests were added but are not claimed as executed.
+
+
+## Positive buyer-offer lifecycle — verification boundary — 2026-12-20
+
+- The existing disposable-PostgreSQL lifecycle fixture proves persistence, version history, editing/re-review and exact-version decision behavior while deliberately withholding an operational offer; its expected outcome is blocked/NEEDS_CHANGES, not publishable.
+- Separate passport lead-magnet tests prove that an approved, rights-cleared, current presentation is derived from the exact passport snapshot and that the passport copywriter receives one selected presentation without internal operational evidence being sent to the language model. Generated content retains the corresponding attestation.
+- These are complementary proofs, not one end-to-end positive acceptance path. They do not yet prove that a complete passport with an operational presentation produces New Build Acceptance READY, persists the generated content and its evidence through PostgreSQL, survives edit/re-review, receives an APPROVED decision for that exact successor, and exposes the same version's Avito export fields.
+- CI for current main commit `ed87d3903b4652fe23b21a19356be55e6d457745` completed successfully: repository sanity, TypeScript/tests and security scan. This confirms the current tests, not the missing positive lifecycle or browser/operator acceptance.
+- Next focused task: extend the existing deterministic lifecycle fixture with a clearly synthetic but contract-complete presentation attestation and exercise the real existing application pipeline. Keep production acceptance strict; synthetic evidence must remain isolated to the test database and must never be described as real fulfilment or publication readiness.
