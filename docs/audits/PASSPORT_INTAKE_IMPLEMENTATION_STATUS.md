@@ -1,0 +1,59 @@
+# Passport Research Engine — implementation status
+
+**Updated:** 2026-12-21  
+**Branch:** `feat/passport-research-engine-v2`  
+**Status:** partial runtime slice; not production-accepted.
+
+## Implemented in this branch
+
+### One-link URL intake
+- UI provides one public URL input as the primary workflow; legacy manual passport creation is collapsed into a fallback.
+- `POST /api/property-passport/intake` safely fetches the seed URL using the existing SSRF-aware public HTTP fetcher.
+- The fetched seed response is reused by the collector; the seed URL is not fetched twice.
+- Structured extraction is used to resolve the project name and city only when exactly one `ApartmentComplex`, `ResidentialComplex` or `ResidentialDevelopment` typed entity provides a name and `addressLocality`.
+- Generic `Place`, page title, Open Graph metadata, `addressRegion`, multiple conflicting entities or absent fields do not resolve identity.
+- If identity is unresolved, the request returns an actionable error and creates no passport.
+- A successful identity creates an immutable version 1 DRAFT.
+
+### Evidence and scope safety
+- User-supplied public URLs are recorded as `SECONDARY` / evidence class D until official ownership/authority is independently established.
+- Extracted facts remain `CANDIDATE`.
+- Seed facts can be assigned to COMPLEX only after identity resolution and are filtered by explicit structured entity type.
+- Discovered pages can be assigned to COMPLEX only if structured data contains a COMPLEX entity and no BUILDING/LOT entity.
+- Pages with no safe scope or narrower scope are returned as unassigned exceptions; their facts are not attached.
+- No building or lot subjects are fabricated.
+
+### Automated tests added
+- `tests/resolve-complex-seed.test.ts`: explicit structured identity, missing/untyped data, ambiguous names, region-vs-city and generic Place.
+- `tests/collect-developer-site.test.ts`: seed response reuse and strict scope quarantine for discovered pages.
+
+## Not implemented yet
+
+| Capability | Status | Why it remains open |
+|---|---|---|
+| Search by ЖК name | NOT_IMPLEMENTED | No runtime search adapter exists; no search scraping or paid provider has been added |
+| Official-source verification | NOT_IMPLEMENTED | A user-provided URL is not proof of domain ownership or developer authority |
+| Wider field extraction | PARTIAL | Current extractor covers JSON-LD and selected metadata; most real estate facts need source-specific parsers |
+| Source cache / content fingerprints | NOT_IMPLEMENTED | Existing artifacts have hashes, but there is no reusable source cache |
+| Durable research checkpoints / resume | NOT_IMPLEMENTED | Collector is a bounded synchronous run |
+| Incremental diff refresh | NOT_IMPLEMENTED | No persisted source-to-fact dependency graph yet |
+| Buyer Intelligence collection | NOT_IMPLEMENTED | No CRM/review research connector is active in the runtime slice |
+| Walking-route enrichment | NOT_IMPLEMENTED | No route adapter wired into this workflow |
+| End-to-end real-site acceptance | NOT_RUN | Must be tested against a known public Voronezh ЖК site before production use |
+
+## Release gates
+
+1. Typecheck and all tests pass on the current PR head.
+2. Run the intake against at least three real sites: structured-data-complete, incomplete metadata, and mixed complex/building/lot markup.
+3. Confirm no wrong identity, no scope leakage, no ungrounded VERIFIED status, and no duplicate seed fetch.
+4. Confirm failure is graceful when the source blocks access or identity cannot be resolved.
+5. Keep PR in Draft and do not deploy to Render until these gates pass.
+
+## Next implementation order
+
+1. Close CI and fix every regression.
+2. Add fixture-driven end-to-end intake tests and real-site smoke acceptance.
+3. Add a no-cost search adapter strategy only after evaluating access policy and reliability; never silently scrape search engines or bypass blocks.
+4. Add persistent source cache and run checkpoints using existing PostgreSQL infrastructure.
+5. Add source-authority verification and incremental refresh.
+6. Replace page-level manual mapping with passport-level exception review.
