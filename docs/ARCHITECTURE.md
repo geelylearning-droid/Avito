@@ -1,4 +1,10 @@
 # Architecture — AI-авитолог
+## Current MVP workflow boundary — 2026-12-20
+
+For the active Content Studio MVP, the owner workflow is preparation, editing, saving and manual export—not a passport-approval or publication-approval process. Passport facts retain provenance, scope and applicability; these are data-integrity rules, not manager-facing publication gates. Copy Critic, New Build Acceptance and intake observations are optional editorial diagnostics. Missing presentations, mortgage offers, lead magnets or approval metadata must not block drafting, editing, saving or export. The owner decides whether to place the listing on Avito manually.
+
+The broader Compliance, Publication Lifecycle, Guardrails and Execution domains below describe future platform capabilities. They must not be interpreted as current MVP operator steps or as permission to add approval gates to the Content Studio workflow.
+
 
 > **Current implementation boundary:** the active release is Content Studio MVP for passport-backed new-build listings. The Observe/Analyze/Decide/Act/Measure vision below describes the long-term agency platform, not the current scope or permission to build integrations/autonomous actions. For current scope and priorities, follow [Project context](PROJECT_CONTEXT.md) and [Roadmap](ROADMAP.md). For the mandatory delivery process, follow [Development method](DEVELOPMENT_METHOD.md).
 
