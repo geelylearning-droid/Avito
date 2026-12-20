@@ -38,6 +38,14 @@ This document separates implemented functionality from a completed manager accep
 - Synthetic New Build Acceptance remains `NEEDS_DATA`; the change does not manufacture production readiness, create an asset registry or alter the real passport lead-magnet path.
 - CI run [50661430553](https://github.com/geelylearning-droid/Avito/actions/runs/50661430553) passed repository sanity, TypeScript and the full test suite; Security scan [50661430549](https://github.com/geelylearning-droid/Avito/actions/runs/50661430549) passed. This is deterministic repository evidence, not live-model, browser or commercial acceptance.
 
+## Canonical NEW_BUILD CTA prompt — 2026-12-20
+
+- Consolidated the OpenAI copywriter's presentation rules into one canonical policy scoped only to NEW_BUILD selling listings. The public listing must contain exactly one final Avito-chat CTA for the detailed ЖК presentation.
+- Removed the contradictory instruction that a bare CTA is not a lead magnet and removed the overly broad scope that could apply the presentation CTA to every selling listing. Specialist skills and reference methods now point back to the canonical policy rather than restating it.
+- The policy separates a mandatory copywriting CTA from evidence that a presentation file is attached, ready, approved, available or delivered. Missing asset metadata does not gate drafting, generation, editing, saving or export. Secondary mortgage/viewing offers still require real process and availability.
+- Mocked-request regressions verify the policy appears once, is NEW_BUILD-only, does not depend on `leadMagnetAssets`, and is not overridden by missing asset metadata. No live OpenAI request was made.
+- CI [50662280323](https://github.com/geelylearning-droid/Avito/actions/runs/50662280323) passed TypeScript and 1,294 tests (1 skipped); Security scan [50662280352](https://github.com/geelylearning-droid/Avito/actions/runs/50662280352) passed. Prompt text decreased by 2,230 characters (~5.1%) compared with the pre-cleanup version.
+
 ## Code-level verification
 
 - PR #338 was merged as `261bea91fbac418631ca0a376f81b0e7a816afd5`; its CI reported 1091 passed, 0 failed, 1 skipped.

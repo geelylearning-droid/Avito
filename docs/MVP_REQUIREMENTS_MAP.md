@@ -1,7 +1,7 @@
 # Content Studio MVP — requirements and implementation map
 
 **Status:** working baseline for decomposition and targeted research.  
-**Verified code checkpoint:** `ad45b89f1a375c081f65298e9a4087413a61487e` (CI run [50661430553](https://github.com/geelylearning-droid/Avito/actions/runs/50661430553) and Security scan [50661430549](https://github.com/geelylearning-droid/Avito/actions/runs/50661430549) passed); confirm the live main head at the start of each cycle.  
+**Verified code checkpoint:** `4fbe2be2ca2232b612d25ad1d3a5147f72c0aed1` (CI run [50662280323](https://github.com/geelylearning-droid/Avito/actions/runs/50662280323): 1,294 passed, 1 skipped; Security scan [50662280352](https://github.com/geelylearning-droid/Avito/actions/runs/50662280352) passed); confirm the live main head at the start of each cycle.  
 **Purpose:** identify the minimum complete owner journey, map it to existing implementation, and commission GitHub research only where it can change an implementation decision.
 
 ## 1. Product outcome
@@ -113,8 +113,9 @@ Previously identified open-source candidates (Docling, MarkItDown, Instructor, D
 1. **The main Listing Studio pipeline is substantially implemented.** Rewriting its generator, critic, passport or export from scratch is unjustified without a demonstrated defect.
 2. **Complex Marketing Profile:** the owner-visible preview, version-bound handoff and current explicit apartment-level mappings are implemented in the repository. Do not treat the former semantic-breadth task as still open. Nearby destination enrichment remains optional.
 3. **The deterministic synthetic demo now follows the owner-managed presentation contract.** Its nine variants offer one final Avito-chat CTA for the detailed ЖК presentation, without fabricated presentation contents, delivery timing or fake asset-readiness metadata. Synthetic New Build Acceptance correctly remains `NEEDS_DATA`.
-4. **Browser/operator acceptance remains unverified but deferred, not blocking.** The owner has no local workstation and does not want paid or expiring hosting; do not ask for technical setup or add a browser framework merely to close this evidence gap.
-5. **No need to expand analytics, CRM, publication automation or promotion to complete the first listing workflow.**
+4. **The OpenAI prompt now has one canonical NEW_BUILD CTA policy.** Specialist skills reference it instead of restating it; the conflicting bare-CTA rule and the overly broad all-selling-listings scope are removed. Regression coverage requires one policy and keeps resale/rental outside the new-build-only CTA rule.
+5. **Browser/operator acceptance remains unverified but deferred, not blocking.** The owner has no local workstation and does not want paid or expiring hosting; do not ask for technical setup or add a browser framework merely to close this evidence gap.
+6. **No need to expand analytics, CRM, publication automation or promotion to complete the first listing workflow.**
 
 ## 7. Priority order
 
@@ -143,7 +144,6 @@ For every task, record:
 Stop research when a decision can be made. Do not turn candidates into backlog by default. A passing test is evidence for its assertion, not proof of full operator acceptance. Reopen a closed decision only with a demonstrated defect, failed criterion, new constraint or material alternative advantage.
 
 ## 9. Current next action
-
-The deterministic apartment-level profile slice is complete and verified in `f50f0fe955abaed9506606b057d63a47b72faee0`. The synthetic presentation CTA contract is now aligned and verified in `ad45b89f1a375c081f65298e9a4087413a61487e`: all nine variants use one final detailed-ЖК-presentation CTA without invented contents, SLA or asset-readiness metadata; synthetic New Build Acceptance remains `NEEDS_DATA`.
+The deterministic apartment-level profile slice is complete and verified in `f50f0fe955abaed9506606b057d63a47b72faee0`. The synthetic presentation CTA contract is aligned, and the OpenAI prompt now expresses it through one canonical NEW_BUILD policy. The prompt consolidation is verified at `4fbe2be2ca2232b612d25ad1d3a5147f72c0aed1`; CI passed 1,294 tests with 1 skipped, and Security scan passed. The prompt is 2,230 characters shorter than before this cleanup; mocked-request tests verify one policy, no contradictory bare-CTA instruction and no all-listings scope.
 
 **Current next action — E/F (generator quality):** run the existing three-scenario synthetic benchmark against the approved rubric. Identify the first material weakness in headline/hook, buyer-specific argument, JTBD, factual integrity or readability; improve it through the existing pipeline and add a focused regression. Do not add a second scoring engine, browser framework, live model call or new lead-magnet subsystem.
