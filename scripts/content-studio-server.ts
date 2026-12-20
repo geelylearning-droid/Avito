@@ -887,7 +887,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
 const passportCreateButton=document.getElementById("passport-create"),passportUploadButton=document.getElementById("passport-upload"),passportMapButton=document.getElementById("passport-map");
 const passportStatus=document.getElementById("passport-workspace-status"),passportUploadFields=document.getElementById("passport-upload-fields"),passportReviewFields=document.getElementById("passport-review-fields");
 const passportMappingRows=document.getElementById("passport-mapping-rows"),passportCandidateResults=document.getElementById("passport-candidate-results"),passportVersionHistory=document.getElementById("passport-version-history");
-let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0,passportGenerationRequestSequence=0;
+let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0,passportGenerationRequestSequence=0,passportMarketingProfileRequestSequence=0;
 const passportFactChoices=[
  {value:"COMPLEX|property.name",label:"Название ЖК",scope:"COMPLEX"},
  {value:"COMPLEX|property.description",label:"Описание ЖК",scope:"COMPLEX"},
@@ -912,13 +912,14 @@ const marketingAudienceLabels={FAMILY_WITH_CHILDREN:"Семьи с детьми"
  const marketingScopeLabels={COMPLEX:"ЖК",BUILDING:"Корпус",LOT:"Квартира"};
  const marketingCategoryLabels={PRODUCT_CONCEPT:"Концепция",ARCHITECTURE:"Архитектура",COURTYARD:"Двор",RESIDENTIAL_PRODUCT:"Жилой продукт",PARKING:"Паркинг",ON_SITE_INFRASTRUCTURE:"Инфраструктура ЖК",GREEN_SPACE:"Зелёные зоны",EDUCATION:"Образование",HEALTHCARE:"Медицина",RETAIL:"Торговля",TRANSPORT:"Транспорт",OTHER:"Другое"};
  async function passportRefreshMarketingProfile(){
+  const requestSequence=++passportMarketingProfileRequestSequence;
   const state=passportWorkspaceState,status=document.getElementById("passport-marketing-profile-status"),content=document.getElementById("passport-marketing-profile-content"),button=document.getElementById("passport-marketing-profile-refresh");
-  if(!state){status.textContent="Откройте паспорт, чтобы построить профиль.";content.innerHTML="";return;}
+  if(!state){button.disabled=false;status.textContent="Откройте паспорт, чтобы построить профиль.";content.innerHTML="";return;}
   button.disabled=true;content.innerHTML="";status.textContent="Формируем профиль из версии v"+state.version+"…";
   try{
    const response=await fetch("/api/property-passport/"+encodeURIComponent(state.passportId)+"/marketing-profile",{cache:"no-store"}),data=await response.json();
    if(!response.ok)throw new Error(data.error||"Не удалось построить профиль");
-   if(passportWorkspaceState?.passportId!==state.passportId||passportWorkspaceState?.version!==state.version)return;
+   if(requestSequence!==passportMarketingProfileRequestSequence||passportWorkspaceState?.passportId!==state.passportId||passportWorkspaceState?.version!==state.version)return;
    const p=data.profile;
    const passport=passportWorkspaceState.passport;
    const subjectLabel=(scope,subjectId)=>{
@@ -941,8 +942,13 @@ const marketingAudienceLabels={FAMILY_WITH_CHILDREN:"Семьи с детьми"
    const diagnostics=p.diagnostics.map(x=>'<li>'+esc(x.message)+'</li>').join("");
    content.innerHTML='<p><strong>'+esc(p.complexName)+' · '+esc(p.city)+'</strong><br>'+esc(p.productSummary)+'</p><div class="photo-card"><strong>1. Исходные характеристики · '+p.characteristics.length+'</strong><p class="photo-feedback">Для каждого значения показаны уровень паспорта и конкретный корпус или квартира, к которым оно относится.</p><ul>'+facts+'</ul></div><div class="photo-card"><strong>2. Практические преимущества · '+p.advantages.length+'</strong>'+(advantages||'<p>Пока нет выведенных преимуществ.</p>')+'</div><div class="photo-card"><strong>3. Направления позиционирования</strong>'+(positioning||'<p>Недостаточно оснований.</p>')+'</div><div class="photo-card"><strong>4. Гипотезы УТП</strong>'+(usps?'<ul>'+usps+'</ul>':'<p>Пока нет обоснованных гипотез.</p>')+'</div><div class="photo-card"><strong>5. Объекты окружения</strong>'+(destinations?'<ul>'+destinations+'</ul>':'<p>Данные пока не добавлены.</p>')+'</div>'+(diagnostics?'<div class="photo-card"><strong>Что ещё требуется</strong><ul>'+diagnostics+'</ul></div>':'');
    status.textContent="Профиль построен из версии паспорта v"+p.passportVersion+". Аналитический результат, не отдельный источник фактов.";
-  }catch(error){status.textContent=error instanceof Error?error.message:"Не удалось построить профиль.";}
-  finally{button.disabled=false;}
+  }catch(error){
+   if(requestSequence===passportMarketingProfileRequestSequence&&passportWorkspaceState?.passportId===state.passportId&&passportWorkspaceState?.version===state.version){
+    status.textContent=error instanceof Error?error.message:"Не удалось построить профиль.";
+   }
+  }finally{
+   if(requestSequence===passportMarketingProfileRequestSequence&&passportWorkspaceState?.passportId===state.passportId&&passportWorkspaceState?.version===state.version)button.disabled=false;
+  }
  }
  document.getElementById("passport-marketing-profile-refresh").addEventListener("click",passportRefreshMarketingProfile);
 function passportSubjectsForScope(scope){
