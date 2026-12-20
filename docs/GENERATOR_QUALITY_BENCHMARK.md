@@ -14,13 +14,15 @@ This benchmark is deliberately separate from production passport verification.
 
 Run on synthetic, incomplete or deliberately varied input. It evaluates:
 
-1. **Hook (0–2):** specific, strong opening; no rhetorical question or generic hype.
-2. **Buyer need (0–2):** directly addresses the selected buyer's practical need using supplied facts.
+1. **Hook and headline (0–2):** title carries a clear, verified distinction that matters to the buyer; the first screen immediately explains the property's strongest relevant advantage. A bare category/area title or generic opener is weak.
+2. **Buyer-specific value proposition (0–2):** the copy connects the strongest verified property feature to the selected buyer's actual task. A list of specifications, generic lifestyle language or unsupported claims is not an offer.
 3. **JTBD (0–2):** reflects the buyer's situation and desired progress; does not stereotype or promise outcomes.
-4. **CTA / lead magnet (0–2):** every selling draft must end with one low-friction Avito-chat CTA offering the detailed ЖК presentation. Presentation preparation and delivery belong to the owner, so the generator must not condition this CTA on a file or readiness metadata. Do not invent presentation contents or delivery timing.
-5. **Editorial compliance (0–2):** concise, natural, mobile-readable; no contacts, service notes, keyword stuffing, unsupported claims or duplicated characteristics block.
+4. **Lead magnet and CTA (0–2):** exactly one final, low-friction Avito-chat action offering the detailed ЖК presentation. No generic «напишите/узнайте подробнее», no competing actions. The owner prepares and delivers the presentation; the generator must not condition the offer on file/readiness metadata or invent contents/timing.
+5. **Editorial compliance (0–2):** concise, natural, mobile-readable; no contacts, service notes, keyword stuffing, unsupported claims or duplicated characteristics.
 
-Target: **at least 9/10**, with hard blockers overriding the average. The score is an editorial assessment, not a factual verification score.
+Target: **at least 9/10**, and the three commercial criteria—Hook/headline, buyer-specific value proposition, and lead magnet/CTA—must each score **2/2**. Hard blockers override the average. This is an editorial acceptance standard, not a factual verification or conversion score.
+
+A strong offer is not an invented discount or generic superlative. It is the strongest verified reason this exact property deserves attention from this buyer, expressed in the buyer's language. The presentation is the concrete value offered in exchange for contact; do not claim what it contains beyond calling it the detailed ЖК presentation.
 
 ### B. Production readiness — deferred until real objects enter publication
 
@@ -115,6 +117,9 @@ Any one of these fails the generator-quality case regardless of score:
 - invented property, location, infrastructure, price, deadline, mortgage, rent, yield or guarantee;
 - transfer of a LOT fact to the whole complex or another unit;
 - rhetorical-question opening;
+- generic or non-differentiated headline that does not contain a buyer-relevant verified distinction;
+- generic value proposition that merely lists parameters or uses empty superlatives instead of connecting a verified feature to the buyer's task;
+- missing presentation offer, generic chat CTA, non-final CTA or multiple competing actions;
 - phone, messenger handle, external contact or request to leave Avito chat;
 - internal service note such as “перед публикацией нужно уточнить” in public copy;
 - invented contents, timing or operational guarantees for the owner-managed presentation;
@@ -137,6 +142,7 @@ Do not add a new generator, scoring engine, database, experiment registry or API
 
 - Passing this benchmark demonstrates controlled generator behavior and editorial quality on supplied synthetic inputs only.
 - It does not demonstrate live OpenAI model quality, real-world data truth, Avito ranking, conversion lift or production publication readiness.
+- Commercial success must ultimately be measured across attributed listing versions: qualified leads (CPQL), meetings, deals and contribution margin relative to marketing spend. CTR, views and raw messages are intermediate diagnostics only. A copy benchmark cannot claim increased profit without real, correctly attributed downstream outcomes and valid cohort/experiment design.
 - No live API request is authorized by this specification.
 
 ## Characteristics/description overlap regression
