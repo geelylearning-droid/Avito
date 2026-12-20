@@ -12,7 +12,7 @@ test("ranks relevant same-origin pages by buyer and property data value", () => 
     <a href="/price">Цены и наличие</a>
     <a href="/location">Как добраться и инфраструктура</a>
     <a href="/documents/declaration.pdf">Проектная декларация PDF</a>
-    <a href="/documents/project-passport.rtf">Паспорт объекта RTF</a>
+    <a href="/documents/passport.rtf">Паспорт объекта RTF</a>
   `;
   const pages = discoverRelevantPages(html, baseUrl);
   assert.equal(pages[0]?.url, "https://developer.example.org/apartments");
