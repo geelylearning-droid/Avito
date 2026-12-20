@@ -96,7 +96,7 @@ test("full Avito export uses characteristics stored on the exact content version
   const structuredCardEnd = source.indexOf("const primaryVariant=", structuredCardStart);
   const structuredCard = source.slice(structuredCardStart, structuredCardEnd);
   assert.ok(structuredCard.includes("data-selected-lot-id=") && structuredCard.includes("esc(data.selectedLotId)"),
-    "the separate structured-characteristics export card must carry its own selected lot for live approval checks");
+    "the separate structured-characteristics export card must carry its own selected-lot context");
   const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-passport-source-current="\'');
   const historyCard = source.slice(historyStart, historyStart + 2200);
   assert.ok(historyCard.includes("meta.displayedCharacteristics||[]"), "reopened historical versions must restore their saved characteristics");
@@ -108,7 +108,7 @@ test("full Avito export uses characteristics stored on the exact content version
 });
 
 
-test("reopened passport version restores a complete export and review summary", () => {
+test("reopened passport version restores a complete export and saved-version status", () => {
   const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-passport-source-current="\'');
   const historyEnd = source.indexOf('document.getElementById("passport-copy-status")', historyStart);
   const historyCard = source.slice(historyStart, historyEnd);
@@ -118,7 +118,7 @@ test("reopened passport version restores a complete export and review summary", 
   assert.ok(historyCard.includes("meta.displayedCharacteristics||[]"), "reopened versions must export their own saved structured characteristics");
   const decisionContext = source.slice(historyStart - 1000, historyStart);
   assert.ok(decisionContext.includes("passportPublicationStatus(version)"), "the reopened status must derive from the shared exact-version publication rule");
-  assert.ok(historyCard.includes("publicationStatus.text"), "the reopened export must display the shared manager and publication decision");
+  assert.ok(historyCard.includes("publicationStatus.text"), "the reopened export must display a simple saved-version handoff status");
   assert.ok(!source.includes('automated&&decision==="APPROVED"&&sourceCurrent'), "manual publication is not controlled by an automated permission formula");
   assert.ok(source.includes("Публикация на Avito выполняется вручную; решение о ней остаётся за владельцем."), "the status must keep actual placement separate from draft export");
   const handlerStart = source.indexOf('const exportStatus=card.querySelector("[data-version-export-status]")');
@@ -127,12 +127,19 @@ test("reopened passport version restores a complete export and review summary", 
 });
 
 
-test("re-reviewed passport versions preserve the original version's structured Avito characteristics", () => {
+test("direct edit saving preserves source characteristics and clears stale acceptance", () => {
   const routeStart = source.indexOf('req.url === "/api/property-passport/review-edit"');
   const routeEnd = source.indexOf('req.url === "/api/synthetic-demo"', routeStart);
   const route = source.slice(routeStart, routeEnd);
-  assert.ok(route.includes("displayedCharacteristics: original.generator?.displayedCharacteristics ?? []"), "an edited successor version must retain the exact source version's structured characteristics");
-  assert.ok(route.includes("editedFromVersionId: original.id"), "the structured characteristics must remain attached to the version lineage");
+  assert.ok(route.includes("contentStore.updateVersion"), "the edit route must create an immutable successor");
+  const storeSource = readFileSync(new URL("../src/infrastructure/db/postgres-content-studio-store.ts", import.meta.url), "utf8");
+  const updateStart = storeSource.indexOf("async updateVersion");
+  const updateEnd = storeSource.indexOf("\n  }", updateStart);
+  const update = storeSource.slice(updateStart, updateEnd);
+  assert.ok(update.includes("...((previous.generator ?? {}) as Record<string,unknown>)"), "source metadata and structured characteristics must carry forward");
+  assert.ok(update.includes("editedFromVersionId: id"), "the successor must retain exact source-version lineage");
+  assert.ok(update.includes("delete generator.newBuildAcceptance"), "a previous acceptance result must not be presented as if it covered edited text");
+  assert.ok(update.includes("JSON.stringify(previous.claims ?? [])"), "source fact provenance must remain attached to the successor");
 });
 
 
