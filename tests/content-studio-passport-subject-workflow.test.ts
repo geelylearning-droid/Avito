@@ -39,6 +39,7 @@ test("subject addition refreshes the selected lot, applicability and readiness f
   assert.ok(handler.includes("passportWorkspaceState.passport=data.passport"));
   assert.ok(handler.includes("passportRenderApplicability()"));
   assert.ok(handler.includes("passportRenderCopyLotOptions()"));
+  assert.ok(handler.includes("if(passportArtifactId)await passportLoadStoredDocxExtraction(passportArtifactId)"), "existing DOCX mapping choices must refresh after adding a new building or apartment");
   assert.ok(handler.includes("if(data.lotId)"), "the newly added apartment should become the selected lot");
   assert.ok(handler.includes("await passportRefreshVersions()"));
   assert.ok(handler.includes("await passportRefreshFactRegistry()"));
