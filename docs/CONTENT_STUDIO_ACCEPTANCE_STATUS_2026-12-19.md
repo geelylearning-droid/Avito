@@ -550,3 +550,7 @@ The history and editor screens no longer ask the manager to approve, reject or r
 - CI run [50613444247](https://github.com/geelylearning-droid/Avito/actions/runs/50613444247) completed successfully; security scan [50613444271](https://github.com/geelylearning-droid/Avito/actions/runs/50613444271) completed successfully.
 - Full suite: 1,221 passed, 1 skipped, 0 failed. TypeScript and repository sanity passed.
 - Export UI now presents saved content as directly copyable, independent of compliance verdicts or passport freshness. Title, description, full listing and structured characteristics are separate copy actions; optional editorial notes are collapsed by default.
+
+- CI run [50613863435](https://github.com/geelylearning-droid/Avito/actions/runs/50613863435) completed successfully; security scan [50613863318](https://github.com/geelylearning-droid/Avito/actions/runs/50613863318) completed successfully.
+- Full suite: 1,224 passed, 1 skipped, 0 failed. TypeScript and repository sanity passed.
+- Simple DOCX label/value rows now treat the label cell as context only and expose a mapping control only for the value cell, preventing the field name from being accidentally saved as a property fact.

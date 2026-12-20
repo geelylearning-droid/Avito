@@ -1,9 +1,9 @@
 # Roadmap — Content Studio MVP
 ## Current verified checkpoint — 2026-12-20
 
-Current verified code baseline: `080ecd1a3629b5d9757db022fe01f6f3055b32a5`. CI passed: repository sanity, TypeScript and **1,221 tests passed, 1 skipped, 0 failed**. The security scan also passed.
+Current verified code baseline: `162da5bf79f027da81a52451c64e993b4c1cdbd1`. CI passed: repository sanity, TypeScript and **1,224 tests passed, 1 skipped, 0 failed**. The security scan also passed.
 
-DOCX field suggestions are limited to true two-cell label/value rows with both cells populated; multi-column or partially empty rows are not auto-interpreted. Suggestions cover the existing passport fields for area, rooms, price, currency, apartment name/description, city, address, developer, complex/building description and address, and postal code. Generic area/price/room labels require exact matches to avoid confusing total area/price with kitchen area or price per square metre. Exact building/lot targets are never guessed.
+DOCX field suggestions are limited to true two-cell label/value rows with both cells populated; multi-column or partially empty rows are not auto-interpreted. Suggestions cover the existing passport fields for area, rooms, price, currency, apartment name/description, city, address, developer, complex/building description and address, and postal code. The semantic matcher is isolated in `docx-passport-field-suggestion.ts` with focused unit tests for exact matches, Russian normalization and ambiguous partial labels. In simple two-cell rows, the label cell is context only and has no mapping control; only the value cell can be mapped. Generic area/price/room labels require exact matches to avoid confusing total area/price with kitchen area or price per square metre. Exact building/lot targets are never guessed.
 
 Avito export is direct and owner-controlled: title, description, full listing and structured characteristics have separate copy actions. Saved versions remain exportable even when the source passport has since changed. No compliance/readiness badge or approval state is presented as an export permission; editorial notes remain optional and collapsed. Actual Avito placement is manual and decided by the owner.
 
