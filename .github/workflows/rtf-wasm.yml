@@ -1,0 +1,29 @@
+name: RTF WASM parser validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/rtf-wasm/**"
+      - ".github/workflows/rtf-wasm.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/rtf-wasm/**"
+      - ".github/workflows/rtf-wasm.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  wasm-parser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Run parser fixtures
+        run: cargo test --manifest-path tools/rtf-wasm/Cargo.toml
+      - name: Build WebAssembly adapter
+        run: cargo build --manifest-path tools/rtf-wasm/Cargo.toml --target wasm32-unknown-unknown --release

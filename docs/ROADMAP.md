@@ -188,6 +188,6 @@ The official-site collector downloads up to three discovered same-origin DOCX do
 
 - DOCX upload, collection, stored re-extraction and passport mapping remain the working path; the PDF cleanup CI run `50624471158` passed typecheck, tests and repository sanity.
 - RTF is the next implementation target, but parser selection is not complete. The commonly used npm `rtf-parser@1.3.3` lacks table support and is inactive; `rtf.js@3.0.9` is a rendering-oriented DOM integration. Neither is acceptable as a direct drop-in for evidence-grade passport extraction.
-- A maintained Rust parser fork (`rtf-parser-tt`) documents table-cell separation and malformed-input errors. Its WASM/Node integration still needs a reproducible build and fixture validation before adding a runtime dependency.
-- No custom RTF parser and no partial text-only RTF path will be shipped. Acceptance remains end-to-end: original bytes/hash → extracted ordered paragraphs and table cells → stored re-extraction → explicit mapping → CANDIDATE facts with provenance.
+- Selected parser: MIT `rtf-parser-tt@0.7.0`, wrapped in a project-owned WASM adapter that accepts original bytes (including Windows-1251) rather than lossy JS strings. Its output is normalized into ordered paragraphs and table rows/cells; no HTML renderer or custom RTF parser is introduced.
+- No partial text-only RTF path will be shipped. Acceptance remains end-to-end: original bytes/hash → extracted ordered paragraphs and table cells → stored re-extraction → explicit mapping → CANDIDATE facts with provenance.
 - The shared editable-document extraction contract is DOCX-only until a real RTF extractor is integrated; PDF remains excluded from MVP.
