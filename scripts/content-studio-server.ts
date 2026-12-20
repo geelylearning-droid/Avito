@@ -55,7 +55,7 @@ import { addPassportFact } from "../src/application/property/add-passport-fact.j
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
-import { suggestDocxPassportField } from "../src/integrations/property-collector/docx-passport-field-suggestion.js";
+import { buildDocxPassportMappingItems } from "../src/integrations/property-collector/docx-passport-mapping.js";
 import { reviewPassportFact, type PassportFactDecision } from "../src/application/property/review-passport-fact.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import { updatePassportFactApplicability, type ApplicabilityDecision } from "../src/application/property/update-passport-fact-applicability.js";
@@ -944,20 +944,7 @@ document.getElementById("passport-docx-artifact").addEventListener("change",asyn
  catch(error){passportStatus.textContent=error instanceof Error?error.message:"Не удалось восстановить документ";}
 });
 function passportRenderMappingRows(blocks){
- const items=[];
- for(const block of blocks||[]){
-  if(block.kind==="TABLE"){
-   for(const row of block.rows||[]){
-    const rowCells=row.cells||[];
-    const cells=rowCells.filter(cell=>cell.text?.trim());
-    const simpleLabelValueRow=rowCells.length===2&&rowCells.every(cell=>cell.text?.trim());
-    for(const [index,cell] of cells.entries()){
-     const labelCell=simpleLabelValueRow&&index===1?cells[0]:undefined;
-     items.push({locator:cell.locator,text:cell.text,kind:"Ячейка таблицы",isLabelCell:simpleLabelValueRow&&index===0,...(labelCell?{context:labelCell.text,suggestion:suggestDocxPassportField(labelCell.text)}:{})});
-    }
-   }
-  }else if(block.text?.trim())items.push({locator:block.locator,text:block.text,kind:block.kind});
- }
+ const items=buildDocxPassportMappingItems(blocks||[]);
  passportDocumentBlocks=items;
  const choices=passportFactChoices.flatMap(choice=>passportSubjectsForScope(choice.scope).map(subject=>({value:choice.value+"|"+subject.id,label:choice.label+" — "+subject.label})));
  passportMappingRows.innerHTML=items.map((item,index)=>{
