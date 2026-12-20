@@ -1,5 +1,5 @@
 import type { EditableDocumentBlock } from "./docx-document-extractor.js";
-import { suggestDocxPassportField, type DocxPassportFieldSuggestion } from "./docx-passport-field-suggestion.js";
+import { suggestDocxPassportField, type DocxPassportFieldScope, type DocxPassportFieldSuggestion } from "./docx-passport-field-suggestion.js";
 
 export interface DocxPassportMappingItem {
   locator: string;
