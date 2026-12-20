@@ -21,3 +21,20 @@ test("the passport-first operator journey is not preceded or interrupted by opti
   assert.ok(advancedSlice.includes('<div class="advanced-tools-content"'), "secondary tools content wrapper must remain intact");
   assert.ok(advancedSlice.includes('id="listing-analytics"'), "the existing analytics workspace must be preserved");
 });
+
+test("the owner workflow does not expose a manager passport-approval step", () => {
+  const approvalPanel = source.match(/<div class="result"[^>]*id="passport-approval-panel"[^>]*>/);
+  assert.ok(approvalPanel, "the legacy approval panel remains addressable for compatibility");
+  assert.match(approvalPanel[0], /\bhidden\b/, "passport-wide manager approval must not appear as an operator step");
+
+  const introStart = source.indexOf('<section id="newbuild-workflow-intro"');
+  const introEnd = source.indexOf("</section>", introStart);
+  const intro = source.slice(introStart, introEnd);
+  assert.ok(intro.includes("работа с фактами"), "the workflow should describe fact handling without framing it as a publication check");
+  assert.ok(intro.includes("4. Редактура и экспорт"), "the final operator stage should focus on editing and export");
+
+  const leadMagnetStart = source.indexOf('id="passport-lead-magnet-panel"');
+  const leadMagnetEnd = source.indexOf("</details>", leadMagnetStart);
+  const leadMagnet = source.slice(leadMagnetStart, leadMagnetEnd);
+  assert.ok(leadMagnet.includes("Привязка материала необязательна"), "an optional buyer offer must not imply a separate passport approval requirement");
+});
