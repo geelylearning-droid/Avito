@@ -788,7 +788,6 @@ function renderVersions(versions){
   const acceptanceLabel=acceptance?.status||"НЕ СОХРАНЁН";
   const reviewLabel=review?.decision||"NOT_REVIEWED";
   const publicationStatus=passportPublicationStatus(v);
-  const canApprove=publicationStatus.automated&&publicationStatus.sourceCurrent;
   const passportButton=generator.passportId&&generator.passportVersion&&generator.selectedLotId
    ?'<button class="copy" type="button" data-open-passport-editor>Открыть в редакторе паспорта</button>':"";
   const passportBound=!!(generator.passportId&&generator.passportVersion);

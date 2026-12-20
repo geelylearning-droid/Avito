@@ -512,3 +512,7 @@ Verification note for the primary-offer package: commits `05c46af` and `0283f55`
 The previous lead-magnet and publication-readiness gate direction is superseded. The system must not decide whether a listing may be exported or published. Missing presentation, missing operational offer, intake readiness, acceptance score and manager approval must not block generation, editing, saving or export. These reports remain optional editorial guidance. The owner decides whether to place the listing on Avito; placement remains manual.
 
 The implementation package removes the New Build Acceptance-to-BLOCKED coupling, removes the corresponding ranking penalty, removes the re-review intake downgrade, removes publication checks from export and reports export availability independently from the automated score. Technical protections against data exposure and data loss remain invisible product infrastructure, not publication controls.
+
+## Operator workflow simplification — 2026-12-20
+
+The history and editor screens no longer ask the manager to approve, reject or return a version before copying/exporting. Copy Critic, New Build Acceptance and passport freshness remain informational diagnostics; they do not disable export. The UI shows saved versions and editorial notes without a publication permission state. Historical manager decisions remain in stored records for compatibility but are not part of the active operator journey. The owner independently decides whether to place the listing on Avito.
