@@ -83,6 +83,23 @@ test("opening or creating a passport refreshes the selected lot without retainin
   assert.ok(createHandler.indexOf("passportRenderCopyLotOptions()") < createHandler.indexOf("passportRefreshVersions()"), "new passport lot options must refresh immediately after workspace replacement");
 });
 
+
+test("passport generation requires an explicit lot choice and never defaults to the first apartment", () => {
+  const rendererStart = source.indexOf("function passportRenderCopyLotOptions(");
+  const rendererEnd = source.indexOf("function passportRenderNewBuildAcceptance", rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes('<option value="">Выберите квартиру</option>'), "the lot selector must start with an explicit placeholder");
+  assert.ok(renderer.includes("if(!resetSelection&&lots.some(lot=>lot.id===previous))select.value=previous"), "only an existing workspace may retain its valid selection");
+  assert.ok(renderer.includes('else select.value=""'), "a new or switched passport must not inherit or default a lot");
+  assert.ok(renderer.includes("||!select.value"), "generation stays disabled until an exact lot is selected");
+  const changeStart = source.indexOf('document.getElementById("passport-copy-lot").addEventListener("change"');
+  const changeEnd = source.indexOf('document.getElementById("passport-copy-stage").addEventListener("change"', changeStart);
+  const change = source.slice(changeStart, changeEnd);
+  assert.ok(change.includes('disabled=!document.getElementById("passport-copy-lot").value'), "choosing or clearing a lot updates generation availability");
+  assert.ok(source.includes("passportRenderCopyLotOptions(true)"), "opening or creating a passport explicitly resets the prior lot choice");
+  assert.ok(source.includes('document.getElementById("passport-copy-generate").disabled=false'), "a newly added lot can be selected as the explicit next action");
+});
+
 test("passport workflow presents facts and applicability before generation and exposes result navigation", () => {
   const factRegistry = source.indexOf('id="passport-fact-registry"');
   const applicability = source.indexOf('id="passport-applicability-tools"');
