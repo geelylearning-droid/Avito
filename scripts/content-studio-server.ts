@@ -112,13 +112,13 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header>
 <section id="newbuild-workflow-intro" class="photo-panel" style="margin:0 0 16px">
   <h1 style="margin:0 0 8px">Подготовка объявления о новостройке</h1>
-  <p class="sub" style="margin:0 0 8px">Основной рабочий процесс: паспорт объекта → проверка фактов → генерация и редактура объявления. Используйте подтверждённые сведения; неподтверждённые факты не попадут в текст.</p>
+  <p class="sub" style="margin:0 0 8px">Основной рабочий процесс: паспорт объекта → работа с фактами → генерация и редактура объявления. Используйте подтверждённые сведения; неподтверждённые факты не попадут в текст.</p>
   <p class="hint" style="margin:0 0 14px">Начните с создания или открытия паспорта и загрузки имеющихся материалов. Сбор с сайта застройщика, ручное добавление фактов и профиль покупателя — дополнительные инструменты, используйте их только при необходимости.</p>
   <nav aria-label="Этапы подготовки объявления" style="display:flex;flex-wrap:wrap;gap:8px">
     <a class="copy" href="#passport-workspace">1. Паспорт объекта</a>
     <a class="copy" href="#passport-fact-registry">2. Проверка фактов</a>
     <a class="copy" href="#passport-copy-generation">3. Создание объявления</a>
-    <a class="copy" href="#passport-copy-results">4. Проверка и экспорт</a>
+    <a class="copy" href="#passport-copy-results">4. Редактура и экспорт</a>
     <a class="copy" href="#passport-version-history">5. История версий и экспорт</a>
   </nav>
 </section>
@@ -182,7 +182,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div id="passport-mapping-rows" class="cards"></div>
       <button class="primary" id="passport-map" type="button" style="margin-top:14px">Сохранить сопоставленные факты как кандидаты</button>
       <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
-      <div class="result" style="margin-top:18px" id="passport-approval-panel">
+      <div class="result" style="margin-top:18px" id="passport-approval-panel" hidden>
         <h3>Утверждение паспорта менеджером</h3>
         <p class="hint">Утверждение создаёт новую неизменяемую версию. Оно доступно только если все факты, источники и связи прошли проверку без замечаний. Утверждение паспорта само по себе не означает готовность объявления к публикации.</p>
         <button class="copy" id="passport-approve-version" type="button" disabled>Утвердить текущую версию паспорта</button>
@@ -190,7 +190,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       </div>
       <details class="result" style="margin-top:18px;padding:18px" id="passport-lead-magnet-panel">
         <summary style="cursor:pointer;font-weight:700">Основное предложение покупателю</summary>
-        <p class="hint">Для объявления о новостройке нужен один конкретный результат для покупателя. В текущем MVP через паспорт можно подтвердить подробную презентацию ЖК: права, ответственного, срок действия и SLA выдачи. Система сама выберет наиболее подходящую презентацию. Ипотечное сравнение и запись на просмотр станут доступными только после подключения проверяемых актуальных программ и реального расписания. После привязки материала создаётся новая DRAFT-версия паспорта, которую нужно утвердить отдельно.</p>
+        <p class="hint">Для объявления о новостройке нужен один конкретный результат для покупателя. В текущем MVP через паспорт можно подтвердить подробную презентацию ЖК: права, ответственного, срок действия и SLA выдачи. Система сама выберет наиболее подходящую презентацию. Ипотечное сравнение и запись на просмотр станут доступными только после подключения проверяемых актуальных программ и реального расписания. Привязка материала необязательна и не влияет на возможность создать, сохранить или экспортировать объявление.</p>
         <div class="field"><label for="passport-lead-magnet-artifact">Существующий артефакт</label><select id="passport-lead-magnet-artifact"><option value="">Откройте паспорт</option></select></div>
         <div class="field"><label for="passport-lead-magnet-subject">К какому объекту относится</label><select id="passport-lead-magnet-subject"><option value="">Откройте паспорт</option></select></div>
         <div class="twocol">
