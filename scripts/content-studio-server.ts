@@ -1060,7 +1060,7 @@ function passportRenderNewBuildAcceptance(report,angleReport){
   (criteria?'<p><strong>Критерии</strong></p><ul>'+criteria+'</ul>':'')+
   (blockers?'<p><strong>Что можно улучшить</strong></p><ul>'+blockers+'</ul>':'')+
   (questions?'<p><strong>Что уточнить</strong></p><ul>'+questions+'</ul>':'')+
-  (angleReport?'<p><strong>Соответствие углу продажи: '+esc(angleReport.angle)+' · '+esc(angleReport.status)+'</strong></p>'+(angleReport.checks||[]).map(check=>'<p>'+(check.passed?'✓ ':'! ')+esc(check.id)+' — '+(check.evidence||[]).map(esc).join(', ')+(check.passed?'':'<br>'+esc(check.failure||'Требуется проверка'))+'</p>').join('')+'<p class="muted">'+esc(angleReport.limitation||'')+'</p>':'')+
+  (angleReport?'<p><strong>Соответствие углу продажи: '+esc(angleReport.angle)+'</strong></p>'+(angleReport.checks||[]).map(check=>'<p>'+(check.passed?'✓ ':'! ')+esc(check.id)+' — '+(check.evidence||[]).map(esc).join(', ')+(check.passed?'':'<br>'+esc(check.failure||'Требуется проверка'))+'</p>').join('')+'<p class="muted">'+esc(angleReport.limitation||'')+'</p>':'')+
   '<p class="muted">Подсказки справочные и не ограничивают сохранение или экспорт. Решение о содержании и размещении остаётся за владельцем.</p></details>';
 }
 function passportRenderCopyVariant(variant,saved,context={}){
@@ -1074,15 +1074,14 @@ function passportRenderCopyVariant(variant,saved,context={}){
  const issues=variant.critique?.issues||[];
 
  const issueSummary=issues.length
-  ?'<p class="hint">Редакторские заметки доступны по желанию ('+issues.length+').</p>'
-  :'<p class="hint">Дополнительные редакторские заметки не требуются.</p>';
+  ?'<p class="hint">Редакторские заметки можно открыть по желанию.</p>'
+  :"";
  return '<article class="result" data-export-saved-title="'+esc(variant.title)+'" data-export-saved-description="'+esc(variant.description)+'" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'" data-passport-id="'+esc(context.passportId||"")+'" data-passport-version="'+esc(context.passportVersion||"")+'" data-selected-lot-id="'+esc(context.selectedLotId||"")+'" data-construction-stage="'+esc(context.constructionStage||"")+'">'+
-  '<p data-passport-edit-readiness><strong>Черновик:</strong> '+esc(issues.length?"Есть редакторские замечания — при желании их можно учесть.":"Текст подготовлен.")+'</p>'+
   '<div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div>'+
   '<div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div>'+
   '<button class="copy" type="button" data-passport-edit-save>Сохранить новую версию</button>'+
   '<p class="hint" data-version-export-status>Версия: '+esc(variant.id||"не сохранена")+'</p>'+
-  '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать объявление целиком</button>'+'</div>'+
+  '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать всё для Avito</button>'+'</div>'+
   '<details class="facts"><summary>Характеристики для Avito ('+(context.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(context.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details>'+
   '<p class="hint" data-passport-edit-status>Изменения можно сохранить отдельной версией в любой момент.</p>'+
   '<section><h4>Аргумент для покупателя</h4><p>'+esc(strategy.primaryArgument||"Не задано в стратегии исходного черновика.")+'</p>'+
@@ -1093,7 +1092,7 @@ function passportRenderCopyVariant(variant,saved,context={}){
   '<div data-passport-edit-issue-summary>'+issueSummary+'</div>'+
   '<details><summary>Все использованные факты и источники ('+facts.length+')</summary>'+
   facts.map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance?.source||"источник не указан")+' · '+esc(item.provenance?.sourceRecordId||item.provenance?.evidenceReference||"ссылка на источник не указана")+'</p>').join("")+'</details>'+
-  '<details'+(issues.length?' open':'')+'><summary>Замечания критика ('+issues.length+')</summary><ul class="issues">'+renderCriticIssues(variant.critique,saved)+'</ul></details>'+
+  '<details><summary>Редакторские заметки ('+issues.length+')</summary><ul class="issues">'+renderCriticIssues(variant.critique,saved)+'</ul></details>'+
   passportRenderNewBuildAcceptance(variant.newBuildAcceptance,variant.critique?.angleConformance)+
 
   '</article>';
