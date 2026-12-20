@@ -512,10 +512,10 @@ test("lead-magnet attachment endpoint binds explicit rights, owner, validity and
   assert.ok(aiCopywriter.includes("leadMagnetAttestations"), "the generated content version must retain the exact operational asset evidence for re-review");
 });
 
-test("optional passport operations stay collapsed until the manager needs them", () => {
+test("secondary passport operations stay collapsed until the manager needs them", () => {
   const workspace = source.slice(source.indexOf('id="passport-workspace"'), source.indexOf('id="passport-fact-registry"'));
   assert.match(workspace, /<details[^>]*>[\s\S]*Открыть паспорт по ID — ручной способ[\s\S]*<\/details>/, "manual ID lookup must not compete with the recent-passport primary path");
-  assert.match(workspace, /<details[^>]*id="passport-lead-magnet-panel"[\s\S]*Основное предложение покупателю[\s\S]*<\/details>/, "lead-magnet setup must be optional and collapsed by default");
+  assert.match(workspace, /<details[^>]*id="passport-lead-magnet-panel"[\s\S]*Основное предложение покупателю[\s\S]*<\/details>/, "primary-offer setup stays collapsed by default and does not crowd the main passport workflow");
   assert.ok(workspace.includes("passport-recent-list"), "recent passports remain the primary reopen path");
   const createFields = source.slice(source.indexOf('id="passport-create-fields"'), source.indexOf('id="passport-upload-fields"'));
   assert.match(createFields, /<details[^>]*>[\s\S]*Дополнительные сведения — необязательно[\s\S]*passport-source-title[\s\S]*passport-building-name[\s\S]*passport-lot-reference[\s\S]*<\/details>/, "optional source/building/lot metadata must stay available without crowding the primary passport creation action");
