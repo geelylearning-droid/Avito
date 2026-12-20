@@ -117,13 +117,18 @@ export function buildDocxPassportSuggestedMappings(
 ): DocxPassportSuggestedMapping[] {
   if (!target.subjectId.trim()) return [];
   const suggestionCounts = new Map<string, number>();
+  const suggestionKey = (item: DocxPassportMappingItem) => [
+    item.suggestion?.fieldKey ?? "",
+    (item.context ?? "").toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\\s+/g, " ").trim(),
+  ].join("|");
   for (const item of items) {
     if (!item.suggestion || item.suggestion.scope !== target.scope) continue;
-    const count = suggestionCounts.get(item.suggestion.fieldKey) ?? 0;
-    suggestionCounts.set(item.suggestion.fieldKey, count + 1);
+    const key = suggestionKey(item);
+    const count = suggestionCounts.get(key) ?? 0;
+    suggestionCounts.set(key, count + 1);
   }
   return items.flatMap((item) => item.suggestion && item.suggestion.scope === target.scope &&
-      suggestionCounts.get(item.suggestion.fieldKey) === 1
+      suggestionCounts.get(suggestionKey(item)) === 1
     ? [{
         locator: item.locator,
         fieldKey: item.suggestion.fieldKey,
