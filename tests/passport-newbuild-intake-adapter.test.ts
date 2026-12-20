@@ -679,6 +679,15 @@ test("passport copywriter preparation uses only approved selected-lot facts and 
       rationale: "Подтверждена идентичность выбранного ЖК.",
       reviewedBy: "manager-1",
       reviewedAt: timestamp,
+    }, {
+      id: "app-building-handover-lot-1",
+      factId: "fact-building-1",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Срок сдачи указан для корпуса, в котором находится выбранная квартира.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
     }],
   });
   const result = preparePassportNewBuildCopywriterInput({
@@ -689,7 +698,12 @@ test("passport copywriter preparation uses only approved selected-lot facts and 
   assert.equal(result.status, "READY_TO_GENERATE", JSON.stringify(result, null, 2));
   assert.ok(result.input);
   assert.equal(result.input?.passportVersion, version, "the exact immutable version selected for intake must reach copy acceptance");
-  assert.deepEqual(result.input?.facts.map((fact) => fact.key).sort(), ["areaM2", "availability", "complex"]);
+  assert.deepEqual(result.input?.facts.map((fact) => fact.key).sort(), ["areaM2", "availability", "complex", "deliveryDate"]);
+  const handover = result.input?.facts.find((fact) => fact.key === "deliveryDate");
+  assert.equal(handover?.value, "2027-Q4");
+  assert.equal(handover?.provenance.passportScope, "BUILDING");
+  assert.equal(handover?.provenance.passportSubjectId, "building-1");
+  assert.equal(handover?.provenance.applicabilityRelationId, "app-building-handover-lot-1");
   const area = result.input?.facts.find((fact) => fact.key === "areaM2");
   assert.equal(area?.value, 42.6);
   assert.equal(area?.provenance.passportId, "passport-1");
