@@ -737,7 +737,7 @@ async function openPassportForHistory(passportId){
  return data.version.version;
 }
 function passportPublicationStatus(version){
- return {approved:true,sourceCurrent:true,text:"Версия "+version.id+" сохранена. Заголовок, описание и характеристики доступны для копирования в Avito. Решение о публикации остаётся за владельцем."};
+ return {approved:true,sourceCurrent:true,text:"Версия "+version.id+" сохранена. Заголовок, описание и характеристики доступны для копирования в Avito. Публикация на Avito выполняется вручную; решение о ней остаётся за владельцем."};
 }
 function passportRefreshExportReviewStatus(versions){
  const cards=document.querySelectorAll("#passport-copy-results article[data-version-id]");

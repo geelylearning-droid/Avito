@@ -132,11 +132,11 @@ test("reopened passport version restores a complete export and review summary", 
   const decisionContext = source.slice(historyStart - 1000, historyStart);
   assert.ok(decisionContext.includes("passportPublicationStatus(version)"), "the reopened status must derive from the shared exact-version publication rule");
   assert.ok(historyCard.includes("publicationStatus.text"), "the reopened export must display the shared manager and publication decision");
-  assert.ok(source.includes('automated&&decision==="APPROVED"&&sourceCurrent'), "manual publication permission must require automated readiness, manager approval, and a current passport source");
+  assert.ok(!source.includes('automated&&decision==="APPROVED"&&sourceCurrent'), "manual publication is not controlled by an automated permission formula");
   assert.ok(source.includes('размещение на Avito: вручную.'), "the shared status must keep actual placement distinct from permission");
   const handlerStart = source.indexOf('const exportStatus=card.querySelector("[data-version-export-status]")');
   const handler = source.slice(handlerStart, handlerStart + 650);
-  assert.ok(handler.includes("допуск к ручной публикации: не одобрен"), "a newly edited version must reset manager approval without implying an automated publication block");
+  assert.ok(handler.includes("Поля доступны для копирования в Avito"), "a saved successor version remains exportable without manager approval");
   assert.ok(handler.includes("размещение на Avito: вручную."), "the edited export status must keep manual placement explicit");
 });
 
