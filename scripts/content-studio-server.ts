@@ -2746,7 +2746,7 @@ const server = createServer(async (req, res) => {
       }
       const seedUrl = raw.seedUrl.trim();
       const recoveredRun = propertyResearchStore
-        ? await propertyResearchStore.claimStaleRunForInput(seedUrl, new Date(Date.now() - 2 * 60 * 1000))
+        ? await propertyResearchStore.claimRecoverableRunForInput(seedUrl, new Date(Date.now() - 2 * 60 * 1000))
         : null;
       const claimedCheckpoint = recoveredRun?.checkpoint ?? {};
       const previousCheckpoint = claimedCheckpoint.lastSafeCheckpoint &&
