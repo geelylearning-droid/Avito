@@ -649,8 +649,8 @@ export function validatePropertyPassportDraft(
     if (!validSubjects.get(media.subjectScope)?.has(media.subjectId) || !sourceIds.has(media.sourceId)) {
       issues.push({
         code: "media_scope_or_source_invalid",
-        severity: "BLOCK",
-        message: "Медиа должно ссылаться на существующий объект и источник.",
+        severity: "REVIEW",
+        message: "Медиа ссылается на отсутствующий объект или источник и не будет использоваться в предложении.",
         subjectId: media.subjectId,
         recordId: media.id,
       });
@@ -684,8 +684,8 @@ export function validatePropertyPassportDraft(
     if (media.capturedAt && !isValidDate(media.capturedAt)) {
       issues.push({
         code: "media_date_invalid",
-        severity: "BLOCK",
-        message: "Дата создания или получения медиа указана некорректно.",
+        severity: "REVIEW",
+        message: "Дата создания или получения медиа указана некорректно; это не блокирует работу с объявлением.",
         subjectId: media.subjectId,
         recordId: media.id,
       });
