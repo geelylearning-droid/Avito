@@ -533,3 +533,13 @@ The history and editor screens no longer ask the manager to approve, reject or r
 - No fact-provenance behavior or source-backed claim handling was weakened; the change removes a redundant manager-facing approval step, not data grounding.
 - Regression coverage: primary workflow ordering and visibility assertions, plus existing passport generation and export suites.
 - CI run [50608791006](https://github.com/geelylearning-droid/Avito/actions/runs/50608791006) completed successfully (typecheck, 1,217 tests, repository sanity); security scan [50608791011](https://github.com/geelylearning-droid/Avito/actions/runs/50608791011) completed successfully.
+
+## Owner-selected presentation attachment without approval workflow — 2026-12-20
+
+- The optional passport offer panel now asks only for an existing presentation artifact, its subject, a title and a concise description of what the buyer receives. No separate rights/approval confirmation, responsible-owner field, expiry date, SLA or process reference is required.
+- Attaching the asset creates a new immutable DRAFT passport version. The presentation can be used by the copywriter from that exact version; passport-wide approval is not required.
+- The attach action is treated as the owner's declaration that the selected presentation may be offered. The system preserves exact artifact/source/version linkage and the buyer-benefit summary; it does not invent a delivery timeframe.
+- An absent presentation remains optional. Generation, editing, saving and Avito-field export continue without it; the copywriter may use a truthful ordinary CTA or omit the CTA. A promise of an unavailable asset is an advisory finding, not a workflow blocker.
+- Passport media rights and lead-magnet metadata are advisory; malformed or unavailable optional media is not allowed to block the core listing workflow.
+- CI run [50611306937](https://github.com/geelylearning-droid/Avito/actions/runs/50611306937) completed successfully; security scan [50611306868](https://github.com/geelylearning-droid/Avito/actions/runs/50611306868) completed successfully.
+- This remains repository-level evidence. Actual browser/operator acceptance, live model quality and real offer fulfilment remain unverified.
