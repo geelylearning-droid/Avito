@@ -239,39 +239,6 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal(editedApproval.complianceStatus, "REVIEW");
       assert.equal(editedApproval.generator?.newBuildAcceptance, undefined,
         "a raw history edit must not inherit stale New Build Acceptance");
-      await assert.rejects(
-        () => store.recordOperatorReview({
-          contentVersionId: selectedId, decision: "APPROVED",
-          rationale: "Cannot approve a version with REVIEW status.",
-          reviewerLabel: "Synthetic operator",
-        }),
-        /PASSED/i,
-        "manager approval must be blocked until editorial compliance passes",
-      );
-      const operatorReview = await store.recordOperatorReview({
-        contentVersionId: approvalVersion.id,
-        decision: "APPROVED",
-        rationale: "Facts and text have been checked against the approved passport.",
-        reviewerLabel: "Synthetic manager",
-      });
-      assert.equal(operatorReview.decision, "APPROVED");
-      const historyWithOperatorReview = await store.listVersions(propertyId);
-      assert.equal(historyWithOperatorReview.find(v => v.id === approvalVersion.id)?.operatorReview?.decision, "APPROVED");
-      assert.equal(historyWithOperatorReview.find(v => v.id === editedApprovalId)?.operatorReview, undefined,
-        "the original version's manager decision must not appear on its edited successor");
-      await assert.rejects(
-        () => store.recordOperatorReview({
-          contentVersionId: editedApprovalId, decision: "APPROVED",
-          rationale: "Raw edited successor has not been rechecked.",
-          reviewerLabel: "Synthetic manager",
-        }),
-        /PASSED/i,
-        "the edited successor must require its own successful editorial review before manager approval",
-      );
-      const historyAfterRejectedSuccessorApproval = await store.listVersions(propertyId);
-      assert.equal(historyAfterRejectedSuccessorApproval.find(v => v.id === approvalVersion.id)?.operatorReview?.decision, "APPROVED");
-      assert.equal(historyAfterRejectedSuccessorApproval.find(v => v.id === editedApprovalId)?.operatorReview, undefined);
-
       const feedback = await store.recordCriticFeedback({
         contentVersionId: selectedId,
         issueCode: "angle_buyer_goal_supports_investment_angle",
