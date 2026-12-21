@@ -161,7 +161,7 @@ function copywriterNearbyLocationFacts(
   for (const fact of version.snapshot.facts) {
     if (!allowedFactIds.has(fact.id) || fact.status !== "VERIFIED" || fact.reviewedBy !== "system:heigit" ||
         fact.scope !== "COMPLEX" || fact.subjectId !== version.snapshot.complex.id) continue;
-    const match = /^location\\.poi\\.(node|way|relation)_\\d+\\.(name|category|walking_distance_meters|walking_minutes)$/.exec(fact.factKey);
+    const match = /^location\.poi\.(node|way|relation)_\d+\.(name|category|walking_distance_meters|walking_minutes)$/.exec(fact.factKey);
     if (!match) continue;
     const observedTime = Date.parse(fact.observedAt);
     if (!Number.isFinite(observedTime) || observedTime > referenceTime ||
