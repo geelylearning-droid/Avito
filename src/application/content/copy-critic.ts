@@ -68,7 +68,12 @@ function excerptForIssue(code: string, message: string, description: string): st
 function repairForIssue(code: string, route: CritiqueRoute): string {
   if (/unsupported_declared_fact|unverified_descriptor_claim|unsupported_semantic_terms/.test(code)) return "Удалите утверждение либо подтвердите его фактом нужного объекта и scope; не заменяйте его догадкой.";
   if (/unmatched_numeric_claim|contradictory_verified_fact/.test(code)) return "Сверьте значение с подтверждённым фактом того же типа; исправьте текст или отправьте исходный факт на перепроверку.";
-  if (/buyer_goal_supports_investment|angle_/.test(code)) return "Верните аргументацию к задаче из Buyer Brief; не меняйте цель покупателя ради выбранного творческого угла.";
+  if (/angle_no_unsupported_return_promise/.test(code)) return "Удалите неподтверждённое обещание аренды, доходности или окупаемости; если финансовых данных нет, прямо обозначьте, что вывод требует отдельного расчёта.";
+  if (/angle_known_entry_parameter/.test(code)) return "Покажите точный подтверждённый параметр входа — например, стоимость квартиры или цену за м² — без вывода о доходности.";
+  if (/angle_financial_context/.test(code)) return "Назовите подтверждённый финансовый параметр либо прямо укажите, каких данных не хватает для оценки; не подменяйте расчёт одной ценой.";
+  if (/angle_grounded_feature/.test(code)) return "Выберите функциональную особенность, которая подтверждена фактом объекта, и объясните её практическое использование без новых обещаний.";
+  if (/buyer_goal_supports_investment|angle_buyer_goal/.test(code)) return "Верните аргументацию к задаче из Buyer Brief; не меняйте цель покупателя ради выбранного творческого угла.";
+  if (/angle_/.test(code)) return "Исправьте именно отмеченный элемент выбранного угла, сохранив факты и не добавляя неподтверждённых характеристик.";
   if (/characteristics_description_overlap/.test(code)) return "Уберите механический повтор характеристики; оставьте только дополнительное практическое объяснение, подтверждённое паспортом.";
   if (/hook_/.test(code)) return "Начните с конкретного подтверждённого отличия, которое добавляет смысл к заголовку и характеристикам.";
   if (/cta_missing|cta_generic/.test(code)) return "Сформулируйте одно конкретное действие в чате Авито, связанное с задачей покупателя; не обещайте отсутствующий материал.";
