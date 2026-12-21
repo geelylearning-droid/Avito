@@ -126,7 +126,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const blockers: string[] = [];
   const questions: string[] = [];
   const required = new Map(REQUIRED_FIELDS.map((field) => {
-    const conflictingAliases = hasConflictingAliasValues(facts, field.keys);
+    const conflictingAliases = field.id === "price" && hasConflictingAliasValues(facts, field.keys);
     const fact = conflictingAliases ? undefined : factByAliases(facts, field.keys);
     if (conflictingAliases) {
       blockers.push("conflicting_fact_values:" + field.id);
