@@ -5,8 +5,6 @@ export interface ResolvedComplexSeedIdentity {
   city: string;
   canonicalUrl: string;
   developer?: string;
-  identityBasis?: "STRUCTURED_DATA" | "CONSISTENT_PAGE_METADATA";
-  confidence?: number;
 }
 
 export type ComplexSeedIdentityResult =
@@ -47,18 +45,12 @@ export function resolveComplexSeedIdentity(
     };
   }
 
-  const metadataIdentity = extraction.candidates.some((candidate) =>
-    candidate.subjectHint === "COMPLEX" &&
-    (candidate.strategy === "META" || candidate.strategy === "HTML_TITLE") &&
-    (candidate.fieldKey === "property.name" || candidate.fieldKey === "property.city"));
   return {
     status: "RESOLVED",
     identity: {
       name: names[0]!,
       city: cities[0]!,
       canonicalUrl: extraction.canonicalUrl ?? finalUrl,
-      identityBasis: metadataIdentity ? "CONSISTENT_PAGE_METADATA" : "STRUCTURED_DATA",
-      confidence: metadataIdentity ? 0.62 : 0.9,
       ...(developers.length === 1 ? { developer: developers[0]! } : {}),
     },
   };
