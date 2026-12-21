@@ -412,7 +412,7 @@ export function buildComplexMarketingProfile(
     .filter((item) => item.supportingFactIds.length > 0)
     .sort((left, right) => right.supportingFactIds.length - left.supportingFactIds.length)
     .slice(0, 4);
-  const marketingHooks: MarketingHook[] = buyerInsights.flatMap((insight) =>
+  const hookCandidatesByAudience: MarketingHook[][] = buyerInsights.map((insight) =>
     insight.supportingAdvantageIds.flatMap((advantageId): MarketingHook[] => {
       const advantage = evidenceBoundAdvantages.find((item) => item.id === advantageId);
       if (!advantage) return [];
@@ -425,7 +425,21 @@ export function buildComplexMarketingProfile(
         qualification: "Редакционный угол на основе паспорта; не является доказанным преимуществом над конкурентами или результатом A/B-теста.",
       }];
     })
-  ).slice(0, 5);
+  );
+  // Give each supported audience a first representative angle before adding
+  // second/third angles from any one segment. Keep the existing five-hook cap.
+  const marketingHooks: MarketingHook[] = [];
+  for (let depth = 0; marketingHooks.length < 5; depth += 1) {
+    let addedAtDepth = false;
+    for (const candidates of hookCandidatesByAudience) {
+      const candidate = candidates[depth];
+      if (!candidate) continue;
+      marketingHooks.push(candidate);
+      addedAtDepth = true;
+      if (marketingHooks.length === 5) break;
+    }
+    if (!addedAtDepth) break;
+  }
   const uspHypotheses = positioning.filter((item) => item.supportingAdvantageIds.length > 0).map((item) => ({
     id: `usp-${item.audience.toLowerCase()}`, audience: item.audience,
     statement: `${item.title}: ${item.valueProposition}.`,
