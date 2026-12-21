@@ -178,6 +178,12 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
           blocks.push({ kind, text, locator: tag + "[" + index + "]" });
           if (blocks.length >= maxBlocks) return;
         }
+        if (kind === "LIST_ITEM") {
+          for (const nested of child.childNodes ?? []) {
+            if (nested.tagName === "ul" || nested.tagName === "ol") visit(nested);
+            if (blocks.length >= maxBlocks) return;
+          }
+        }
         continue;
       }
       visit(child);
