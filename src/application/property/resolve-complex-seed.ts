@@ -64,25 +64,62 @@ export function resolveComplexSeedIdentity(
   };
 }
 
+export interface ComplexSeedPathContext {
+  seedUrl: string;
+  pageUrl: string;
+}
+
 /**
- * A discovered page may be attached to COMPLEX only when it contains an explicit
- * COMPLEX-typed structured entity and no BUILDING/LOT entity. Unresolved markup
- * is not enough to assign scope.
+ * A non-root page under the exact user-supplied project path is a scope signal,
+ * not proof of facts. It is safe only on the same origin and with a path boundary.
+ */
+export function isWithinComplexSeedPath(seedUrl: string, pageUrl: string): boolean {
+  try {
+    const seed = new URL(seedUrl);
+    const page = new URL(pageUrl);
+    if ((seed.protocol !== "http:" && seed.protocol !== "https:") ||
+        (page.protocol !== "http:" && page.protocol !== "https:") ||
+        seed.username || seed.password || page.username || page.password ||
+        seed.origin !== page.origin) return false;
+    const seedPath = seed.pathname.replace(/\/+$/, "") || "/";
+    const pagePath = page.pathname.replace(/\/+$/, "") || "/";
+    if (seedPath === "/") return false;
+    return pagePath === seedPath || pagePath.startsWith(seedPath + "/");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A discovered page may be attached to COMPLEX only when structured identity matches,
+ * or when it is a content-bearing child of the exact user-supplied project path.
+ * Building/lot subjects and contradictory identity evidence always quarantine the page.
  */
 export function isClearlyComplexScopedPage(
   extraction: StructuredPageExtraction,
   expectedIdentity?: Pick<ResolvedComplexSeedIdentity, "name" | "city">,
+  pathContext?: ComplexSeedPathContext,
 ): boolean {
-  const hasComplex = extraction.candidates.some((candidate) => candidate.subjectHint === "COMPLEX");
   const hasNarrowerScope = extraction.candidates.some((candidate) =>
     candidate.subjectHint === "BUILDING" || candidate.subjectHint === "LOT");
-  if (!hasComplex || hasNarrowerScope) return false;
-  if (expectedIdentity === undefined) return true;
-  const normalizedExpectedName = expectedIdentity.name.trim().toLocaleLowerCase("ru");
-  const normalizedExpectedCity = expectedIdentity.city.trim().toLocaleLowerCase("ru");
-  const scopedNames = uniqueValues(extraction.candidates, "property.name");
-  const scopedCities = uniqueValues(extraction.candidates, "property.city", "/address.addressLocality");
-  return scopedNames.length === 1 && scopedCities.length === 1 &&
-    scopedNames[0]!.toLocaleLowerCase("ru") === normalizedExpectedName &&
-    scopedCities[0]!.toLocaleLowerCase("ru") === normalizedExpectedCity;
+  if (hasNarrowerScope) return false;
+
+  const complexNames = uniqueValues(extraction.candidates, "property.name");
+  const complexCities = uniqueValues(extraction.candidates, "property.city", "/address.addressLocality");
+  const hasComplex = extraction.candidates.some((candidate) => candidate.subjectHint === "COMPLEX");
+
+  if (expectedIdentity) {
+    const expectedName = expectedIdentity.name.trim().toLocaleLowerCase("ru");
+    const expectedCity = expectedIdentity.city.trim().toLocaleLowerCase("ru");
+    if (complexNames.some((name) => name.toLocaleLowerCase("ru") !== expectedName) ||
+        complexCities.some((city) => city.toLocaleLowerCase("ru") !== expectedCity)) return false;
+    if (hasComplex && complexNames.length === 1 && complexCities.length === 1) return true;
+  } else if (hasComplex) {
+    return true;
+  }
+
+  if (!pathContext || !isWithinComplexSeedPath(pathContext.seedUrl, pathContext.pageUrl)) return false;
+  const hasPageContext = extraction.visibleTextBlocks.length > 0 ||
+    extraction.candidates.some((candidate) => candidate.fieldKey === "page.description");
+  return hasPageContext;
 }
