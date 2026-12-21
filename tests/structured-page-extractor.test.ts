@@ -89,3 +89,26 @@ test("never marks extracted values as verified facts", () => {
   assert.ok(result.candidates.every((item) => item.confidence >= 0 && item.confidence <= 1));
   assert.ok(result.candidates.every((item) => !("verified" in item)));
 });
+
+
+test("extracts only explicitly labelled complex identity and developer fields from visible text", () => {
+  const result = extractStructuredPropertyPage(`
+    <main>
+      <h1>ЖК «Речной парк»</h1>
+      <p>Адрес ЖК: г. Воронеж, ул. Набережная, 10</p>
+      <p>Застройщик: ООО «СЗ Речной парк»</p>
+      <p>Закрытый двор и прогулочные аллеи предусмотрены проектом.</p>
+    </main>`,
+    "https://developer.example/projects/river-park",
+  );
+
+  const visible = result.candidates.filter((candidate) => candidate.strategy === "VISIBLE_TEXT");
+  assert.ok(visible.some((candidate) => candidate.fieldKey === "property.name" &&
+    candidate.value === "ЖК Речной парк" && candidate.locator === "h1[0]" &&
+    candidate.subjectHint === "COMPLEX" && candidate.confidence < 0.7));
+  assert.ok(visible.some((candidate) => candidate.fieldKey === "property.city" && candidate.value === "Воронеж"));
+  assert.ok(visible.some((candidate) => candidate.fieldKey === "property.street" && candidate.value === "ул. Набережная, 10"));
+  assert.ok(visible.some((candidate) => candidate.fieldKey === "property.developer" && candidate.value === "ООО «СЗ Речной парк»"));
+  assert.equal(visible.some((candidate) => candidate.fieldKey === "property.description"), false);
+});
+

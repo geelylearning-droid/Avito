@@ -363,3 +363,50 @@ test("deduplicates the same discovered page across trailing-slash URL variants",
   assert.equal(new Set(result.artifacts.map(artifact => artifact.url)).size, 2);
   assert.equal(result.unassignedPages.length, 0);
 });
+
+
+test("collects explicitly labelled visible fields as CANDIDATE facts with excerpt evidence", async () => {
+  const html = `
+    <html><body><main>
+      <h1>ЖК «Речной парк»</h1>
+      <p>Адрес ЖК: г. Воронеж, ул. Набережная, 10</p>
+      <p>Застройщик: ООО «СЗ Речной парк»</p>
+    </main></body></html>`;
+  let id = 0;
+  const result = await collectDeveloperSiteCandidates(`${origin}/projects/river-park`, {
+    source: {
+      id: "visible-text-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A", title: "Synthetic official developer site", url: origin,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-21T12:00:00.000Z",
+    },
+    observedAt: "2026-12-21T12:00:00.000Z",
+    seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-visible" },
+    assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-visible" }),
+    strictSubjectHints: true,
+    createId: kind => `${kind}-visible-${++id}`,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async () => ({
+        statusCode: 200,
+        headers: { "content-type": "text/html; charset=utf-8" },
+        body: html,
+      }),
+    },
+  });
+
+  for (const key of ["complex.name", "complex.city", "complex.street_address", "complex.developer"]) {
+    const fact = result.factCandidates.find((candidate) => candidate.factKey === key);
+    assert.ok(fact, `missing ${key}`);
+    assert.equal(fact.status, "CANDIDATE");
+    assert.equal(fact.scope, "COMPLEX");
+    assert.equal(fact.subjectId, "complex-visible");
+    assert.equal(fact.extractionMethod, "FIELD_MAPPING");
+    const evidence = result.evidence.find((item) => item.id === fact.evidenceId);
+    assert.equal(evidence?.locatorKind, "TEXT_EXCERPT");
+  }
+  const nameFact = result.factCandidates.find((candidate) => candidate.factKey === "complex.name")!;
+  const nameEvidence = result.evidence.find((item) => item.id === nameFact.evidenceId);
+  assert.equal(nameEvidence?.locator, "h1[0]");
+  assert.equal(nameEvidence?.excerpt, "ЖК «Речной парк»");
+});
+

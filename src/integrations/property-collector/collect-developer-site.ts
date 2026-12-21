@@ -224,7 +224,7 @@ export async function collectDeveloperSiteCandidates(
     rawArtifacts.push({ artifactId, content: page.bodyBytes });
     if (!assignment) continue;
 
-    // Preserve visible copy as source context, separate from fact candidates and identity/scope decisions.
+    // Preserve all visible copy as context; only explicit labels are separately mapped as CANDIDATE facts.
     for (const block of extraction.visibleTextBlocks) {
       evidence.push({
         id: options.createId("evidence"),
@@ -242,7 +242,7 @@ export async function collectDeveloperSiteCandidates(
     for (const candidate of scopedCandidates) {
       try {
         const evidenceId = options.createId("evidence");
-        const locatorKind = candidate.strategy === "JSON_LD" ? "JSON_PATH" : candidate.strategy === "MICRODATA" ? "TEXT_EXCERPT" : "CSS_SELECTOR";
+        const locatorKind = candidate.strategy === "JSON_LD" ? "JSON_PATH" : candidate.strategy === "MICRODATA" || candidate.strategy === "VISIBLE_TEXT" ? "TEXT_EXCERPT" : "CSS_SELECTOR";
         evidence.push({
           id: evidenceId,
           sourceId: options.source.id,

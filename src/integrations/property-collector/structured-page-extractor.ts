@@ -22,7 +22,7 @@ export interface StructuredPageExtraction {
   pageTitle?: string;
   canonicalUrl?: string;
   candidates: PageFieldCandidate[];
-  /** Visible page context retained for research only; never mapped to passport facts automatically. */
+  /** Full visible page context for research; only explicitly labelled fields become separate CANDIDATEs. */
   visibleTextBlocks: VisibleTextBlock[];
   diagnostics: {
     jsonLdBlocks: number;
@@ -183,7 +183,8 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
               : undefined;
       if (kind) {
         const text = visibleNodeText(child, kind === "LIST_ITEM").replace(/\s+/g, " ").trim();
-        if (text.length >= 24 && text.length <= 700 &&
+        const minimumLength = kind === "H1" ? 4 : 24;
+        if (text.length >= minimumLength && text.length <= 700 &&
             !/^(?:\$\(|(?:document|window)\.|function\s*\(|(?:var|let|const)\s+)/i.test(text)) {
           const index = kind === "PARAGRAPH" && isLeafContentDiv ? divCounter++ : counters[kind]++;
           blocks.push({ kind, text, locator: (isLeafContentDiv ? "div" : tag) + "[" + index + "]" });
@@ -358,6 +359,63 @@ function explicitStreetFromAddress(value: string): string | undefined {
   return match?.[1]?.replace(/\s+(?:Смотреть|Подробнее|На карте).*$/i, "").replace(/[.;,]+$/, "").trim();
 }
 
+function extractExplicitVisibleTextCandidates(
+  candidates: PageFieldCandidate[],
+  blocks: readonly VisibleTextBlock[],
+): void {
+  for (const block of blocks) {
+    if (block.kind === "H1") {
+      const name = explicitComplexName(block.text);
+      if (name) addCandidate(candidates, {
+        fieldKey: "property.name",
+        value: "ЖК " + name,
+        strategy: "VISIBLE_TEXT",
+        locator: block.locator,
+        subjectHint: "COMPLEX",
+        confidence: 0.58,
+      });
+    }
+
+    const address = block.text.match(/^\\s*(?:адрес(?:\\s+(?:жк|жилого\\s+комплекса|комплекса|объекта))?|местоположение)\\s*[:—-]\\s*(.+?)\\s*$/iu)?.[1];
+    if (address) {
+      const city = explicitCityFromAddress(address);
+      const street = explicitStreetFromAddress(address);
+      if (city) addCandidate(candidates, {
+        fieldKey: "property.city",
+        value: city,
+        strategy: "VISIBLE_TEXT",
+        locator: block.locator,
+        subjectHint: "COMPLEX",
+        confidence: 0.56,
+      });
+      if (street) addCandidate(candidates, {
+        fieldKey: "property.street",
+        value: street,
+        strategy: "VISIBLE_TEXT",
+        locator: block.locator,
+        subjectHint: "COMPLEX",
+        confidence: 0.56,
+      });
+    }
+
+    const developer = block.text.match(/^\\s*(?:застройщик|девелопер)\\s*[:—-]\\s*(.+?)\\s*$/iu)?.[1]
+      ?.split(/[;,|]/, 1)[0]
+      ?.replace(/[.!]+$/, "")
+      .trim();
+    if (developer && developer.length >= 3 && developer.length <= 120 &&
+        !/^(?:не указан|неизвестен|уточняется)$/iu.test(developer)) {
+      addCandidate(candidates, {
+        fieldKey: "property.developer",
+        value: developer,
+        strategy: "VISIBLE_TEXT",
+        locator: block.locator,
+        subjectHint: "COMPLEX",
+        confidence: 0.55,
+      });
+    }
+  }
+}
+
 /**
  * A conservative metadata fallback for developer pages that publish no schema.org data.
  * The page title and a separate meta description must independently name the same project.
@@ -500,6 +558,7 @@ export function extractStructuredPropertyPage(
   }
 
   const visibleTextBlocks = extractVisibleTextBlocks(html);
+  extractExplicitVisibleTextCandidates(candidates, visibleTextBlocks);
   addConsistentMetadataIdentityCandidates(candidates, pageTitle, visibleTextBlocks);
 
   const seen = new Set<string>();
