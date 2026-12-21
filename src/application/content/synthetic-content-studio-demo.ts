@@ -181,7 +181,7 @@ const scenarios: Scenario[] = [
         angle: "LIFESTYLE",
         title: "Кухня-гостиная 19,6 м² — ЖК «Речной квартал»",
         description: "В ЖК «Речной квартал» — 2-комнатная квартира 61,4 м² на 5 этаже. Спальни 14,2 м² и 11,8 м² остаются отдельными комнатами. Кухню-гостиную 19,6 м² можно использовать для общего времени семьи — вариант для тех, кому важно организовать совместные занятия. Стоимость квартиры — 12 400 000 ₽. Сдача запланирована на IV квартал 2027 года. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
-        usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "delivery"],
+        usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "priceRubles", "delivery"],
         strategyMap: { buyerNeed: null, primaryArgument: "Кухня-гостиная 19,6 м² предназначена для общего времени, а спальни 14,2 м² и 11,8 м² остаются отдельными комнатами.", supportingFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"], objectionAddressed: null, narrativeLogic: "Начать с общего пространства и объяснить его практическую роль рядом с отдельными спальнями." },
       },
     ],
