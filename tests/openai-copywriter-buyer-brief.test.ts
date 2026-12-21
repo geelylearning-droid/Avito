@@ -520,3 +520,90 @@ test("OpenAI copywriter rejects a null buyer need when Buyer Brief contains expl
   }
 });
 
+
+
+test("evidence-linked buyer insights and marketing hooks reach the copywriter as hypotheses, not facts", async () => {
+  const originalFetch = globalThis.fetch;
+  let request: { instructions: string; input: string } | undefined;
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [{
+          angle: "FACT_FIRST",
+          title: "Квартира 42 м²",
+          description: "Квартира площадью 42 м². Напишите в чат, чтобы получить подробности.",
+          usedFactKeys: ["areaM2"],
+          strategyMap: {
+            buyerNeed: null,
+            primaryArgument: "Подтверждённая площадь как параметр сравнения",
+            supportingFactKeys: ["areaM2"],
+            objectionAddressed: null,
+            narrativeLogic: "Сначала показать точный параметр, затем оставить его для сравнения",
+          },
+        }],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  const marketingProfile = {
+    passportId: "passport-1",
+    passportVersion: 3,
+    complexId: "complex-1",
+    complexName: "ЖК Пример",
+    city: "Воронеж",
+    productSummary: "ЖК Пример",
+    characteristics: [],
+    advantages: [{
+      id: "advantage-courtyard",
+      title: "Двор без машин",
+      explanation: "В характеристиках проекта указан двор без машин.",
+      buyerRelevance: "Может быть важно тем, кто гуляет во дворе.",
+      useCases: ["FAMILY_WITH_CHILDREN"],
+      supportingCharacteristicIds: ["characteristic-courtyard"],
+      supportingFactIds: ["fact-courtyard"],
+      strength: "DIRECT",
+    }],
+    nearbyDestinations: [],
+    positioning: [],
+    buyerInsights: [{
+      id: "buyer-insight-family",
+      audience: "FAMILY_WITH_CHILDREN",
+      icpHypothesis: "Гипотеза ICP: покупатель выбирает жильё для семейной жизни.",
+      jtbdHypothesis: "Когда выбираю жильё для семьи, хочу оценить повседневные сценарии.",
+      painHypotheses: ["Сложно оценить семейный быт по площади."],
+      objectionHypotheses: ["Подходит ли двор для прогулок?"],
+      marketingHooks: ["Двор без машин как возможный аргумент."],
+      supportingAdvantageIds: ["advantage-courtyard"],
+      supportingFactIds: ["fact-courtyard"],
+      qualification: "Гипотеза, не результат интервью.",
+    }],
+    marketingHooks: [{
+      id: "hook-family-courtyard",
+      audience: "FAMILY_WITH_CHILDREN",
+      statement: "Двор без машин: возможный сценарий прогулок.",
+      supportingAdvantageIds: ["advantage-courtyard"],
+      supportingFactIds: ["fact-courtyard"],
+      qualification: "Редакционный угол на основе паспорта.",
+    }],
+    uspHypotheses: [],
+    diagnostics: [],
+  };
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    await model.generate({
+      allowedFacts: { areaM2: 42, courtyard: "Двор без машин" },
+      requiredAngles: ["FACT_FIRST"],
+      marketingProfile,
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.ok(request);
+  const payload = JSON.parse(request!.input) as { marketingProfile: typeof marketingProfile };
+  assert.deepEqual(payload.marketingProfile, marketingProfile);
+  assert.match(request!.instructions, /buyerInsights and marketingHooks/i);
+  assert.match(request!.instructions, /Use buyerInsights as provisional reasoning cues only/i);
+  assert.match(request!.instructions, /never describe their generic pain or objection templates as something real buyers said/i);
+  assert.match(request!.instructions, /supportingFactIds and supportingAdvantageIds are provenance references, not substitutes for allowedFacts keys/i);
+  assert.match(request!.instructions, /Use marketingHooks to prioritize possible copy angles only when the corresponding claim is independently present in allowedFacts/i);
+});
