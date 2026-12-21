@@ -429,12 +429,16 @@ export function buildComplexMarketingProfile(
   // Give each supported audience a first representative angle before adding
   // second/third angles from any one segment. Keep the existing five-hook cap.
   const marketingHooks: MarketingHook[] = [];
+  const usedHookAdvantageIds = new Set<string>();
   for (let depth = 0; marketingHooks.length < 5; depth += 1) {
     let addedAtDepth = false;
     for (const candidates of hookCandidatesByAudience) {
       const candidate = candidates[depth];
       if (!candidate) continue;
+      const advantageId = candidate.supportingAdvantageIds[0];
+      if (!advantageId || usedHookAdvantageIds.has(advantageId)) continue;
       marketingHooks.push(candidate);
+      usedHookAdvantageIds.add(advantageId);
       addedAtDepth = true;
       if (marketingHooks.length === 5) break;
     }
