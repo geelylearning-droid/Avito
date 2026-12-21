@@ -587,7 +587,7 @@ test("evidence-linked buyer insights and marketing hooks reach the copywriter as
     }],
     uspHypotheses: [],
     diagnostics: [],
-  };
+  } as const;
   try {
     const model = new OpenAICopywriterModel("test-api-key", "test-model");
     await model.generate({
