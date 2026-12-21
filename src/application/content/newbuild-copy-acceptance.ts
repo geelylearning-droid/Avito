@@ -177,7 +177,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
       .filter((item) => item.evidenceStatus === "GROUNDED")
       .flatMap((item) => item.evidenceFactKeys),
   );
-  const hasGroundedBuyerHypothesis = !!buyerHypothesis?.statement.trim() &&
+  const hasGroundedBuyerHypothesis = !input.buyerBrief &&
+    !!buyerHypothesis?.statement.trim() &&
     hypothesisFactKeys.size > 0;
   const buyerRelevanceFactKeys = groundedBriefFactKeys.size > 0
     ? groundedBriefFactKeys
@@ -304,7 +305,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
         (!input.buyerBrief && hasGroundedBuyerHypothesis),
       evidence: [
         ...[content.audience, input.buyerBrief?.audienceContext, input.buyerBrief?.primaryGoal].filter((value): value is string => !!value?.trim()),
-        ...(!input.buyerBrief && hasGroundedBuyerHypothesis ? ["provisional_buyer_hypothesis:" + buyerHypothesis.statement, ...[...hypothesisFactKeys].map((key) => "fact:" + key)] : []),
+        ...(!input.buyerBrief && hasGroundedBuyerHypothesis ? ["provisional_buyer_hypothesis:" + (buyerHypothesis?.statement ?? ""), ...[...hypothesisFactKeys].map((key) => "fact:" + key)] : []),
       ],
       failure: "Укажите один сегмент, контекст покупателя и основную задачу покупки (JTBD).",
     },
