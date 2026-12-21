@@ -46,8 +46,8 @@ test("assigns discovered page to complex only without building or lot entities",
   </script>`, url);
   assert.equal(isClearlyComplexScopedPage(mixed), false);
   const recommendationCarousel = extractStructuredPropertyPage(`<script type="application/ld+json">
-  [{"@type":"ApartmentComplex","name":"ЖК Речной парк"},
-   {"@type":"ApartmentComplex","name":"ЖК Южный парк"}]
+  [{"@type":"ApartmentComplex","name":"ЖК Речной парк","address":{"addressLocality":"Воронеж"}},
+   {"@type":"ApartmentComplex","name":"ЖК Южный парк","address":{"addressLocality":"Воронеж"}}]
   </script>`, url);
   assert.equal(isClearlyComplexScopedPage(recommendationCarousel, { name: "ЖК Речной парк", city: "Воронеж" }), false);
   assert.equal(isClearlyComplexScopedPage(extractStructuredPropertyPage("<html><title>О проекте</title></html>", url)), false);
