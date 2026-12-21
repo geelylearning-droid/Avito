@@ -137,6 +137,7 @@ test("reviewed content persists the buyer strategy map alongside grounded claims
 test("objection metadata is retained only for an exact Buyer Brief concern answered by a relevant trusted fact", async () => {
   const provenance = { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" };
   const buyerBrief = { primaryGoal: "Найти квартиру с отдельной спальней", concerns: ["Нужно отдельное пространство для сна"] };
+  const concern = buyerBrief.concerns[0]!;
   const fact = { key: "bedroomAreaM2", value: 12.4, provenance };
   const supportedModel: CopywriterModel = {
     async generate() {
@@ -149,14 +150,14 @@ test("objection metadata is retained only for an exact Buyer Brief concern answe
           buyerNeed: buyerBrief.primaryGoal,
           primaryArgument: "Отдельное место для сна подтверждено площадью спальни.",
           supportingFactKeys: ["bedroomAreaM2"],
-          objectionAddressed: buyerBrief.concerns[0],
+          objectionAddressed: concern,
           narrativeLogic: "Сначала показать отдельную спальню, затем связать её с задачей покупателя.",
         },
       }];
     },
   };
   const [supported] = await createReviewedVariants(supportedModel, { property, facts: [fact], buyerBrief });
-  assert.equal(supported?.content.generator?.strategyMap?.objectionAddressed, buyerBrief.concerns[0]);
+  assert.equal(supported?.content.generator?.strategyMap?.objectionAddressed, concern);
 
   const unsupportedModel: CopywriterModel = {
     async generate() {
