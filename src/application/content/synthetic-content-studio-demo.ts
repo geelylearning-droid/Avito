@@ -140,7 +140,7 @@ const scenarios: Scenario[] = [
       },
       {
         angle: "LIFESTYLE",
-        title: "Отдельная спальня 10,4 м² — ЖК «Северный парк»",
+        title: "Кухня-гостиная 16,8 м² — ЖК «Северный парк»",
         description: "В ЖК «Северный парк» — 1-комнатная квартира, 33,2 м² на 2 этаже: кухню-гостиную 16,8 м² можно использовать для готовки и отдыха, отдельную спальню 10,4 м² — для сна. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenAreaM2", "bedroomAreaM2"],
         strategyMap: { buyerNeed: null, primaryArgument: "Кухня-гостиная 16,8 м² сохраняет отдельную спальню для сна.", supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Начать с общей зоны, затем показать, что место для сна вынесено в отдельную комнату." },
@@ -179,14 +179,16 @@ const scenarios: Scenario[] = [
       {
         angle: "FACT_FIRST",
         title: "Спальни 14,2 и 11,8 м² — ЖК «Речной квартал»",
-        description: "В ЖК «Речной квартал» — 2-комнатная квартира, 61,4 м² на 5 этаже: две отдельные спальни 14,2 м² и 11,8 м², кухня-гостиная 19,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
+        description: "В ЖК «Речной квартал» — 2-комнатная квартира, 61,4 м² на 5 этаже: две отдельные спальни 14,2 м² и 11,8 м² дают личное пространство, кухня-гостиная 19,6 м² остаётся общей зоной. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Две отдельные спальни 14,2 м² и 11,8 м² дают семье личные комнаты, а кухня-гостиная 19,6 м² остаётся общей зоной.", supportingFactKeys: ["bedroomOneAreaM2", "bedroomTwoAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать разделение личных комнат, затем обозначить отдельное общее пространство семьи." },
       },
       {
         angle: "LIFESTYLE",
         title: "Кухня-гостиная 19,6 м² — ЖК «Речной квартал»",
         description: "В ЖК «Речной квартал» — 2-комнатная квартира, 61,4 м² на 5 этаже: кухню-гостиную 19,6 м² можно использовать для общего времени; спальни 14,2 м² и 11,8 м² остаются отдельными комнатами. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Кухня-гостиная 19,6 м² предназначена для общего времени, а спальни 14,2 м² и 11,8 м² остаются отдельными комнатами.", supportingFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"], objectionAddressed: null, narrativeLogic: "Начать с общего пространства и объяснить его практическую роль рядом с отдельными спальнями." },
       },
     ],
   }),
