@@ -52,9 +52,9 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         INVESTMENT: /Две спальни — 14,2 и 11,8 м²/u,
       },
       "investor-incomplete": {
-        FACT_FIRST: /за 6,45 млн ₽/u,
+        FACT_FIRST: /за 6 450 000 ₽/u,
         LIFESTYLE: /Площадь лота — 26,8 м²/u,
-        INVESTMENT: /студия 26,8 м² на 14 этаже/u,
+        INVESTMENT: /цена входа 6 450 000 ₽/u,
       },
     };
     assert.ok(
@@ -99,6 +99,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.equal(variant.newBuildAcceptance?.status, "NEEDS_DATA");
       assert.notEqual(variant.complianceStatus, "BLOCKED");
       assert.ok(variant.critique.intelligence.quality.dimensions.length === 7);
+      assert.equal(variant.critique.angleConformance?.status, "PASS",
+        scenario.id + "/" + variant.angle + ": selected angle must be supported by the first-screen facts and buyer task");
     }
   }
 
