@@ -263,6 +263,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const deliveryExpressed = factExpressed(delivery, description);
   const dealExpressed = factExpressed(required.get("deal"), description);
   const finishExpressed = factExpressed(required.get("finish"), description);
+  const structuredPriceRepeated = factExpressed(required.get("price"), description) || factExpressed(required.get("price"), content.title);
   // Price is a structured listing characteristic, not advertising copy. Never require it in title/body.
   const locationExpressed = ["school", "kindergarten", "stop"]
     .some((key) => factExpressed(required.get(key), description));
@@ -410,12 +411,13 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "C2_AVAILABLE_FIELDS_AND_CTA",
       criterion: "COMPLIANCE",
-      passed: availableRequiredFieldsExpressed && ctaExactlyOne && ctaSpecific,
+      passed: availableRequiredFieldsExpressed && !structuredPriceRepeated && ctaExactlyOne && ctaSpecific,
       evidence: [
         ...[...required.entries()].filter(([, fact]) => !!fact).map(([key]) => "available_required:" + key),
         ...(deliveryExpressed ? ["delivery-in-copy"] : []),
         ...(dealExpressed ? ["deal-in-copy"] : []),
         ...(finishExpressed ? ["finish-in-copy"] : []),
+        ...(structuredPriceRepeated ? ["structured-price-repeated-in-copy"] : ["price-left-in-structured-characteristics"]),
         ...(locationExpressed ? ["location-in-copy"] : []),
         ...(ctaExactlyOne ? ["exactly-one-final-cta"] : []),
         ...(ctaSpecific ? ["cta-specific"] : []),
@@ -427,6 +429,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (required.get("delivery") && !deliveryExpressed) blockers.push("delivery_missing_from_copy");
   if (required.get("deal") && !dealExpressed) blockers.push("deal_missing_from_copy");
   if (required.get("finish") && !finishExpressed) blockers.push("finish_missing_from_copy");
+  if (structuredPriceRepeated) blockers.push("structured_price_repeated_in_copy");
   if (availableLocationFact && !locationExpressed) blockers.push("walking_location_fact_missing_from_copy");
   if (missingPaymentInputs.length) blockers.push("monthly_payment_missing_required_inputs");
   if (/[?？]/u.test(opening)) blockers.push("rhetorical_question_in_hook");
