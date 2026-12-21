@@ -188,7 +188,7 @@ export function toNewBuildIntakeProfile(
           inheritedByKey.set(candidate.mapped.key, group);
         }
         const inheritedFacts = [...inheritedByKey.entries()].flatMap(([key, candidates]) => {
-          const direct = directFacts.find((item) => item.key === key);
+          const direct = directFacts.find((item) => item.key === key && item.verified);
           const distinctValues = new Set(candidates.map(({ mapped }) => JSON.stringify(mapped.value)));
           if (distinctValues.size > 1 || (direct && candidates.some(({ mapped }) => mapped.value !== direct.value))) {
             adapterIssues.push({
@@ -209,7 +209,12 @@ export function toNewBuildIntakeProfile(
           })[0];
           return selected ? [selected.mapped] : [];
         });
-        return [...directFacts, ...inheritedFacts];
+        // An unverified direct candidate must not shadow a verified fact explicitly applicable to this lot.
+        // Keep only the verified inherited value in the generation adapter; the candidate remains in the passport.
+        const directFactsForOutput = directFacts.filter((fact) =>
+          !(inheritedFacts.some((inherited) => inherited.key === fact.key && inherited.verified) && !fact.verified),
+        );
+        return [...directFactsForOutput, ...inheritedFacts];
       })(),
     }));
 
