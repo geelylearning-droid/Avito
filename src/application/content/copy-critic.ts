@@ -285,7 +285,8 @@ export function critiqueCopy(
   }
   // Publication acceptance is reported separately and must not distort the
   // generation critique: synthetic/incomplete inputs are valid for copy QA.
-  // The content pipeline still applies this report as a hard publication gate.
+  // The report remains an editorial diagnostic; it does not block draft creation,
+  // saving or export. The pipeline may use it to rank otherwise reviewed drafts.
   if (content.description.trim().length < 80) {
     issues.push({
       code: "description_thin",
