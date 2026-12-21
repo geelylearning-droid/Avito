@@ -97,7 +97,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.equal(variant.newBuildAcceptance?.status, "NEEDS_DATA");
       const acceptance = variant.newBuildAcceptance!;
       assert.ok(acceptance.score >= 9,
-        `${scenario.id}/${variant.angle}: synthetic copy must meet the 9/10 editorial benchmark even while passport readiness remains NEEDS_DATA`);
+        `${scenario.id}/${variant.angle}: editorial score ${acceptance.score}/10; criteria ${JSON.stringify(acceptance.criteria)}`);
       for (const criterion of ["HOOK", "JTBD", "LEAD_MAGNET"] as const) {
         assert.equal(
           acceptance.criteria.find((item) => item.key === criterion)?.score,
