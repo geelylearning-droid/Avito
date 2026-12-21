@@ -226,6 +226,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   // area or price elsewhere in the title cannot validate an unquantified feature.
   const buyerRelevantNumericFactAvailable = facts.some((fact) =>
     trusted(fact) &&
+    !baselineTitleFacts.has(fact.key) &&
     (!buyerRelevanceFactKeys || buyerRelevanceFactKeys.has(fact.key)) &&
     /^\d+(?:[.,]\d+)?$/.test(String(fact.value).trim()),
   );
