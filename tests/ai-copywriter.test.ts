@@ -1285,6 +1285,23 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
     .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
   "a missing-data disclaimer must not neutralize an unquantified positive rental-income promise");
 
+  const verifiedRentDoesNotProveYield = critiqueCopy(
+    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Арендная ставка — 45 000 ₽ в месяц. Доходность составит 12% годовых." },
+    [...facts, { key: "rentRublesPerMonth", value: 45000, provenance: {
+      source: "operator" as const,
+      observedAt: "2026-12-19T00:00:00Z",
+      verifiedAt: "2026-12-19T00:00:00Z",
+    } }],
+    undefined,
+    {
+      angle: "INVESTMENT",
+      buyerBrief: { primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа" },
+    },
+  );
+  assert.equal(verifiedRentDoesNotProveYield.angleConformance?.checks
+    .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
+  "a verified rent amount must not be treated as evidence for a claimed yield");
+
   const honestGap = critiqueCopy(
     { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
     facts,
