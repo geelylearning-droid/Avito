@@ -403,6 +403,28 @@ function extractExplicitVisibleTextCandidates(
       });
     }
 
+    const commissioning = block.text.match(/^\s*ввод\s+(?:корпуса\s+)?в\s+эксплуатацию\s*[:—-]\s*((?:[IVX]+\s*квартал\s+)?20\d{2}(?:\s*г(?:ода)?\.?)?|\d{1,2}\.\d{1,2}\.20\d{2})\s*$/iu)?.[1];
+    if (commissioning) addCandidate(candidates, {
+      fieldKey: "property.commissioning",
+      value: commissioning.replace(/\s+/g, " ").trim(),
+      strategy: "VISIBLE_TEXT",
+      locator: block.locator,
+      sourceExcerpt: block.text,
+      subjectHint: "BUILDING",
+      confidence: 0.56,
+    });
+
+    const handover = block.text.match(/^\s*передача\s+ключей(?:\s+по\s+корпусу)?\s*[:—-]\s*((?:[IVX]+\s*квартал\s+)?20\d{2}(?:\s*г(?:ода)?\.?)?|\d{1,2}\.\d{1,2}\.20\d{2})\s*$/iu)?.[1];
+    if (handover) addCandidate(candidates, {
+      fieldKey: "property.handover",
+      value: handover.replace(/\s+/g, " ").trim(),
+      strategy: "VISIBLE_TEXT",
+      locator: block.locator,
+      sourceExcerpt: block.text,
+      subjectHint: "BUILDING",
+      confidence: 0.56,
+    });
+
     const floorsTotal = block.text.match(/^\s*(?:этажность(?:\s+(?:корпуса|дома|здания))?|количество\s+этажей)\s*[:—-]\s*(\d{1,2})\s*(?:этаж(?:а|ей)?)?\s*$/iu)?.[1];
     if (floorsTotal && Number(floorsTotal) >= 1 && Number(floorsTotal) <= 100) {
       addCandidate(candidates, {

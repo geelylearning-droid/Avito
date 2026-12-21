@@ -128,3 +128,21 @@ test("extracts explicitly labelled building floor count without assigning it to 
   assert.equal(mapPassportFactKey(floors.fieldKey, "BUILDING"), "building.floors_total");
   assert.throws(() => mapPassportFactKey(floors.fieldKey, "COMPLEX"), /cannot be assigned/);
 });
+
+test("keeps building commissioning and key handover as separate labelled facts", () => {
+  const result = extractStructuredPropertyPage(
+    "<main><p>Ввод корпуса в эксплуатацию: IV квартал 2027</p><p>Передача ключей: II квартал 2028</p><p>Срок сдачи корпуса: III квартал 2027</p></main>",
+    "https://developer.example/projects/river-park/building-2",
+  );
+  const commissioning = result.candidates.find((candidate) => candidate.fieldKey === "property.commissioning");
+  const handover = result.candidates.find((candidate) => candidate.fieldKey === "property.handover");
+  assert.ok(commissioning);
+  assert.ok(handover);
+  assert.equal(commissioning.value, "IV квартал 2027");
+  assert.equal(handover.value, "II квартал 2028");
+  assert.equal(commissioning.subjectHint, "BUILDING");
+  assert.equal(handover.subjectHint, "BUILDING");
+  assert.equal(mapPassportFactKey(commissioning.fieldKey, "BUILDING"), "building.commissioning");
+  assert.equal(mapPassportFactKey(handover.fieldKey, "BUILDING"), "building.handover");
+  assert.equal(result.candidates.some((candidate) => candidate.value === "III квартал 2027"), false);
+});
