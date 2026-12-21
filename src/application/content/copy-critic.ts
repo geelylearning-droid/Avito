@@ -192,7 +192,15 @@ function evaluateAngleConformance(
     const practicalPattern = /(?:разделить|разместить|организовать|использовать|зона\s+для|место\s+для|предусмотрен[аоы]?\s+для|можно\s+выделить)/i;
     const sentences = text.split(/(?<=[.!?])\s+/u);
     const practicalSentences = featureFacts.flatMap((fact) =>
-      sentences.filter((sentence) => isVerifiedFactExpressedInText(fact, sentence) && practicalPattern.test(sentence)),
+      sentences.filter((sentence) => {
+        const exactFactInSentence = isVerifiedFactExpressedInText(fact, sentence);
+        // A feature may be named and quantified in the headline, then referred to
+        // naturally in the description without mechanically repeating its area.
+        const sameFeatureReference =
+          /^(?:kitchen(?:Living)?AreaM2)$/i.test(fact.key) && /кухн[а-яё-]*гостин[а-яё]*/iu.test(sentence) ||
+          /^bedroom(?:One|Two)?AreaM2$/i.test(fact.key) && /спальн[а-яё]*/iu.test(sentence);
+        return (exactFactInSentence || sameFeatureReference) && practicalPattern.test(sentence);
+      }),
     );
     const practicalExplanation = practicalSentences.length > 0;
     hasAngleEvidence = featureFacts.length > 0;
