@@ -182,7 +182,19 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
       const isLeafContentDiv = tag === "div" && !hasNestedBlock && !excludedDivClass.test(className);
       if (tag === "dl") {
         const listIndex = definitionListCounter++;
-        const entries = (child.childNodes ?? []).filter((entry) => entry.tagName === "dt" || entry.tagName === "dd");
+        const entries: VisibleHtmlNode[] = [];
+        const collectDefinitionEntries = (nodes: VisibleHtmlNode[]): void => {
+          for (const entry of nodes) {
+            if (entry.tagName === "dt" || entry.tagName === "dd") {
+              entries.push(entry);
+            } else if (entry.tagName === "div") {
+              // HTML permits div wrappers around dt/dd groups; do not descend into
+              // definitions or nested lists, where term/value ownership is ambiguous.
+              collectDefinitionEntries(entry.childNodes ?? []);
+            }
+          }
+        };
+        collectDefinitionEntries(child.childNodes ?? []);
         let entryIndex = 0;
         while (entryIndex < entries.length) {
           const term = entries[entryIndex];
