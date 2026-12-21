@@ -125,8 +125,8 @@ function subjectHint(record: JsonRecord): PropertySubjectHint {
   const classifications = new Set<PropertySubjectHint>();
   for (const type of types) {
     if (/apartmentcomplex|residentialcomplex|residentialdevelopment/.test(type)) classifications.add("COMPLEX");
+    else if (/apartmentbuilding|residentialbuilding|building/.test(type)) classifications.add("BUILDING");
     else if (/apartment|residence|singlefamily|house/.test(type)) classifications.add("LOT");
-    else if (/building/.test(type)) classifications.add("BUILDING");
     else if (/organization|corporation|realestateagent/.test(type)) classifications.add("DEVELOPER");
   }
   return classifications.size === 1 ? [...classifications][0]! : "UNRESOLVED";
