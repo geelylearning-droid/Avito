@@ -7,6 +7,8 @@ export interface StructuredSubjectEntity {
   id: string;
   scope: "COMPLEX" | "BUILDING" | "LOT";
   name: string;
+  /** Explicit unit identifier from structured data or a clearly numbered apartment label. */
+  reference?: string;
   locator: string;
 }
 
@@ -165,10 +167,14 @@ function extractJsonLdSubjectGraph(
       ? (rawId || "jsonld:" + scriptIndex + ":" + path)
       : rawId;
     if (scope && name && id) {
+      const nameReference = name.match(/(?:квартира|апартамент|помещение)\s*(?:№|номер|#)?\s*([A-ZА-ЯЁ0-9][A-ZА-ЯЁ0-9/-]{0,20})/iu)?.[1];
+      const reference = textValue(record.identifier) ?? textValue(record.unitReference) ??
+        textValue(record.sku) ?? textValue(record.productID) ?? nameReference;
       entities.set(id, {
         id,
         scope,
         name,
+        ...(reference ? { reference: reference.trim().slice(0, 80) } : {}),
         locator: "script[type=application/ld+json]#" + scriptIndex + "/" + path,
       });
     }
