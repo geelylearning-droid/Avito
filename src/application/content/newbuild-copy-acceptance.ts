@@ -181,7 +181,9 @@ export function evaluateNewBuildCopyAcceptance(input: {
     hypothesisFactKeys.size > 0;
   const buyerRelevanceFactKeys = groundedBriefFactKeys.size > 0
     ? groundedBriefFactKeys
-    : hasGroundedBuyerHypothesis ? hypothesisFactKeys : undefined;
+    : !input.buyerBrief && hasGroundedBuyerHypothesis
+      ? hypothesisFactKeys
+      : buyerHypothesis?.statement.trim() ? new Set<string>() : undefined;
   const titleFacts = facts.filter((fact) =>
     trusted(fact) && factExpressed(fact, content.title),
   );
