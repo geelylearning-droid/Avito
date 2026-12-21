@@ -430,8 +430,8 @@ export function buildComplexMarketingProfile(
   // second/third angles from any one segment. Keep the existing five-hook cap.
   const marketingHooks: MarketingHook[] = [];
   const usedHookAdvantageIds = new Set<string>();
-  for (let depth = 0; marketingHooks.length < 5; depth += 1) {
-    let addedAtDepth = false;
+  const maxHookDepth = Math.max(0, ...hookCandidatesByAudience.map((items) => items.length));
+  for (let depth = 0; depth < maxHookDepth && marketingHooks.length < 5; depth += 1) {
     for (const candidates of hookCandidatesByAudience) {
       const candidate = candidates[depth];
       if (!candidate) continue;
@@ -439,10 +439,8 @@ export function buildComplexMarketingProfile(
       if (!advantageId || usedHookAdvantageIds.has(advantageId)) continue;
       marketingHooks.push(candidate);
       usedHookAdvantageIds.add(advantageId);
-      addedAtDepth = true;
       if (marketingHooks.length === 5) break;
     }
-    if (!addedAtDepth) break;
   }
   const uspHypotheses = positioning.filter((item) => item.supportingAdvantageIds.length > 0).map((item) => ({
     id: `usp-${item.audience.toLowerCase()}`, audience: item.audience,
