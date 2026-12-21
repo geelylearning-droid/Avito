@@ -23,6 +23,16 @@ This registry prevents one source from being treated as authoritative for every 
 | Competitor positioning and public offer | Competitor's official project pages and current inventory | Aggregators for discovery/cross-check | Publicly stated product and offer differences | Do not infer sales, lead quality, conversion or superiority |
 | Media authenticity and rights | Owner/developer asset register and explicit usage permission | Original source metadata and written confirmation | Rights and asset provenance | Visual appearance does not establish rights, price, area or lot identity |
 
+## ЕИСЖС / наш.дом.рф API access boundary verified 2026-12-21
+
+The official ЕИСЖС API is a high-value source for developer, residential-complex and construction-object identity and disclosed project facts, but it is **not an anonymous, assumed-free public API**:
+
+- The current official integration page describes API «Сведения о ЖС» for authorized banks meeting specified criteria and requires a connection request, information-interaction agreement, integration-environment testing and a separate production connection request: https://xn--80az8a.xn--d1aqf.xn--p1ai/интеграция
+- Official ЕИСЖС publications describe the API as a business/commercial integration service for professional market participants, with tariff plans and optional paid retro-data access: https://xn--80az8a.xn--d1aqf.xn--p1ai/медиа/новости/2021/12/домрф-упростил-интеграцию-с-еисжс-для-участников-рынка-недвижимости and https://xn--80az8a.xn--d1aqf.xn--p1ai/медиа/новости/2022/05/домрф-запустил-новую-опцию-для-бизнес-сервиса-api-еисжс
+- The official 2026 overview confirms machine-readable JSON/XML data and broad project/building coverage, but points to the official portal for access conditions rather than publishing an anonymous public endpoint: https://xn--80az8a.xn--d1aqf.xn--p1ai/медиа/статьи/2026/04/api-единой-информационной-системы-жилищного-строительства-цифровая-экосистема-строительной-отрасли-и-её-возможности-для-работы-с-id-одс
+
+Treat API ЕИСЖС as NOT_AVAILABLE until the agency has a valid agreement, access credentials and approved commercial terms. Do not reverse-engineer undocumented endpoints or substitute a third-party mirror. Public availability of individual registry pages does not by itself establish permission for automated crawling; any public-page adapter still requires a documented access/terms review and bounded implementation.
+
 ## Buyer-voice source restrictions verified 2026-12-21
 
 The following public real-estate platforms are useful for manually understanding buyer concerns, but their current published terms do **not** authorize the automated collection path required by Content Studio:
