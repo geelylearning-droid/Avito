@@ -37,14 +37,14 @@ test("extracts only explicit JSON-LD complex-to-building-to-lot relationships", 
   })}</script>`;
   const result = extractStructuredPropertyPage(html, "https://developer.example/river-park");
   assert.deepEqual(result.subjectEntities.map(entity => [entity.id, entity.scope, entity.name]), [
-    ["#complex", "COMPLEX", "ЖК Речной парк"],
-    ["#building", "BUILDING", "Корпус 2"],
-    ["#lot", "LOT", "Квартира 42"],
-    ["#unlinked", "BUILDING", "Корпус 9"],
+    ["https://developer.example/river-park#complex", "COMPLEX", "ЖК Речной парк"],
+    ["https://developer.example/river-park#building", "BUILDING", "Корпус 2"],
+    ["https://developer.example/river-park#lot", "LOT", "Квартира 42"],
+    ["https://developer.example/river-park#unlinked", "BUILDING", "Корпус 9"],
   ]);
   assert.deepEqual(result.subjectRelations.map(relation => [relation.parentEntityId, relation.childEntityId]), [
-    ["#complex", "#building"],
-    ["#building", "#lot"],
+    ["https://developer.example/river-park#complex", "https://developer.example/river-park#building"],
+    ["https://developer.example/river-park#building", "https://developer.example/river-park#lot"],
   ]);
   assert.ok(result.subjectRelations.every(relation => relation.locator.includes("application/ld+json")));
 });
