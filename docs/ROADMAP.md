@@ -414,3 +414,7 @@ The existing visible-text extractor now recognizes unambiguous HTML definition-l
 ### P1.76 — retain concise labelled building list items
 
 The existing visible-text projection now retains short list items (minimum four characters) rather than applying the paragraph-length threshold. The same strict explicit-label recognizers remain responsible for creating passport candidates; unlabelled list content is context only. This captures compact developer-page specifications such as “Этажность: 25” without broadening field recognition or weakening subject scope. Regression coverage verifies short floor-count and key-handover list items, exact excerpts and BUILDING scope.
+
+### P1.77 — support wrapped HTML definition-list pairs
+
+The existing visible-text extractor now reads `dt`/`dd` pairs nested inside ordinary `div` wrappers within a `dl`. It preserves the same strict label recognizers, exact normalized source excerpts, BUILDING scope and deterministic term/definition locators. Traversal does not enter definitions or nested lists, and multiple definitions for one term remain ambiguous and are skipped. Regression coverage verifies wrapped floor-count and key-handover pairs. No general HTML flattening or broader fact inference was added.
