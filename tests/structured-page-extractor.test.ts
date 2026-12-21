@@ -222,7 +222,7 @@ test("extracts labelled building facts from definition-list pairs wrapped in div
 });
 test("ignores hidden definition-list wrappers and entries", () => {
   const result = extractStructuredPropertyPage(
-    "<main><dl><div style=\"display:none\"><dt>Этажность корпуса</dt><dd>99 этажей</dd></div><dt>Этажность корпуса</dt><dd hidden>88 этажей</dd></dt><dt>Передача ключей</dt><dd>IV квартал 2028</dd></dl></main>",
+    "<main><dl><div style=\"display:none\"><dt>Этажность корпуса</dt><dd>99 этажей</dd></div><dt>Этажность корпуса</dt><dd hidden>88 этажей</dd><dt>Передача ключей</dt><dd>IV квартал 2028</dd></dl></main>",
     "https://developer.example/projects/river-park/building-2",
   );
   assert.equal(result.candidates.some((candidate) => candidate.fieldKey === "property.floors_total"), false);
