@@ -89,7 +89,10 @@ function geocodeCoordinate(value: unknown, city: string, countryCode: string, ex
     const properties = record(feature?.properties);
     const geometry = record(feature?.geometry);
     const coordinates = geometry?.coordinates;
-    if (!Array.isArray(coordinates) || !finite(coordinates[0]) || !finite(coordinates[1])) return [];
+    if (!Array.isArray(coordinates)) return [];
+    const longitude = coordinates[0];
+    const latitude = coordinates[1];
+    if (!finite(longitude) || !finite(latitude)) return [];
     const resultCity = normalizedText(String(properties?.locality ?? properties?.localadmin ?? ""));
     const resultCountry = String(properties?.country_a ?? properties?.country_code ?? "").toUpperCase();
     const resultName = normalizedText(String(properties?.name ?? properties?.label ?? ""));
@@ -97,9 +100,10 @@ function geocodeCoordinate(value: unknown, city: string, countryCode: string, ex
     const cityMatches = resultCity === expectedCity || label.includes(expectedCity);
     const countryMatches = !resultCountry || resultCountry === countryCode.toUpperCase();
     const nameMatches = resultName === expected || label.includes(expected);
-    const confidence = finite(properties?.confidence) ? properties.confidence : 0;
+    const rawConfidence = properties?.confidence;
+    const confidence = finite(rawConfidence) ? rawConfidence : 0;
     return cityMatches && countryMatches && nameMatches && confidence >= 0.5
-      ? [{ longitude: coordinates[0], latitude: coordinates[1], confidence }]
+      ? [{ longitude, latitude, confidence }]
       : [];
   }).sort((a, b) => b.confidence - a.confidence);
   if (!candidates.length) {
@@ -130,7 +134,10 @@ function parsePoiFeatures(value: unknown, maxDestinations: number): PoiCandidate
     const properties = record(feature?.properties);
     const geometry = record(feature?.geometry);
     const coordinates = geometry?.coordinates;
-    if (!properties || !Array.isArray(coordinates) || !finite(coordinates[0]) || !finite(coordinates[1])) continue;
+    if (!properties || !Array.isArray(coordinates)) continue;
+    const longitude = coordinates[0];
+    const latitude = coordinates[1];
+    if (!finite(longitude) || !finite(latitude)) continue;
     const category = categoryFromProperties(properties);
     if (!category) continue;
     const tags = record(properties.osm_tags);
@@ -146,7 +153,7 @@ function parsePoiFeatures(value: unknown, maxDestinations: number): PoiCandidate
     if (seen.has(id)) continue;
     seen.add(id);
     results.push({
-      id, name, category, longitude: coordinates[0], latitude: coordinates[1],
+      id, name, category, longitude, latitude,
       sourceUrl: `https://www.openstreetmap.org/${osmType}/${osmId}`,
     });
     if (results.length >= maxDestinations) break;
