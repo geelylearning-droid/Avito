@@ -119,7 +119,7 @@ function objectionEvidenceIsGrounded(
     { concern: /(?:первоначальн.{0,12}взнос|собственн.{0,12}средств)/u, factKey: /^(?:downPayment|downPaymentPercent|equityContribution)$/i },
     { concern: /(?:отделк|ремонт|white[ -]?box|чернов)/u, factKey: /^(?:finishComposition|finishDetails|finishPackage|finishItems|renovationMaterials)$/i },
     { concern: /(?:маршрут|школ|детск.{0,8}сад|останов|пешком)/u, factKey: /^(?:schoolRoute|schoolWalkRoute|schoolWalkTime|schoolTravelTime|kindergartenRoute|kindergartenWalkTime|stopWalkTime|routeToSchool)$/i },
-    { concern: /(?:спальн|место для сна|личн.{0,8}зон|отдельн.{0,12}комнат)/u, factKey: /^(?:bedroom(?:One|Two)?AreaM2|bedroomCount|layout|roomCount|rooms)$/i },
+    { concern: /(?:спальн|место для сна|пространств.{0,8}для сна|личн.{0,8}зон|отдельн.{0,12}комнат)/u, factKey: /^(?:bedroom(?:One|Two)?AreaM2|bedroomCount|layout|roomCount|rooms)$/i },
     { concern: /(?:арендн.{0,12}ставк|аренд.{0,8}плат|доход.{0,8}аренд)/u, factKey: /^(?:rent|rentalRate|monthlyRent|rentRubles)$/i },
     { concern: /(?:вакант|простоя)/u, factKey: /^(?:vacancy|vacancyRate|occupancy|occupancyRate)$/i },
     { concern: /(?:налог)/u, factKey: /^(?:tax|taxes|taxRate)$/i },
