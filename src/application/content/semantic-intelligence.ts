@@ -176,7 +176,8 @@ function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
     const compactAmount = String(fact.value).replace(/\s+/g, "").replace(/[^\d.,-]/g, "");
     const exactAmount = Number(compactAmount.replace(",", "."));
     if (Number.isFinite(exactAmount) && exactAmount > 0) {
-      const millionAmounts = [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*млн(?:\s*(?:₽|руб(?:лей|ля)?))?/giu)];
+      // A currency marker is mandatory: "6,45 млн пользователей" is not a price.
+      const millionAmounts = [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*млн\s*(?:₽|руб(?:лей|ля)?)/giu)];
       if (millionAmounts.some((match) =>
         Math.round(Number(match[1]!.replace(",", ".")) * 1_000_000) === Math.round(exactAmount),
       )) return true;

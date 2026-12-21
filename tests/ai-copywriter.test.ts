@@ -4,6 +4,7 @@ import { createReviewedVariants, rankReviewedVariants, type ReviewedContent } fr
 import { analyzeDescriptionIntelligence } from "../src/application/content/description-intelligence.js";
 import { critiqueCopy, requiredNewBuildCopyAngles } from "../src/application/content/copy-critic.js";
 import { generateCopyVariants, type CopywriterModel } from "../src/application/content/ai-copywriter.js";
+import { isVerifiedFactExpressedInText } from "../src/application/content/semantic-intelligence.js";
 
 const property = {
   id: "p1", propertyType: "apartment", status: "AVAILABLE",
@@ -1235,6 +1236,28 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
   assert.equal(priceOnly.angleConformance?.status, "REVIEW");
   assert.ok(priceOnly.angleConformance?.checks
     .some((check) => check.id === "FINANCIAL_CONTEXT" && !check.passed));
+
+  const priceFact = facts[0]!;
+  assert.equal(isVerifiedFactExpressedInText(priceFact, "Цена — 6,45 млн ₽."), true);
+  assert.equal(isVerifiedFactExpressedInText(priceFact, "Аудитория — 6,45 млн пользователей."), false,
+    "a million-count with a different unit must not substantiate a ruble price");
+
+  const wrongUnit = critiqueCopy(
+    {
+      ...base!.content,
+      title: "6,45 млн пользователей",
+      description: "В проекте — аудитория 6,45 млн пользователей. Арендная ставка и расходы требуют отдельного расчёта.",
+    },
+    facts,
+    undefined,
+    {
+      angle: "INVESTMENT",
+      buyerBrief: { primaryGoal: "Оценить цену входа и достаточность данных для финансового анализа" },
+    },
+  );
+  assert.equal(wrongUnit.angleConformance?.checks
+    .some((check) => check.id === "KNOWN_ENTRY_PARAMETER" && check.passed), false,
+  "an unrelated million-count must not satisfy the verified entry-price check");
 
   const missingBuyerBrief = critiqueCopy(
     { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },

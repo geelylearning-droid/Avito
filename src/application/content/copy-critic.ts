@@ -229,7 +229,8 @@ function evaluateAngleConformance(
       if (textDigits.includes(digits)) return true;
       // Buyer-facing headlines often abbreviate prices in millions (e.g. 6,45 млн ₽).
       // Match the normalized amount to the verified passport value, not arbitrary digits.
-      const millionAmounts = [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*млн(?:\s*₽)?/giu)];
+      // Require an explicit currency unit so unrelated "million" quantities cannot prove a price.
+      const millionAmounts = [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*млн\s*(?:₽|руб(?:лей|ля)?)/giu)];
       return millionAmounts.some((match) =>
         Math.round(Number(match[1]!.replace(",", ".")) * 1_000_000) === Math.round(numericValue),
       );
