@@ -494,9 +494,13 @@ export function buildComplexMarketingProfile(
     .slice(0, 5)
     .map((advantage) => {
       const relatedTask = taskByAdvantageId.get(advantage.id);
+      const sourceCharacteristic = characteristics.find((item) =>
+        advantage.supportingCharacteristicIds.includes(item.id));
       return {
         id: `hook-${advantage.id}`,
-        hook: advantage.explanation,
+        hook: sourceCharacteristic
+          ? `${advantage.title}: ${asText(sourceCharacteristic.value)}`
+          : advantage.explanation,
         buyerTask: relatedTask?.functionalJob ?? advantage.buyerRelevance,
         supportingAdvantageIds: [advantage.id],
         supportingFactIds: [...(advantage.supportingFactIds ?? [])],
