@@ -4,7 +4,7 @@ import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
 import { toNewBuildIntakeProfile } from "../src/integrations/property-collector/passport-newbuild-intake-adapter.js";
 import { mergeNearbyDestinationsIntoPassport } from "../src/application/property/merge-nearby-destinations-into-passport.js";
 import { buildDisplayedCharacteristics, generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
-import type { CopywriterModel } from "../src/application/content/ai-copywriter.js";
+import { generateCopyVariants, type CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import type { ReadyLeadMagnet } from "../src/application/content/description-intelligence.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
@@ -1840,3 +1840,41 @@ test("keeps verified map-provider POIs in marketing context, not apartment listi
   assert.ok(result.profile.lots[0]?.facts.some((fact) => fact.key === "lot.total_area"));
 });
 
+
+test("passes fresh verified project POIs to copywriter as complex-scoped facts, not structured lot fields", async () => {
+  const merged = mergeNearbyDestinationsIntoPassport({
+    passport: passport(),
+    destinations: [{
+      id: "node:444", name: "Парк Победы", category: "PARK", latitude: 51.7, longitude: 39.2,
+      walkingDistanceMeters: 500, walkingMinutes: 7,
+      routeBasis: "PEDESTRIAN_ROUTE", provider: "HEIGIT_OPENROUTESERVICE",
+      sourceUrl: "https://www.openstreetmap.org/node/444",
+      observedAt: timestamp, attribution: "© openrouteservice by HeiGIT | Data from OpenStreetMap",
+    }],
+    createId: (() => { let index = 0; return (kind: "fact" | "evidence") => `map-copy-${kind}-${++index}`; })(),
+  });
+  const result = preparePassportNewBuildCopywriterInput({
+    version: versionFromPassport(merged.passport),
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+  assert.equal(result.status, "READY_TO_GENERATE");
+  if (!result.input) throw new Error("Expected copywriter input");
+  assert.ok(result.input.facts.some(fact =>
+    fact.key === "complex.location.poi.node_444.name" &&
+    fact.value === "Парк Победы" &&
+    fact.provenance.passportScope === "COMPLEX" &&
+    fact.provenance.passportSubjectId === "complex-1"));
+  assert.ok(result.input.facts.some(fact =>
+    fact.key === "complex.location.poi.node_444.walking_minutes" && fact.value === 7));
+  assert.equal(result.input.displayedCharacteristics.some(value => value.includes("Парк Победы")), false);
+
+  let modelInput: Parameters<CopywriterModel["generate"]>[0] | undefined;
+  const model: CopywriterModel = {
+    async generate(input) { modelInput = input; return []; },
+  };
+  await generateCopyVariants(model, result.input);
+  assert.equal(modelInput?.allowedFacts["complex.location.poi.node_444.name"], "Парк Победы");
+  assert.equal(modelInput?.allowedFacts["complex.location.poi.node_444.walking_distance_meters"], 500);
+  assert.equal(modelInput?.allowedFacts["complex.location.poi.node_444.walking_minutes"], 7);
+});
