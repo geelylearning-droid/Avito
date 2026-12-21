@@ -669,8 +669,9 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(intakeBody.collection.pages[0]?.url, intakeSeedUrl);
         assert.ok(intakeBody.passport.facts.every(fact => fact.status === "CANDIDATE"),
           "automated intake must never promote extracted facts to VERIFIED");
-        const persistedIntake = await passportStore.getVersion(intakeBody.passportId, 1);
+        const persistedIntake = await passportStore.getLatestVersion(intakeBody.passportId);
         assert.equal(persistedIntake?.id, intakeBody.version.id, "the HTTP route must persist the immutable DRAFT snapshot");
+        assert.equal(persistedIntake?.version, 1);
         const completedIntakeRun = await researchStore.loadRun(intakeBody.runId);
         assert.equal(completedIntakeRun?.status, "COMPLETED");
         assert.equal(completedIntakeRun?.fetchCount, 0, "a fresh cached response must avoid network fetches");
