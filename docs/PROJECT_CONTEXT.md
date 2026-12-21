@@ -1,16 +1,18 @@
 # Project context — read this first
 
-## Passport intake branch checkpoint — 2026-12-21
+# Project context — read this first
 
-- PR #348 is open Draft and not merged: [automated passport intake](https://github.com/geelylearning-droid/Avito/pull/348). The latest tested code head is `df44432e6dbdd64baddd6120e55511e34aa9335b`; documentation-only status updates followed.
-- Isolated live smoke passed on ЖК «Облака», ЖК «Дом 48» and ЖК «Эклипс»: 5 assigned source pages, 12 CANDIDATE facts, 132 evidence excerpts. Neighboring projects and apartment-selection pages remained quarantined.
-- HTTP/PostgreSQL fixture acceptance covers metadata-only identity, a same-project child page, immutable DRAFT persistence, two cache hits and zero outbound requests.
-- CI: TypeScript passed; 1,347 tests passed, 1 skipped, 0 failed; Security scan passed.
-- Name-only lookup remains `NEEDS_SOURCE_URL`; no compliant free discovery API is verified. User-supplied URLs remain SECONDARY in production until authority is established.
-- Migration 0060 is not applied to production. Render was not changed or deployed. Direct network-level COMMIT-ack loss injection remains deferred; store-level recovery and route-level retry from a durable checkpoint are covered.
+## Current verified checkpoint — 2026-12-21
 
+- `main` contains the merged and deployed passport URL-intake engine from PR #348, merge commit `71c8fa482b2f11d26ae790804b29b145150795e1`. Its isolated live smoke covered ЖК «Облака», ЖК «Дом 48» and ЖК «Эклипс»: 5 assigned source pages, 12 CANDIDATE facts and 132 evidence excerpts. Name-only discovery remains safely `NEEDS_SOURCE_URL`; no compliant free nationwide ЖК-to-official-site source is verified.
+- PR #353 remains **open and unmerged** on `feat/evidence-backed-buyer-intelligence`; current exact head: `e1c5e1998cf3961b460859e08bb5163bcd13cb1d`. Do not merge or deploy without explicit owner approval; `main` auto-deploys production.
+- PR #353 includes the existing evidence-linked buyer-intelligence/profile path, the synthetic six-draft buyer-angle benchmark, and P1.79 validation of nearby pedestrian metrics. P1.79 rejects zero, negative, `NaN` and infinite walking times/distances as buyer-facing advantages; a valid distance remains usable when time is invalid.
+- CI run [50876965405](https://github.com/geelylearning-droid/Avito/actions/runs/50876965405): TypeScript passed; 1,386 tests passed, 1 skipped, 0 failed; repository sanity passed. Security scan [50876965366](https://github.com/geelylearning-droid/Avito/actions/runs/50876965366) passed.
+- The six applicable synthetic drafts pass the existing offline editorial contract: differentiated buyer arguments, exact lot/complex/floor facts, first-screen proof, fact trace, one final detailed-presentation CTA, no unsupported financial claims, and editorial score at least 9/10 with HOOK/JTBD/LEAD_MAGNET each 2/2. This is deterministic fixture evidence only, not live-model persuasion or conversion.
+- No live OpenAI request, paid API, production migration, merge or deployment was performed for PR #353. Browser/operator acceptance, production database operations, live-model quality, real-material acceptance, actual Avito placement and commercial impact remain unverified.
+- Development stays on PR #353 until explicit merge approval. Keep the one-input workflow, avoid new manager steps and duplicate generators/critics, and do not add a route provider unless a concrete MVP need and permitted operational source are established.
 
-## Verified repository checkpoint — 2026-12-20
+## Historical repository checkpoint — 2026-12-20
 
 - Current verified code checkpoint: `4fbe2be2ca2232b612d25ad1d3a5147f72c0aed1` ([commit](https://github.com/geelylearning-droid/Avito/commit/4fbe2be2ca2232b612d25ad1d3a5147f72c0aed1)). CI [50662280323](https://github.com/geelylearning-droid/Avito/actions/runs/50662280323) passed TypeScript and 1,294 tests (1 skipped); Security scan [50662280352](https://github.com/geelylearning-droid/Avito/actions/runs/50662280352) passed. The synthetic demo's nine variants use one final detailed-ЖК-presentation CTA without fabricated contents, SLA or asset-readiness metadata; synthetic New Build Acceptance remains `NEEDS_DATA`. The OpenAI prompt's CTA policy was consolidated to one NEW_BUILD-only source of truth, removing duplicated rules and a contradictory bare-CTA instruction; prompt length fell by 2,230 characters. This proves request wiring, not live-model output quality.
 - The same disposable-PostgreSQL HTTP integration fixture now verifies version-bound subject addition: adding a lot to an existing building, adding a new building with its first lot, persisting all immutable snapshots, and rejecting a stale expected-version request with HTTP 409 without mutating the latest version. This is synthetic route/database evidence, not browser/operator acceptance.
