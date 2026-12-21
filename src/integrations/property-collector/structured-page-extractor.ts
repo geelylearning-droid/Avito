@@ -168,10 +168,11 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
     H1: 0, H2: 0, PARAGRAPH: 0, LIST_ITEM: 0,
   };
   let divCounter = 0;
-  const blockChildren = new Set(["div", "p", "h1", "h2", "h3", "ul", "ol", "li", "section", "article", "main", "table", "tr"]);
+  const blockChildren = new Set(["div", "p", "h1", "h2", "h3", "ul", "ol", "li", "section", "article", "main", "table", "tr", "dl"]);
   const excludedDivClass = /(?:menu|nav|header|footer|popup|modal|button|btn|form|input|icon|logo|social|cookie|cart|gallery|slider|image|breadcrumb|pagination|tab)/i;
   const maxBlocks = 40;
   let tableRowCounter = 0;
+  let definitionListCounter = 0;
   const visit = (node: VisibleHtmlNode): void => {
     for (const child of node.childNodes ?? []) {
       const tag = child.tagName ?? "";
@@ -179,6 +180,38 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
       const className = child.attrs?.find((attr) => attr.name === "class")?.value ?? "";
       const hasNestedBlock = (child.childNodes ?? []).some((nested) => blockChildren.has(nested.tagName ?? ""));
       const isLeafContentDiv = tag === "div" && !hasNestedBlock && !excludedDivClass.test(className);
+      if (tag === "dl") {
+        const listIndex = definitionListCounter++;
+        const entries = (child.childNodes ?? []).filter((entry) => entry.tagName === "dt" || entry.tagName === "dd");
+        let entryIndex = 0;
+        while (entryIndex < entries.length) {
+          const term = entries[entryIndex];
+          if (term?.tagName !== "dt") {
+            entryIndex += 1;
+            continue;
+          }
+          const definition = entries[entryIndex + 1];
+          const nextIsAnotherTerm = entries[entryIndex + 2]?.tagName === "dt";
+          const label = visibleNodeText(term).replace(/\\s+/g, " ").trim();
+          const value = definition?.tagName === "dd"
+            ? visibleNodeText(definition).replace(/\\s+/g, " ").trim()
+            : "";
+          // Multiple definitions for one term are ambiguous and are not mapped.
+          if (definition?.tagName === "dd" && !nextIsAnotherTerm && label && value) {
+            const text = label + ": " + value;
+            if (text.length >= 4 && text.length <= 700) {
+              blocks.push({
+                kind: "PARAGRAPH",
+                text,
+                locator: "dl[" + listIndex + "]/dt[" + entryIndex + "]+dd[" + (entryIndex + 1) + "]",
+              });
+              if (blocks.length >= maxBlocks) return;
+            }
+          }
+          entryIndex += definition?.tagName === "dd" ? 2 : 1;
+        }
+        continue;
+      }
       if (tag === "tr") {
         const rowIndex = tableRowCounter++;
         const cells = (child.childNodes ?? [])
