@@ -277,12 +277,6 @@ The existing DOCX/RTF mapping flow now recognizes an exact supported label follo
 The existing mapper now recognizes the synthetic three-column shape “field | value | source status”. It maps only the value cell when the field label is exact and the trailing cell begins with a known source-status marker such as “Подтверждено”, “Заявлено”, “Указан”, “Требует”, “РАСХОЖДЕНИЕ” or “Проверить”. The status is shown in the operator UI as context, never treated as a verified fact. Evidence retains the full source row, including its label and status. Unknown third-column content remains manual rather than guessed. “Название проекта” is recognized as the complex name field.
 
 
-## Engineering execution protocol — 2026-12-21
-
-Added [Engineering Execution Protocol](ENGINEERING_EXECUTION_PROTOCOL.md) to reduce wasted development effort and shorten the path from requirement to verified product outcome. It requires evidence-backed task selection, inspection/reuse before implementation, smallest complete changes, proportionate testing, batched CI, explicit live/production boundaries and outcome-based progress reporting. Apply it to all subsequent roadmap work; do not treat documentation or test-count growth as product completion.
-
-Current PR #353 validation on HEAD `4d03f485bd603db6f1f0433d8a377501e76577e1`: CI and Security Scan completed successfully. The PR remains open and unmerged. This verifies repository checks only; it does not establish live model quality or browser acceptance.
-
 ## Owner clarification — ЖК passport as product and positioning intelligence (2026-12-20)
 
 **Owner direction updated 2026-12-21:** the default input is one ЖК name or public URL. The system must research the project itself through permitted, relevant sources; optional owner materials enrich the result but are not prerequisites. Research must be targeted to buyer decisions and listing quality, not an exhaustive crawl. It should resolve identity, collect core product facts, prioritize useful location context, examine qualitative buyer language and a few comparable projects only when needed, then synthesize a small set of ICP/JTBD, pains/objections, practical benefits, marketing hooks, positioning and lead-magnet hypotheses.
