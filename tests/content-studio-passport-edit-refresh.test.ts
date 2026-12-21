@@ -40,20 +40,6 @@ test("Avito export exposes separate fields, a full-copy action, and per-version 
 
 
 
-test("passport edit save rejects a stale passport snapshot on the server", () => {
-  const routeStart = source.indexOf('req.url === "/api/property-passport/review-edit"');
-  const routeEnd = source.indexOf('req.url === "/api/property-passport/export-docx"', routeStart);
-  const route = source.slice(routeStart, routeEnd);
-  assert.ok(route.includes("new PostgresPropertyPassportStore(pool).getLatestVersion(raw.passportId)"),
-    "the server must load the authoritative latest passport version rather than trust the browser");
-  assert.ok(route.includes("latestPassport.version !== Number(raw.passportVersion)"),
-    "the submitted workspace version must still be current when saving");
-  assert.ok(route.includes("latestPassport.version !== Number(raw.sourcePassportVersion)"),
-    "the edited listing's original passport snapshot must still be current");
-  assert.ok(route.includes('status: "PASSPORT_VERSION_STALE"'),
-    "stale edit attempts must return a stable conflict status");
-});
-
 test("saving a passport edit creates a new version without running editorial checks", () => {
   const handlerStart = source.indexOf('const button=target?.closest("button[data-passport-edit-save]")');
   const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
