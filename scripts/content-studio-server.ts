@@ -2793,6 +2793,13 @@ const server = createServer(async (req, res) => {
         sourceCount: recoveredRun?.sourceCount ?? 0,
         fetchCount,
         cacheHitCount,
+        ...(recoveredRun?.passportId || typeof previousCheckpoint.passportId === "string"
+          ? { passportId: typeof previousCheckpoint.passportId === "string" ? previousCheckpoint.passportId : recoveredRun?.passportId }
+          : {}),
+        ...(recoveredRun?.resolvedComplexName ? { resolvedComplexName: recoveredRun.resolvedComplexName } :
+          typeof previousCheckpoint.resolvedComplexName === "string" ? { resolvedComplexName: previousCheckpoint.resolvedComplexName } : {}),
+        ...(recoveredRun?.resolvedCity ? { resolvedCity: recoveredRun.resolvedCity } :
+          typeof previousCheckpoint.resolvedCity === "string" ? { resolvedCity: previousCheckpoint.resolvedCity } : {}),
       };
       try {
         const pendingVersionId = typeof previousCheckpoint.versionId === "string" ? previousCheckpoint.versionId : "";
