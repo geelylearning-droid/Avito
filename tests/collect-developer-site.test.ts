@@ -270,3 +270,33 @@ test("autonomous intake reuses seed fetch and quarantines untyped or narrower-sc
   assert.ok(result.evidence.some(item => item.locatorKind === "TEXT_EXCERPT" && item.excerpt?.includes("Закрытая территория")));
   assert.ok(!result.factCandidates.some(fact => String(fact.normalizedValue).includes("Закрытая территория")), "visible copy is evidence context, not an automatically generated fact");
 });
+
+
+test("persists microdata candidates with structured evidence locators", async () => {
+  const html = \`<div itemscope itemtype="https://schema.org/ApartmentComplex">
+    <span itemprop="name">ЖК Речной парк</span>
+    <div itemprop="address" itemscope itemtype="https://schema.org/PostalAddress">
+      <span itemprop="addressLocality">Воронеж</span>
+    </div>
+    <p itemprop="description">Современный жилой комплекс с благоустроенной территорией.</p>
+  </div>\`;
+  let id = 0;
+  const result = await collectDeveloperSiteCandidates(origin + "/", {
+    source: {
+      id: "microdata-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A", title: "Synthetic official developer site", url: origin,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-18T12:00:00.000Z",
+    },
+    observedAt: "2026-12-18T12:00:00.000Z",
+    seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-1" },
+    createId: kind => kind + "-microdata-" + (++id),
+    assignPage: () => undefined,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async () => ({ statusCode: 200, headers: { "content-type": "text/html" }, body: html }),
+    },
+  });
+  assert.ok(result.factCandidates.some(fact => fact.factKey === "complex.name" && fact.extractionMethod === "STRUCTURED_DATA"));
+  assert.ok(result.evidence.some(item => item.locatorKind === "TEXT_EXCERPT" && item.locator.startsWith("microdata[item")));
+  assert.ok(result.factCandidates.every(fact => fact.status === "CANDIDATE"));
+});
