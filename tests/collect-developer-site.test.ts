@@ -327,5 +327,5 @@ test("keeps page description as a CANDIDATE only when caller assigns the project
   assert.equal(result.factCandidates[0]?.factKey, "complex.description");
   assert.equal(result.factCandidates[0]?.status, "CANDIDATE");
   assert.equal(result.factCandidates[0]?.scope, "COMPLEX");
-  assert.ok(result.evidence.some(item => item.excerpt.includes("Жилой комплекс с благоустроенным двором")));
+  assert.ok(result.evidence.some(item => item.excerpt?.includes("Жилой комплекс с благоустроенным двором")));
 });
