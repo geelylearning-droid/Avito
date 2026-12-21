@@ -235,6 +235,11 @@ test("builds buyer ICP, JTBD, pain, objection and hook hypotheses with exact pas
     new Set(profile.marketingHooks.map((hook) => hook.audience)).size > 1,
     "the first five editorial hooks should represent multiple supported buyer audiences when the passport supports them",
   );
+  assert.equal(
+    new Set(profile.marketingHooks.flatMap((hook) => hook.supportingAdvantageIds)).size,
+    profile.marketingHooks.length,
+    "the same property advantage must not be repeated as multiple hooks for different audiences",
+  );
   for (const hook of profile.marketingHooks) {
     assert.ok(hook.supportingAdvantageIds.every((id) =>
       profile.advantages.some((advantage) => advantage.id === id)));
