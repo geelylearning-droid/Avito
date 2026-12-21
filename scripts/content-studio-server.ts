@@ -51,6 +51,7 @@ import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/
 import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
 import { resolveComplexSeedIdentity, isClearlyComplexScopedPage, isWithinComplexSeedPath } from "../src/application/property/resolve-complex-seed.js";
+import { resolvePassportSubjectHierarchy } from "../src/application/property/resolve-passport-subject-hierarchy.js";
 import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
 import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
 import { addPassportFact } from "../src/application/property/add-passport-fact.js";
@@ -2862,6 +2863,11 @@ const server = createServer(async (req, res) => {
         const passportId = typeof previousCheckpoint.passportId === "string" ? previousCheckpoint.passportId : randomUUID();
         const versionId = typeof previousCheckpoint.versionId === "string" ? previousCheckpoint.versionId : randomUUID();
         const sourceUrl = seed.finalUrl;
+        const subjectHierarchy = resolvePassportSubjectHierarchy(
+          extraction,
+          { id: complexId, name: identity.identity.name },
+          () => randomUUID(),
+        );
         const source: PropertyPassportDraft["sources"][number] = {
           id: sourceId,
           kind: "SECONDARY",
@@ -2877,8 +2883,8 @@ const server = createServer(async (req, res) => {
           passportId,
           createdAt: now,
           complex: { id: complexId, name: identity.identity.name, city: identity.identity.city },
-          buildings: [],
-          lots: [],
+          buildings: subjectHierarchy.buildings,
+          lots: subjectHierarchy.lots,
           sources: [source],
           artifacts: [],
           evidence: [],
@@ -2898,6 +2904,13 @@ const server = createServer(async (req, res) => {
           seedPageAssignment: { scope: "COMPLEX", subjectId: complexId },
           assignPage: ({ url: pageUrl, extraction: pageExtraction }) => {
             if (!pageExtraction) return undefined;
+            const matchedSubjects = pageExtraction.subjectEntities
+              .map((entity) => subjectHierarchy.sourceEntitySubjects.get(entity.id))
+              .filter((subject): subject is { scope: "BUILDING" | "LOT"; subjectId: string } => subject !== undefined);
+            if (matchedSubjects.length === 1) {
+              return { scope: matchedSubjects[0]!.scope, subjectId: matchedSubjects[0]!.subjectId, basis: "IDENTITY_MATCH" };
+            }
+            if (matchedSubjects.length > 1) return undefined;
             const pathScoped = isWithinComplexSeedPath(seed.finalUrl, pageUrl);
             return isClearlyComplexScopedPage(
               pageExtraction,
@@ -2976,7 +2989,7 @@ const server = createServer(async (req, res) => {
             unassignedPages: result.collection.unassignedPages,
             skipped: result.collection.skipped,
           },
-          note: "Паспорт создан автоматически. Источник пока классифицирован как SECONDARY: его официальность не подтверждена. Все извлечённые сведения остаются CANDIDATE; страницы без явного структурированного scope не привязаны.",
+          note: "Паспорт создан автоматически. Корпуса и квартиры добавляются только при явной и однозначной JSON-LD связи с ЖК/корпусом и наличии номера квартиры. Источник пока классифицирован как SECONDARY: его официальность не подтверждена. Все извлечённые сведения остаются CANDIDATE; неоднозначные страницы не привязаны.",
         });
       } catch (error) {
         const possiblyCommittedVersionId = typeof lastSafeCheckpoint.versionId === "string" ? lastSafeCheckpoint.versionId : "";
