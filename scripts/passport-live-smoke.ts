@@ -6,7 +6,9 @@ import { isClearlyComplexScopedPage, isWithinComplexSeedPath, resolveComplexSeed
 
 const SITES = [
   { id: "clouds", name: "Облака", url: "https://semya.group/oblaka" },
-  { id: "krymsky", name: "Крымский квартал", url: "https://dsk.vrn.ru/proekty/krymskij-kvartal/" },
+  { id: "vmu-inspiration", name: "Вдохновение", url: "https://vmu-2.ru/residential-complexes/complex/vdokhnovenie/" },
+  { id: "krona-park", name: "Крона Парк", url: "https://krona.instep.city/projects/enco-krona-park/" },
+  { id: "dsk-yablonevye", name: "Яблоневые сады", url: "https://dsk.vrn.ru/proekty/zhk-yablonevye-sady/" },
   { id: "eclipse", name: "Эклипс", url: "https://rzv.ru/objects/v-realizatsii/eklips/" },
 ] as const;
 
