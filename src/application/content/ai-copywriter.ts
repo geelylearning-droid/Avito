@@ -133,7 +133,7 @@ function objectionEvidenceIsGrounded(
   const supportedKeys = new Set(variant.strategyMap?.supportingFactKeys ?? []);
   return facts.some((fact) => {
     if (!isTrustedFact(fact) || !usedKeys.has(fact.key) || !supportedKeys.has(fact.key) || !rule.factKey.test(fact.key)) return false;
-    return variant.description.split(/(?<=[.!?])\\s+/u).some((sentence) =>
+    return variant.description.split(/(?<=[.!?])\s+/u).some((sentence) =>
       isVerifiedFactExpressedInText(fact, sentence),
     );
   });
