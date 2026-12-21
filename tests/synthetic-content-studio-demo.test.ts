@@ -75,9 +75,9 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         null,
         "a concern must not be marked addressed unless the copy explicitly answers it with relevant trusted evidence",
       );
-      assert.doesNotMatch(variant.title, /\\d[\\d\\s,.]*\\s*(?:₽|руб(?:лей|ля)?|млн\\s*₽)/iu,
+      assert.doesNotMatch(variant.title, /\d[\d\s,.]*\s*(?:₽|руб(?:лей|ля)?|млн\s*₽)/iu,
         `${scenario.id}/${variant.angle}: price belongs to Avito structured characteristics, not the title`);
-      assert.doesNotMatch(variant.description, /\\d[\\d\\s,.]*\\s*(?:₽|руб(?:лей|ля)?|млн\\s*₽)/iu,
+      assert.doesNotMatch(variant.description, /\d[\d\s,.]*\s*(?:₽|руб(?:лей|ля)?|млн\s*₽)/iu,
         `${scenario.id}/${variant.angle}: price belongs to Avito structured characteristics, not the description`);
       assert.ok(variant.usedFacts.length > 0);
       if (scenario.id !== "investor-incomplete") {
