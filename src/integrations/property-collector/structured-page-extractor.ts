@@ -191,13 +191,13 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
             continue;
           }
           const definition = entries[entryIndex + 1];
-          const nextIsAnotherTerm = entries[entryIndex + 2]?.tagName === "dt";
+          const hasAdditionalDefinition = entries[entryIndex + 2]?.tagName === "dd";
           const label = visibleNodeText(term).replace(/\\s+/g, " ").trim();
           const value = definition?.tagName === "dd"
             ? visibleNodeText(definition).replace(/\\s+/g, " ").trim()
             : "";
           // Multiple definitions for one term are ambiguous and are not mapped.
-          if (definition?.tagName === "dd" && !nextIsAnotherTerm && label && value) {
+          if (definition?.tagName === "dd" && !hasAdditionalDefinition && label && value) {
             const text = label + ": " + value;
             if (text.length >= 4 && text.length <= 700) {
               blocks.push({
