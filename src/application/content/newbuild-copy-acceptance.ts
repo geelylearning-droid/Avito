@@ -283,8 +283,10 @@ export function evaluateNewBuildCopyAcceptance(input: {
   // evidence. Unknown delivery/deal/finish/location/payment data must not lower
   // editorial quality merely because the generator correctly refuses to invent it.
   // A listed price is already shown in Avito structured characteristics; it is not copy coverage.
-  const moneyEvidenceAvailable = !!monthlyPaymentFact || selectedAsset?.kind === "PAYMENT_CALCULATION";
-  const moneyCovered = factExpressed(monthlyPaymentFact, description) || selectedAsset?.kind === "PAYMENT_CALCULATION";
+  // The sale price is already visible in Avito’s structured price field, so it
+  // can answer a budget question without being repeated in advertising copy.
+  const moneyEvidenceAvailable = !!required.get("price") || !!monthlyPaymentFact || selectedAsset?.kind === "PAYMENT_CALCULATION";
+  const moneyCovered = !!required.get("price") || factExpressed(monthlyPaymentFact, description) || selectedAsset?.kind === "PAYMENT_CALCULATION";
   const buyerQuestionAvailability = [
     !!delivery, !!required.get("deal"), moneyEvidenceAvailable,
     !!required.get("finish"), availableLocationFact,
