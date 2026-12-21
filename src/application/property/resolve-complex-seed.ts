@@ -21,8 +21,9 @@ function uniqueValues(candidates: readonly PageFieldCandidate[], fieldKey: strin
 }
 
 /**
- * Resolves identity only from structured data explicitly typed as a residential complex.
- * Page titles, hostnames, anchor text and untyped metadata are not identity proof.
+ * Resolves identity from explicit complex-typed structured data or from a conservative
+ * cross-check of page title, independent meta description and explicit city/address evidence.
+ * Hostnames, URL slugs, anchor text and a title alone are never identity proof.
  */
 export function resolveComplexSeedIdentity(
   extraction: StructuredPageExtraction,
