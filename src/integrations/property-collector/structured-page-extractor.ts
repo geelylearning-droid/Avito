@@ -230,6 +230,7 @@ function readMicrodataItem(scope: VisibleHtmlNode): JsonRecord {
   const record: JsonRecord = { "@type": itemType.split(/\s+/).filter(Boolean) };
   const visit = (node: VisibleHtmlNode): void => {
     for (const child of node.childNodes ?? []) {
+      if (NON_CONTENT_TAGS.has(child.tagName ?? "") || isHiddenHtmlNode(child)) continue;
       if (isMicrodataScope(child)) {
         const properties = itemProperties(child);
         if (properties.length > 0) {
@@ -282,6 +283,7 @@ function extractMicrodataCandidates(html: string): PageFieldCandidate[] {
   const scopes: VisibleHtmlNode[] = [];
   const collectScopes = (node: VisibleHtmlNode): void => {
     for (const child of node.childNodes ?? []) {
+      if (NON_CONTENT_TAGS.has(child.tagName ?? "") || isHiddenHtmlNode(child)) continue;
       if (isMicrodataScope(child)) scopes.push(child);
       collectScopes(child);
     }
