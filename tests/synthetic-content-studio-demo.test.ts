@@ -16,9 +16,9 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.equal(totalVariants.length, 6);
   for (const scenario of result.scenarios) {
     for (const variant of scenario.variants) {
-      assert.doesNotMatch(variant.title, /\\d[\\d\\s,.]*\\s*(?:₽|руб(?:лей|ля)?|млн\\s*₽)/iu,
+      assert.doesNotMatch(variant.title, /\d[\d\s,.]*\s*(?:₽|руб(?:лей|ля)?|млн\s*₽)/iu,
         `${scenario.id}/${variant.angle}: lot sale price must stay in structured characteristics, not title`);
-      assert.doesNotMatch(variant.description, /\\d[\\d\\s,.]*\\s*(?:₽|руб(?:лей|ля)?|млн\\s*₽)/iu,
+      assert.doesNotMatch(variant.description, /\d[\d\s,.]*\s*(?:₽|руб(?:лей|ля)?|млн\s*₽)/iu,
         `${scenario.id}/${variant.angle}: lot sale price must stay in structured characteristics, not description`);
     }
     assert.match(scenario.fixture.label, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/);
