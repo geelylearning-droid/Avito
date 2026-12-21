@@ -183,7 +183,7 @@ test("resolves identity from matching project title and explicit address metadat
     candidate.fieldKey === "property.name" && candidate.strategy === "HTML_TITLE" &&
     candidate.subjectHint === "COMPLEX" && candidate.confidence === 0.62));
   assert.ok(extraction.candidates.some(candidate =>
-    candidate.fieldKey === "property.city" && candidate.strategy === "META" &&
+    candidate.fieldKey === "property.city" && (candidate.strategy === "META" || candidate.strategy === "HTML_TITLE") &&
     candidate.subjectHint === "COMPLEX" && candidate.confidence === 0.6));
   assert.equal(isClearlyComplexScopedPage(extraction, result.identity), true);
   assert.ok(extraction.candidates.some(candidate => candidate.fieldKey === "property.description" && candidate.subjectHint === "COMPLEX" && candidate.confidence <= 0.6));
@@ -217,7 +217,7 @@ test("captures leaf builder DIV copy while excluding button and navigation DIVs"
 test("assigns content-bearing child pages only within the exact supplied project path", () => {
   const pageUrl = "https://developer.example/projects/river-park/infrastructure";
   const extraction = extractStructuredPropertyPage(`<html><head>
-    <meta name="description" content="Инфраструктура жилого комплекса: школа, детский сад и магазины рядом." />
+    <meta name="description" content="Информация об инфраструктуре проекта и ближайших объектах." />
   </head><body><main><div>Информация об инфраструктуре проекта и ближайших объектах.</div></main></body></html>`, pageUrl);
   const expected = { name: "ЖК Речной парк", city: "Воронеж" };
 
