@@ -64,13 +64,6 @@ export function isClearlyComplexScopedPage(
   extraction: StructuredPageExtraction,
   expectedComplexName?: string,
 ): boolean {
-  const complexNames = uniqueValues(extraction.candidates, "property.name")
-    .filter((_, index) => {
-      const names = extraction.candidates.filter((candidate) =>
-        candidate.subjectHint === "COMPLEX" && candidate.fieldKey === "property.name")
-        .map((candidate) => candidate.value.trim());
-      return names[index] !== undefined;
-    });
   const hasComplex = extraction.candidates.some((candidate) => candidate.subjectHint === "COMPLEX");
   const hasNarrowerScope = extraction.candidates.some((candidate) =>
     candidate.subjectHint === "BUILDING" || candidate.subjectHint === "LOT");
