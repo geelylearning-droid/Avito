@@ -176,8 +176,10 @@ function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
     return roomPattern.test(body) || tokens(body).some((token) => ROOM_WORDS[token] === count);
   }
   if (["areaM2", "kitchenAreaM2"].includes(fact.key)) {
-    const number = value.replace(".", "\\.");
-    return new RegExp("(?:^|\\s)" + number + "\\s*(?:м²|м2|кв м|квадратн\\w* метр\\w*)", "i").test(body);
+    // normalize() turns both a Russian decimal comma and a decimal point into whitespace.
+    // Match the normalized number as a sequence so 33,2 m² remains linked to 33.2.
+    const number = value.replace(/\s+/g, "\\s+");
+    return new RegExp("(?:^|\\s)" + number + "\\s*(?:м2|кв\\s*м|квадратн\\w*\\s+метр\\w*)", "i").test(body);
   }
   if (fact.key === "floor" || fact.key === "floorsTotal") {
     return new RegExp("(?:^|\\s)" + value.replace(".", "\\.") + "\\s*(?:этаж\\w*|/)", "i").test(body);
