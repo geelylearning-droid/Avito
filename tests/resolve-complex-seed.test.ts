@@ -166,3 +166,46 @@ test("does not resolve structured items with conflicting complex and lot types",
   );
   assert.equal(resolveComplexSeedIdentity(microdata, url).status, "UNRESOLVED");
 });
+
+
+test("resolves identity from matching project title and explicit address metadata when schema.org is absent", () => {
+  const html = `<html><head>
+    <title>ЖК "ОБЛАКА" – Официальный сайт застройщика [г. Воронеж, ул. 45 Стрелковой Дивизии 257]</title>
+    <meta name="description" content="Жилой комплекс &quot;ОБЛАКА&quot; – продажа квартир от застройщика (г. Воронеж, ул. 45 Стрелковой Дивизии 257)" />
+  </head><body><main><div class="t-text">Квартиры с панорамными балконами и функциональными планировками.</div></main></body></html>`;
+  const extraction = extractStructuredPropertyPage(html, "https://semya.example/oblaka");
+  const result = resolveComplexSeedIdentity(extraction, "https://semya.example/oblaka");
+  assert.equal(result.status, "RESOLVED");
+  if (result.status !== "RESOLVED") return;
+  assert.equal(result.identity.name, "ЖК ОБЛАКА");
+  assert.equal(result.identity.city, "Воронеж");
+  assert.equal(result.identity.identityBasis, "CONSISTENT_PAGE_METADATA");
+  assert.equal(result.identity.confidence, 0.62);
+  assert.equal(isClearlyComplexScopedPage(extraction, result.identity), true);
+  assert.ok(extraction.candidates.some(candidate => candidate.fieldKey === "property.description" && candidate.subjectHint === "COMPLEX" && candidate.confidence <= 0.6));
+  assert.ok(extraction.candidates.some(candidate => candidate.fieldKey === "property.street" && candidate.value.includes("45 Стрелковой Дивизии")));
+});
+
+test("does not resolve metadata identity when title and description disagree on project or address", () => {
+  const extraction = extractStructuredPropertyPage(`<html><head>
+    <title>ЖК "Облака" – г. Воронеж, ул. Ленина</title>
+    <meta name="description" content="Жилой комплекс &quot;Северный&quot; – г. Воронеж, ул. Плехановская" />
+  </head></html>`, url);
+  assert.equal(resolveComplexSeedIdentity(extraction, url).status, "UNRESOLVED");
+});
+
+test("captures leaf builder DIV copy while excluding button and navigation DIVs", () => {
+  const extraction = extractStructuredPropertyPage(`<html><body>
+    <nav><div class="t-text">Навигационный текст который не должен попасть в контекст страницы.</div></nav>
+    <main>
+      <div class="t-text">Внутренний двор разделен на четыре тематические зоны для отдыха и прогулок жителей комплекса.</div>
+      <div class="t-btn">Кнопка выбора квартиры не является описанием проекта.</div>
+      <div><span>Панорамные балконы и высокие потолки предусмотрены в квартирах жилого комплекса.</span></div>
+    </main>
+    <footer><div>Общий текст подвала сайта, не относящийся к странице.</div></footer>
+  </body></html>`, url);
+  assert.ok(extraction.visibleTextBlocks.some(block => block.text.includes("Внутренний двор")));
+  assert.ok(extraction.visibleTextBlocks.some(block => block.text.includes("Панорамные балконы")));
+  assert.ok(extraction.visibleTextBlocks.every(block => !block.text.includes("Навигационный текст") && !block.text.includes("Кнопка выбора") && !block.text.includes("подвала сайта")));
+  assert.equal(extraction.candidates.some(candidate => candidate.fieldKey === "page.visible_text"), false);
+});
