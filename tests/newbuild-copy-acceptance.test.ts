@@ -445,7 +445,7 @@ test("Metropol reference case stays non-publishable when core passport evidence 
     leadMagnetAssets: [],
   });
   assert.equal(report.status, "NEEDS_DATA");
-  assert.ok(report.score < 9);
+  assert.ok(report.score >= 9, "editorial quality can meet its target while publication readiness remains blocked by missing passport evidence");
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:developer"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:roomFormat"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:priceDate"));
