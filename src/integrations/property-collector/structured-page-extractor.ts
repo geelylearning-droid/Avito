@@ -376,7 +376,7 @@ function extractExplicitVisibleTextCandidates(
       });
     }
 
-    const address = block.text.match(/^\\s*(?:адрес(?:\\s+(?:жк|жилого\\s+комплекса|комплекса|объекта))?|местоположение)\\s*[:—-]\\s*(.+?)\\s*$/iu)?.[1];
+    const address = block.text.match(/^\s*(?:адрес(?:\s+(?:жк|жилого\s+комплекса|комплекса|объекта))?|местоположение)\s*[:—-]\s*(.+?)\s*$/iu)?.[1];
     if (address) {
       const city = explicitCityFromAddress(address);
       const street = explicitStreetFromAddress(address);
@@ -398,7 +398,7 @@ function extractExplicitVisibleTextCandidates(
       });
     }
 
-    const developer = block.text.match(/^\\s*(?:застройщик|девелопер)\\s*[:—-]\\s*(.+?)\\s*$/iu)?.[1]
+    const developer = block.text.match(/^\s*(?:застройщик|девелопер)\s*[:—-]\s*(.+?)\s*$/iu)?.[1]
       ?.split(/[;,|]/, 1)[0]
       ?.replace(/[.!]+$/, "")
       .trim();
