@@ -209,7 +209,7 @@ export async function collectDeveloperSiteCandidates(
     for (const candidate of scopedCandidates) {
       try {
         const evidenceId = options.createId("evidence");
-        const locatorKind = candidate.strategy === "JSON_LD" ? "JSON_PATH" : "CSS_SELECTOR";
+        const locatorKind = candidate.strategy === "JSON_LD" ? "JSON_PATH" : candidate.strategy === "MICRODATA" ? "TEXT_EXCERPT" : "CSS_SELECTOR";
         evidence.push({
           id: evidenceId,
           sourceId: options.source.id,
