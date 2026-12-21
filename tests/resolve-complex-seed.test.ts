@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { extractStructuredPropertyPage } from "../src/integrations/property-collector/structured-page-extractor.js";
-import { isClearlyComplexScopedPage, resolveComplexSeedIdentity } from "../src/application/property/resolve-complex-seed.js";
+import { isClearlyComplexScopedPage, isWithinComplexSeedPath, resolveComplexSeedIdentity } from "../src/application/property/resolve-complex-seed.js";
 
 const url = "https://developer.example/projects/river-park";
 const complexMarkup = `<!doctype html><html><head><title>River Park</title></head><body><script type="application/ld+json">
@@ -208,4 +208,30 @@ test("captures leaf builder DIV copy while excluding button and navigation DIVs"
   assert.ok(extraction.visibleTextBlocks.some(block => block.text.includes("Панорамные балконы")));
   assert.ok(extraction.visibleTextBlocks.every(block => !block.text.includes("Навигационный текст") && !block.text.includes("Кнопка выбора") && !block.text.includes("подвала сайта")));
   assert.equal(extraction.candidates.some(candidate => candidate.fieldKey === "page.visible_text"), false);
+});
+
+test("assigns content-bearing child pages only within the exact supplied project path", () => {
+  const pageUrl = "https://developer.example/projects/river-park/infrastructure";
+  const extraction = extractStructuredPropertyPage(`<html><head>
+    <meta name="description" content="Инфраструктура жилого комплекса: школа, детский сад и магазины рядом." />
+  </head><body><main><div>Информация об инфраструктуре проекта и ближайших объектах.</div></main></body></html>`, pageUrl);
+  const expected = { name: "ЖК Речной парк", city: "Воронеж" };
+
+  assert.equal(isWithinComplexSeedPath("https://developer.example/projects/river-park", pageUrl), true);
+  assert.equal(isClearlyComplexScopedPage(extraction, expected), false);
+  assert.equal(isClearlyComplexScopedPage(extraction, expected, {
+    seedUrl: "https://developer.example/projects/river-park",
+    pageUrl,
+  }), true);
+  assert.equal(isWithinComplexSeedPath("https://developer.example/projects/river-park", "https://developer.example/projects/river-park-2"), false);
+  assert.equal(isWithinComplexSeedPath("https://developer.example/projects/river-park", "https://other.example/projects/river-park/infrastructure"), false);
+  assert.equal(isWithinComplexSeedPath("https://developer.example/", "https://developer.example/projects/river-park"), false);
+
+  const lotPage = extractStructuredPropertyPage(`<script type="application/ld+json">
+    {"@type":"Apartment","name":"Квартира 12"}
+  </script><main><p>Описание квартиры и ее планировки.</p></main>`, pageUrl);
+  assert.equal(isClearlyComplexScopedPage(lotPage, expected, {
+    seedUrl: "https://developer.example/projects/river-park",
+    pageUrl,
+  }), false);
 });
