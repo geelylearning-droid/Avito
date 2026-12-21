@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/passport-research-engine-v2
+      - feat/evidence-backed-buyer-intelligence
   workflow_dispatch:
 
 permissions:
