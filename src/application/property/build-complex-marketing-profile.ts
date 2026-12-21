@@ -48,6 +48,20 @@ export interface BuyerPositioning {
   supportingAdvantageIds: readonly string[];
   limitations: readonly string[];
 }
+export interface BuyerInsightHypothesis {
+  id: string;
+  audience: BuyerUseCase;
+  /** Buyer situation and selection logic inferred from relevant product facts, not observed market research. */
+  icpHypothesis: string;
+  jtbdHypothesis: string;
+  painHypotheses: readonly string[];
+  objectionHypotheses: readonly string[];
+  /** Evidence-linked, fact-bounded copy angles; these are not performance claims. */
+  marketingHooks: readonly string[];
+  supportingAdvantageIds: readonly string[];
+  supportingFactIds: readonly string[];
+  qualification: string;
+}
 export interface ComplexMarketingProfile {
   passportId: string;
   passportVersion: number;
@@ -59,6 +73,7 @@ export interface ComplexMarketingProfile {
   advantages: readonly BuyerAdvantage[];
   nearbyDestinations: readonly NearbyDestinationInput[];
   positioning: readonly BuyerPositioning[];
+  buyerInsights: readonly BuyerInsightHypothesis[];
   uspHypotheses: readonly {
     id: string;
     audience: BuyerUseCase;
@@ -250,6 +265,74 @@ function destinationAdvantage(destination: NearbyDestinationInput): BuyerAdvanta
 }
 const unique = <T>(items: readonly T[]): T[] => [...new Set(items)];
 
+function buyerInsightFor(
+  audience: BuyerUseCase,
+  advantages: readonly BuyerAdvantage[],
+): BuyerInsightHypothesis {
+  const matching = advantages.filter((advantage) => advantage.useCases.includes(audience));
+  const intent: Record<BuyerUseCase, {
+    icp: string; jtbd: string; pains: readonly string[]; objections: readonly string[];
+  }> = {
+    FAMILY_WITH_CHILDREN: {
+      icp: "Гипотеза ICP: покупатель, который выбирает квартиру с учётом повседневных сценариев семьи и детей.",
+      jtbd: "Когда выбираю жильё для семейной жизни, хочу заранее понять, насколько планировка и окружение подходят нашим регулярным сценариям.",
+      pains: ["Сложно оценить удобство семейного быта только по общей площади.", "Неясно, какие регулярные задачи можно решать рядом с домом."],
+      objections: ["Подойдут ли планировка и инфраструктура именно нашей семье?", "Подтверждены ли расстояния и характеристики исходными данными?"],
+    },
+    ACTIVE_LIFESTYLE: {
+      icp: "Гипотеза ICP: покупатель, для которого важны прогулки, спорт и доступ к открытым общественным пространствам.",
+      jtbd: "Когда выбираю район для жизни, хочу понимать, где смогу гулять и проводить свободное время рядом с домом.",
+      pains: ["По общему описанию района трудно понять доступность мест для прогулок.", "Название зелёной зоны само по себе не показывает реальную доступность."],
+      objections: ["Есть ли подтверждённый пеший маршрут, а не только расстояние по прямой?", "Подходит ли конкретное пространство для моего сценария отдыха?"],
+    },
+    DAILY_CONVENIENCE: {
+      icp: "Гипотеза ICP: покупатель, который сравнивает проекты по удобству регулярных бытовых задач.",
+      jtbd: "Когда сравниваю новостройки, хочу заранее оценить, какие повседневные дела можно решать без лишних поездок.",
+      pains: ["Характеристики ЖК часто перечислены без связи с реальным распорядком дня.", "Трудно сравнить проекты по конкретным бытовым сценариям."],
+      objections: ["Насколько актуальны сведения об объектах инфраструктуры?", "Есть ли точные данные о пешей доступности?"],
+    },
+    CAR_OWNER: {
+      icp: "Гипотеза ICP: покупатель, для которого важны условия размещения и повседневного использования автомобиля.",
+      jtbd: "Когда выбираю квартиру, хочу понять, какое решение для хранения автомобиля предусмотрено и на каких условиях.",
+      pains: ["Слово «паркинг» не раскрывает тип, доступность и условия использования.", "Неясно, относится ли указанное решение к нужному корпусу."],
+      objections: ["Есть ли свободные места и какова стоимость?", "Подтверждён ли тип паркинга для выбранного корпуса?"],
+    },
+    COMMUTER: {
+      icp: "Гипотеза ICP: покупатель, чьи регулярные поездки по городу влияют на выбор расположения жилья.",
+      jtbd: "Когда выбираю место проживания, хочу оценить доступность транспорта для привычных маршрутов.",
+      pains: ["Общие слова о транспортной доступности не помогают оценить ежедневный маршрут.", "Не всегда понятно, подтверждено ли время пешего подхода к остановке."],
+      objections: ["Какой именно маршрут и способ измерения использованы?", "Совпадает ли расположение остановки с моим направлением поездок?"],
+    },
+    MOVE_IN_READY: {
+      icp: "Гипотеза ICP: покупатель, который стремится сократить объём работ и организационных задач после получения квартиры.",
+      jtbd: "Когда выбираю новостройку, хочу понять, какие работы останутся до переезда и что уже предусмотрено в отделке.",
+      pains: ["Формулировки об отделке могут скрывать разный фактический объём работ.", "Трудно оценить будущие затраты без точного состава отделки."],
+      objections: ["Что именно входит в заявленный вариант отделки?", "Для какого корпуса или лота указана эта характеристика?"],
+    },
+    PRIVACY_AND_COMFORT: {
+      icp: "Гипотеза ICP: покупатель, который уделяет внимание приватности, функциональности планировки и внутренней среде.",
+      jtbd: "Когда выбираю квартиру, хочу понять, насколько пространство поддерживает разделение личных и общих сценариев.",
+      pains: ["Описание планировки не всегда объясняет её практическое использование.", "Общие слова о комфорте не показывают конкретных особенностей пространства."],
+      objections: ["Подтверждает ли планировка заявленную функциональность?", "Не относится ли характеристика только к отдельному корпусу или лоту?"],
+    },
+  };
+  const selected = intent[audience];
+  return {
+    id: `buyer-insight-${audience.toLowerCase()}`,
+    audience,
+    icpHypothesis: selected.icp,
+    jtbdHypothesis: selected.jtbd,
+    painHypotheses: selected.pains,
+    objectionHypotheses: selected.objections,
+    marketingHooks: matching.slice(0, 3).map((advantage) =>
+      `${advantage.title}: ${advantage.buyerRelevance}`),
+    supportingAdvantageIds: matching.map((advantage) => advantage.id),
+    supportingFactIds: unique(matching.flatMap((advantage) => advantage.supportingFactIds ?? [])),
+    qualification: "Гипотеза для проверки в коммуникации, сформированная из характеристик паспорта. Это не результат интервью, статистики спроса или анализа конкурентов.",
+  };
+}
+
+
 export function buildComplexMarketingProfile(
   passport: PropertyPassportDraft,
   options: BuildComplexMarketingProfileOptions = {},
@@ -308,6 +391,9 @@ export function buildComplexMarketingProfile(
       limitations: ["Направление позиционирования является гипотезой и должно соотноситься с конкретной квартирой и задачей покупателя."],
     };
   });
+  const buyerInsights = positioning
+    .filter((item) => item.supportingAdvantageIds.length > 0)
+    .map((item) => buyerInsightFor(item.audience, advantages));
   const uspHypotheses = positioning.filter((item) => item.supportingAdvantageIds.length > 0).map((item) => ({
     id: `usp-${item.audience.toLowerCase()}`, audience: item.audience,
     statement: `${item.title}: ${item.valueProposition}.`,
@@ -327,6 +413,6 @@ export function buildComplexMarketingProfile(
     passportId: passport.passportId, passportVersion: options.passportVersion ?? 1,
     complexId: passport.complex.id, complexName: passport.complex.name, city: passport.complex.city,
     productSummary: summaryParts.join(" · "), characteristics, advantages, nearbyDestinations,
-    positioning, uspHypotheses, diagnostics,
+    positioning, buyerInsights, uspHypotheses, diagnostics,
   };
 }
