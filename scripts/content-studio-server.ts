@@ -4072,6 +4072,19 @@ const server = createServer(async (req, res) => {
         sendJson(res, 400, { error: "Передайте исходную версию, паспорт, квартиру, угол, заголовок и описание допустимой длины." }); return;
       }
       try {
+        const latestPassport = pool
+          ? await new PostgresPropertyPassportStore(pool).getLatestVersion(raw.passportId)
+          : undefined;
+        if (!latestPassport) {
+          sendJson(res, 404, { error: "Паспорт не найден.", status: "PASSPORT_NOT_FOUND" }); return;
+        }
+        if (latestPassport.version !== Number(raw.passportVersion) ||
+            latestPassport.version !== Number(raw.sourcePassportVersion)) {
+          sendJson(res, 409, {
+            error: "Паспорт изменился после создания объявления. Обновите контекст и создайте новую версию текста.",
+            status: "PASSPORT_VERSION_STALE",
+          }); return;
+        }
         const history = await contentStore.listVersions(raw.selectedLotId);
         const original = history.find((item) => item.id === raw.originalVersionId);
         if (!original || original.propertyId !== raw.selectedLotId) {
