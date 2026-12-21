@@ -384,7 +384,18 @@ The existing page extractor now converts only narrow, explicitly labelled visibl
 
 Each extracted candidate remains `CANDIDATE`, is assigned only to the caller-supplied COMPLEX subject when strict subject hints are enabled, and retains the exact source block separately from its normalized field value. The collector records the evidence locator as `TEXT_EXCERPT`, not a CSS selector. A visible H1 plus a labelled city/street address can resolve project identity without requiring JSON-LD, while an unlabelled heading or generic marketing copy still cannot.
 
-Regression coverage verifies the extractor, identity resolver, collector-to-passport candidate mapping, exact excerpt preservation and scope/provenance. At exact PR code head `280192b976202d2494e548abc3b4a4184f426577`, TypeScript passed; 1,375 tests passed, 1 skipped, 0 failed; repository sanity passed; Security scan passed. CI: https://github.com/geelylearning-droid/Avito/actions/runs/50869274024. Security: https://github.com/geelylearning-droid/Avito/actions/runs/50869274077.
+Regression coverage verifies the extractor, identity resolver, collector-to-passport candidate mapping, exact excerpt preservation and scope/provenance. At exact PR code head `f51d702d0e20850809b08bf7b70261e689a9b289`, TypeScript passed; 1,379 tests passed, 1 skipped, 0 failed; repository sanity passed; Security scan passed. CI: https://github.com/geelylearning-droid/Avito/actions/runs/50870717619. Security: https://github.com/geelylearning-droid/Avito/actions/runs/50870717710.
 
 This is deliberately not general-purpose NLP extraction: no unlabelled claims, handover timing, amenities, price or apartment characteristics are inferred from arbitrary prose. All candidate facts remain unverified. PR #353 remains open and unmerged; no production deployment occurred.
 
+### P1.72 — explicitly labelled building floor count
+
+The visible-text extractor now recognizes only an explicit `Этажность` / `Количество этажей` label, optionally qualified as the building/corpus, followed by a bounded integer count. It emits `property.floors_total` with BUILDING subject hint, maps only to `building.floors_total`, and retains the exact source excerpt. The value is not assigned to COMPLEX or LOT. Official developer source authority is already permitted by the existing building characteristic policy; no authority rules were weakened.
+
+### P1.73 — keep commissioning and key handover distinct
+
+The visible-text extractor separately recognizes the explicit labels `Ввод в эксплуатацию` and `Передача ключей`, with a bounded year/quarter or calendar date. These map to `building.commissioning` and `building.handover` respectively, always at BUILDING scope. Generic `Срок сдачи` is intentionally not interpreted as either event. Both facts remain CANDIDATE and preserve their exact source excerpt. Regression tests verify distinct values, scope mapping and existing official-document policy.
+
+At exact PR code head `f51d702d0e20850809b08bf7b70261e689a9b289`, TypeScript passed; 1,379 tests passed, 1 skipped, 0 failed; repository sanity passed; Security scan passed. CI: https://github.com/geelylearning-droid/Avito/actions/runs/50870717619. Security: https://github.com/geelylearning-droid/Avito/actions/runs/50870717710.
+
+PR #353 remains open and unmerged. No merge, production migration, or deployment was performed.
