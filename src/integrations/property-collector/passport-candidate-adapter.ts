@@ -21,9 +21,6 @@ const FACT_KEY_MAP: Record<string, Partial<Record<PassportScope, string>>> = {
     BUILDING: "building.description",
     LOT: "lot.description",
   },
-  "page.description": {
-    COMPLEX: "complex.description",
-  },
   "property.price": { LOT: "lot.price" },
   "property.currency": { LOT: "lot.price_currency" },
   "property.area": { LOT: "lot.total_area" },
