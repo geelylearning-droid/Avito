@@ -74,6 +74,7 @@ const REQUIRED_FIELDS: ReadonlyArray<{
 ];
 
 const PHONE_SOLICITATION = /(?:позвон[а-яё]*|звон[а-яё]*|набер[а-яё]*|свяжитесь\s+по\s+телефону)/i;
+const EXTERNAL_MESSENGER_SOLICITATION = /(?:whats\s?app|ватсап|telegram|телеграм|viber|вайбер|signal|сигнал)[^.!?\n]{0,100}(?:напиш|пиш|свяж|отправ)|(?:напиш|пиш|свяж|отправ)[^.!?\n]{0,100}(?:whats\s?app|ватсап|telegram|телеграм|viber|вайбер|signal|сигнал)/i;
 const SERVICE_TEXT = /(?:тестов[а-яё]*|перед\s+публикацией|необходимо\s+подтвердить|уточнить\s+у\s+менеджера|проверить\s+перед\s+публикацией|для\s+внутреннего\s+использования|\bTODO\b|\[[^\]]+\])/i;
 const GENERIC_HEADINGS = /(?:^|\n)\s*(?:о\s+квартире|о\s+жилом\s+комплексе)\s*(?:\n|$)/i;
 const WALKING_DISTANCE_ONLY = /[^.!?\n]*(?:до\s+(?:школ[а-яё]*|сад[а-яё]*|останов[а-яё]*|метро|транспорт[а-яё]*)[^.!?\n]*\d[\d\s,\.]*\s*(?:метр(?:а|ов)?|м(?=\s|[,.;)]|$)))[^.!?\n]*/giu;
@@ -256,6 +257,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const ctaDescribesValue = presentationOfferPresent;
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
+  const externalMessengerSolicitation = EXTERNAL_MESSENGER_SOLICITATION.test(description);
   const genericHeading = GENERIC_HEADINGS.test(description);
   const distanceOnlyClaims = [...description.matchAll(WALKING_DISTANCE_ONLY)];
   const deliveryExpressed = factExpressed(delivery, description);
@@ -394,11 +396,12 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "C1_CLAIMS_AND_LANGUAGE",
       criterion: "COMPLIANCE",
-      passed: factIntegrityPass && !phoneSolicitation && !servicePhrases && !genericHeading && distanceOnlyClaims.length === 0 && missingPaymentInputs.length === 0,
+      passed: factIntegrityPass && !phoneSolicitation && !externalMessengerSolicitation && !servicePhrases && !genericHeading && distanceOnlyClaims.length === 0 && missingPaymentInputs.length === 0,
       evidence: [
         "fact_integrity:" + intelligence.factIntegrity.status,
         ...intelligence.factIntegrity.issues.map((issue) => issue.code),
         ...(phoneSolicitation ? ["phone_solicitation"] : []),
+        ...(externalMessengerSolicitation ? ["external_messenger_solicitation"] : []),
         ...(servicePhrases ? ["service_phrase"] : []),
         ...(genericHeading ? ["generic_heading"] : []),
         ...(distanceOnlyClaims.length ? ["distance_without_walking_time"] : []),
@@ -434,6 +437,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (coreParametersInOpening < 2) blockers.push("fewer_than_two_core_parameters_in_first_200_chars");
   if (!complex || !factExpressed(complex, opening)) blockers.push("complex_missing_from_first_screen");
   if (phoneSolicitation) blockers.push("phone_solicitation");
+  if (externalMessengerSolicitation) blockers.push("external_messenger_solicitation");
   if (servicePhrases) blockers.push("service_text_in_description");
   if (genericHeading) blockers.push("generic_section_heading");
   if (!titleHasDistinctiveProof) blockers.push("title_missing_buyer_relevant_distinction");
