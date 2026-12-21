@@ -107,6 +107,28 @@ test("does not invent walking time for destinations without route metrics", () =
   assert.ok(profile.diagnostics.some((item) => item.code === "nearby_destination_missing_walk_metric"));
 });
 
+test("ignores non-positive and non-finite pedestrian metrics but falls back to a valid distance", () => {
+  const profile = buildComplexMarketingProfile(passport(), {
+    nearbyDestinations: [
+      { id: "negative-minutes", name: "Отрицательный маршрут", category: "PARK", walkingMinutes: -5, routeBasis: "OWNER_SUPPLIED" },
+      { id: "zero-distance", name: "Нулевая дистанция", category: "SCHOOL", walkingDistanceMeters: 0, routeBasis: "OWNER_SUPPLIED" },
+      { id: "non-finite-minutes", name: "Неизвестное время", category: "HEALTHCARE", walkingMinutes: Number.NaN, routeBasis: "PEDESTRIAN_ROUTE" },
+      { id: "distance-fallback", name: "Парк с известной дистанцией", category: "PARK", walkingMinutes: Number.POSITIVE_INFINITY, walkingDistanceMeters: 420, routeBasis: "PEDESTRIAN_ROUTE" },
+    ],
+  });
+
+  for (const id of ["negative-minutes", "zero-distance", "non-finite-minutes"]) {
+    assert.equal(profile.advantages.some((item) => item.id === "destination-" + id), false,
+      id + ": invalid walking metrics must not become buyer-facing advantages");
+  }
+  const fallback = profile.advantages.find((item) => item.id === "destination-distance-fallback");
+  assert.ok(fallback);
+  assert.match(fallback.explanation, /420 м пешком/u,
+    "a valid pedestrian distance remains usable when the optional time value is invalid");
+  assert.ok(profile.diagnostics.some((item) => item.code === "nearby_destination_missing_walk_metric"),
+    "invalid metrics must be surfaced as missing rather than silently accepted");
+});
+
 test("does not derive amenity advantages from explicit negative values", () => {
   const input = passport();
   const absentSchool = {

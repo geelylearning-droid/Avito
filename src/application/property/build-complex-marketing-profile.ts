@@ -250,10 +250,21 @@ function destinationCategory(destination: NearbyDestinationInput): MarketingChar
     default: return "OTHER";
   }
 }
+function isPositiveFiniteWalkingMetric(value: number | undefined): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+function hasValidWalkingMetric(destination: NearbyDestinationInput): boolean {
+  return isPositiveFiniteWalkingMetric(destination.walkingMinutes) ||
+    isPositiveFiniteWalkingMetric(destination.walkingDistanceMeters);
+}
 function destinationAdvantage(destination: NearbyDestinationInput): BuyerAdvantage | undefined {
-  const metric = destination.walkingMinutes !== undefined
-    ? `примерно ${destination.walkingMinutes} мин пешком`
-    : destination.walkingDistanceMeters !== undefined ? `${destination.walkingDistanceMeters} м пешком` : undefined;
+  const walkingMinutes = isPositiveFiniteWalkingMetric(destination.walkingMinutes)
+    ? destination.walkingMinutes : undefined;
+  const walkingDistanceMeters = isPositiveFiniteWalkingMetric(destination.walkingDistanceMeters)
+    ? destination.walkingDistanceMeters : undefined;
+  const metric = walkingMinutes !== undefined
+    ? `примерно ${walkingMinutes} мин пешком`
+    : walkingDistanceMeters !== undefined ? `${walkingDistanceMeters} м пешком` : undefined;
   if (!metric) return undefined;
   const category = destinationCategory(destination);
   const label = category === "GREEN_SPACE" ? "Зелёная зона"
@@ -451,7 +462,7 @@ export function buildComplexMarketingProfile(
   const diagnostics: ComplexMarketingProfile["diagnostics"][number][] = [];
   if (!characteristics.length) diagnostics.push({ code: "marketing_profile_no_characteristics", message: "В паспорте пока нет пригодных для маркетингового профиля характеристик с заполненными значениями." });
   if (!advantages.length) diagnostics.push({ code: "marketing_profile_no_derived_advantages", message: "Характеристики сохранены, но для них пока нет правил преобразования в покупательские преимущества." });
-  if (nearbyDestinations.some((item) => item.walkingMinutes === undefined && item.walkingDistanceMeters === undefined)) diagnostics.push({
+  if (nearbyDestinations.some((item) => !hasValidWalkingMetric(item))) diagnostics.push({
     code: "nearby_destination_missing_walk_metric", message: "Для части объектов окружения не передано расстояние или время пешком; система не стала придумывать эти значения.",
   });
   const summaryParts = [passport.complex.name, passport.complex.city,

@@ -421,3 +421,7 @@ The existing visible-text extractor now reads `dt`/`dd` pairs nested inside ordi
 ### P1.78 — exclude hidden definition-list content
 
 Definition-list traversal now applies the same hidden-node and non-content exclusions used by the visible-text projection before collecting `dt`/`dd` entries. This prevents CSS-hidden wrappers or hidden definitions from becoming passport candidates when the extractor handles `div`-wrapped pairs. Regression coverage uses valid HTML markup and verifies hidden floor-count content is excluded while a visible key-handover pair remains extractable. Field recognizers, source authority and BUILDING scope are unchanged.
+
+### P1.79 — reject invalid pedestrian metrics in the marketing profile
+
+Nearby-destination advantages now accept only finite, strictly positive walking times or distances. Zero, negative, `NaN` and infinite values are treated as missing and produce the existing missing-walking-metric diagnostic instead of becoming buyer-facing claims. If one metric is invalid but the other is valid, the valid metric is retained. The change does not add a routing provider, infer walking time, or alter owner-supplied versus pedestrian-route source policy. Regression coverage verifies invalid values, valid-distance fallback and the diagnostic.
