@@ -112,3 +112,22 @@ test("does not allow a developer identity field to be attached to a lot", () => 
     observedAt: "2026-12-18T12:00:00.000Z",
   }), /cannot be assigned to passport scope/i);
 });
+
+
+test("treats microdata as structured data rather than generic field mapping", () => {
+  const microdataCandidate: PageFieldCandidate = {
+    ...candidate,
+    strategy: "MICRODATA",
+    locator: "microdata[item0]/address.addressLocality",
+  };
+  const fact = toPassportFactCandidate(microdataCandidate, {
+    id: "fact-microdata",
+    scope: "COMPLEX",
+    subjectId: "complex-1",
+    sourceId: "developer-site",
+    evidenceId: "evidence-microdata",
+    observedAt: "2026-12-18T12:00:00.000Z",
+  });
+  assert.equal(fact.extractionMethod, "STRUCTURED_DATA");
+  assert.equal(fact.status, "CANDIDATE");
+});
