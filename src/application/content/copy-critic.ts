@@ -216,9 +216,22 @@ function evaluateAngleConformance(
       return textDigits.includes(digits);
     });
     const explicitFinancialGap = /(?:нет\s+(?:данных|информации)|данн[а-яё]*.{0,100}\s+нет|не\s+(?:указан[аоы]?|известн[аоы]?)|требу[ею]т\s+(?:отдельного\s+)?расч[её]та|нужно\s+(?:уточнить|рассчитать)|остальн[а-яё]*\s+(?:расход[а-яё]*|услови[а-яё]*).{0,80}(?:уточнить|рассчитать|сопоставить|требу[ею]т)|без\s+(?:данных|расч[её]та))/i.test(text);
-    const unsupportedReturnLanguage = !explicitFinancialGap &&
-      /(?:доходност[ьи]|окупаемост[ьи]|гарантированн[а-яё]*\s+(?:доход|доходност|прибыл)|пассивн[а-яё]*\s+доход|рост\s+стоимост[ьи]|арендн[а-яё]*\s+доход)/i.test(text) &&
-      !facts.some((fact) => isTrustedAngleFact(fact) && /(?:rent|rental|yield|roi|return|income|priceGrowth)/i.test(fact.key) && isVerifiedFactExpressedInText(fact, text));
+    const hasVerifiedReturnFact = facts.some((fact) =>
+      isTrustedAngleFact(fact) &&
+      /(?:rent|rental|yield|roi|return|income|priceGrowth)/i.test(fact.key) &&
+      isVerifiedFactExpressedInText(fact, text),
+    );
+    // A disclaimer about missing inputs must not cancel a positive claim elsewhere
+    // in the same description (for example: "rent data is missing, but yield is 12%").
+    // Detect quantified rental/return assertions independently from gap language.
+    const quantifiedReturnClaim =
+      /(?:доходност[ьи]|окупаемост[ьи])[^.!?\n]{0,40}\d|арендн[а-яё]*\s+(?:ставк[а-яё]*|плат[а-яё]*|доход[а-яё]*)[^.!?\n]{0,40}\d|ставк[а-яё]*\s+аренд[а-яё]*[^.!?\n]{0,40}\d|аренд[а-яё]*\s+(?:—|:|от)\s*\d|сда[её]тся\s+за\s+\d/i.test(text);
+    const unqualifiedReturnPromise =
+      /(?:гарантированн[а-яё]*\s+(?:доход|доходност|прибыл)|пассивн[а-яё]*\s+доход|рост\s+стоимост[ьи]|арендн[а-яё]*\s+доход)/i.test(text);
+    const unsupportedReturnLanguage =
+      !hasVerifiedReturnFact &&
+      (quantifiedReturnClaim || (!explicitFinancialGap && /(?:доходност[ьи]|окупаемост[ьи])/i.test(text)) ||
+        (!explicitFinancialGap && unqualifiedReturnPromise));
     const verifiedFinancialContext = facts.some((fact) =>
       isTrustedAngleFact(fact) &&
       /(?:rent|rental|yield|roi|return|income|priceGrowth|maintenance|utilities|mortgage|downPayment|payment|commission|tax|operatingCost)/i.test(fact.key) &&
