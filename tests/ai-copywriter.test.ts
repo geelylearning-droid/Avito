@@ -1285,6 +1285,19 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
     .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
   "a missing-data disclaimer must not neutralize an unquantified positive rental-income promise");
 
+  const disclaimerCannotMaskGuaranteedPayback = critiqueCopy(
+    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде и эксплуатационных расходах нет, но окупаемость гарантирована." },
+    facts,
+    undefined,
+    {
+      angle: "INVESTMENT",
+      buyerBrief: { primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа" },
+    },
+  );
+  assert.equal(disclaimerCannotMaskGuaranteedPayback.angleConformance?.checks
+    .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
+  "a missing-data disclaimer must not neutralize a qualitative guarantee of payback");
+
   const verifiedRentDoesNotProveYield = critiqueCopy(
     { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Арендная ставка — 45 000 ₽ в месяц. Доходность составит 12% годовых." },
     [...facts, { key: "rentRublesPerMonth", value: 45000, provenance: {
