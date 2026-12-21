@@ -168,9 +168,10 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
     H1: 0, H2: 0, PARAGRAPH: 0, LIST_ITEM: 0,
   };
   let divCounter = 0;
-  const blockChildren = new Set(["div", "p", "h1", "h2", "h3", "ul", "ol", "li", "section", "article", "main", "table"]);
+  const blockChildren = new Set(["div", "p", "h1", "h2", "h3", "ul", "ol", "li", "section", "article", "main", "table", "tr"]);
   const excludedDivClass = /(?:menu|nav|header|footer|popup|modal|button|btn|form|input|icon|logo|social|cookie|cart|gallery|slider|image|breadcrumb|pagination|tab)/i;
   const maxBlocks = 40;
+  let tableRowCounter = 0;
   const visit = (node: VisibleHtmlNode): void => {
     for (const child of node.childNodes ?? []) {
       const tag = child.tagName ?? "";
@@ -178,6 +179,23 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
       const className = child.attrs?.find((attr) => attr.name === "class")?.value ?? "";
       const hasNestedBlock = (child.childNodes ?? []).some((nested) => blockChildren.has(nested.tagName ?? ""));
       const isLeafContentDiv = tag === "div" && !hasNestedBlock && !excludedDivClass.test(className);
+      if (tag === "tr") {
+        const rowIndex = tableRowCounter++;
+        const cells = (child.childNodes ?? [])
+          .filter((cell) => cell.tagName === "td" || cell.tagName === "th")
+          .map((cell) => visibleNodeText(cell).replace(/\s+/g, " ").trim())
+          .filter(Boolean);
+        // Only a two-cell label/value row is unambiguous. Three-column rows need
+        // unit/status interpretation and are intentionally left for document mapping.
+        if (cells.length === 2) {
+          const text = cells[0] + ": " + cells[1];
+          if (text.length >= 4 && text.length <= 700) {
+            blocks.push({ kind: "PARAGRAPH", text, locator: "tr[" + rowIndex + "]" });
+            if (blocks.length >= maxBlocks) return;
+          }
+        }
+        continue;
+      }
       const kind = tag === "h1" ? "H1"
         : tag === "h2" ? "H2"
           : tag === "p" || isLeafContentDiv ? "PARAGRAPH"
