@@ -633,20 +633,30 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         // persistence without making outbound requests or writing to production.
         const researchStore = new PostgresPropertyResearchStore(pool);
         const intakeSeedUrl = "https://developer.example.org/river-park";
-        const intakeSeedHtml = `<!doctype html><html><head><title>ЖК Речной парк</title></head><body>
-          <script type="application/ld+json">
-          {"@context":"https://schema.org","@type":"ApartmentComplex","name":"ЖК Речной парк",
-           "address":{"@type":"PostalAddress","addressLocality":"Воронеж"},
-           "developer":{"@type":"Organization","name":"Застройщик"}}
-          </script></body></html>`;
-        await researchStore.putResponse({
-          url: intakeSeedUrl,
-          statusCode: 200,
-          contentType: "text/html",
-          body: Buffer.from(intakeSeedHtml, "utf8"),
-          fetchedAt: new Date().toISOString(),
-          expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-        });
+        const intakeChildUrl = `${intakeSeedUrl}/hod-stroitelstva`;
+        const intakeSeedHtml = `<!doctype html><html><head>
+          <title>ЖК "Речной парк" – г. Воронеж, ул. Лесная, 12</title>
+          <meta name="description" content="Жилой комплекс &quot;Речной парк&quot; – квартиры от застройщика. г. Воронеж, ул. Лесная, 12" />
+        </head><body>
+          <a href="/river-park/hod-stroitelstva">Ход строительства</a>
+          <main><div>Жилой комплекс «Речной парк» расположен в Воронеже.</div></main>
+        </body></html>`;
+        const intakeChildHtml = `<!doctype html><html><head>
+          <title>Ход строительства</title>
+          <meta name="description" content="Актуальные фото и этапы строительства жилого комплекса." />
+        </head><body><main><h1>Ход строительства</h1>
+          <p>Выполняется благоустройство дворовой территории и внутренних проездов.</p>
+        </main></body></html>`;
+        for (const [url, html] of [[intakeSeedUrl, intakeSeedHtml], [intakeChildUrl, intakeChildHtml]] as const) {
+          await researchStore.putResponse({
+            url,
+            statusCode: 200,
+            contentType: "text/html",
+            body: Buffer.from(html, "utf8"),
+            fetchedAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+          });
+        }
         const intakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -666,11 +676,12 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           collection: { pages: Array<{ url: string }>; unassignedPages: unknown[] };
         };
         assert.ok(intakeBody.runId && intakeBody.passportId);
-        assert.deepEqual(intakeBody.identity, { name: "ЖК Речной парк", city: "Воронеж", canonicalUrl: intakeSeedUrl, developer: "Застройщик" });
+        assert.deepEqual(intakeBody.identity, { name: "ЖК Речной парк", city: "Воронеж", canonicalUrl: intakeSeedUrl });
         assert.equal(intakeBody.version.version, 1);
         assert.equal(intakeBody.version.status, "DRAFT");
-        assert.equal(intakeBody.collection.pages.length, 1, "the cached seed response must be reused without a second network fetch");
+        assert.equal(intakeBody.collection.pages.length, 2, "the cached seed and project subpage must both be collected");
         assert.equal(intakeBody.collection.pages[0]?.url, intakeSeedUrl);
+        assert.equal(intakeBody.collection.pages[1]?.url, intakeChildUrl);
         assert.ok(intakeBody.passport.facts.length > 0, "structured seed fields must produce reviewable passport fact candidates");
         assert.ok(intakeBody.passport.facts.every(fact => fact.status === "CANDIDATE"),
           "automated intake must never promote extracted facts to VERIFIED");
@@ -680,7 +691,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         const completedIntakeRun = await researchStore.loadRun(intakeBody.runId);
         assert.equal(completedIntakeRun?.status, "COMPLETED");
         assert.equal(completedIntakeRun?.fetchCount, 0, "a fresh cached response must avoid network fetches");
-        assert.equal(completedIntakeRun?.cacheHitCount, 1, "the cache hit must be recorded in the durable research run");
+        assert.equal(completedIntakeRun?.cacheHitCount, 2, "both cached page responses must be recorded in the durable research run");
 
         // Simulate a process crash after the immutable passport version committed
         // but before the client received the successful HTTP response. Reclaim the
