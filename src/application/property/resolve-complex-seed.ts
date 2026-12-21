@@ -122,7 +122,7 @@ export function isClearlyComplexScopedPage(
 
   if (!pathContext || !isWithinComplexSeedPath(pathContext.seedUrl, pathContext.pageUrl)) return false;
   if (expectedIdentity) {
-    const expectedName = expectedIdentity.name.replace(/^ЖК\\s*/i, "").trim().toLocaleLowerCase("ru");
+    const expectedName = expectedIdentity.name.replace(/^ЖК\s*/i, "").trim().toLocaleLowerCase("ru");
     const expectedCity = expectedIdentity.city.trim().toLocaleLowerCase("ru");
     const metadata = extraction.candidates
       .filter((candidate) => candidate.fieldKey === "page.title" || candidate.fieldKey === "page.description")
