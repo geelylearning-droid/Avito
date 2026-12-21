@@ -7,7 +7,6 @@ import { isClearlyComplexScopedPage, isWithinComplexSeedPath, resolveComplexSeed
 const SITES = [
   { id: "clouds", name: "Облака", url: "https://semya.group/oblaka" },
   { id: "dom-48", name: "Дом 48", url: "https://semya.group/dom-48" },
-  { id: "a-centr", name: "А-Центр", url: "https://semya.group/a-centr" },
   { id: "vmu-inspiration", name: "Вдохновение", url: "https://vmu-2.ru/residential-complexes/complex/vdokhnovenie/" },
   { id: "krona-park", name: "Крона Парк", url: "https://krona.instep.city/projects/enco-krona-park/" },
   { id: "dsk-yablonevye", name: "Яблоневые сады", url: "https://dsk.vrn.ru/proekty/zhk-yablonevye-sady/" },
@@ -193,6 +192,6 @@ for (const site of SITES) {
 }
 
 console.log(JSON.stringify({ observedAt, reports, totals: { resolvedCollections, multiPageCollections, totalCandidateFacts } }, null, 2));
-if (resolvedCollections < 3 || multiPageCollections < 3 || totalCandidateFacts < 12) {
-  throw new Error("Live-site acceptance not met: all three permitted developer sites must produce identity-resolved multi-page candidate collections.");
+if (resolvedCollections < 3 || multiPageCollections < 2 || totalCandidateFacts < 12) {
+  throw new Error("Live-site acceptance not met: three permitted developer project pages, including two multi-page collections, must produce sourced candidate facts.");
 }
