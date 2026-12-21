@@ -270,3 +270,18 @@ test("resolves a project when metadata names it and visible page text supplies i
   assert.ok(extraction.candidates.some(candidate => candidate.fieldKey === "property.street" && candidate.strategy === "VISIBLE_TEXT" && candidate.value === "наб. Массалитинова, д. 1/1"));
   assert.ok(extraction.candidates.some(candidate => candidate.fieldKey === "property.description" && candidate.subjectHint === "COMPLEX"));
 });
+
+test("resolves numeric ЖК names with explicit city and street metadata", () => {
+  const html = `<html><head>
+    <title>ЖК "48" Воронеж – официальный сайт застройщика. Проспект Труда 48</title>
+    <meta name="description" content="Купить новостройку от застройщика в ЖК 48 на Проспекте труда 48 в Воронеже." />
+  </head><body><main><div>Воронеж, Проспект Труда 48</div>
+    <div>ЖК 48 расположен в Центральном районе города.</div></main></body></html>`;
+  const extraction = extractStructuredPropertyPage(html, "https://semya.example/dom-48");
+  const result = resolveComplexSeedIdentity(extraction, "https://semya.example/dom-48");
+  assert.equal(result.status, "RESOLVED");
+  if (result.status !== "RESOLVED") return;
+  assert.equal(result.identity.name, "ЖК 48");
+  assert.equal(result.identity.city, "Воронеж");
+  assert.ok(extraction.candidates.some(candidate => candidate.fieldKey === "property.street" && candidate.value === "Проспект Труда 48"));
+});
