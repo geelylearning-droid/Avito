@@ -499,7 +499,7 @@ This is a deterministic evidence-link check, not semantic proof that the feature
 
 ## P1.47 — Synthetic buyer-angle applicability and first-screen differentiation (2026-12-21)
 
-**Status: implemented; CI verified at PR #353 head `d8751be386cbf87fbc8fb6d0d980cd45b3168df3` (run `50813994108`; 1,356 passed, 1 skipped, 0 failed).**
+**Status: implemented; CI verified at application/test code head `a7532c3765553826660548bae12f5cc60188a019` (run `50815637657`; 1,357 passed, 1 skipped, 0 failed).**
 
 The deterministic Content Studio demo previously emitted all three editorial angles for every scenario. That created an investment-labelled draft for first-home and family owner-occupier briefs, and a lifestyle-labelled draft for the incomplete investor case even though its only relevant location evidence was a 900 m distance with no route or daily-use context.
 
@@ -510,6 +510,6 @@ The demo now reuses the production `requiredNewBuildCopyAngles` selector:
 
 Each withheld angle is returned with a reason rather than silently fabricated. The demo therefore returns six applicable variants instead of nine forced combinations. The six drafts use the same scenario facts but distinct title/opening arguments; the first screen identifies the exact complex, apartment area and floor, and adds the second buyer-relevant fact. Every draft retains one final Avito-chat CTA offering the detailed ЖК presentation. The investor copy identifies missing rent, vacancy, tax and operating-cost inputs without estimating returns.
 
-**Offline regressions:** `tests/synthetic-content-studio-demo.test.ts` checks the selected and withheld angle sets, reasons, distinct first-screen proof, exact complex/area/floor, claim lineage, one final presentation CTA and continued `NEEDS_DATA` publication status. The HTTP smoke test confirms the demo endpoint exposes only the applicable first-home angles.
+**Offline regressions:** `tests/synthetic-content-studio-demo.test.ts` checks the selected and withheld angle sets, reasons, distinct first-screen proof, exact complex/area/floor, claim lineage, one final presentation CTA, continued `NEEDS_DATA` publication status and PASS conformance for every selected angle. `tests/description-intelligence.test.ts` verifies Russian decimal-comma areas (for example, `33,2 м²`) remain linked to decimal passport values (`33.2`). The HTTP smoke test confirms the demo endpoint exposes only the applicable first-home angles.
 
 **Evidence boundary:** these remain deterministic fictional fixtures, not live-model generations. The change demonstrates correct angle selection and stable copy structure only; it does not prove persuasion, live OpenAI quality, conversion lift or publication readiness. No live API request or spend was made.
