@@ -49,7 +49,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       "investor-incomplete": {
         FACT_FIRST: /студия 26,8 м² на 14 этаже/u,
         LIFESTYLE: /Площадь лота — 26,8 м²/u,
-        INVESTMENT: /университет находится на расстоянии 900 м/iu,
+        INVESTMENT: /900 м до университета — ориентир для сравнения локаций/iu,
       },
     };
     assert.ok(
