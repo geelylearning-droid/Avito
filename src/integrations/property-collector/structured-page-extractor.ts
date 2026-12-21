@@ -227,7 +227,7 @@ function appendMicrodataValue(record: JsonRecord, key: string, value: unknown): 
 
 function readMicrodataItem(scope: VisibleHtmlNode): JsonRecord {
   const itemType = htmlAttribute(scope, "itemtype") ?? "";
-  const record: JsonRecord = { "@type": itemType.split(/\s+/).filter(Boolean) };
+  const record = Object.assign(Object.create(null) as JsonRecord, { "@type": itemType.split(/\s+/).filter(Boolean) });
   const visit = (node: VisibleHtmlNode): void => {
     for (const child of node.childNodes ?? []) {
       if (NON_CONTENT_TAGS.has(child.tagName ?? "") || isHiddenHtmlNode(child)) continue;
@@ -256,7 +256,7 @@ function readMicrodataItem(scope: VisibleHtmlNode): JsonRecord {
   const directAddressFields = ["addressLocality", "addressRegion", "streetAddress", "postalCode"];
   const address = record.address && typeof record.address === "object" && !Array.isArray(record.address)
     ? record.address as JsonRecord
-    : {};
+    : Object.create(null) as JsonRecord;
   for (const key of directAddressFields) {
     if (record[key] !== undefined && address[key] === undefined) address[key] = record[key];
   }
