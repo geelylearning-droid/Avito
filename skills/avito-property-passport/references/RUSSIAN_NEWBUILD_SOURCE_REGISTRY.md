@@ -23,6 +23,22 @@ This registry prevents one source from being treated as authoritative for every 
 | Competitor positioning and public offer | Competitor's official project pages and current inventory | Aggregators for discovery/cross-check | Publicly stated product and offer differences | Do not infer sales, lead quality, conversion or superiority |
 | Media authenticity and rights | Owner/developer asset register and explicit usage permission | Original source metadata and written confirmation | Rights and asset provenance | Visual appearance does not establish rights, price, area or lot identity |
 
+## Buyer-voice source restrictions verified 2026-12-21
+
+The following public real-estate platforms are useful for manually understanding buyer concerns, but their current published terms do **not** authorize the automated collection path required by Content Studio:
+
+- **ЦИАН:** rules 7.2.3 and 7.2.7 prohibit unauthorized automated scripts for collecting information or interacting with the site, and restrict extracting/copying/using database materials without coordination. Do not build a scraper or use an undocumented third-party API as a workaround. See https://www.cian.ru/legal-documents/pravila_polzovaniya_sajtom_cian_287
+- **Яндекс Недвижимость:** terms 2.11 state that user-published content is not intended for collection and further distribution by third parties; copying service data, including through automated means, and commercial use without prior written permission are restricted. Do not build an automated review harvester or republish review text. See https://yandex.ru/legal/realty_termsofuse/ru/
+
+Their review pages may inform a human's qualitative desk research where the user independently accesses them, but a publicly reachable page is not itself permission for automated extraction, persistent quotation storage or commercial reuse. Re-check current terms and obtain written permission/licensing before enabling an adapter.
+
+Preferred executable buyer-voice routes remain:
+1. Authorized first-party CRM/call/chat/interview/viewing feedback with purpose limitation, minimization and redaction.
+2. Owner-supplied research files or explicitly supplied excerpts with provenance.
+3. A source with a documented API/license that expressly permits the intended automated access, storage and commercial analysis.
+
+Until such a route is configured, report buyer voice as NOT_AVAILABLE; keep product facts and explicitly labelled analyst hypotheses separate. Never substitute search snippets, scraped copies, unofficial APIs or generic templates for observed buyer evidence.
+
 ## Source selection rules
 
 1. Choose the source competent for the exact field, not the source with the most polished page.
