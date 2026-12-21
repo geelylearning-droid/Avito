@@ -132,10 +132,10 @@ export function isClearlyComplexScopedPage(
     ...extraction.visibleTextBlocks.map((block) => block.text),
   ].join(" ").toLocaleLowerCase("ru");
   const isLotSelectionPage =
-    /(?:^|\\/)(?:plan(?:-[^/]+)?|choice-flat|vibor-kv[^/]*|select-flat|apartments?)(?:\\/|$)/i.test(pagePath) ||
-    /выбор\\s+квартир|планировк|(?:\\d+)[- ]?комнатн\\w*\\s+квартир|квартира\\s+\\d+[\\d.,]*\\s*м²|подбор\\s+квартир/i.test(pageText);
+    /(?:^|\/)(?:plan(?:-[^/]+)?|choice-flat|vibor-kv[^/]*|select-flat|apartments?)(?:\/|$)/i.test(pagePath) ||
+    /выбор\s+квартир|планировк|(?:\d+)[- ]?комнатн\w*\s+квартир|квартира\s+\d+[\d.,]*\s*м²|подбор\s+квартир/i.test(pageText);
   if (isLotSelectionPage) return false;
-  const isProjectSubpage = /ход\\s+строительства|о\\s+проекте|инфраструктур|расположени|генплан|документ|преимуществ|галере|фото/i.test(pageText);
+  const isProjectSubpage = /ход\s+строительства|о\s+проекте|инфраструктур|расположени|генплан|документ|преимуществ|галере|фото/i.test(pageText);
   if (expectedIdentity) {
     const expectedName = expectedIdentity.name.replace(/^ЖК\s*/i, "").trim().toLocaleLowerCase("ru");
     const expectedCity = expectedIdentity.city.trim().toLocaleLowerCase("ru");
