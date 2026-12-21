@@ -50,7 +50,7 @@ import { checkNewBuildClaimMedia } from "../src/application/content/newbuild-cla
 import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/newbuild-series-differentiation.js";
 import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
-import { resolveComplexSeedIdentity, isClearlyComplexScopedPage } from "../src/application/property/resolve-complex-seed.js";
+import { resolveComplexSeedIdentity, isClearlyComplexScopedPage, isWithinComplexSeedPath } from "../src/application/property/resolve-complex-seed.js";
 import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
 import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
 import { addPassportFact } from "../src/application/property/add-passport-fact.js";
@@ -2896,10 +2896,17 @@ const server = createServer(async (req, res) => {
           createdBy: accessUsername,
           createId: () => randomUUID(),
           seedPageAssignment: { scope: "COMPLEX", subjectId: complexId },
-          assignPage: ({ extraction: pageExtraction }) =>
-            pageExtraction && isClearlyComplexScopedPage(pageExtraction, { name: identity.identity.name, city: identity.identity.city })
-              ? { scope: "COMPLEX", subjectId: complexId }
-              : undefined,
+          assignPage: ({ url: pageUrl, extraction: pageExtraction }) => {
+            if (!pageExtraction) return undefined;
+            const pathScoped = isWithinComplexSeedPath(seed.finalUrl, pageUrl);
+            return isClearlyComplexScopedPage(
+              pageExtraction,
+              { name: identity.identity.name, city: identity.identity.city },
+              { seedUrl: seed.finalUrl, pageUrl },
+            )
+              ? { scope: "COMPLEX", subjectId: complexId, basis: pathScoped ? "PROJECT_PATH" : "IDENTITY_MATCH" }
+              : undefined;
+          },
           strictSubjectHints: true,
           allowSecondarySource: true,
           maxHtmlPages: 8,
