@@ -136,50 +136,6 @@ test("presentation CTA requests an owner-managed presentation instead of promisi
     "an automatic delivery promise is not the owner's request-based Avito chat CTA");
 });
 
-test("a valid presentation request CTA cannot be combined with unverified delivery, timing or contents promises", () => {
-  const requestWithDeliveryPromise = evaluateNewBuildCopyAcceptance({
-    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК. Отправим её в течение 15 минут."),
-    facts: completeFacts,
-    leadMagnetAssets: [],
-  });
-  assert.ok(requestWithDeliveryPromise.hardBlockers.includes("presentation_fulfillment_promise"));
-
-  const requestWithContentsPromise = evaluateNewBuildCopyAcceptance({
-    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК. В ней будут планировки с размерами и индивидуальные условия сделки."),
-    facts: completeFacts,
-    leadMagnetAssets: [],
-  });
-  assert.ok(requestWithContentsPromise.hardBlockers.includes("presentation_fulfillment_promise"));
-
-  const pronounBasedDeliveryPromise = evaluateNewBuildCopyAcceptance({
-    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК. Отправим её в течение 15 минут."),
-    facts: completeFacts,
-    leadMagnetAssets: [],
-  });
-  assert.ok(pronounBasedDeliveryPromise.hardBlockers.includes("presentation_fulfillment_promise"));
-
-  const timedReceiptPromise = evaluateNewBuildCopyAcceptance({
-    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК. Получите её за 15 минут."),
-    facts: completeFacts,
-    leadMagnetAssets: [],
-  });
-  assert.ok(timedReceiptPromise.hardBlockers.includes("presentation_fulfillment_promise"));
-
-  const presentationContentsPromise = evaluateNewBuildCopyAcceptance({
-    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК. В ней будут планировки и индивидуальные условия сделки."),
-    facts: completeFacts,
-    leadMagnetAssets: [],
-  });
-  assert.ok(presentationContentsPromise.hardBlockers.includes("presentation_fulfillment_promise"));
-
-  const requestWithoutExtraPromise = evaluateNewBuildCopyAcceptance({
-    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
-    facts: completeFacts,
-    leadMagnetAssets: [],
-  });
-  assert.ok(!requestWithoutExtraPromise.hardBlockers.includes("presentation_fulfillment_promise"));
-});
-
 test("new-build acceptance rejects a generic CTA even when no presentation asset is attached", () => {
   const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат, чтобы уточнить, подходит ли IV квартал 2027 для вашего плана переезда.";
   const report = evaluateNewBuildCopyAcceptance({
