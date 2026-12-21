@@ -106,6 +106,7 @@ test("extracts only explicitly labelled complex identity and developer fields fr
   assert.ok(visible.some((candidate) => candidate.fieldKey === "property.name" &&
     candidate.value === "ЖК Речной парк" && candidate.locator === "h1[0]" &&
     candidate.subjectHint === "COMPLEX" && candidate.confidence < 0.7));
+  assert.equal(visible.find((candidate) => candidate.fieldKey === "property.name")?.sourceExcerpt, "ЖК «Речной парк»");
   assert.ok(visible.some((candidate) => candidate.fieldKey === "property.city" && candidate.value === "Воронеж"));
   assert.ok(visible.some((candidate) => candidate.fieldKey === "property.street" && candidate.value === "ул. Набережная, 10"));
   assert.ok(visible.some((candidate) => candidate.fieldKey === "property.developer" && candidate.value === "ООО «СЗ Речной парк»"));

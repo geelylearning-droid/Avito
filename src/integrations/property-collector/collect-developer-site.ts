@@ -249,7 +249,7 @@ export async function collectDeveloperSiteCandidates(
           artifactId,
           locatorKind,
           locator: candidate.locator,
-          excerpt: candidate.value.slice(0, 500),
+          excerpt: (candidate.sourceExcerpt ?? candidate.value).slice(0, 500),
         });
         factCandidates.push(toPassportFactCandidate(candidate, {
           id: options.createId("fact"),

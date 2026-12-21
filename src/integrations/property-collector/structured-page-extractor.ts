@@ -10,6 +10,8 @@ export interface PageFieldCandidate {
   locator: string;
   subjectHint: PropertySubjectHint;
   confidence: number;
+  /** Exact visible source block when a normalized field value was extracted from it. */
+  sourceExcerpt?: string;
 }
 
 export interface VisibleTextBlock {
@@ -371,6 +373,7 @@ function extractExplicitVisibleTextCandidates(
         value: "ЖК " + name,
         strategy: "VISIBLE_TEXT",
         locator: block.locator,
+        sourceExcerpt: block.text,
         subjectHint: "COMPLEX",
         confidence: 0.58,
       });
@@ -385,6 +388,7 @@ function extractExplicitVisibleTextCandidates(
         value: city,
         strategy: "VISIBLE_TEXT",
         locator: block.locator,
+        sourceExcerpt: block.text,
         subjectHint: "COMPLEX",
         confidence: 0.56,
       });
@@ -393,6 +397,7 @@ function extractExplicitVisibleTextCandidates(
         value: street,
         strategy: "VISIBLE_TEXT",
         locator: block.locator,
+        sourceExcerpt: block.text,
         subjectHint: "COMPLEX",
         confidence: 0.56,
       });
@@ -409,6 +414,7 @@ function extractExplicitVisibleTextCandidates(
         value: developer,
         strategy: "VISIBLE_TEXT",
         locator: block.locator,
+        sourceExcerpt: block.text,
         subjectHint: "COMPLEX",
         confidence: 0.55,
       });
