@@ -220,7 +220,7 @@ The first implementation slice is present in the Content Engine:
 Important limits of this first slice:
 - Buyer-segment matching is an explainable heuristic over supplied audience text and verified fact keys; it is not a psychological buyer model or a conversion predictor.
 - Semantic text matching is conservative and may require human review for inflection, synonyms or unusual property terminology.
-- The current generator input has no asset registry. Therefore it must not promise a presentation/video/plan; the analyzer can validate an asset only when an approved, ready, deliverable asset is explicitly supplied.
+- The mandatory NEW_BUILD presentation CTA is independent of the optional asset registry. The analyzer may validate optional asset-based offers when an owner supplies their details; this does not control the primary presentation CTA.
 - Competitor observations can show only wording and sample frequency. No competitor performance is inferred.
 - No Avito or CRM accounts/data are connected; no live SEO, ranking, CTR or conversion claims are made.
 - The diagnostic score is a copy-quality lint score, not a business KPI.
