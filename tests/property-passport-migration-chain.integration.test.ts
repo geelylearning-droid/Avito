@@ -667,6 +667,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(intakeBody.version.status, "DRAFT");
         assert.equal(intakeBody.collection.pages.length, 1, "the cached seed response must be reused without a second network fetch");
         assert.equal(intakeBody.collection.pages[0]?.url, intakeSeedUrl);
+        assert.ok(intakeBody.passport.facts.length > 0, "structured seed fields must produce reviewable passport fact candidates");
         assert.ok(intakeBody.passport.facts.every(fact => fact.status === "CANDIDATE"),
           "automated intake must never promote extracted facts to VERIFIED");
         const persistedIntake = await passportStore.getLatestVersion(intakeBody.passportId);
