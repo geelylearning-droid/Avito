@@ -9,6 +9,7 @@ import pg from "pg";
 import { isMigrationFile } from "../src/infrastructure/db/migration-file-filter.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
+import { PostgresPropertyResearchStore } from "../src/infrastructure/db/postgres-property-research-store.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import type { ContentVersion, Property } from "../src/domain/model.js";
@@ -626,6 +627,75 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         }
         assert.match(operatorPage, /Создать основной черновик/);
         assert.match(operatorPage, /Поля доступны для копирования в Avito/);
+
+        // Exercise the one-input passport intake route using a preloaded, bounded
+        // response-cache fixture. This covers the actual HTTP route and PostgreSQL
+        // persistence without making outbound requests or writing to production.
+        const researchStore = new PostgresPropertyResearchStore(pool);
+        const intakeSeedUrl = "https://developer.example.org/river-park";
+        const intakeSeedHtml = `<!doctype html><html><head><title>ЖК Речной парк</title></head><body>
+          <script type="application/ld+json">
+          {"@context":"https://schema.org","@type":"ApartmentComplex","name":"ЖК Речной парк",
+           "address":{"@type":"PostalAddress","addressLocality":"Воронеж"},
+           "developer":{"@type":"Organization","name":"Застройщик"}}
+          </script></body></html>`;
+        await researchStore.putResponse({
+          url: intakeSeedUrl,
+          statusCode: 200,
+          contentType: "text/html",
+          body: Buffer.from(intakeSeedHtml, "utf8"),
+          fetchedAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        });
+        const intakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seedUrl: intakeSeedUrl }),
+        });
+        assert.equal(intakeResponse.status, 201, "a single public URL with unambiguous structured identity must create a DRAFT passport");
+        const intakeBody = await intakeResponse.json() as {
+          runId: string;
+          passportId: string;
+          identity: { name: string; city: string };
+          version: { id: string; version: number; status: string };
+          passport: { facts: Array<{ status: string }> };
+          collection: { pages: Array<{ url: string }>; unassignedPages: unknown[] };
+        };
+        assert.ok(intakeBody.runId && intakeBody.passportId);
+        assert.deepEqual(intakeBody.identity, { name: "ЖК Речной парк", city: "Воронеж", developer: "Застройщик" });
+        assert.equal(intakeBody.version.version, 1);
+        assert.equal(intakeBody.version.status, "DRAFT");
+        assert.equal(intakeBody.collection.pages.length, 1, "the cached seed response must be reused without a second network fetch");
+        assert.equal(intakeBody.collection.pages[0]?.url, intakeSeedUrl);
+        assert.ok(intakeBody.passport.facts.every(fact => fact.status === "CANDIDATE"),
+          "automated intake must never promote extracted facts to VERIFIED");
+        const persistedIntake = await passportStore.getVersion(intakeBody.passportId, 1);
+        assert.equal(persistedIntake?.id, intakeBody.version.id, "the HTTP route must persist the immutable DRAFT snapshot");
+        const completedIntakeRun = await researchStore.loadRun(intakeBody.runId);
+        assert.equal(completedIntakeRun?.status, "COMPLETED");
+        assert.equal(completedIntakeRun?.fetchCount, 0, "a fresh cached response must avoid network fetches");
+        assert.equal(completedIntakeRun?.cacheHitCount, 1, "the cache hit must be recorded in the durable research run");
+
+        const ambiguousSeedUrl = "https://developer.example.org/ambiguous";
+        await researchStore.putResponse({
+          url: ambiguousSeedUrl,
+          statusCode: 200,
+          contentType: "text/html",
+          body: Buffer.from('<html><head><title>ЖК Речной парк</title></head><body><p>Нет однозначной структурированной сущности.</p></body></html>', "utf8"),
+          fetchedAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        });
+        const ambiguousIntakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seedUrl: ambiguousSeedUrl }),
+        });
+        assert.equal(ambiguousIntakeResponse.status, 422, "ambiguous identity must fail closed instead of creating a guessed passport");
+        const ambiguousIntake = await ambiguousIntakeResponse.json() as { code: string; runId: string };
+        assert.equal(ambiguousIntake.code, "IDENTITY_NOT_RESOLVED");
+        const ambiguousRun = await researchStore.loadRun(ambiguousIntake.runId);
+        assert.equal(ambiguousRun?.status, "PAUSED");
+        assert.equal(ambiguousRun?.checkpoint.phase, "IDENTITY_REVIEW_REQUIRED");
 
         // Exercise the real version-bound subject-addition route against PostgreSQL.
         // The fixture uses synthetic multi-building inventory and verifies immutable snapshots.
