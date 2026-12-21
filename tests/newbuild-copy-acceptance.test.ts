@@ -652,3 +652,23 @@ test("a 9-of-10 score cannot be READY when a commercial criterion is incomplete"
   assert.equal(report.criteria.find((criterion) => criterion.key === "HOOK")?.score, 1);
   assert.notEqual(report.status, "READY");
 });
+
+
+test("buyer-fit explanation cannot use an unrelated grounded fact to stand in for the buyer's need", () => {
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: цена — 8 950 000 ₽. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content(description, "Пара, которой нужна отдельная спальня"),
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
+      concerns: ["Нужна отдельная спальня", "Размер общей зоны"],
+    },
+    leadMagnetAssets,
+    passportVersion,
+  });
+  assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, false,
+    "the buyer-fit sentence must explain the buyer-relevant feature, not merely contain an unrelated trusted price");
+});
