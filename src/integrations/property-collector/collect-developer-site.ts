@@ -70,6 +70,24 @@ function normalizedDiscoveredPageUrl(value: string): string {
   return url.toString();
 }
 
+/**
+ * Use an in-origin canonical link only as a deduplication identity.
+ * The fetched URL remains the evidence/source URL and the base for relative structured IDs.
+ */
+function normalizedCanonicalPageIdentity(canonicalUrl: string | undefined, pageUrl: string): string {
+  try {
+    const page = new URL(pageUrl);
+    const canonical = new URL(canonicalUrl || pageUrl, page);
+    if ((canonical.protocol !== "http:" && canonical.protocol !== "https:") ||
+        canonical.origin !== page.origin || canonical.username || canonical.password) {
+      return normalizedDiscoveredPageUrl(pageUrl);
+    }
+    return normalizedDiscoveredPageUrl(canonical.toString());
+  } catch {
+    return normalizedDiscoveredPageUrl(pageUrl);
+  }
+}
+
 export async function collectDeveloperSiteCandidates(
   seedUrl: string,
   options: DeveloperCollectorOptions,
@@ -188,13 +206,14 @@ export async function collectDeveloperSiteCandidates(
   const processedPageUrls = new Set<string>();
   const assignedPageUrls = new Set<string>();
   for (const page of fetched) {
-    const pageKey = normalizedDiscoveredPageUrl(page.url);
+    const sourcePageKey = normalizedDiscoveredPageUrl(page.url);
+    const extraction = extractStructuredPropertyPage(page.body, page.url);
+    const pageKey = normalizedCanonicalPageIdentity(extraction.canonicalUrl, page.url);
     if (processedPageUrls.has(pageKey)) {
       skipped.push({ url: page.url, reason: "Duplicate canonical page URL; duplicate response ignored." });
       continue;
     }
     processedPageUrls.add(pageKey);
-    const extraction = extractStructuredPropertyPage(page.body, page.url);
     pages.push({ url: page.url, ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}), extraction });
     if (page.discovery === undefined && options.skipSeedPage) continue;
 
@@ -213,7 +232,7 @@ export async function collectDeveloperSiteCandidates(
       assignment.scope + "::" + assignment.subjectId,
       assignment,
     ])).values()];
-    if (assignments.length > 0) assignedPageUrls.add(pageKey);
+    if (assignments.length > 0) assignedPageUrls.add(sourcePageKey);
     if (assignments.length === 0) {
       skipped.push({ url: page.url, reason: "No explicit passport subject/scope assignment was provided." });
       unassignedPages.push({ url: page.url, ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}), candidateCount: extraction.candidates.length });
