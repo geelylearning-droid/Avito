@@ -144,7 +144,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(firstHome.variants[1]!.title, /кухня-гостиная 16,8 м²/iu,
     "first-home LIFESTYLE title must lead with the shared-space argument, not repeat the separate-bedroom title");
   assert.doesNotMatch(firstHome.variants[1]!.title, /спальня 10,4 м²/u);
-  assert.match(family.variants[0]!.description, /подойдут семье, которой важно разделить личные зоны/u,
+  assert.match(family.variants[0]!.description, /Для семьи, которой важно разделить личные зоны/u,
     "family FACT_FIRST must connect the two-bedroom configuration to the family's room-separation task");
   assert.match(family.variants[0]!.description, /остаётся общей зоной/u);
   assert.match(firstHome.variants[1]!.description, /10,4 м²/);
