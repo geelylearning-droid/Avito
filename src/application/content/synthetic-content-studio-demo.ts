@@ -172,7 +172,7 @@ const scenarios: Scenario[] = [
     variants: [
       {
         angle: "FACT_FIRST",
-        title: "Две отдельные спальни · ЖК «Речной квартал»",
+        title: "Спальни 14,2 и 11,8 м² · ЖК «Речной квартал»",
         description: "В ЖК «Речной квартал» — 2-комнатная квартира 61,4 м² на 5 этаже. Две отдельные спальни 14,2 м² и 11,8 м² дают каждому своё пространство, а кухня-гостиная 19,6 м² остаётся общей зоной. Сдача запланирована на IV квартал 2027 года. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "priceRubles", "delivery"],
         strategyMap: { buyerNeed: null, primaryArgument: "Две отдельные спальни 14,2 м² и 11,8 м² дают семье личные комнаты, а кухня-гостиная 19,6 м² остаётся общей зоной.", supportingFactKeys: ["bedroomOneAreaM2", "bedroomTwoAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать разделение личных комнат, затем обозначить отдельное общее пространство семьи." },
