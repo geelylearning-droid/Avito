@@ -8,9 +8,9 @@ import { resolvePassportSubjectHierarchy } from "../src/application/property/res
 const SITES = [
   // Second cohort: official Voronezh developer project pages selected to inspect whether
   // their published HTML exposes explicit structured complex/building/lot relationships.
-  { id: "z-town", name: "Z-town", url: "https://z-town.ru/" },
-  { id: "bunin", name: "Бунин", url: "https://vrndk.ru/projects/zhk_bunin/" },
-  { id: "krymsky-kvartal", name: "Крымский квартал", url: "https://www.dsk.vrn.ru/proekty/krymskij-kvartal/" },
+  { id: "krymsky-kvartal", name: "Крымский квартал", url: "https://dsk.vrn.ru/proekty/krymskij-kvartal/" },
+  { id: "leto", name: "Лето", url: "https://vmu-2.ru/residential-complexes/complex/leto/" },
+  { id: "city-gardens", name: "Городские сады", url: "https://vrndk.ru/projects/zhk_gorodskie_sady/" },
 ] as const;
 
 type RobotsRule = { allow: boolean; path: string };

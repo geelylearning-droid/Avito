@@ -450,3 +450,8 @@ The first automated live-site run (`50895850940`) completed collection but faile
 ### Live structured-data acceptance — first cohort, 2026-12-21
 
 The revised live smoke completed successfully on all three permitted official pages after retrying one transient `robots.txt` timeout: Облака, Дом 48 and Эклипс. It collected 12 COMPLEX-scoped candidate facts (four per site) across two multi-page collections. Importantly, the 25 fetched page extractions contained **zero structured subject entities and zero hierarchy relations**; all three seed-page hierarchy resolutions therefore returned zero buildings and zero lots, and no cross-page entity conflicts/references could be evaluated. This does not demonstrate a hierarchy parser defect: the selected live pages did not publish the explicit JSON-LD/Microdata graph the feature requires. The next live cohort is Z-town, ЖК «Бунин» and ЖК «Крымский квартал», selected from official developer pages to test whether richer structured graphs are available. Continue to fail closed; do not infer building/lot hierarchy from URLs, page proximity or listing text.
+
+
+### Live-site smoke — second cohort source access
+
+The first second-cohort attempt did not collect any project pages: Z-town returned HTTP 406 during robots preflight, the requested Бунин path was explicitly disallowed by `robots.txt`, and the `www.dsk.vrn.ru` hostname failed TLS certificate validation. These are source-access outcomes, not permission to bypass controls. The smoke now uses the canonical non-www DSK project URL and two other official project pages (ЖК «Лето» and ЖК «Городские сады»). `robots.txt` remains a hard gate; denied or unverifiable pages are skipped.
