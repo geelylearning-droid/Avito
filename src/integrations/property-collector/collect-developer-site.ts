@@ -14,6 +14,7 @@ import { extractStructuredPropertyPage, type StructuredPageExtraction } from "./
 export interface DeveloperPageAssignment {
   scope: PassportScope;
   subjectId: string;
+  basis?: "IDENTITY_MATCH" | "PROJECT_PATH";
 }
 
 export interface DeveloperCollectorOptions {
@@ -204,7 +205,9 @@ export async function collectDeveloperSiteCandidates(
     }
 
     const scopedCandidates = options.strictSubjectHints
-      ? extraction.candidates.filter((candidate) => candidate.subjectHint === assignment.scope)
+      ? extraction.candidates.filter((candidate) =>
+          candidate.subjectHint === assignment.scope ||
+          (assignment.scope === "COMPLEX" && assignment.basis === "PROJECT_PATH" && candidate.fieldKey === "page.description"))
       : extraction.candidates;
     for (const candidate of scopedCandidates) {
       try {
