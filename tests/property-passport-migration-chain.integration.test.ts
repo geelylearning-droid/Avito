@@ -579,7 +579,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       // Exercise the real Content Studio HTTP routes against this same disposable
       // PostgreSQL database. This covers the server boundary, not only store methods.
       const port = await reserveLocalPort();
-      const studio = spawn(process.execPath, ["--import", "tsx", "scripts/content-studio-server.ts"], {
+      const studio = spawn(process.execPath, ["--import", "tsx", "--import", "./tests/support/drop-postgres-commit-ack.mjs", "scripts/content-studio-server.ts"], {
         cwd: process.cwd(),
         env: {
           ...process.env,
@@ -589,6 +589,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           PORT: String(port),
           OPENAI_API_KEY: "",
           CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE: "1",
+          CONTENT_STUDIO_TEST_DROP_COMMIT_ACK_AFTER_VERSION_INSERT: "2",
         },
         stdio: ["ignore", "pipe", "pipe"],
       });
@@ -771,28 +772,38 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ seedUrl: microdataSeedUrl }),
         });
-        assert.equal(microdataIntakeResponse.status, 201,
-          "a single public URL with unambiguous schema.org Microdata identity must create a DRAFT passport");
+        assert.equal(microdataIntakeResponse.status, 200,
+          "the route must recover the saved passport when PostgreSQL commits but the COMMIT acknowledgement is lost");
         const microdataIntake = await microdataIntakeResponse.json() as {
+          runId: string;
           passportId: string;
-          identity: { name: string; city: string; canonicalUrl: string };
+          recovered: boolean;
+          identity: { name: string; city: string };
+          version: { id: string; version: number; status: string };
           passport: {
             facts: Array<{ factKey: string; status: string }>;
             evidence: Array<{ locatorKind: string; locator: string; excerpt?: string }>;
           };
-          collection: { factCandidates: Array<{ factKey: string }> };
         };
-        assert.deepEqual(microdataIntake.identity, {
-          name: "ЖК Микроданные", city: "Воронеж", canonicalUrl: microdataSeedUrl,
-        });
-        assert.ok(microdataIntake.collection.factCandidates.some(fact => fact.factKey === "complex.name"));
-        assert.ok(microdataIntake.collection.factCandidates.some(fact => fact.factKey === "complex.city"));
-        assert.ok(microdataIntake.passport.facts.every(fact => fact.status === "CANDIDATE"));
+        assert.equal(microdataIntake.recovered, true);
+        assert.deepEqual(microdataIntake.identity, { name: "ЖК Микроданные", city: "Воронеж" });
+        assert.equal(microdataIntake.version.version, 1);
+        assert.equal(microdataIntake.version.status, "DRAFT");
+        assert.ok(microdataIntake.passport.facts.some(fact => fact.factKey === "complex.name" && fact.status === "CANDIDATE"));
+        assert.ok(microdataIntake.passport.facts.some(fact => fact.factKey === "complex.city" && fact.status === "CANDIDATE"));
         assert.ok(microdataIntake.passport.evidence.some(item =>
           item.locatorKind === "TEXT_EXCERPT" && item.excerpt?.includes("благоустроенной территорией")));
+        assert.ok(studioOutput.includes("TEST_FAULT: PostgreSQL COMMIT succeeded but its acknowledgement was dropped."),
+          "the test must prove that the database commit succeeded before the client acknowledgement was dropped");
         const persistedMicrodataIntake = await passportStore.getLatestVersion(microdataIntake.passportId);
         assert.ok(persistedMicrodataIntake, "Microdata intake must persist an immutable DRAFT passport version");
+        assert.equal(persistedMicrodataIntake.id, microdataIntake.version.id);
         assert.ok(persistedMicrodataIntake.snapshot.facts.some(fact => fact.factKey === "complex.name"));
+        const microdataRun = await researchStore.loadRun(microdataIntake.runId);
+        assert.equal(microdataRun?.status, "COMPLETED");
+        assert.equal(microdataRun?.checkpoint.phase, "RECOVERED_AFTER_COMMIT");
+        const microdataVersions = await passportStore.listVersions(microdataIntake.passportId);
+        assert.equal(microdataVersions.length, 1, "lost acknowledgement recovery must not duplicate the immutable passport version");
 
         const nameOnlyIntakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
           method: "POST",
