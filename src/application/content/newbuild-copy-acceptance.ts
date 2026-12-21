@@ -184,7 +184,9 @@ export function evaluateNewBuildCopyAcceptance(input: {
     ? groundedBriefFactKeys
     : !input.buyerBrief && hasGroundedBuyerHypothesis
       ? hypothesisFactKeys
-      : buyerHypothesis?.statement.trim() ? new Set<string>() : undefined;
+      : input.buyerBrief || buyerHypothesis?.statement.trim()
+        ? new Set<string>()
+        : undefined;
   const titleFacts = facts.filter((fact) =>
     trusted(fact) && factExpressed(fact, content.title),
   );
@@ -269,7 +271,11 @@ export function evaluateNewBuildCopyAcceptance(input: {
     /(?:котор(?:ому|ой|ым)|важно|нужн[аоы]?|позволя|помога|чтобы|для\s+(?:оцен|сравн|раздел|хран|организ|переезд|план))/iu.test(fitSentence) &&
     /(?:раздел|отдел|объедин|организ|размест|хран|сравн|оцен|планир|сопостав|провер|рассчит|переезд|использ|готов|отдых|работ|учеб)/iu.test(fitSentence);
   const fitSentenceGrounded = !!fitSentence && fitSentenceHasPracticalBridge &&
-    facts.some((fact) => trusted(fact) && factExpressed(fact, fitSentence));
+    facts.some((fact) =>
+      trusted(fact) &&
+      (!buyerRelevanceFactKeys || buyerRelevanceFactKeys.has(fact.key)) &&
+      factExpressed(fact, fitSentence),
+    );
   const factIntegrityPass = intelligence.factIntegrity.status === "PASS";
 
   const checks: NewBuildCopyCheck[] = [
