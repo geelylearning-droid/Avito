@@ -343,6 +343,19 @@ export async function createReviewedVariants(
         }
       }
     }
+    // The strategy's central argument must describe the actual copy, not merely
+    // name a buyer need and attach an unrelated evidence bundle. This is a
+    // conservative lexical contract check; semantic persuasion remains unproven.
+    const argumentTokens = normalizeStrategy(strategy.primaryArgument)
+      .split(" ")
+      .filter((token) => token.length >= 4 && !new Set(["квартира", "который", "которая", "можно", "чтобы", "этого", "этой", "задача", "покупателя", "позволяет", "является"]).has(token));
+    const copyTokens = new Set(normalizeStrategy(variant.description).split(" "));
+    const argumentCoverage = argumentTokens.length
+      ? argumentTokens.filter((token) => copyTokens.has(token)).length / argumentTokens.length
+      : 0;
+    if (argumentTokens.length < 2 || argumentCoverage < 0.5) {
+      problems.push("центральный аргумент стратегии недостаточно отражён в тексте варианта");
+    }
     const missingTrace = [...declaredKeys].filter((key) => !usedKeys.has(key));
     if (missingTrace.length) problems.push("опорные факты стратегии отсутствуют в usedFactKeys: " + missingTrace.join(", "));
     const trustedKeys = new Set(input.facts.filter((fact) =>
