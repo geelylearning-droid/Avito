@@ -338,3 +338,8 @@ The existing deterministic profile now derives up to four supported ICP/JTBD hyp
 
 Both shared semantic fact matching and investment-angle entry-price checks now require an explicit ruble marker (`₽` or `руб.`) when matching a shortened `млн` price to an exact passport amount. A quantity such as `6,45 млн пользователей` can no longer be mistaken for `6 450 000 ₽`. Regression coverage verifies both the valid currency-marked form and the invalid unrelated-unit form. This tightens evidence matching only; it does not add a publication gate or change the generator's wording policy.
 
+
+### P1.63 — Mobile readability in the synthetic generator benchmark (2026-12-21)
+
+**Implemented in PR #353; validation pending on the resulting commit.** The six existing deterministic variants had several compound opening sentences that exceeded the editorial readability target. The fixtures now separate apartment orientation, buyer-relevant layout explanation and missing-investment-input statements into shorter sentences without changing facts, first-screen arguments or the owner-selected presentation CTA. The existing synthetic benchmark now asserts average sentence length ≤15 words, no sentence over 25 words, no paragraph over 85 words, and a GOOD readability diagnostic for every applicable variant. No new evaluator or generation path was introduced.
+

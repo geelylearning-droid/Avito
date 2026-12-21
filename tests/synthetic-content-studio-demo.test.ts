@@ -90,6 +90,18 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.equal(variant.newBuildAcceptance?.status, "NEEDS_DATA");
       assert.notEqual(variant.complianceStatus, "BLOCKED");
       assert.ok(variant.critique.intelligence.quality.dimensions.length === 7);
+      const readability = variant.critique.intelligence.quality.readability;
+      assert.ok(readability.averageSentenceWords <= 15,
+        `${scenario.id}/${variant.angle}: average sentence length must stay within the mobile-reading target`);
+      assert.equal(readability.longSentenceCount, 0,
+        `${scenario.id}/${variant.angle}: no sentence should exceed the 25-word editorial limit`);
+      assert.equal(readability.longParagraphCount, 0,
+        `${scenario.id}/${variant.angle}: keep paragraphs below the mobile-reading limit`);
+      assert.equal(
+        variant.critique.intelligence.quality.dimensions.find((dimension) => dimension.key === "READABILITY")?.status,
+        "GOOD",
+        `${scenario.id}/${variant.angle}: the readability diagnostic must pass`,
+      );
       assert.equal(variant.critique.angleConformance?.status, "PASS",
         scenario.id + "/" + variant.angle + ": selected angle must be supported by the first-screen facts and buyer task");
     }
