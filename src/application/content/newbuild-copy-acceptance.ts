@@ -263,7 +263,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const deliveryExpressed = factExpressed(delivery, description);
   const dealExpressed = factExpressed(required.get("deal"), description);
   const finishExpressed = factExpressed(required.get("finish"), description);
-  const priceExpressed = factExpressed(required.get("price"), description) || factExpressed(required.get("price"), content.title);
+  // Price is a structured listing characteristic, not advertising copy. Never require it in title/body.
   const locationExpressed = ["school", "kindergarten", "stop"]
     .some((key) => factExpressed(required.get(key), description));
   const availableLocationFact = ["school", "kindergarten", "stop"].some((key) => !!required.get(key));
@@ -271,7 +271,6 @@ export function evaluateNewBuildCopyAcceptance(input: {
     (!required.get("delivery") || deliveryExpressed) &&
     (!required.get("deal") || dealExpressed) &&
     (!required.get("finish") || finishExpressed) &&
-    (!required.get("price") || priceExpressed) &&
     (!availableLocationFact || locationExpressed);
   const monthlyPaymentFact = factByAliases(facts, ["monthlyPaymentRubles", "monthlyPayment", "paymentAmount", "mortgagePayment"]);
   const paymentClaimed = selectedAsset?.kind === "PAYMENT_CALCULATION" || /(?:плат[её]ж|ежемесячн[а-яё]*\s+плат[её]ж)[^.!?\n]{0,80}\d[^.!?\n]{0,40}(?:₽|руб)/i.test(description);
@@ -282,10 +281,9 @@ export function evaluateNewBuildCopyAcceptance(input: {
   // Count only buyer-question dimensions for which the passport actually has
   // evidence. Unknown delivery/deal/finish/location/payment data must not lower
   // editorial quality merely because the generator correctly refuses to invent it.
-  const moneyEvidenceAvailable = !!required.get("price") || !!monthlyPaymentFact ||
-    selectedAsset?.kind === "PAYMENT_CALCULATION";
-  const moneyCovered = priceExpressed || factExpressed(monthlyPaymentFact, description) ||
-    selectedAsset?.kind === "PAYMENT_CALCULATION";
+  // A listed price is already shown in Avito structured characteristics; it is not copy coverage.
+  const moneyEvidenceAvailable = !!monthlyPaymentFact || selectedAsset?.kind === "PAYMENT_CALCULATION";
+  const moneyCovered = factExpressed(monthlyPaymentFact, description) || selectedAsset?.kind === "PAYMENT_CALCULATION";
   const buyerQuestionAvailability = [
     !!delivery, !!required.get("deal"), moneyEvidenceAvailable,
     !!required.get("finish"), availableLocationFact,
@@ -418,7 +416,6 @@ export function evaluateNewBuildCopyAcceptance(input: {
         ...(deliveryExpressed ? ["delivery-in-copy"] : []),
         ...(dealExpressed ? ["deal-in-copy"] : []),
         ...(finishExpressed ? ["finish-in-copy"] : []),
-        ...(priceExpressed ? [factExpressed(required.get("price"), description) ? "price-in-description" : "price-in-title"] : []),
         ...(locationExpressed ? ["location-in-copy"] : []),
         ...(ctaExactlyOne ? ["exactly-one-final-cta"] : []),
         ...(ctaSpecific ? ["cta-specific"] : []),
@@ -430,7 +427,6 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (required.get("delivery") && !deliveryExpressed) blockers.push("delivery_missing_from_copy");
   if (required.get("deal") && !dealExpressed) blockers.push("deal_missing_from_copy");
   if (required.get("finish") && !finishExpressed) blockers.push("finish_missing_from_copy");
-  if (required.get("price") && !priceExpressed) blockers.push("price_missing_from_copy");
   if (availableLocationFact && !locationExpressed) blockers.push("walking_location_fact_missing_from_copy");
   if (missingPaymentInputs.length) blockers.push("monthly_payment_missing_required_inputs");
   if (/[?？]/u.test(opening)) blockers.push("rhetorical_question_in_hook");
