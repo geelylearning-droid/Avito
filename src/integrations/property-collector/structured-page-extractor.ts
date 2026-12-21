@@ -127,17 +127,17 @@ const JSON_LD_FIELDS: Array<{ fieldKey: string; paths: string[]; confidence: num
 function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
   // Exclude non-content and shared navigation regions before collecting readable blocks.
   const content = html
-    .replace(/<(script|style|noscript|svg|nav|header|footer|form)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, " ")
-    .replace(/<!--([\\s\\S]*?)-->/g, " ");
+    .replace(/<(script|style|noscript|svg|nav|header|footer|form)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<!--([\s\S]*?)-->/g, " ");
   const blocks: VisibleTextBlock[] = [];
   const tags: Array<{ tag: string; kind: VisibleTextBlock["kind"] }> = [
     { tag: "h1", kind: "H1" }, { tag: "h2", kind: "H2" },
     { tag: "p", kind: "PARAGRAPH" }, { tag: "li", kind: "LIST_ITEM" },
   ];
   for (const { tag, kind } of tags) {
-    const pattern = new RegExp("<" + tag + "\\\\b[^>]*>([\\\\s\\\\S]*?)<\\\\/" + tag + "\\\\s*>", "gi");
+    const pattern = new RegExp("<" + tag + "\\b[^>]*>([\\s\\S]*?)<\\/" + tag + "\\s*>", "gi");
     for (const match of content.matchAll(pattern)) {
-      const text = decodeHtml((match[1] ?? "").replace(/<[^>]+>/g, " ").replace(/\\s+/g, " "));
+      const text = decodeHtml((match[1] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
       if (text.length < 24 || text.length > 700) continue;
       blocks.push({ kind, text, locator: tag + "[" + (blocks.length + 1) + "]" });
       if (blocks.length >= 40) return blocks;
