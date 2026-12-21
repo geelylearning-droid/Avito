@@ -409,3 +409,8 @@ The existing visible-text extractor now reads only two-cell HTML table rows as a
 ### P1.75 — explicitly paired definition-list facts in developer pages
 
 The existing visible-text extractor now recognizes unambiguous HTML definition-list pairs (dt followed by exactly one dd) as labelled context for the same strict field recognizers used by paragraphs and two-cell tables. Candidate facts retain the exact normalized label/value excerpt and a dl term/definition locator. Multiple definitions for one term are skipped rather than choosing an alternative; generic ambiguous labels remain unclassified. Building facts continue to be BUILDING-scoped and unverified. Regression tests cover floor count, key handover, generic Срок сдачи rejection and multi-definition ambiguity.
+
+
+### P1.76 — retain concise labelled building list items
+
+The existing visible-text projection now retains short list items (minimum four characters) rather than applying the paragraph-length threshold. The same strict explicit-label recognizers remain responsible for creating passport candidates; unlabelled list content is context only. This captures compact developer-page specifications such as “Этажность: 25” without broadening field recognition or weakening subject scope. Regression coverage verifies short floor-count and key-handover list items, exact excerpts and BUILDING scope.
