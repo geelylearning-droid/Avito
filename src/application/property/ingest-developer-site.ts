@@ -105,7 +105,7 @@ export async function ingestDeveloperSiteIntoPassport(
       for (const fact of passport.facts) {
         if (fact.sourceId !== "source-heigit-geospatial" ||
             ["STALE", "REJECTED", "UNKNOWN", "CONFLICTED"].includes(fact.status)) continue;
-        const match = /^location\\.poi\\.(node|way|relation)_\\d+\\.(name|category|route_basis|walking_distance_meters|walking_minutes)$/.exec(fact.factKey);
+        const match = /^location\.poi\.(node|way|relation)_\d+\.(name|category|route_basis|walking_distance_meters|walking_minutes)$/.exec(fact.factKey);
         const observedTime = Date.parse(fact.observedAt);
         if (!match || !Number.isFinite(observedTime) || observedTime > referenceTime ||
             referenceTime - observedTime > 30 * 86_400_000) continue;
