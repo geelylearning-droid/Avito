@@ -37,11 +37,18 @@ test("does not resolve identity when multiple complex names are present", () => 
 test("assigns discovered page to complex only without building or lot entities", () => {
   const safe = extractStructuredPropertyPage(complexMarkup, url);
   assert.equal(isClearlyComplexScopedPage(safe), true);
+  assert.equal(isClearlyComplexScopedPage(safe, "ЖК Речной парк"), true);
+  assert.equal(isClearlyComplexScopedPage(safe, "ЖК Северный парк"), false);
   const mixed = extractStructuredPropertyPage(`<script type="application/ld+json">
   [{"@type":"ApartmentComplex","name":"ЖК Речной парк"},
    {"@type":"Apartment","name":"Квартира 12"}]
   </script>`, url);
   assert.equal(isClearlyComplexScopedPage(mixed), false);
+  const recommendationCarousel = extractStructuredPropertyPage(`<script type="application/ld+json">
+  [{"@type":"ApartmentComplex","name":"ЖК Речной парк"},
+   {"@type":"ApartmentComplex","name":"ЖК Южный парк"}]
+  </script>`, url);
+  assert.equal(isClearlyComplexScopedPage(recommendationCarousel, "ЖК Речной парк"), false);
   assert.equal(isClearlyComplexScopedPage(extractStructuredPropertyPage("<html><title>О проекте</title></html>", url)), false);
 });
 
