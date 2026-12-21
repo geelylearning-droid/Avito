@@ -103,7 +103,7 @@ Attach supporting fact/evidence IDs and limitations. Prefer specific proof over 
 
 ### 5.2 Lead magnets and CTA
 
-The primary new-build offer is the detailed ЖК presentation, with the canonical final CTA defined by the copywriting skill. The passport may describe buyer relevance and the value of the presentation, but must not invent its contents, availability metadata or delivery time.
+The primary new-build offer is the detailed ЖК presentation, with the canonical final CTA defined by the copywriting skill. The passport may describe buyer relevance and the value of the presentation; preparation, availability and delivery are owner-managed.
 
 Mortgage comparison/calculation/approval is a secondary offer only when current terms, eligibility and a real fulfilment process are supplied. Viewing is offered only when a real booking process/availability exists. Other lead magnets require an actual asset and fulfilment owner/process. Record the buyer question, value exchanged for contact and fulfilment dependencies; do not promise unavailable services.
 
