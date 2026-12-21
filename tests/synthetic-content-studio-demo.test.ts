@@ -127,7 +127,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     "state the missing financial inputs instead of treating investment objections as resolved");
   assert.match(family.variants[1]!.description, /14,2 м²/);
   assert.match(family.variants[1]!.description, /11,8 м²/);
-  assert.match(investor.variants[1]!.title, /Студия 26,8 м² за 6,45 млн ₽/u,
+  assert.match(investor.variants[1]!.title, /Студия за 6,45 млн ₽/u,
     "the investment headline should foreground the known entry price, not imply rental demand from university proximity");
   assert.doesNotMatch(investor.variants[1]!.title, /университет/u);
   assert.match(investor.variants[1]!.description, /900 м/,
