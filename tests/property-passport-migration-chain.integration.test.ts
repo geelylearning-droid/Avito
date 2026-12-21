@@ -736,6 +736,53 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(recoveredRun?.status, "COMPLETED");
         assert.equal(recoveredRun?.checkpoint.phase, "RECOVERED_AFTER_COMMIT");
 
+        // Exercise the same HTTP intake path with schema.org Microdata rather than JSON-LD.
+        const microdataSeedUrl = "https://developer.example.org/microdata-river";
+        const microdataSeedHtml = `<!doctype html><html><body>
+          <main itemscope itemtype="https://schema.org/ApartmentComplex">
+            <h1 itemprop="name">ЖК Микроданные</h1>
+            <div itemprop="address" itemscope itemtype="https://schema.org/PostalAddress">
+              <span itemprop="addressLocality">Воронеж</span>
+            </div>
+            <p itemprop="description">Современный жилой комплекс с благоустроенной территорией и прогулочными аллеями.</p>
+          </main>
+        </body></html>`;
+        await researchStore.putResponse({
+          url: microdataSeedUrl,
+          statusCode: 200,
+          contentType: "text/html",
+          body: Buffer.from(microdataSeedHtml, "utf8"),
+          fetchedAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        });
+        const microdataIntakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seedUrl: microdataSeedUrl }),
+        });
+        assert.equal(microdataIntakeResponse.status, 201,
+          "a single public URL with unambiguous schema.org Microdata identity must create a DRAFT passport");
+        const microdataIntake = await microdataIntakeResponse.json() as {
+          passportId: string;
+          identity: { name: string; city: string; canonicalUrl: string };
+          passport: {
+            facts: Array<{ factKey: string; status: string }>;
+            evidence: Array<{ locatorKind: string; locator: string; excerpt?: string }>;
+          };
+          collection: { factCandidates: Array<{ factKey: string }> };
+        };
+        assert.deepEqual(microdataIntake.identity, {
+          name: "ЖК Микроданные", city: "Воронеж", canonicalUrl: microdataSeedUrl,
+        });
+        assert.ok(microdataIntake.collection.factCandidates.some(fact => fact.factKey === "complex.name"));
+        assert.ok(microdataIntake.collection.factCandidates.some(fact => fact.factKey === "complex.city"));
+        assert.ok(microdataIntake.passport.facts.every(fact => fact.status === "CANDIDATE"));
+        assert.ok(microdataIntake.passport.evidence.some(item =>
+          item.locatorKind === "TEXT_EXCERPT" && item.excerpt?.includes("благоустроенной территорией")));
+        const persistedMicrodataIntake = await passportStore.getLatestVersion(microdataIntake.passportId);
+        assert.ok(persistedMicrodataIntake, "Microdata intake must persist an immutable DRAFT passport version");
+        assert.ok(persistedMicrodataIntake.snapshot.facts.some(fact => fact.factKey === "complex.name"));
+
         const ambiguousSeedUrl = "https://developer.example.org/ambiguous";
         await researchStore.putResponse({
           url: ambiguousSeedUrl,
