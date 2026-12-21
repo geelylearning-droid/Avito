@@ -273,13 +273,13 @@ test("autonomous intake reuses seed fetch and quarantines untyped or narrower-sc
 
 
 test("persists microdata candidates with structured evidence locators", async () => {
-  const html = \`<div itemscope itemtype="https://schema.org/ApartmentComplex">
+  const html = `<div itemscope itemtype="https://schema.org/ApartmentComplex">
     <span itemprop="name">ЖК Речной парк</span>
     <div itemprop="address" itemscope itemtype="https://schema.org/PostalAddress">
       <span itemprop="addressLocality">Воронеж</span>
     </div>
     <p itemprop="description">Современный жилой комплекс с благоустроенной территорией.</p>
-  </div>\`;
+  </div>`;
   let id = 0;
   const result = await collectDeveloperSiteCandidates(origin + "/", {
     source: {
