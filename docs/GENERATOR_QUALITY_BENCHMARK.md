@@ -462,3 +462,22 @@ The hypothesis is not treated as a buyer-reported statement, observed pain, or C
 **Offline regression:** `tests/newbuild-copy-acceptance.test.ts` verifies both a fact-linked no-Brief case (9/10 editorial score with the pain-map criterion intentionally unpassed) and an unlinked hypothesis case that fails buyer-specific hook/JTBD checks.
 
 This closes a product gap between the autonomous one-input workflow and the editorial benchmark. It does not establish live-model quality, real buyer research, conversion lift or publication readiness. No live OpenAI request or spend was made.
+
+
+## P1.45 — First-screen argument extension and commercial acceptance (2026-12-21)
+
+**Status: implemented; CI verification pending.**
+
+The benchmark requires the title to make one buyer-relevant promise and the first description screen to continue it with a second, non-duplicative verified argument when another suitable fact exists. The previous acceptance check could count the same fact in both places and still pass H1.
+
+The existing NEW_BUILD acceptance now:
+- resolves buyer-relevant facts from the supplied Buyer Brief, or from the provisional fact-linked buyer hypothesis when no brief exists;
+- records which buyer-relevant facts are used by the title and which additional buyer-relevant facts appear in the first 200 description characters;
+- requires a distinct opening fact only when more than one buyer-relevant fact is available; it never forces filler when the evidence offers only one;
+- keeps the exact title differentiator and the supporting opening fact tied to trusted facts from the current listing.
+
+A second gap was found in the readiness calculation: a 9/10 total could be marked READY even if one of the three commercial criteria was only 1/2. READY now requires all three commercial criteria to score 2/2: HOOK, JTBD and LEAD_MAGNET. The remaining single point may be lost only in a non-commercial criterion, consistent with the benchmark's stated 9/10 target.
+
+Offline regressions cover (1) repeated title/opening proof despite another relevant fact being available and (2) a 9/10 total with an incomplete HOOK criterion. The existing complete-draft and autonomous no-Brief cases retain their positive path.
+
+This is a deterministic editorial gate, not semantic persuasion evaluation or a conversion prediction. No live OpenAI request or spend was made.
