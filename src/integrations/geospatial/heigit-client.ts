@@ -274,8 +274,8 @@ export class HeiGITGeospatialClient {
     const durations = matrixValues(matrix, "durations", candidates.length);
     const observedAt = this.now().toISOString();
     return candidates.flatMap((candidate, index) => {
-      const distance = distances[index];
-      const duration = durations[index];
+      const distance = distances[index] ?? null;
+      const duration = durations[index] ?? null;
       if (distance === null && duration === null) return [];
       return [{
         ...candidate,
