@@ -199,7 +199,8 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.match(request!.instructions, /CTA POLICY \(Avito-first\)/i);
   assert.match(request!.instructions, /The detailed ЖК presentation is always the primary lead magnet/i);
   assert.match(request!.instructions, /owner is responsible for preparing and delivering/i);
-  assert.match(request!.instructions, /Do not claim specific presentation contents or delivery timing unless supplied/i);
+  assert.doesNotMatch(request!.instructions, /Do not claim specific presentation contents or delivery timing/i,
+    "presentation fulfilment is outside the copy generator's responsibility");
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
   assert.match(request!.instructions, /Missing presentation file setup never blocks drafting, editing, saving or export/i);
   assert.match(request!.instructions, /never guarantee bank approval/i);
