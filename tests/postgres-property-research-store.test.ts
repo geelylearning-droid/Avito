@@ -246,3 +246,22 @@ test("startOrClaimRun reclaims a RUNNING run only after its heartbeat expires", 
   assert.equal(result.run.runId, "run-abandoned");
   assert.equal(result.run.status, "RUNNING");
 });
+
+
+test("startOrClaimRun canonicalizes public URLs before deduplicating them", async () => {
+  const pool = new FakePool();
+  const store = new PostgresPropertyResearchStore(pool as never);
+  const result = await store.startOrClaimRun({
+    runId: "run-canonical",
+    inputKind: "PUBLIC_URL",
+    inputValue: "https://EXAMPLE.org/project#details",
+    status: "RUNNING",
+    checkpoint: { phase: "STARTED" },
+    sourceCount: 0,
+    fetchCount: 0,
+    cacheHitCount: 0,
+  }, new Date(Date.now() - 120_000));
+  assert.equal(result.run.inputValue, "https://example.org/project");
+  assert.equal(pool.client.calls[2]?.params[0], "https://example.org/project");
+  assert.equal(pool.client.calls[3]?.params[2], "https://example.org/project");
+});
