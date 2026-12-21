@@ -167,7 +167,7 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
   };
   let divCounter = 0;
   const blockChildren = new Set(["div", "p", "h1", "h2", "h3", "ul", "ol", "li", "section", "article", "main", "table"]);
-  const excludedDivClass = /(?:menu|nav|header|footer|popup|modal|button|form|input|icon|logo|social|cookie|cart|gallery|slider|image|breadcrumb|pagination|tab)/i;
+  const excludedDivClass = /(?:menu|nav|header|footer|popup|modal|button|btn|form|input|icon|logo|social|cookie|cart|gallery|slider|image|breadcrumb|pagination|tab)/i;
   const maxBlocks = 40;
   const visit = (node: VisibleHtmlNode): void => {
     for (const child of node.childNodes ?? []) {
@@ -183,7 +183,8 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
               : undefined;
       if (kind) {
         const text = visibleNodeText(child, kind === "LIST_ITEM").replace(/\s+/g, " ").trim();
-        if (text.length >= 24 && text.length <= 700) {
+        if (text.length >= 24 && text.length <= 700 &&
+            !/^(?:\\$\\(|(?:document|window)\\.|function\\s*\\(|(?:var|let|const)\\s+)/i.test(text)) {
           const index = kind === "PARAGRAPH" && isLeafContentDiv ? divCounter++ : counters[kind]++;
           blocks.push({ kind, text, locator: (isLeafContentDiv ? "div" : tag) + "[" + index + "]" });
           if (blocks.length >= maxBlocks) return;
