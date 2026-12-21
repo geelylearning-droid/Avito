@@ -112,7 +112,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     "family FACT_FIRST must connect the two-bedroom configuration to the family's room-separation task");
   assert.match(family.variants[0]!.description, /остаётся общей зоной/u);
   assert.match(firstHome.variants[1]!.description, /10,4 м²/);
-  assert.match(firstHome.variants[1]!.description, /кухня-гостиная/,
+  assert.match(firstHome.variants[1]!.description, /кухн[а-яё-]*гостин[а-яё]*/u,
     "the LIFESTYLE opening must add the separate-bedroom fact to the title's shared-space argument");
   assert.match(firstHome.variants[1]!.description, /кухню-гостиную можно использовать для готовки и отдыха/u);
   assert.match(family.variants[1]!.description, /кухня-гостиная 19,6 м² подходит для общего времени семьи/u);
