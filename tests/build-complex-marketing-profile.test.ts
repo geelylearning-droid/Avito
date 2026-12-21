@@ -258,7 +258,13 @@ test("does not create buyer insights when no supported buyer advantages exist", 
       rawValue: "Неинтерпретируемая характеристика",
       normalizedValue: "Неинтерпретируемая характеристика",
     }],
+  }, {
+    nearbyDestinations: [{
+      id: "unlinked-park", name: "Парк без подтверждённой связи", category: "PARK",
+      walkingMinutes: 8, routeBasis: "OWNER_SUPPLIED", sourceFactIds: ["missing-fact-id"],
+    }],
   });
   assert.equal(profile.advantages.length, 0);
   assert.deepEqual(profile.buyerInsights, []);
+  assert.deepEqual(profile.marketingHooks, []);
 });
