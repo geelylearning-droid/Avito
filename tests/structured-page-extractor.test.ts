@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { extractStructuredPropertyPage } from "../src/integrations/property-collector/structured-page-extractor.js";
+import { mapPassportFactKey } from "../src/integrations/property-collector/passport-candidate-adapter.js";
 
 test("extracts JSON-LD property fields with field-level source locators", () => {
   const html = `
@@ -113,3 +114,17 @@ test("extracts only explicitly labelled complex identity and developer fields fr
   assert.equal(visible.some((candidate) => candidate.fieldKey === "property.description"), false);
 });
 
+
+test("extracts explicitly labelled building floor count without assigning it to the complex", () => {
+  const result = extractStructuredPropertyPage(
+    "<main><h1>Корпус 2</h1><p>Этажность корпуса: 25 этажей</p></main>",
+    "https://developer.example/projects/river-park/building-2",
+  );
+  const floors = result.candidates.find((candidate) => candidate.fieldKey === "property.floors_total");
+  assert.ok(floors);
+  assert.equal(floors.value, "25");
+  assert.equal(floors.subjectHint, "BUILDING");
+  assert.equal(floors.sourceExcerpt, "Этажность корпуса: 25 этажей");
+  assert.equal(mapPassportFactKey(floors.fieldKey, "BUILDING"), "building.floors_total");
+  assert.throws(() => mapPassportFactKey(floors.fieldKey, "COMPLEX"), /cannot be assigned/);
+});

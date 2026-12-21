@@ -123,3 +123,18 @@ test("does not treat unknown or rejected values as factual claims", () => {
   }, asOf);
   assert.deepEqual(issues, []);
 });
+
+test("allows an explicitly sourced building total-floor count from the official developer", () => {
+  const issues = evaluatePassportFactPolicies({
+    sources: [source("OFFICIAL_DEVELOPER")],
+    facts: [fact({
+      factKey: "building.floors_total",
+      scope: "BUILDING",
+      subjectId: "building-1",
+      rawValue: "25",
+      normalizedValue: 25,
+      observedAt: "2026-11-01T12:00:00.000Z",
+    })],
+  }, asOf);
+  assert.deepEqual(issues, []);
+});

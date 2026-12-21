@@ -46,6 +46,7 @@ const FACT_KEY_MAP: Record<string, Partial<Record<PassportScope, string>>> = {
     LOT: "media.image_url",
   },
   "property.developer": { COMPLEX: "complex.developer" },
+  "property.floors_total": { BUILDING: "building.floors_total" },
   "property.latitude": {
     COMPLEX: "complex.latitude",
     BUILDING: "building.latitude",

@@ -403,6 +403,19 @@ function extractExplicitVisibleTextCandidates(
       });
     }
 
+    const floorsTotal = block.text.match(/^\s*(?:этажность(?:\s+(?:корпуса|дома|здания))?|количество\s+этажей)\s*[:—-]\s*(\d{1,2})\s*(?:этаж(?:а|ей)?)?\s*$/iu)?.[1];
+    if (floorsTotal && Number(floorsTotal) >= 1 && Number(floorsTotal) <= 100) {
+      addCandidate(candidates, {
+        fieldKey: "property.floors_total",
+        value: String(Number(floorsTotal)),
+        strategy: "VISIBLE_TEXT",
+        locator: block.locator,
+        sourceExcerpt: block.text,
+        subjectHint: "BUILDING",
+        confidence: 0.56,
+      });
+    }
+
     const developer = block.text.match(/^\s*(?:застройщик|девелопер)\s*[:—-]\s*(.+?)\s*$/iu)?.[1]
       ?.split(/[;,|]/, 1)[0]
       ?.replace(/[.!]+$/, "")
