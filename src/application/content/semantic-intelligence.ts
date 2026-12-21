@@ -166,7 +166,7 @@ export function factContradictsText(fact: VerifiedPropertyFact, text: string): b
 }
 function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
   if (factContradictsText(fact, text)) return false;
-  const body = normalize(text);
+  const body = normalize(text.replace(/м²/giu, "м2"));
   const value = normalize(String(fact.value));
   if (!value) return false;
 
