@@ -6,6 +6,8 @@ import { isClearlyComplexScopedPage, isWithinComplexSeedPath, resolveComplexSeed
 
 const SITES = [
   { id: "clouds", name: "Облака", url: "https://semya.group/oblaka" },
+  { id: "dom-48", name: "Дом 48", url: "https://semya.group/dom-48" },
+  { id: "a-centr", name: "А-Центр", url: "https://semya.group/a-centr" },
   { id: "vmu-inspiration", name: "Вдохновение", url: "https://vmu-2.ru/residential-complexes/complex/vdokhnovenie/" },
   { id: "krona-park", name: "Крона Парк", url: "https://krona.instep.city/projects/enco-krona-park/" },
   { id: "dsk-yablonevye", name: "Яблоневые сады", url: "https://dsk.vrn.ru/proekty/zhk-yablonevye-sady/" },
