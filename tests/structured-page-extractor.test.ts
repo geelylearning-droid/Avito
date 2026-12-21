@@ -174,3 +174,41 @@ test("extracts explicitly labelled facts from two-cell developer tables with row
   assert.equal(handover.sourceExcerpt, "Передача ключей: IV квартал 2028");
   assert.equal(result.candidates.some((candidate) => candidate.fieldKey === "property.area"), false);
 });
+
+
+test("extracts explicitly labelled building facts from definition lists with source provenance", () => {
+  const result = extractStructuredPropertyPage(`
+    <main>
+      <dl>
+        <dt>Этажность корпуса</dt><dd>25 этажей</dd>
+        <dt>Передача ключей</dt><dd>IV квартал 2028</dd>
+        <dt>Срок сдачи</dt><dd>III квартал 2027</dd>
+      </dl>
+    </main>`,
+    "https://developer.example/projects/river-park/building-2",
+  );
+  const floors = result.candidates.find((candidate) => candidate.fieldKey === "property.floors_total");
+  const handover = result.candidates.find((candidate) => candidate.fieldKey === "property.handover");
+  assert.ok(floors);
+  assert.ok(handover);
+  assert.equal(floors.value, "25");
+  assert.equal(floors.subjectHint, "BUILDING");
+  assert.equal(floors.locator, "dl[0]/dt[0]+dd[1]");
+  assert.equal(floors.sourceExcerpt, "Этажность корпуса: 25 этажей");
+  assert.equal(handover.value, "IV квартал 2028");
+  assert.equal(handover.subjectHint, "BUILDING");
+  assert.equal(handover.locator, "dl[0]/dt[2]+dd[3]");
+  assert.equal(handover.sourceExcerpt, "Передача ключей: IV квартал 2028");
+  assert.equal(result.candidates.some((candidate) => candidate.value === "III квартал 2027"), false);
+});
+
+test("skips ambiguous definition-list terms with multiple definitions", () => {
+  const result = extractStructuredPropertyPage(`
+    <dl>
+      <dt>Этажность корпуса</dt>
+      <dd>25 этажей</dd><dd>До 27 этажей в отдельных секциях</dd>
+    </dl>`,
+    "https://developer.example/projects/river-park/building-2",
+  );
+  assert.equal(result.candidates.some((candidate) => candidate.fieldKey === "property.floors_total"), false);
+});
