@@ -2907,10 +2907,17 @@ const server = createServer(async (req, res) => {
             const matchedSubjects = pageExtraction.subjectEntities
               .map((entity) => subjectHierarchy.sourceEntitySubjects.get(entity.id))
               .filter((subject): subject is { scope: "BUILDING" | "LOT"; subjectId: string } => subject !== undefined);
-            if (matchedSubjects.length === 1) {
-              return { scope: matchedSubjects[0]!.scope, subjectId: matchedSubjects[0]!.subjectId, basis: "IDENTITY_MATCH" };
+            const subjectsByScope = new Map<"BUILDING" | "LOT", Set<string>>();
+            for (const subject of matchedSubjects) {
+              const ids = subjectsByScope.get(subject.scope) ?? new Set<string>();
+              ids.add(subject.subjectId);
+              subjectsByScope.set(subject.scope, ids);
             }
-            if (matchedSubjects.length > 1) return undefined;
+            const unambiguousAssignments = [...subjectsByScope.entries()]
+              .filter(([, ids]) => ids.size === 1)
+              .map(([scope, ids]) => ({ scope, subjectId: [...ids][0]!, basis: "IDENTITY_MATCH" as const }));
+            if (unambiguousAssignments.length > 0) return unambiguousAssignments;
+            if (matchedSubjects.length > 0) return undefined;
             const pathScoped = isWithinComplexSeedPath(seed.finalUrl, pageUrl);
             return isClearlyComplexScopedPage(
               pageExtraction,
