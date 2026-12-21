@@ -399,3 +399,8 @@ The visible-text extractor separately recognizes the explicit labels `Ввод �
 At exact PR code head `f51d702d0e20850809b08bf7b70261e689a9b289`, TypeScript passed; 1,379 tests passed, 1 skipped, 0 failed; repository sanity passed; Security scan passed. CI: https://github.com/geelylearning-droid/Avito/actions/runs/50870717619. Security: https://github.com/geelylearning-droid/Avito/actions/runs/50870717710.
 
 PR #353 remains open and unmerged. No merge, production migration, or deployment was performed.
+
+
+### P1.74 — explicit label/value rows in developer-page tables
+
+The existing visible-text extractor now reads only two-cell HTML table rows as a labelled candidate context (label: value). Existing strict field recognizers then decide whether the label and value are sufficiently explicit; building facts remain BUILDING-scoped, CANDIDATE and evidence-linked. Rows with three or more cells are deliberately skipped because units and source-status columns require separate interpretation; no generic table NLP or guessed mapping was added. Regression coverage verifies floor-count and key-handover extraction, exact normalized row excerpt and row locator, plus rejection of an unsupported three-column apartment-area row.
