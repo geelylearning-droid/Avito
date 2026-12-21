@@ -140,7 +140,7 @@ const scenarios: Scenario[] = [
       },
       {
         angle: "LIFESTYLE",
-        title: "Кухня-гостиная 16,8 м² и спальня 10,4 м² — ЖК «Северный парк»",
+        title: "Отдельная спальня 10,4 м² — ЖК «Северный парк»",
         description: "В ЖК «Северный парк» — 1-комнатная квартира, 33,2 м² на 2 этаже: кухня-гостиная 16,8 м² — зона для готовки и отдыха, отдельная спальня 10,4 м² — место для сна. Общая и спальная зоны выполняют разные повседневные функции. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenAreaM2", "bedroomAreaM2"],
         strategyMap: { buyerNeed: null, primaryArgument: "Кухня-гостиная 16,8 м² сохраняет отдельную спальню для сна.", supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Начать с общей зоны, затем показать, что место для сна вынесено в отдельную комнату." },
