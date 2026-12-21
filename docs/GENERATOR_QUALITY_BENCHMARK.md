@@ -481,3 +481,16 @@ A second gap was found in the readiness calculation: a 9/10 total could be marke
 Offline regressions cover (1) repeated title/opening proof despite another relevant fact being available and (2) a 9/10 total with an incomplete HOOK criterion. The existing complete-draft and autonomous no-Brief cases retain their positive path.
 
 This is a deterministic editorial gate, not semantic persuasion evaluation or a conversion prediction. No live OpenAI request or spend was made.
+
+
+## P1.46 — Buyer-fit explanation must use buyer-relevant evidence (2026-12-21)
+
+**Status: implemented; CI verification pending.**
+
+The JTBD acceptance previously required a grounded practical buyer-fit sentence, but the sentence could be grounded by any trusted property fact. That allowed an unrelated fact such as total price to substantiate a sentence about separating private and shared space, provided a separate buyer-relevant fact appeared elsewhere in the opening.
+
+The existing check now requires the practical buyer-fit sentence itself to express a trusted fact from the grounded Buyer Brief evidence set, or from the provisional fact-linked hypothesis when no Buyer Brief exists. If a Buyer Brief is supplied but no relevant fact can be mapped, unrelated facts cannot fill the gap. This preserves the distinction between "the copy contains a true fact" and "the fact supports the buyer's stated task."
+
+An offline regression confirms that the buyer-relevant feature in the first screen does not validate a buyer-fit sentence that relies only on an unrelated grounded price.
+
+This is a deterministic evidence-link check, not semantic proof that the feature actually satisfies the buyer or persuades them. No live OpenAI request or spend was made.
