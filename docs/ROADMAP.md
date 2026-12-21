@@ -418,3 +418,6 @@ The existing visible-text projection now retains short list items (minimum four 
 ### P1.77 — support wrapped HTML definition-list pairs
 
 The existing visible-text extractor now reads `dt`/`dd` pairs nested inside ordinary `div` wrappers within a `dl`. It preserves the same strict label recognizers, exact normalized source excerpts, BUILDING scope and deterministic term/definition locators. Traversal does not enter definitions or nested lists, and multiple definitions for one term remain ambiguous and are skipped. Regression coverage verifies wrapped floor-count and key-handover pairs. No general HTML flattening or broader fact inference was added.
+### P1.78 — exclude hidden definition-list content
+
+Definition-list traversal now applies the same hidden-node and non-content exclusions used by the visible-text projection before collecting `dt`/`dd` entries. This prevents CSS-hidden wrappers or hidden definitions from becoming passport candidates when the extractor handles `div`-wrapped pairs. Regression coverage uses valid HTML markup and verifies hidden floor-count content is excluded while a visible key-handover pair remains extractable. Field recognizers, source authority and BUILDING scope are unchanged.
