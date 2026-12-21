@@ -97,17 +97,35 @@ export async function ingestDeveloperSiteIntoPassport(
   let passport = merged.passport;
   let geospatial: IngestDeveloperSiteResult["geospatial"] = { status: "NOT_CONFIGURED", destinationCount: 0 };
   if (input.discoverNearbyDestinations) {
-    const freshMapFacts = passport.facts.filter((fact) =>
-      fact.sourceId === "source-heigit-geospatial" &&
-      fact.factKey.startsWith("location.poi.") &&
-      !["STALE", "REJECTED", "UNKNOWN", "CONFLICTED"].includes(fact.status) &&
-      Number.isFinite(Date.parse(fact.observedAt)) &&
-      Date.parse(fact.observedAt) <= Date.parse(input.observedAt) &&
-      Date.parse(input.observedAt) - Date.parse(fact.observedAt) <= 30 * 86_400_000);
-    const cachedDestinationIds = new Set(freshMapFacts.map((fact) =>
-      fact.factKey.match(/^location\.poi\.(node|way|relation)_\d+\./)?.[0]));
-    if (cachedDestinationIds.size > 0) {
-      geospatial = { status: "CACHED", destinationCount: cachedDestinationIds.size };
+    const referenceTime = Date.parse(input.observedAt);
+    const mapSourceAllowed = passport.sources.some((source) =>
+      source.id === "source-heigit-geospatial" && source.authority === "MAP_PROVIDER" && source.accessStatus === "ALLOWED");
+    const observations = new Map<string, Map<number, Set<string>>>();
+    if (Number.isFinite(referenceTime) && mapSourceAllowed) {
+      for (const fact of passport.facts) {
+        if (fact.sourceId !== "source-heigit-geospatial" ||
+            ["STALE", "REJECTED", "UNKNOWN", "CONFLICTED"].includes(fact.status)) continue;
+        const match = /^location\\.poi\\.(node|way|relation)_\\d+\\.(name|category|route_basis|walking_distance_meters|walking_minutes)$/.exec(fact.factKey);
+        const observedTime = Date.parse(fact.observedAt);
+        if (!match || !Number.isFinite(observedTime) || observedTime > referenceTime ||
+            referenceTime - observedTime > 30 * 86_400_000) continue;
+        const destinationId = match[0].slice(0, match[0].lastIndexOf("."));
+        const byObservation = observations.get(destinationId) ?? new Map<number, Set<string>>();
+        const attributes = byObservation.get(observedTime) ?? new Set<string>();
+        attributes.add(fact.factKey.slice(fact.factKey.lastIndexOf(".") + 1));
+        byObservation.set(observedTime, attributes);
+        observations.set(destinationId, byObservation);
+      }
+    }
+    const cachedDestinationIds = [...observations.values()].filter((byObservation) => {
+      const latest = [...byObservation.entries()].sort(([left], [right]) => right - left)[0]?.[1];
+      return !!latest &&
+        latest.has("name") && latest.has("category") && latest.has("route_basis") &&
+        (latest.has("walking_distance_meters") || latest.has("walking_minutes"));
+    });
+    const hasIncompleteFreshObservation = observations.size !== cachedDestinationIds.length;
+    if (cachedDestinationIds.length > 0 && !hasIncompleteFreshObservation) {
+      geospatial = { status: "CACHED", destinationCount: cachedDestinationIds.length };
     } else {
       try {
         const destinations = await input.discoverNearbyDestinations({
