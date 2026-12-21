@@ -1222,7 +1222,7 @@ test("INVESTMENT uses structured sale price without copying it and still require
       return [{
         angle: "INVESTMENT" as const,
         title: "Студия 26,8 м²",
-        description: "Студия 26,8 м². Данных об арендной ставке и эксплуатационных расходах нет; без них нельзя оценить доходность. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
+        description: "Студия 26,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["priceRubles"],
       }];
     },
