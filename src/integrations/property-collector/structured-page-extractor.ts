@@ -1,3 +1,5 @@
+import { parseFragment } from "parse5";
+
 export type PageExtractionStrategy = "JSON_LD" | "OPEN_GRAPH" | "META" | "HTML_TITLE";
 export type PropertySubjectHint = "COMPLEX" | "BUILDING" | "LOT" | "DEVELOPER" | "UNRESOLVED";
 
@@ -124,25 +126,65 @@ const JSON_LD_FIELDS: Array<{ fieldKey: string; paths: string[]; confidence: num
   { fieldKey: "property.longitude", paths: ["geo.longitude"], confidence: 0.8 },
 ];
 
+interface VisibleHtmlNode {
+  nodeName: string;
+  tagName?: string;
+  value?: string;
+  attrs?: Array<{ name: string; value: string }>;
+  childNodes?: VisibleHtmlNode[];
+}
+
+const NON_CONTENT_TAGS = new Set([
+  "script", "style", "noscript", "svg", "nav", "header", "footer",
+  "aside", "form", "template", "iframe",
+]);
+
+function visibleNodeText(node: VisibleHtmlNode, skipNestedLists = false): string {
+  if (node.nodeName === "#text") return node.value ?? "";
+  if (node.tagName === "br") return " ";
+  if (skipNestedLists && (node.tagName === "ul" || node.tagName === "ol")) return "";
+  return (node.childNodes ?? []).map((child) => visibleNodeText(child, skipNestedLists)).join(" ");
+}
+
+function isHiddenHtmlNode(node: VisibleHtmlNode): boolean {
+  const attrs = node.attrs ?? [];
+  if (attrs.some((attr) => attr.name === "hidden")) return true;
+  if (attrs.some((attr) => attr.name === "aria-hidden" && attr.value.trim().toLowerCase() === "true")) return true;
+  const style = attrs.find((attr) => attr.name === "style")?.value ?? "";
+  return /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:;|$)/i.test(style);
+}
+
 function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
-  // Exclude non-content and shared navigation regions before collecting readable blocks.
-  const content = html
-    .replace(/<(script|style|noscript|svg|nav|header|footer|aside|form|template|iframe)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<!--([\s\S]*?)-->/g, " ");
+  // parse5 builds a standards-aware inert tree; only allowlisted text blocks are projected.
+  const root = parseFragment(html) as unknown as VisibleHtmlNode;
   const blocks: VisibleTextBlock[] = [];
-  const tags: Array<{ tag: string; kind: VisibleTextBlock["kind"] }> = [
-    { tag: "h1", kind: "H1" }, { tag: "h2", kind: "H2" },
-    { tag: "p", kind: "PARAGRAPH" }, { tag: "li", kind: "LIST_ITEM" },
-  ];
-  for (const { tag, kind } of tags) {
-    const pattern = new RegExp("<" + tag + "\\b[^>]*>([\\s\\S]*?)<\\/" + tag + "\\s*>", "gi");
-    for (const match of content.matchAll(pattern)) {
-      const text = decodeHtml((match[1] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
-      if (text.length < 24 || text.length > 700) continue;
-      blocks.push({ kind, text, locator: tag + "[" + (blocks.length + 1) + "]" });
-      if (blocks.length >= 40) return blocks;
+  const counters: Record<VisibleTextBlock["kind"], number> = {
+    H1: 0, H2: 0, PARAGRAPH: 0, LIST_ITEM: 0,
+  };
+  const maxBlocks = 40;
+  const visit = (node: VisibleHtmlNode): void => {
+    for (const child of node.childNodes ?? []) {
+      const tag = child.tagName ?? "";
+      if (NON_CONTENT_TAGS.has(tag) || isHiddenHtmlNode(child)) continue;
+      const kind = tag === "h1" ? "H1"
+        : tag === "h2" ? "H2"
+          : tag === "p" ? "PARAGRAPH"
+            : tag === "li" ? "LIST_ITEM"
+              : undefined;
+      if (kind) {
+        const text = visibleNodeText(child, kind === "LIST_ITEM").replace(/\s+/g, " ").trim();
+        if (text.length >= 24 && text.length <= 700) {
+          const index = counters[kind]++;
+          blocks.push({ kind, text, locator: tag + "[" + index + "]" });
+          if (blocks.length >= maxBlocks) return;
+        }
+        continue;
+      }
+      visit(child);
+      if (blocks.length >= maxBlocks) return;
     }
-  }
+  };
+  visit(root);
   return blocks;
 }
 
