@@ -853,13 +853,18 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         const hierarchyLotHtml = '<html><body>' +
           '<script type="application/ld+json">' + JSON.stringify({
             "@context": "https://schema.org",
-            "@type": "Apartment",
-            "@id": hierarchySeedUrl + "#lot-42",
-            name: "Квартира 42",
-            identifier: "42",
-            numberOfRooms: 2,
-            floorSize: { "@type": "QuantitativeValue", value: 54.2 },
-          }) + '</script></body></html>';
+            "@graph": [
+              { "@type": "ApartmentBuilding", "@id": hierarchySeedUrl + "#building-2", name: "Корпус 2" },
+              {
+                "@type": "Apartment",
+                "@id": hierarchySeedUrl + "#lot-42",
+                name: "Квартира 42",
+                identifier: "42",
+                numberOfRooms: 2,
+                floorSize: { "@type": "QuantitativeValue", value: 54.2 },
+              },
+            ],
+          }) + '</script><main><p>Этажность корпуса: 25 этажей</p></main></body></html>';
         for (const [url, html] of [
           [hierarchySeedUrl, hierarchySeedHtml],
           [hierarchyBuildingUrl, hierarchyBuildingHtml],
@@ -936,10 +941,12 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           '<h1 itemprop="name">Корпус 1</h1></div>' +
           '<main><p>Этажность корпуса: 18 этажей</p></main></body></html>';
         const microHierarchyLotHtml = '<html><body>' +
-          '<div itemscope itemtype="https://schema.org/Apartment" itemid="' + microHierarchySeedUrl + '#lot-7">' +
+          '<div itemscope itemtype="https://schema.org/ApartmentBuilding" itemid="' + microHierarchySeedUrl + '#building-1">' +
+          '<h2 itemprop="name">Корпус 1</h2>' +
+          '<div itemprop="containsPlace" itemscope itemtype="https://schema.org/Apartment" itemid="' + microHierarchySeedUrl + '#lot-7">' +
           '<span itemprop="name">Квартира 7</span><meta itemprop="identifier" content="7">' +
           '<meta itemprop="numberOfRooms" content="1"><meta itemprop="floorSize" content="39.1">' +
-          '</div></body></html>';
+          '</div></div><main><p>Этажность корпуса: 18 этажей</p></main></body></html>';
         for (const [url, html] of [
           [microHierarchySeedUrl, microHierarchySeedHtml],
           [microHierarchyBuildingUrl, microHierarchyBuildingHtml],
