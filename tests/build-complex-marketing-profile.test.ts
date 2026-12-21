@@ -218,12 +218,7 @@ test("does not infer apartment benefits from absent or non-positive features", (
 
 test("builds buyer ICP, JTBD, pain, objection and hook hypotheses with exact passport evidence links", () => {
   const input = passport();
-  const profile = buildComplexMarketingProfile(input, {
-    nearbyDestinations: [{
-      id: "park-1", name: "Парк Победы", category: "PARK",
-      walkingMinutes: 8, routeBasis: "OWNER_SUPPLIED", sourceFactIds: ["fact-school"],
-    }],
-  });
+  const profile = buildComplexMarketingProfile(input);
 
   const family = profile.buyerInsights.find((item) => item.audience === "FAMILY_WITH_CHILDREN");
   assert.ok(family);
