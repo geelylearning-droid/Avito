@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
+import type { ComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
 
 test("passport Buyer Brief reaches the actual OpenAI request as distinct operator priorities", async () => {
   const originalFetch = globalThis.fetch;
@@ -520,3 +521,123 @@ test("OpenAI copywriter rejects a null buyer need when Buyer Brief contains expl
   }
 });
 
+test("existing copywriter receives and correctly qualifies the extended Complex Marketing Profile", async () => {
+  const originalFetch = globalThis.fetch;
+  let request: { instructions: string; input: string } | undefined;
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [{
+          angle: "FACT_FIRST",
+          title: "Квартира 42 м²",
+          description: "Квартира площадью 42 м² в ЖК Сосновый.",
+          usedFactKeys: ["complex", "areaM2"],
+          strategyMap: {
+            buyerNeed: null,
+            primaryArgument: "Подтверждённая площадь для сравнения",
+            supportingFactKeys: ["areaM2"],
+            objectionAddressed: null,
+            narrativeLogic: "Сначала показать измеримый параметр квартиры",
+          },
+        }],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+
+  const marketingProfile: ComplexMarketingProfile = {
+    passportId: "passport-1",
+    passportVersion: 4,
+    complexId: "complex-1",
+    complexName: "ЖК Сосновый",
+    city: "Воронеж",
+    productSummary: "ЖК Сосновый · Воронеж",
+    characteristics: [{
+      id: "characteristic-courtyard",
+      factKey: "complex.courtyard",
+      value: "Двор без машин",
+      category: "COURTYARD",
+      scope: "COMPLEX",
+      subjectId: "complex-1",
+      sourceFactId: "fact-courtyard",
+      sourceId: "source-1",
+      evidenceId: "evidence-1",
+      sourceTitle: "Паспорт ЖК",
+    }],
+    advantages: [{
+      id: "advantage-courtyard",
+      title: "Пешеходное внутреннее пространство",
+      explanation: "Двор без машин поддерживает пешеходный сценарий внутри проекта.",
+      buyerRelevance: "Может быть важно при оценке ежедневных маршрутов.",
+      useCases: ["DAILY_CONVENIENCE"],
+      supportingCharacteristicIds: ["characteristic-courtyard"],
+      supportingFactIds: ["fact-courtyard"],
+      strength: "DIRECT",
+    }],
+    nearbyDestinations: [],
+    positioning: [],
+    uspHypotheses: [],
+    buyerEvidenceStatus: "NOT_PROVIDED",
+    buyerEvidenceNote: "Подтверждённые наблюдения покупателей не предоставлены.",
+    buyerHypotheses: [{
+      id: "buyer-job-courtyard",
+      situation: "Покупатель оценивает устройство внутренней территории.",
+      functionalJob: "Понять сценарии использования двора.",
+      desiredProgress: "Сопоставить двор с повседневными маршрутами.",
+      supportingAdvantageIds: ["advantage-courtyard"],
+      supportingFactIds: ["fact-courtyard"],
+      basis: "PRODUCT_DERIVED_HYPOTHESIS",
+      confidence: "LOW",
+      validationStatus: "UNVALIDATED",
+      limitations: ["Это продуктовая гипотеза, а не наблюдение покупателя."],
+    }],
+    painObjectionHypotheses: [{
+      id: "buyer-question-courtyard",
+      buyerHypothesisId: "buyer-job-courtyard",
+      question: "Какие зоны предусмотрены во дворе?",
+      supportingAdvantageIds: ["advantage-courtyard"],
+      supportingFactIds: ["fact-courtyard"],
+      evidenceGap: "Состав зон не описан.",
+      status: "UNVALIDATED_HYPOTHESIS",
+    }],
+    marketingHooks: [{
+      id: "hook-courtyard",
+      hook: "Пешеходное внутреннее пространство: двор без машин",
+      buyerTask: "Понять сценарии использования двора.",
+      supportingAdvantageIds: ["advantage-courtyard"],
+      supportingFactIds: ["fact-courtyard"],
+      qualification: "Редакторская гипотеза, не доказательство спроса.",
+    }],
+    leadMagnetFit: {
+      primaryOffer: "DETAILED_COMPLEX_PRESENTATION",
+      buyerValue: "Подробная презентация ЖК для самостоятельного изучения.",
+      fulfilmentOwner: "OWNER",
+      deliveryPromise: null,
+      secondaryOffers: [],
+    },
+    diagnostics: [],
+  };
+
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    const variants = await model.generate({
+      allowedFacts: { complex: "ЖК Сосновый", areaM2: 42 },
+      requiredAngles: ["FACT_FIRST"],
+      marketingProfile,
+    });
+    assert.equal(variants.length, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assert.ok(request);
+  const payload = JSON.parse(request!.input) as { marketingProfile: ComplexMarketingProfile };
+  assert.deepEqual(payload.marketingProfile, marketingProfile);
+  assert.match(request!.instructions, /buyerHypotheses are low-confidence PRODUCT_DERIVED_HYPOTHESIS records/i);
+  assert.match(request!.instructions, /When buyerEvidenceStatus is NOT_PROVIDED/i);
+  assert.match(request!.instructions, /painObjectionHypotheses are unvalidated decision questions/i);
+  assert.match(request!.instructions, /marketingHooks are editorial candidates/i);
+  assert.match(request!.instructions, /trace their supporting fact IDs through marketingProfile.characteristics/i);
+  assert.match(request!.instructions, /leadMagnetFit describes the fixed detailed ЖК presentation offer/i);
+  assert.match(request!.instructions, /Do not use product-derived hypotheses to infer age, family composition, income/i);
+});
