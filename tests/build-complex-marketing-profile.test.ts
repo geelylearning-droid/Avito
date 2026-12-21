@@ -214,3 +214,48 @@ test("does not infer apartment benefits from absent or non-positive features", (
   assert.equal(profile.positioning.length, 0);
   assert.equal(profile.uspHypotheses.length, 0);
 });
+
+
+test("builds buyer ICP, JTBD, pain, objection and hook hypotheses with exact passport evidence links", () => {
+  const input = passport();
+  const profile = buildComplexMarketingProfile(input, {
+    nearbyDestinations: [{
+      id: "park-1", name: "Парк Победы", category: "PARK",
+      walkingMinutes: 8, routeBasis: "OWNER_SUPPLIED", sourceFactIds: ["fact-school"],
+    }],
+  });
+
+  const family = profile.buyerInsights.find((item) => item.audience === "FAMILY_WITH_CHILDREN");
+  assert.ok(family);
+  assert.ok(family.icpHypothesis.startsWith("Гипотеза ICP:"));
+  assert.ok(family.jtbdHypothesis.includes("Когда выбираю"));
+  assert.ok(family.painHypotheses.length > 0);
+  assert.ok(family.objectionHypotheses.length > 0);
+  assert.ok(family.marketingHooks.length > 0);
+  assert.ok(family.supportingAdvantageIds.length > 0);
+  assert.ok(family.supportingFactIds.includes("fact-courtyard"));
+  assert.ok(family.qualification.includes("не результат интервью"));
+  for (const insight of profile.buyerInsights) {
+    assert.ok(insight.supportingAdvantageIds.every((id) =>
+      profile.advantages.some((advantage) => advantage.id === id)));
+    assert.ok(insight.supportingFactIds.every((id) =>
+      profile.characteristics.some((characteristic) => characteristic.sourceFactId === id) ||
+      profile.nearbyDestinations.some((destination) => destination.sourceFactIds?.includes(id))));
+  }
+});
+
+test("does not create buyer insights when no supported buyer advantages exist", () => {
+  const input = passport();
+  const profile = buildComplexMarketingProfile({
+    ...input,
+    facts: [{
+      ...input.facts[0]!,
+      id: "fact-unmapped",
+      factKey: "complex.unmapped_detail",
+      rawValue: "Неинтерпретируемая характеристика",
+      normalizedValue: "Неинтерпретируемая характеристика",
+    }],
+  });
+  assert.equal(profile.advantages.length, 0);
+  assert.deepEqual(profile.buyerInsights, []);
+});
