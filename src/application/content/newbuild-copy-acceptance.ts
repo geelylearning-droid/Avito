@@ -196,6 +196,18 @@ export function evaluateNewBuildCopyAcceptance(input: {
     !baselineTitleFacts.has(key) &&
     (!buyerRelevanceFactKeys || buyerRelevanceFactKeys.has(key)),
   );
+  const buyerRelevantOpeningFactKeys = buyerRelevanceFactKeys
+    ? [...buyerRelevanceFactKeys].filter((key) => {
+        const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
+        return factExpressed(fact, opening);
+      })
+    : [];
+  // When several buyer-relevant facts are available, the first screen should
+  // extend the title with a second fact rather than repeat its sole argument.
+  // If only one suitable fact exists, do not force filler or invent a second.
+  const openingExtendsTitle = !buyerRelevanceFactKeys ||
+    buyerRelevanceFactKeys.size <= 1 ||
+    buyerRelevantOpeningFactKeys.some((key) => !buyerRelevantTitleFactKeys.includes(key));
   // The number must quantify the same buyer-relevant differentiator. A generic
   // area or price elsewhere in the title cannot validate an unquantified feature.
   const titleHasDistinctiveProof = titleFacts.some((fact) =>
@@ -264,14 +276,15 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "H1_FIRST_SCREEN",
       criterion: "HOOK",
-      passed: openingHasCoreFacts && titleHasDistinctiveProof,
+      passed: openingHasCoreFacts && titleHasDistinctiveProof && openingExtendsTitle,
       evidence: [
         "opening_chars:" + opening.length,
-        ...(titleHasDistinctiveProof ? ["title_buyer_fact_keys:" + titleFactKeys.join(",")] : []),
+        ...(titleHasDistinctiveProof ? ["title_buyer_fact_keys:" + buyerRelevantTitleFactKeys.join(",")] : []),
         ...firstScreenFacts.map((fact) => "fact:" + fact.key),
+        ...buyerRelevantOpeningFactKeys.filter((key) => !buyerRelevantTitleFactKeys.includes(key)).map((key) => "opening_extends_title_fact:" + key),
         ...(opening.includes("?") ? ["opening_question"] : []),
       ],
-      failure: "В заголовке нужны точная цифра из подтверждённых фактов и одно конкретное отличие, важное выбранному покупателю; без Buyer Brief — отличие сверх базовых параметров. Первый экран должен быстро объяснять главное преимущество. Не используйте пустые эпитеты, фальшивую срочность и кликбейт.",
+      failure: "В заголовке нужны точная цифра из подтверждённых фактов и одно конкретное отличие, важное выбранному покупателю; если доступны другие подтверждённые факты под его задачу, первый экран должен продолжить заголовок новым аргументом, а не повторять то же отличие. Не используйте пустые эпитеты, фальшивую срочность и кликбейт.",
     },
     {
       id: "H2_SEGMENT_HOOK",
@@ -399,7 +412,10 @@ export function evaluateNewBuildCopyAcceptance(input: {
   }));
   const score = checks.filter((check) => check.passed).length;
   const noZeroCriterion = criteria.every((criterion) => criterion.score > 0);
-  const status = score >= 9 && noZeroCriterion && blockers.length === 0 ? "READY" :
+  const commercialCriteriaComplete = ["HOOK", "JTBD", "LEAD_MAGNET"].every((key) =>
+    criteria.find((criterion) => criterion.key === key)?.score === 2,
+  );
+  const status = score >= 9 && noZeroCriterion && commercialCriteriaComplete && blockers.length === 0 ? "READY" :
     questions.length > 0 ? "NEEDS_DATA" : "NOT_READY";
   return {
     status,
