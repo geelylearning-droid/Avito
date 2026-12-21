@@ -265,3 +265,14 @@ test("startOrClaimRun canonicalizes public URLs before deduplicating them", asyn
   assert.equal(pool.client.calls[2]?.params[0], "https://example.org/project");
   assert.equal(pool.client.calls[3]?.params[2], "https://example.org/project");
 });
+
+
+test("run heartbeat durably checkpoints fetch counters during collection", async () => {
+  const pool = new FakePool();
+  const now = new Date("2026-12-21T12:00:00Z");
+  const store = new PostgresPropertyResearchStore(pool as never, () => now);
+  await store.touchRun("run-active", { fetchCount: 7, cacheHitCount: 3 });
+  assert.match(pool.client.calls[0]?.sql ?? "", /fetch_count=\$3/);
+  assert.match(pool.client.calls[0]?.sql ?? "", /cache_hit_count=\$4/);
+  assert.deepEqual(pool.client.calls[0]?.params, ["run-active", now, 7, 3]);
+});
