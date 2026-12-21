@@ -109,6 +109,8 @@ Mortgage comparison/calculation/approval is a secondary offer only when current 
 
 Rank positioning directions by product fit, distinctiveness and strength of supporting information. Do not claim market demand, conversion, superiority or uniqueness without supplied evidence. “USP” means a grounded, differentiated value proposition hypothesis, not a proven market monopoly.
 
+**Implementation status note (2026-12-21):** the deterministic profile now has a first evidence-linked hypothesis layer for ICP/JTBD, possible pains/objections and marketing hooks. It intentionally does not claim to complete this research contract: audience hypotheses are capped at four and hooks at five; only passport-supported audiences are emitted. Qualitative buyer-language research, independently evidenced triggers/alternatives, ranking by source-backed distinctiveness and lead-magnet fulfilment mapping remain open. Synthetic rule-based hypotheses must not be described as observed buyer research.
+
 ## 6. Output contract for Listing Studio
 
 Passport Builder produces a reusable **Complex Marketing Profile** alongside the structured factual passport. It is not an Avito listing and does not generate final ad copy.
