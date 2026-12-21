@@ -60,9 +60,27 @@ export function resolveComplexSeedIdentity(
  * COMPLEX-typed structured entity and no BUILDING/LOT entity. Unresolved markup
  * is not enough to assign scope.
  */
-export function isClearlyComplexScopedPage(extraction: StructuredPageExtraction): boolean {
+export function isClearlyComplexScopedPage(
+  extraction: StructuredPageExtraction,
+  expectedComplexName?: string,
+): boolean {
+  const complexNames = uniqueValues(extraction.candidates, "property.name")
+    .filter((_, index) => {
+      const names = extraction.candidates.filter((candidate) =>
+        candidate.subjectHint === "COMPLEX" && candidate.fieldKey === "property.name")
+        .map((candidate) => candidate.value.trim());
+      return names[index] !== undefined;
+    });
   const hasComplex = extraction.candidates.some((candidate) => candidate.subjectHint === "COMPLEX");
   const hasNarrowerScope = extraction.candidates.some((candidate) =>
     candidate.subjectHint === "BUILDING" || candidate.subjectHint === "LOT");
-  return hasComplex && !hasNarrowerScope;
+  if (!hasComplex || hasNarrowerScope) return false;
+  if (expectedComplexName === undefined) return true;
+  const normalizedExpected = expectedComplexName.trim().toLocaleLowerCase("ru");
+  const scopedNames = [...new Set(extraction.candidates
+    .filter((candidate) => candidate.subjectHint === "COMPLEX" && candidate.fieldKey === "property.name")
+    .map((candidate) => candidate.value.trim())
+    .filter(Boolean))];
+  return scopedNames.length === 1 &&
+    scopedNames[0]!.toLocaleLowerCase("ru") === normalizedExpected;
 }
