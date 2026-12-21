@@ -4,7 +4,6 @@ import type { CopyVariant, CopywriterModel } from "./ai-copywriter.js";
 import { createReviewedVariants } from "./content-pipeline.js";
 import { critiqueCopy, requiredNewBuildCopyAngles } from "./copy-critic.js";
 import { evaluateNewBuildCopyAcceptance } from "./newbuild-copy-acceptance.js";
-import { buildSyntheticFirstReply } from "./synthetic-first-reply.js";
 
 const observedAt = "2026-12-19T00:00:00.000Z";
 const provenance = {
@@ -28,7 +27,6 @@ type Scenario = {
   property: Property;
   facts: VerifiedPropertyFact[];
   displayedCharacteristics: string[];
-  presentationTitle: string;
   variants: CopyVariant[];
   withheldAngles: Array<{ angle: CopyVariant["angle"]; reason: string }>;
 };
@@ -45,7 +43,6 @@ function makeScenario(input: {
   buyerBrief: Scenario["buyerBrief"];
   factValues: Array<[string, string | number]>;
   displayedCharacteristics: string[];
-  presentationTitle: string;
   variants: CopyVariant[];
   withheldAngles: Array<{ angle: CopyVariant["angle"]; reason: string }>;
 }): Scenario {
@@ -75,7 +72,6 @@ function makeScenario(input: {
     },
     facts: input.factValues.map(([key, value]) => ({ key, value, provenance })),
     displayedCharacteristics: input.displayedCharacteristics,
-    presentationTitle: input.presentationTitle,
     withheldAngles: input.withheldAngles,
     variants: input.variants.map((variant) => {
       const openingArgument = (variant.description.split(/(?<=[.!?])\s+/u)[0] ?? variant.description).trim();
@@ -119,7 +115,6 @@ const scenarios: Scenario[] = [
       preferences: ["Лоджия", "Невысокий этаж"],
       concerns: ["Что входит в черновую отделку?", "Какой будет ежемесячный ипотечный платёж?"],
     },
-    presentationTitle: "Подробная презентация ЖК",
     factValues: [
       ["rooms", 1], ["areaM2", 33.2], ["floor", 2], ["floorsTotal", 24],
       ["kitchenAreaM2", 16.8], ["bedroomAreaM2", 10.4], ["loggia", "есть"],
@@ -163,7 +158,6 @@ const scenarios: Scenario[] = [
       preferences: ["Кладовая", "Двор без машин"],
       concerns: ["Как проходит маршрут до школы?", "Что входит в white-box отделку?"],
     },
-    presentationTitle: "Подробная презентация ЖК",
     factValues: [
       ["complexName", "ЖК Речной квартал"], ["rooms", 2], ["areaM2", 61.4],
       ["floor", 5], ["floorsTotal", 17], ["kitchenLivingAreaM2", 19.6],
@@ -208,7 +202,6 @@ const scenarios: Scenario[] = [
       preferences: ["Близость к университету"],
       concerns: ["Арендная ставка", "Вакантность", "Налоги и расходы на управление", "Окупаемость"],
     },
-    presentationTitle: "Подробная презентация ЖК",
     factValues: [
       ["complexName", "ЖК Маяк"], ["areaM2", 26.8], ["floor", 14],
       ["floorsTotal", 25], ["priceRubles", 6450000], ["universityDistanceM", 900],
@@ -278,15 +271,6 @@ async function reviewScenario(scenario: Scenario) {
       name: scenario.name + " — " + scenario.property.complex,
       label: "СИНТЕТИЧЕСКИЕ ДАННЫЕ · НЕ ДЛЯ ПУБЛИКАЦИИ",
       buyerBrief: scenario.buyerBrief,
-      leadMagnet: {
-        title: scenario.presentationTitle,
-        readiness: "OWNER_MANAGED_PRESENTATION_CTA_ONLY",
-      },
-      firstReply: buildSyntheticFirstReply({
-        scenarioId: scenario.id,
-        leadMagnetTitle: scenario.presentationTitle,
-        facts: scenario.facts,
-      }),
       property: {
         rooms: scenario.property.rooms,
         areaM2: scenario.property.areaM2,
