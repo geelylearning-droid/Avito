@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
+import { mergeNearbyDestinationsIntoPassport } from "../src/application/property/merge-nearby-destinations-into-passport.js";
 import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
 
 const timestamp = "2026-12-20T09:00:00.000Z";
@@ -69,6 +70,45 @@ test("builds a marketing profile from supplied passport facts without re-auditin
   assert.ok(profile.advantages.some((item) => item.title === "Зелёная зона в пешей доступности"));
   assert.ok(profile.positioning.some((item) => item.audience === "FAMILY_WITH_CHILDREN"));
   assert.ok(profile.uspHypotheses.length > 0);
+});
+
+test("hydrates nearby destinations and evidence-bound advantages from saved passport facts", () => {
+  const base = passport();
+  const merged = mergeNearbyDestinationsIntoPassport({
+    passport: base,
+    destinations: [{
+      id: "way:123", name: "Парк Победы", category: "PARK",
+      latitude: 51.7, longitude: 39.2, walkingDistanceMeters: 650, walkingMinutes: 9,
+      routeBasis: "PEDESTRIAN_ROUTE", provider: "HEIGIT_OPENROUTESERVICE",
+      sourceUrl: "https://www.openstreetmap.org/way/123",
+      observedAt: timestamp, attribution: "© openrouteservice by HeiGIT | Data from OpenStreetMap",
+    }],
+    createId: (() => { let index = 0; return (kind: "fact" | "evidence") => `${kind}-map-${++index}`; })(),
+  });
+  const profile = buildComplexMarketingProfile(merged.passport);
+  assert.equal(profile.nearbyDestinations.length, 1);
+  assert.equal(profile.nearbyDestinations[0]?.walkingMinutes, 9);
+  assert.equal(profile.nearbyDestinations[0]?.routeBasis, "PEDESTRIAN_ROUTE");
+  assert.ok(profile.advantages.some((item) =>
+    item.title === "Зелёная зона в пешей доступности" &&
+    item.supportingFactIds?.some((id) => merged.addedFactIds.includes(id))));
+  assert.equal(profile.characteristics.some((item) => item.factKey.startsWith("location.poi.")), false);
+});
+
+test("does not surface map-provider destinations older than the 30-day freshness policy", () => {
+  const base = passport();
+  const merged = mergeNearbyDestinationsIntoPassport({
+    passport: base,
+    destinations: [{
+      id: "node:321", name: "Парк", category: "PARK", latitude: 51.7, longitude: 39.2,
+      walkingMinutes: 7, routeBasis: "PEDESTRIAN_ROUTE", provider: "HEIGIT_OPENROUTESERVICE",
+      sourceUrl: "https://www.openstreetmap.org/node/321",
+      observedAt: "2026-11-01T09:00:00.000Z", attribution: "© openrouteservice by HeiGIT | Data from OpenStreetMap",
+    }],
+    createId: (() => { let index = 0; return (kind: "fact" | "evidence") => `${kind}-old-${++index}`; })(),
+  });
+  const profile = buildComplexMarketingProfile(merged.passport, { asOf: timestamp });
+  assert.deepEqual(profile.nearbyDestinations, []);
 });
 
 test("does not merge identical advantages across complex and building scopes", () => {

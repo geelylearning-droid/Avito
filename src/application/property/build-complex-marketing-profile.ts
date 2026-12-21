@@ -94,6 +94,8 @@ export interface ComplexMarketingProfile {
 }
 export interface BuildComplexMarketingProfileOptions {
   nearbyDestinations?: readonly NearbyDestinationInput[];
+  /** Reference time for map-provider observation freshness; defaults to now. */
+  asOf?: string;
   /** Version of the immutable passport snapshot used to build this profile. */
   passportVersion?: number;
 }
@@ -102,7 +104,8 @@ const valueOf = (fact: PassportFactObservation): string | number | boolean | und
   fact.normalizedValue ?? fact.rawValue ?? undefined;
 const usableFact = (fact: PassportFactObservation): boolean =>
   valueOf(fact) !== undefined && valueOf(fact) !== null &&
-  fact.status !== "REJECTED" && fact.status !== "UNKNOWN" && fact.status !== "CONFLICTED";
+  fact.status !== "REJECTED" && fact.status !== "UNKNOWN" &&
+  fact.status !== "CONFLICTED" && fact.status !== "STALE";
 const asText = (value: string | number | boolean): string =>
   typeof value === "string" ? value.trim() : String(value);
 
@@ -240,6 +243,59 @@ function deriveAdvantage(characteristic: MarketingCharacteristic): Omit<BuyerAdv
   return undefined;
 }
 
+const NEARBY_FACT_PATTERN = /^location\\.poi\\.(node|way|relation)_(\\d+)\\.(name|category|route_basis|walking_distance_meters|walking_minutes)$/;
+
+function nearbyDestinationsFromPassport(passport: PropertyPassportDraft, asOf: string): NearbyDestinationInput[] {
+  const referenceTime = Date.parse(asOf);
+  if (!Number.isFinite(referenceTime)) return [];
+  const sources = new Map(passport.sources.map((source) => [source.id, source]));
+  const batches = new Map<string, Map<string, PassportFactObservation[]>>();
+  for (const fact of passport.facts) {
+    const match = NEARBY_FACT_PATTERN.exec(fact.factKey);
+    const observedTime = Date.parse(fact.observedAt);
+    if (!match || fact.scope !== "COMPLEX" || fact.subjectId !== passport.complex.id ||
+        !usableFact(fact) || sources.get(fact.sourceId)?.authority !== "MAP_PROVIDER" ||
+        !Number.isFinite(observedTime) || observedTime > referenceTime || referenceTime - observedTime > 30 * 86_400_000) continue;
+    const key = `${match[1]}:${match[2]}`;
+    const batchKey = `${fact.sourceId}::${fact.observedAt}`;
+    const byBatch = batches.get(key) ?? new Map<string, PassportFactObservation[]>();
+    const observations = byBatch.get(batchKey) ?? [];
+    observations.push(fact);
+    byBatch.set(batchKey, observations);
+    batches.set(key, byBatch);
+  }
+
+  const result: NearbyDestinationInput[] = [];
+  for (const [osmId, byBatch] of batches) {
+    const newest = [...byBatch.values()].sort((left, right) =>
+      Date.parse(right[0]!.observedAt) - Date.parse(left[0]!.observedAt))[0];
+    if (!newest) continue;
+    const values = new Map(newest.map((fact) => [fact.factKey.split(".").at(-1)!, fact]));
+    const name = values.get("name")?.normalizedValue;
+    const category = values.get("category")?.normalizedValue;
+    const routeBasis = values.get("route_basis")?.normalizedValue;
+    const walkingDistanceMeters = values.get("walking_distance_meters")?.normalizedValue;
+    const walkingMinutes = values.get("walking_minutes")?.normalizedValue;
+    if (typeof name !== "string" || !name.trim() ||
+        typeof category !== "string" ||
+        !["PARK", "SQUARE", "SCHOOL", "KINDERGARTEN", "HEALTHCARE", "PHARMACY", "GROCERY", "SHOPPING", "PUBLIC_TRANSPORT", "SPORTS", "CULTURE", "OTHER"].includes(category) ||
+        routeBasis !== "PEDESTRIAN_ROUTE") continue;
+    const distance = typeof walkingDistanceMeters === "number" && Number.isFinite(walkingDistanceMeters) && walkingDistanceMeters > 0
+      ? walkingDistanceMeters : undefined;
+    const minutes = typeof walkingMinutes === "number" && Number.isFinite(walkingMinutes) && walkingMinutes > 0
+      ? walkingMinutes : undefined;
+    if (distance === undefined && minutes === undefined) continue;
+    result.push({
+      id: osmId, name, category: category as NearbyDestinationInput["category"],
+      ...(distance !== undefined ? { walkingDistanceMeters: distance } : {}),
+      ...(minutes !== undefined ? { walkingMinutes: minutes } : {}),
+      routeBasis: "PEDESTRIAN_ROUTE",
+      sourceFactIds: newest.map((fact) => fact.id),
+    });
+  }
+  return result;
+}
+
 function destinationCategory(destination: NearbyDestinationInput): MarketingCharacteristicCategory {
   switch (destination.category) {
     case "PARK": case "SQUARE": return "GREEN_SPACE";
@@ -359,7 +415,7 @@ export function buildComplexMarketingProfile(
   options: BuildComplexMarketingProfileOptions = {},
 ): ComplexMarketingProfile {
   const sources = new Map<string, PassportSource>(passport.sources.map((source) => [source.id, source]));
-  const characteristics: MarketingCharacteristic[] = passport.facts.filter(usableFact).map((fact) => {
+  const characteristics: MarketingCharacteristic[] = passport.facts.filter((fact) => usableFact(fact) && !NEARBY_FACT_PATTERN.test(fact.factKey)).map((fact) => {
     const source = sources.get(fact.sourceId);
     return {
       id: `characteristic-${fact.id}`, factKey: fact.factKey, value: valueOf(fact)!,
@@ -387,7 +443,7 @@ export function buildComplexMarketingProfile(
       supportingCharacteristicIds: [characteristic.id], supportingFactIds: [characteristic.sourceFactId],
     });
   }
-  const nearbyDestinations = [...(options.nearbyDestinations ?? [])];
+  const nearbyDestinations = [...(options.nearbyDestinations ?? nearbyDestinationsFromPassport(passport, options.asOf ?? new Date().toISOString()))];
   for (const destination of nearbyDestinations) {
     const advantage = destinationAdvantage(destination);
     if (advantage) advantageMap.set(advantage.id, advantage);
@@ -412,7 +468,7 @@ export function buildComplexMarketingProfile(
       limitations: ["Направление позиционирования является гипотезой и должно соотноситься с конкретной квартирой и задачей покупателя."],
     };
   });
-  const passportFactIds = new Set(characteristics.map((item) => item.sourceFactId));
+  const passportFactIds = new Set([...characteristics.map((item) => item.sourceFactId), ...nearbyDestinations.flatMap((item) => item.sourceFactIds ?? [])]);
   const evidenceBoundAdvantages = advantages.map((advantage) => ({
     ...advantage,
     supportingFactIds: (advantage.supportingFactIds ?? []).filter((factId) => passportFactIds.has(factId)),
