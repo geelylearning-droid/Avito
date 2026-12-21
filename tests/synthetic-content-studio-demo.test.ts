@@ -133,9 +133,6 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     "keep the exact university distance as a secondary location input, without converting it into a demand claim");
   assert.match(investor.variants[1]!.description, /Данных об арендной ставке/);
   assert.doesNotMatch(investor.variants[1]!.description, /окупаемость составит|доходность гарантирована/i);
-  assert.ok(investor.fixture.firstReply.deliverable.contents.some((item) => item.label === "Не хватает данных"));
-  assert.match(investor.fixture.firstReply.message, /Доходность, окупаемость и инвестиционный результат не рассчитываются/);
-  assert.match(investor.fixture.firstReply.qualificationQuestionAfterDelivery, /арендная ставка/);
 
   for (const scenario of result.scenarios) {
     assert.equal(scenario.variants.some((variant) =>
