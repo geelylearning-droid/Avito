@@ -101,7 +101,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(firstHome.variants[0]!.title, /спальня 10,4 м²/iu);
   assert.match(firstHome.variants[0]!.title, /5,14 млн ₽/u,
     "first-home FACT_FIRST should combine the verified entry price with the separate-bedroom requirement");
-  assert.match(firstHome.variants[0]!.description, /за 5 140 000 ₽/u);
+  assert.doesNotMatch(firstHome.variants[0]!.description, /за 5 140 000 ₽/u,
+    "the description should extend the headline instead of repeating its exact price");
   assert.ok(firstHome.variants[0]!.usedFacts.some((fact) => fact.claim.startsWith("priceRubles=")),
     "the first-home price in public copy must retain its fact trace");
   assert.match(firstHome.variants[1]!.title, /кухня-гостиная 16,8 м²/iu,
