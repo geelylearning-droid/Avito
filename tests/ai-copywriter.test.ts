@@ -1297,6 +1297,11 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
   assert.equal(disclaimerCannotMaskGuaranteedPayback.angleConformance?.checks
     .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
   "a missing-data disclaimer must not neutralize a qualitative guarantee of payback");
+  assert.match(
+    disclaimerCannotMaskGuaranteedPayback.issues.find((issue) => issue.code === "angle_no_unsupported_return_promise")?.suggestedAction ?? "",
+    /Удалите неподтверждённое обещание аренды, доходности или окупаемости/u,
+    "the repair instruction must address the unsupported financial promise rather than redirecting the buyer strategy",
+  );
 
   const verifiedRentDoesNotProveYield = critiqueCopy(
     { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Арендная ставка — 45 000 ₽ в месяц. Доходность составит 12% годовых." },
