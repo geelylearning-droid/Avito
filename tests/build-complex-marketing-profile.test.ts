@@ -247,7 +247,7 @@ test("builds buyer ICP, JTBD, pain, objection and hook hypotheses with exact pas
   }
 });
 
-test("does not create buyer insights when no supported buyer advantages exist", () => {
+test("does not create buyer insights or hooks from unlinked destination evidence", () => {
   const input = passport();
   const profile = buildComplexMarketingProfile({
     ...input,
@@ -264,7 +264,7 @@ test("does not create buyer insights when no supported buyer advantages exist", 
       walkingMinutes: 8, routeBasis: "OWNER_SUPPLIED", sourceFactIds: ["missing-fact-id"],
     }],
   });
-  assert.equal(profile.advantages.length, 0);
+  assert.ok(profile.advantages.some((advantage) => advantage.id === "destination-unlinked-park"));
   assert.deepEqual(profile.buyerInsights, []);
   assert.deepEqual(profile.marketingHooks, []);
 });
