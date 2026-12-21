@@ -102,7 +102,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         assert.equal(
           acceptance.criteria.find((item) => item.key === criterion)?.score,
           2,
-          `${scenario.id}/${variant.angle}: ${criterion} score ${acceptance.criteria.find((item) => item.key === criterion)?.score}/2; failed checks ${acceptance.checks.filter((check) => check.criterion === criterion && !check.passed).map((check) => check.id).join(",")}`,
+          `${scenario.id}/${variant.angle}: ${criterion} score ${acceptance.criteria.find((item) => item.key === criterion)?.score}/2; failed checks ${JSON.stringify(acceptance.checks.filter((check) => check.criterion === criterion && !check.passed))}`,
         );
       }
       assert.notEqual(variant.complianceStatus, "BLOCKED");
