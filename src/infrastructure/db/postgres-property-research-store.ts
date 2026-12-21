@@ -185,12 +185,14 @@ export class PostgresPropertyResearchStore {
         newRun.inputKind !== "PUBLIC_URL" || !Number.isFinite(staleBefore.getTime())) {
       throw new Error("A valid public research run and stale cutoff are required.");
     }
+    const normalizedInputValue = canonicalHttpUrl(newRun.inputValue).toString();
+    const normalizedRun = { ...newRun, inputValue: normalizedInputValue };
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
       await client.query(
         "SELECT pg_advisory_xact_lock(hashtext('avito-property-research-run'), hashtext($1))",
-        [newRun.inputValue],
+        [normalizedInputValue],
       );
       const selected = await client.query(
         `SELECT run_id, passport_id, input_kind, input_value, status, checkpoint,
@@ -205,7 +207,7 @@ export class PostgresPropertyResearchStore {
          ORDER BY updated_at DESC
          LIMIT 1
          FOR UPDATE`,
-        [newRun.inputValue],
+        [normalizedInputValue],
       );
       const existing = selected.rows[0];
       if (existing) {
@@ -233,11 +235,11 @@ export class PostgresPropertyResearchStore {
           (run_id, status, input_kind, input_value, checkpoint, source_count, fetch_count,
            cache_hit_count, started_at, updated_at)
          VALUES ($1,'RUNNING',$2,$3,$4::jsonb,$5,$6,$7,$8,$8)`,
-        [newRun.runId, newRun.inputKind, newRun.inputValue, JSON.stringify(newRun.checkpoint),
+        [newRun.runId, newRun.inputKind, newRun.inputValue, JSON.stringify(normalizedRun.checkpoint),
           newRun.sourceCount, newRun.fetchCount, newRun.cacheHitCount, now],
       );
       await client.query("COMMIT");
-      return { disposition: "STARTED", run: newRun };
+      return { disposition: "STARTED", run: normalizedRun };
     } catch (error) {
       try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
       throw error;
