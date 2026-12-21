@@ -1272,6 +1272,19 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
     .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
   "an unverified rental rate must not be presented as a fact");
 
+  const disclaimerCannotMaskQualitativeIncomePromise = critiqueCopy(
+    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде пока нет, но квартира будет приносить стабильный доход." },
+    facts,
+    undefined,
+    {
+      angle: "INVESTMENT",
+      buyerBrief: { primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа" },
+    },
+  );
+  assert.equal(disclaimerCannotMaskQualitativeIncomePromise.angleConformance?.checks
+    .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
+  "a missing-data disclaimer must not neutralize an unquantified positive rental-income promise");
+
   const honestGap = critiqueCopy(
     { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
     facts,
