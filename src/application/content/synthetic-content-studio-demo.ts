@@ -136,7 +136,7 @@ const scenarios: Scenario[] = [
         title: "Спальня 10,4 м² — ЖК «Северный парк»",
         description: "В ЖК «Северный парк» — 1-комнатная квартира, 33,2 м² на 2 этаже: спальня 10,4 м² отделена от кухни-гостиной 16,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenAreaM2", "bedroomAreaM2"],
-        strategyMap: { buyerNeed: null, primaryArgument: "Отдельная спальня 10,4 м² отвечает обязательному требованию первой покупки.", supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать отдельную спальню как ключевое требование, затем пояснить отделение места для сна от кухни." },
+        strategyMap: { buyerNeed: null, primaryArgument: "Отдельная спальня 10,4 м² отвечает обязательному требованию первой покупки.", supportingFactKeys: ["bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать отдельную спальню как ключевое требование, затем пояснить отделение места для сна от кухни." },
       },
       {
         angle: "LIFESTYLE",
@@ -223,12 +223,14 @@ const scenarios: Scenario[] = [
         title: "Студия 26,8 м² на 14 этаже — ЖК «Маяк»",
         description: "В ЖК «Маяк» — студия 26,8 м² на 14 этаже за 6 450 000 ₽; расстояние до университета — 900 м. Это исходные параметры для сопоставления предложения, а не доказательство арендного спроса. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "areaM2", "floor", "priceRubles", "universityDistanceM"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Студия 26,8 м² стоит 6 450 000 ₽; расстояние до университета 900 м — точный ориентир, но не доказательство арендного спроса.", supportingFactKeys: ["areaM2", "priceRubles", "universityDistanceM"], objectionAddressed: null, narrativeLogic: "Сначала сопоставить известные параметры лота и расположения, затем отделить их от неподтверждённого спроса." },
       },
       {
         angle: "INVESTMENT",
         title: "Студия 26,8 м² за 6,45 млн ₽",
         description: "В ЖК «Маяк» — студия 26,8 м² на 14 этаже, цена входа 6 450 000 ₽; университет указан на расстоянии 900 м. Данных об арендной ставке, вакантности, налогах и расходах на управление нет; без них нельзя оценить окупаемость. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "areaM2", "floor", "priceRubles", "universityDistanceM"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Цена входа 6 450 000 ₽ известна, но без ставки аренды, вакантности и расходов окупаемость оценить нельзя.", supportingFactKeys: ["priceRubles"], objectionAddressed: null, narrativeLogic: "Отделить известную стоимость входа от отсутствующих финансовых параметров и обозначить предел вывода." },
       },
     ],
   }),
