@@ -21,6 +21,7 @@
 - Seed facts can be assigned to COMPLEX only after identity resolution and are filtered by explicit structured entity type.
 - Discovered pages can be assigned to COMPLEX only if structured data contains exactly one matching complex name and city, with no BUILDING/LOT entity. Pages containing recommendation carousels or structured data for another ЖК are quarantined rather than mixed into this passport.
 - Pages with no safe scope or narrower scope are returned as unassigned exceptions; their facts are not attached.
+- Intake UI presents these as read-only exceptions with the reason for quarantine. It no longer asks the operator to assign every page manually; unresolved scope stays out of the passport.
 - No building or lot subjects are fabricated.
 
 ### Automated tests added
@@ -76,4 +77,4 @@ The collector must be run only in an isolated acceptance environment with dispos
 3. Add a no-cost search adapter strategy only after evaluating access policy and reliability; never silently scrape search engines or bypass blocks.
 4. Add failure-injection coverage around immutable passport-version commit and recovery after an ambiguous database response.
 5. Add conditional HTTP revalidation and source-authority verification.
-6. Add incremental diff refresh and replace page-level manual mapping with passport-level exception review.
+6. Add incremental diff refresh and improve passport-level exception review without reintroducing page-by-page operator mapping.
