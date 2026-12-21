@@ -546,6 +546,7 @@ function extractMicrodataSubjectGraph(
 ): { entities: StructuredSubjectEntity[]; relations: StructuredSubjectRelation[] } {
   const root = parseFragment(html) as unknown as VisibleHtmlNode;
   const entities = new Map<string, StructuredSubjectEntity>();
+  const conflictedIds = new Set<string>();
   const pending: StructuredSubjectRelation[] = [];
   let scopeIndex = 0;
   const visit = (node: VisibleHtmlNode, parent?: { id: string; scope: StructuredSubjectEntity["scope"] }): void => {
