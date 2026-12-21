@@ -212,3 +212,21 @@ test("skips ambiguous definition-list terms with multiple definitions", () => {
   );
   assert.equal(result.candidates.some((candidate) => candidate.fieldKey === "property.floors_total"), false);
 });
+
+
+test("retains short labelled list items so strict building recognizers can extract them", () => {
+  const result = extractStructuredPropertyPage(
+    "<main><ul><li>Этажность: 25</li><li>Передача ключей: IV квартал 2028</li></ul></main>",
+    "https://developer.example/projects/river-park/building-2",
+  );
+  const floors = result.candidates.find((candidate) => candidate.fieldKey === "property.floors_total");
+  const handover = result.candidates.find((candidate) => candidate.fieldKey === "property.handover");
+  assert.ok(floors);
+  assert.ok(handover);
+  assert.equal(floors.value, "25");
+  assert.equal(floors.subjectHint, "BUILDING");
+  assert.equal(floors.sourceExcerpt, "Этажность: 25");
+  assert.equal(handover.value, "IV квартал 2028");
+  assert.equal(handover.subjectHint, "BUILDING");
+  assert.equal(result.visibleTextBlocks.some((block) => block.kind === "LIST_ITEM" && block.text === "Этажность: 25"), true);
+});
