@@ -159,26 +159,33 @@ function isHiddenHtmlNode(node: VisibleHtmlNode): boolean {
 
 function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
   // parse5 builds a standards-aware inert tree; only allowlisted text blocks are projected.
+  // Leaf DIVs are included for common builder-based sites that do not use paragraphs for copy.
   const root = parseFragment(html) as unknown as VisibleHtmlNode;
   const blocks: VisibleTextBlock[] = [];
   const counters: Record<VisibleTextBlock["kind"], number> = {
     H1: 0, H2: 0, PARAGRAPH: 0, LIST_ITEM: 0,
   };
+  let divCounter = 0;
+  const blockChildren = new Set(["div", "p", "h1", "h2", "h3", "ul", "ol", "li", "section", "article", "main", "table"]);
+  const excludedDivClass = /(?:menu|nav|header|footer|popup|modal|button|form|input|icon|logo|social|cookie|cart|gallery|slider|image|breadcrumb|pagination|tab)/i;
   const maxBlocks = 40;
   const visit = (node: VisibleHtmlNode): void => {
     for (const child of node.childNodes ?? []) {
       const tag = child.tagName ?? "";
       if (NON_CONTENT_TAGS.has(tag) || isHiddenHtmlNode(child)) continue;
+      const className = child.attrs?.find((attr) => attr.name === "class")?.value ?? "";
+      const hasNestedBlock = (child.childNodes ?? []).some((nested) => blockChildren.has(nested.tagName ?? ""));
+      const isLeafContentDiv = tag === "div" && !hasNestedBlock && !excludedDivClass.test(className);
       const kind = tag === "h1" ? "H1"
         : tag === "h2" ? "H2"
-          : tag === "p" ? "PARAGRAPH"
+          : tag === "p" || isLeafContentDiv ? "PARAGRAPH"
             : tag === "li" ? "LIST_ITEM"
               : undefined;
       if (kind) {
         const text = visibleNodeText(child, kind === "LIST_ITEM").replace(/\s+/g, " ").trim();
         if (text.length >= 24 && text.length <= 700) {
-          const index = counters[kind]++;
-          blocks.push({ kind, text, locator: tag + "[" + index + "]" });
+          const index = kind === "PARAGRAPH" && isLeafContentDiv ? divCounter++ : counters[kind]++;
+          blocks.push({ kind, text, locator: (isLeafContentDiv ? "div" : tag) + "[" + index + "]" });
           if (blocks.length >= maxBlocks) return;
         }
         if (kind === "LIST_ITEM") {
@@ -332,6 +339,69 @@ function addCandidate(
  * Extracts structured-data candidates from already-fetched HTML.
  * This function performs no network access and never marks facts as verified.
  */
+function explicitComplexName(value: string): string | undefined {
+  const quoted = value.match(/(?:\bЖК\b|\bжилой\s+комплекс\b)\s*[«"“„]([^»"”]+)[»"”]/i);
+  const unquoted = quoted ? undefined : value.match(/(?:\bЖК\b|\bжилой\s+комплекс\b)\s+([^,.;:()[\]–—-]+)/i);
+  const name = quoted?.[1] ?? unquoted?.[1];
+  return name?.replace(/\s+/g, " ").trim() || undefined;
+}
+
+function explicitCityFromAddress(value: string): string | undefined {
+  const match = value.match(/\bг\.\s*([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2})\s*,\s*(?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная)\b/i);
+  return match?.[1]?.replace(/\s+/g, " ").trim();
+}
+
+function explicitStreetFromAddress(value: string): string | undefined {
+  const match = value.match(/\bг\.\s*[А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2}\s*,\s*((?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная)[^)\]]{2,100})/i);
+  return match?.[1]?.replace(/[.;,]+$/, "").trim();
+}
+
+/**
+ * A conservative metadata fallback for developer pages that publish no schema.org data.
+ * It requires the page title and a separate meta description to independently name the same ЖК
+ * and repeat the same explicit city/address. These remain low-confidence CANDIDATE facts.
+ */
+function addConsistentMetadataIdentityCandidates(candidates: PageFieldCandidate[], pageTitle?: string): void {
+  if (!pageTitle) return;
+  const titleName = explicitComplexName(pageTitle);
+  const titleCity = explicitCityFromAddress(pageTitle);
+  if (!titleName || !titleCity) return;
+
+  const descriptions = candidates.filter((candidate) => candidate.fieldKey === "page.description");
+  const matching = descriptions.filter((candidate) => {
+    const name = explicitComplexName(candidate.value);
+    const city = explicitCityFromAddress(candidate.value);
+    return name?.toLocaleLowerCase("ru") === titleName.toLocaleLowerCase("ru") &&
+      city?.toLocaleLowerCase("ru") === titleCity.toLocaleLowerCase("ru");
+  });
+  const conflicting = descriptions.some((candidate) => {
+    const name = explicitComplexName(candidate.value);
+    const city = explicitCityFromAddress(candidate.value);
+    return (name !== undefined && name.toLocaleLowerCase("ru") !== titleName.toLocaleLowerCase("ru")) ||
+      (city !== undefined && city.toLocaleLowerCase("ru") !== titleCity.toLocaleLowerCase("ru"));
+  });
+  if (matching.length === 0 || conflicting) return;
+
+  const description = matching.sort((left, right) => left.value.length - right.value.length)[0]!;
+  addCandidate(candidates, {
+    fieldKey: "property.name", value: "ЖК " + titleName, strategy: "HTML_TITLE",
+    locator: "title", subjectHint: "COMPLEX", confidence: 0.62,
+  });
+  addCandidate(candidates, {
+    fieldKey: "property.city", value: titleCity, strategy: "META",
+    locator: description.locator, subjectHint: "COMPLEX", confidence: 0.6,
+  });
+  const street = explicitStreetFromAddress(description.value) ?? explicitStreetFromAddress(pageTitle);
+  if (street) addCandidate(candidates, {
+    fieldKey: "property.street", value: street, strategy: description.strategy,
+    locator: description.locator, subjectHint: "COMPLEX", confidence: 0.58,
+  });
+  addCandidate(candidates, {
+    fieldKey: "property.description", value: description.value, strategy: description.strategy,
+    locator: description.locator, subjectHint: "COMPLEX", confidence: 0.55,
+  });
+}
+
 export function extractStructuredPropertyPage(
   html: string,
   sourceUrl: string,
@@ -408,6 +478,8 @@ export function extractStructuredPropertyPage(
       confidence: 0.5,
     });
   }
+
+  addConsistentMetadataIdentityCandidates(candidates, pageTitle);
 
   const seen = new Set<string>();
   const unique = candidates.filter((candidate) => {
