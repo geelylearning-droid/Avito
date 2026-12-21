@@ -327,3 +327,39 @@ test("does not promote untyped page description even when caller assigns the pro
   assert.equal(result.artifacts.length, 1, "the assigned page is still retained as source material");
   assert.ok(result.evidence.some(item => item.excerpt?.includes("прогулочные зоны")));
 });
+
+test("deduplicates the same discovered page across trailing-slash URL variants", async () => {
+  const seedHtml = `<html><body>
+    <a href="/project/details">Ход строительства</a>
+    <a href="/project/details/">Подробнее о ходе строительства</a>
+  </body></html>`;
+  const childHtml = `<html><head><title>Ход строительства</title></head><body><main>
+    <p>Выполняется благоустройство дворовой территории и внутренних проездов.</p>
+  </main></body></html>`;
+  let id = 0;
+  const result = await collectDeveloperSiteCandidates(`${origin}/project`, {
+    source: {
+      id: "dedupe-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A", title: "Synthetic official developer site", url: origin,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-18T12:00:00.000Z",
+    },
+    observedAt: "2026-12-18T12:00:00.000Z",
+    createId: kind => `${kind}-dedupe-${++id}`,
+    seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-1" },
+    assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-1" }),
+    onlyAssignedPages: true,
+    strictSubjectHints: true,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async (url: string) => ({
+        statusCode: 200,
+        headers: { "content-type": "text/html" },
+        body: new URL(url).pathname.endsWith("/project") ? seedHtml : childHtml,
+      }),
+    },
+  });
+  assert.equal(result.pages.length, 2, "seed and one canonical child page should be processed once each");
+  assert.equal(result.artifacts.length, 2);
+  assert.equal(new Set(result.artifacts.map(artifact => artifact.url)).size, 2);
+  assert.equal(result.unassignedPages.length, 0);
+});
