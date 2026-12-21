@@ -347,7 +347,7 @@ function explicitComplexName(value: string): string | undefined {
 }
 
 function explicitCityFromAddress(value: string): string | undefined {
-  const match = value.match(/\bг\.\s*([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2})\s*,\s*(?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная)\b/i);
+  const match = value.match(/\bг\.\s*([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2})\s*,\s*(?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная)\s*/i);
   return match?.[1]?.replace(/\s+/g, " ").trim();
 }
 
