@@ -156,9 +156,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     "state the missing financial inputs instead of treating investment objections as resolved");
   assert.match(family.variants[1]!.description, /14,2 м²/);
   assert.match(family.variants[1]!.description, /11,8 м²/);
-  assert.match(investor.variants[1]!.title, /Студия за 6,45 млн ₽/u,
-    "the investment headline should foreground the known entry price, not imply rental demand from university proximity");
-  assert.doesNotMatch(investor.variants[1]!.title, /университет/u);
+  assert.match(investor.variants[1]!.title, /6,45 млн ₽.*900 м до университета/u,
+    "the investment headline should combine entry price with a verified location differentiator");
   assert.match(investor.variants[1]!.description, /900 м/,
     "keep the exact university distance as a secondary location input, without converting it into a demand claim");
   assert.match(investor.variants[1]!.description, /Данных об арендной ставке/);
