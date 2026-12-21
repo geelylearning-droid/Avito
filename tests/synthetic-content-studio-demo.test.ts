@@ -92,6 +92,9 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.ok(variant.description.trim().endsWith(presentationCtas[0]!));
       assert.doesNotMatch(variant.description, /в течение \d+ минут|планировку с размерами|распределением комнат|таблицу исходных параметров/iu,
         "the generator must not invent presentation contents or delivery timing");
+      assert.doesNotMatch(variant.description,
+        /ипотек[а-яё]*[^.!?\\n]{0,40}\\d+(?:[.,]\\d+)?\\s*%|плат[её]ж[^.!?\\n]{0,40}\\d+|арендн[а-яё]*\\s+ставк[а-яё]*[^.!?\\n]{0,40}\\d+|доходност[ьи]\\s+(?:составит|будет)\\s+\\d|окупаемост[ьи]\\s+(?:составит|будет)\\s+\\d/iu,
+        "synthetic variants must not invent mortgage terms, rental rates, yield or payback");
       assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "cta_generic"), false);
       assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
       assert.ok(variant.usedFacts.every((fact) =>
