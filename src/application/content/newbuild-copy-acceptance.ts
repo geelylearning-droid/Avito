@@ -257,7 +257,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const ctaDescribesValue = presentationOfferPresent;
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
-  const externalMessengerSolicitation = EXTERNAL_MESSENGER_SOLICITATION.test(description);
+  const externalMessengerSolicitation = EXTERNAL_MESSENGER_SOLICITATION.test(ctaText);
   const genericHeading = GENERIC_HEADINGS.test(description);
   const distanceOnlyClaims = [...description.matchAll(WALKING_DISTANCE_ONLY)];
   const deliveryExpressed = factExpressed(delivery, description);
