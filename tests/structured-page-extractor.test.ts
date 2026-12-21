@@ -64,6 +64,36 @@ test("does not create hierarchy from untyped, invalid, or cross-level JSON-LD li
   assert.ok(result.subjectEntities.some(entity => entity.id === "https://developer.example/north#building"));
 });
 
+test("resolves relative JSON-LD and Microdata IDs against each source page URL", () => {
+  const jsonLd = '<script type="application/ld+json">' + JSON.stringify({
+    "@type": "ApartmentBuilding",
+    "@id": "#building-2",
+    name: "Корпус 2",
+  }) + '</script>';
+  const jsonSeed = extractStructuredPropertyPage(jsonLd, "https://developer.example/river-park");
+  const jsonChild = extractStructuredPropertyPage(jsonLd, "https://developer.example/river-park/building-2");
+  assert.notEqual(jsonSeed.subjectEntities[0]?.id, jsonChild.subjectEntities[0]?.id);
+
+  const microdata = '<div itemscope itemtype="https://schema.org/ApartmentBuilding" itemid="#building-2">' +
+    '<span itemprop="name">Корпус 2</span></div>';
+  const microSeed = extractStructuredPropertyPage(microdata, "https://developer.example/river-park");
+  const microChild = extractStructuredPropertyPage(microdata, "https://developer.example/river-park/building-2");
+  assert.notEqual(microSeed.subjectEntities[0]?.id, microChild.subjectEntities[0]?.id);
+});
+
+test("quarantines conflicting JSON-LD identities and removes their hierarchy edges", () => {
+  const html = '<script type="application/ld+json">' + JSON.stringify({
+    "@graph": [
+      { "@id": "#complex", "@type": "ApartmentComplex", name: "ЖК Север", containsPlace: { "@id": "#building" } },
+      { "@id": "#building", "@type": "ApartmentBuilding", name: "Корпус 2" },
+      { "@id": "#building", "@type": "ApartmentBuilding", name: "Корпус 9" },
+    ],
+  }) + '</script>';
+  const result = extractStructuredPropertyPage(html, "https://developer.example/north");
+  assert.equal(result.subjectEntities.some(entity => entity.id.endsWith("#building")), false);
+  assert.equal(result.subjectRelations.length, 0);
+});
+
 test("supports JSON-LD graphs and classifies a developer organization separately", () => {
   const html = `<script type="application/ld+json">{
     "@graph": [
