@@ -172,7 +172,7 @@ const scenarios: Scenario[] = [
     variants: [
       {
         angle: "FACT_FIRST",
-        title: "Спальня 14,2 м² · 12,4 млн ₽",
+        title: "Кухня-гостиная 19,6 м² · 12,4 млн ₽",
         description: "ЖК «Речной квартал»: 61,4 м² на 5 этаже. Для семьи, которой важно разделить зоны, спальни 14,2 м² и 11,8 м² дают личное пространство. Кухня-гостиная 19,6 м² остаётся общей зоной. Стоимость квартиры — 12 400 000 ₽. Сдача запланирована на IV квартал 2027 года. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "priceRubles", "delivery"],
         strategyMap: { buyerNeed: null, primaryArgument: "Две отдельные спальни 14,2 м² и 11,8 м² дают семье личные комнаты, а кухня-гостиная 19,6 м² остаётся общей зоной.", supportingFactKeys: ["bedroomOneAreaM2", "bedroomTwoAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать разделение личных комнат, затем обозначить отдельное общее пространство семьи." },
