@@ -193,6 +193,21 @@ test("family Buyer Brief links canonical kitchen-living and separate-bedroom fac
   assert.deepEqual(kitchenRequirement.evidenceFactKeys, ["kitchenLivingAreaM2"]);
 });
 
+test("Buyer Brief university proximity maps to the exact university-distance fact", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("ЖК Пример. До университета — 900 м."),
+    facts: [
+      { key: "universityDistanceM", value: 900, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+    ],
+    buyerBrief: {
+      preferences: ["Близость к университету"],
+    },
+  });
+
+  assert.equal(result.buyerBrief.items[0]?.evidenceStatus, "GROUNDED");
+  assert.deepEqual(result.buyerBrief.items[0]?.evidenceFactKeys, ["universityDistanceM"]);
+});
+
 test("missing Buyer Brief keeps the conservative existing BuyerFit behavior", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите для просмотра."),
