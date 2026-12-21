@@ -278,7 +278,8 @@ function buyerInsightFor(
   audience: BuyerUseCase,
   advantages: readonly BuyerAdvantage[],
 ): BuyerInsightHypothesis {
-  const matching = advantages.filter((advantage) => advantage.useCases.includes(audience));
+  const matching = advantages.filter((advantage) =>
+    advantage.useCases.includes(audience) && (advantage.supportingFactIds?.length ?? 0) > 0);
   const intent: Record<BuyerUseCase, {
     icp: string; jtbd: string; pains: readonly string[]; objections: readonly string[];
   }> = {
