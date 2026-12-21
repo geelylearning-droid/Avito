@@ -87,7 +87,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         "a concern must not be marked addressed unless the copy explicitly answers it with relevant trusted evidence",
       );
       assert.ok(variant.usedFacts.length > 0);
-      const presentationCtas = variant.description.match(/Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК\./gu) ?? [];
+      const presentationCtas = variant.description.match(/Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК\./gu) ?? [];
       assert.equal(presentationCtas.length, 1, "exactly one owner-managed presentation CTA");
       assert.ok(variant.description.trim().endsWith(presentationCtas[0]!));
       assert.doesNotMatch(variant.description, /в течение \d+ минут|планировку с размерами|распределением комнат|таблицу исходных параметров/iu,
