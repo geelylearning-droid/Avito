@@ -1669,46 +1669,12 @@ passportCreateButton.addEventListener("click",async()=>{
  finally{passportCreateButton.disabled=false;}
 });
 function passportRenderDeveloperPageMappings(pages){
- const container=document.getElementById("passport-developer-page-mapping"),passport=passportWorkspaceState?.passport;
- if(!container||!passport||!Array.isArray(pages)||!pages.length){if(container){container.hidden=true;container.innerHTML="";}return;}
- const options=[
-  {value:"COMPLEX|"+passport.complex.id,label:"Весь ЖК · "+passport.complex.name},
-  ...(passport.buildings||[]).map(item=>({value:"BUILDING|"+item.id,label:"Корпус · "+item.name})),
-  ...(passport.lots||[]).map(item=>({value:"LOT|"+item.id,label:"Квартира · "+item.unitReference}))
- ];
+ const container=document.getElementById("passport-developer-page-mapping");
+ if(!container||!Array.isArray(pages)||!pages.length){if(container){container.hidden=true;container.innerHTML="";}return;}
  container.hidden=false;
- container.innerHTML='<h4>Страницы без привязки ('+pages.length+')</h4><p class="hint">Выберите, к какой части объекта относится каждая страница. Не уверены — оставьте без привязки. Привязка определяет, к какому объекту будут относиться извлечённые факты.</p>'+
- pages.map((page,index)=>'<article class="result" style="margin:10px 0;padding:12px"><strong>'+esc(page.title||("Страница "+(index+1)))+'</strong><p class="hint">'+esc(page.url)+'</p><p class="hint">Кандидатов на странице: '+esc(String(page.candidateCount??0))+'</p><div class="field"><label>Относится к</label><select class="field" data-developer-page-assignment data-url="'+esc(page.url)+'"><option value="">Не сопоставлять</option>'+options.map(option=>'<option value="'+esc(option.value)+'">'+esc(option.label)+'</option>').join("")+'</select></div></article>').join("")+
- '<button class="copy" type="button" data-apply-developer-mappings>Сохранить выбранные привязки</button>';
+ container.innerHTML='<h4>Исключения автоматического сбора ('+pages.length+')</h4><p class="hint">Эти страницы найдены, но система не смогла надёжно подтвердить, что они относятся именно к этому ЖК, корпусу или квартире. Они исключены из паспорта: факты не будут приписаны объекту наугад. Ручное сопоставление не требуется.</p>'+
+ pages.map((page,index)=>'<article class="result" style="margin:10px 0;padding:12px"><strong>'+esc(page.title||("Страница "+(index+1)))+'</strong><p class="hint">'+esc(page.url)+'</p><p class="hint">Кандидатов на странице: '+esc(String(page.candidateCount??0))+' · статус: исключено до подтверждения scope</p></article>').join("");
 }
-document.getElementById("passport-developer-page-mapping").addEventListener("click",async event=>{
- const button=event.target.closest("[data-apply-developer-mappings]");if(!button)return;
- const container=document.getElementById("passport-developer-page-mapping"),state=passportWorkspaceState,status=document.getElementById("passport-developer-collection-status");
- if(!state)return;
- const pageAssignments=[...container.querySelectorAll("[data-developer-page-assignment]")].flatMap(select=>{
-  if(!select.value)return [];
-  const [scope,subjectId]=select.value.split("|");
-  return scope&&subjectId?[{url:select.dataset.url,scope,subjectId}]:[];
- });
- if(!pageAssignments.length){status.textContent="Выберите хотя бы одну страницу для сопоставления.";return;}
- const source=(state.passport.sources||[]).find(item=>item.kind==="DEVELOPER_WEBSITE"&&item.authority==="OFFICIAL_DEVELOPER"&&item.accessStatus==="ALLOWED"&&item.url);
- if(!source){status.textContent="Официальный источник не найден в паспорте.";return;}
- const requestedPassportId=state.passportId,expectedVersion=state.version;
- button.disabled=true;status.textContent="Проверяем выбранные страницы и сохраняем новую версию…";
- try{
-  const response=await fetch("/api/property-passport/collect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passport:state.passport,seedUrl:source.url,sourceId:source.id,versionNumber:expectedVersion+1,pageAssignments,includeSeedPage:false,onlyAssignedPages:true,skipSeedPage:true})});
-  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить сопоставления");
-  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
-  passportWorkspaceState={...state,passport:data.passport,version:data.persistence.version,status:"DRAFT"};
-  
-  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderCopyLotOptions();passportRenderDocxArtifactOptions();passportRenderLeadMagnetChoices();
-  passportRenderDeveloperPageMappings(data.collection.unassignedPages||[]);
-  await passportRefreshVersions();await passportRefreshFactRegistry();
-  status.textContent="Привязки сохранены в v"+data.persistence.version+". Добавлено кандидатов: "+(data.collection.factCandidates||[]).length+". Осталось страниц без привязки: "+(data.collection.unassignedPages||[]).length+". Все новые факты имеют статус CANDIDATE.";
-  passportStatus.textContent="Сопоставление страниц сохранено. Проверьте новые кандидаты фактов.";
- }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка сопоставления страниц";}
- finally{button.disabled=false;}
-});
 document.getElementById("passport-developer-collect").addEventListener("click",async()=>{
  const state=passportWorkspaceState,button=document.getElementById("passport-developer-collect"),status=document.getElementById("passport-developer-collection-status");
  if(!state){status.textContent="Сначала откройте паспорт.";return;}
