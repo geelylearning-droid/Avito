@@ -303,17 +303,17 @@ test("persists microdata candidates with structured evidence locators", async ()
 
 
 test("does not promote untyped page description even when caller assigns the project path", async () => {
-  const html = \`<html><head><meta name="description" content="Жилой комплекс с благоустроенным двором и панорамными балконами." /></head>
-    <body><main><p>В проекте предусмотрены прогулочные зоны и места для отдыха жителей.</p></main></body></html>\`;
+  const html = `<html><head><meta name="description" content="Жилой комплекс с благоустроенным двором и панорамными балконами." /></head>
+    <body><main><p>В проекте предусмотрены прогулочные зоны и места для отдыха жителей.</p></main></body></html>`;
   let id = 0;
-  const result = await collectDeveloperSiteCandidates(\`\${origin}/project\`, {
+  const result = await collectDeveloperSiteCandidates(`${origin}/project`, {
     source: {
       id: "path-scoped-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
       evidenceClass: "A", title: "Synthetic official developer site", url: origin,
       accessStatus: "ALLOWED", registeredAt: "2026-12-18T12:00:00.000Z",
     },
     observedAt: "2026-12-18T12:00:00.000Z",
-    createId: kind => \`\${kind}-path-\${++id}\`,
+    createId: kind => `${kind}-path-${++id}`,
     seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-1", basis: "PROJECT_PATH" },
     assignPage: () => undefined,
     onlyAssignedPages: true,
