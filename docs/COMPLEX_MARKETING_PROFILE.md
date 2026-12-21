@@ -129,6 +129,15 @@ Listing Studio consumes the completed profile, the selected lot's facts, the buy
 
 The two processes can be developed and tested independently using synthetic passport/profile fixtures. Their stable interface is the versioned passport plus Complex Marketing Profile.
 
+### Current deterministic synthesis boundary
+
+The existing profile builder now exposes structured `buyerHypotheses`, `painObjectionHypotheses`, `marketingHooks` and `leadMagnetFit` fields without adding a second store or model call. When no buyer observations are supplied, the buyer jobs are explicitly `PRODUCT_DERIVED_HYPOTHESIS`, confidence `LOW`, and `UNVALIDATED`; they are derived only from source-linked product advantages. They are not reported buyer needs, observed objections, validated ICPs or evidence of demand.
+
+Decision questions are hypotheses for follow-up, each paired with the exact product facts that prompted it and a concrete evidence gap. Hooks retain the supporting passport fact IDs and are editorial candidates, not performance winners. Buyer-voice evidence status remains `NOT_PROVIDED` until a permitted, traceable buyer-intelligence source is integrated. The profile must say so rather than fabricate reviews, quotations, sample sizes or buyer motives.
+
+The primary lead-magnet fit is always the detailed ЖК presentation. Its preparation and delivery remain the owner's responsibility; the profile must not invent its contents, readiness, attachment or delivery time. Mortgage and viewing offers remain absent unless a real fulfilment process is supplied.
+
+
 ## 7. Quality criteria
 
 A useful output must:
