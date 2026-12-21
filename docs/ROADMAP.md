@@ -2,7 +2,7 @@
 
 ## Current verified checkpoint — 2026-12-21
 
-The current `main` checkpoint includes the merged and deployed passport URL-intake engine (PR #348, merge commit `71c8fa482b2f11d26ae790804b29b145150795e1`). PR #353 adds evidence-linked buyer intelligence and improves the existing copywriter's offline editorial acceptance when no Buyer Brief is supplied: a provisional buyer-task hypothesis can count only when it links to exact trusted listing facts, appears in the hook and is explained by a fact-grounded practical sentence. An unlinked hypothesis cannot satisfy buyer-specific hook/JTBD checks; one hypothesis never substitutes for a multi-item observed pain map. Latest verified application/test code head `a7532c3765553826660548bae12f5cc60188a019` passed TypeScript, 1,357 tests (1 skipped, 0 failed), repository sanity (CI run `50815637657`) and Security scan (`50815637574`). **PR #353 remains open and is not merged**; merging to `main` auto-deploys production and requires explicit owner approval.
+The current `main` checkpoint includes the merged and deployed passport URL-intake engine (PR #348, merge commit `71c8fa482b2f11d26ae790804b29b145150795e1`). PR #353 adds evidence-linked buyer intelligence and improves the existing copywriter's offline editorial acceptance when no Buyer Brief is supplied: a provisional buyer-task hypothesis can count only when it links to exact trusted listing facts, appears in the hook and is explained by a fact-grounded practical sentence. An unlinked hypothesis cannot satisfy buyer-specific hook/JTBD checks; one hypothesis never substitutes for a multi-item observed pain map. Latest verified application/test code head `d2118e1836707b0ec612a67762a2870d6ff50159` passed TypeScript, 1,372 tests (1 skipped, 0 failed), repository sanity (CI run `50867301127`) and Security scan (`50867301257`). **PR #353 remains open and is not merged**; merging to `main` auto-deploys production and requires explicit owner approval.
 
 The latest source audit found no verified free, current, commercially permitted automated source for name-only ЖК-to-official-URL discovery. ЕИСЖС API requires formal access; ЕРЗ export/database use needs explicit rights confirmation; the federal Open Data Portal has relevant regional datasets but no identified nationwide ЖК-name-to-official-site dataset. Keep the safe `NEEDS_SOURCE_URL` behavior until a qualifying source is verified. Details and source links are in the [Russian New-Build Source Registry](../skills/avito-property-passport/references/RUSSIAN_NEWBUILD_SOURCE_REGISTRY.md).
 
@@ -341,10 +341,40 @@ Both shared semantic fact matching and investment-angle entry-price checks now r
 
 ### P1.63 — Mobile readability in the synthetic generator benchmark (2026-12-21)
 
-**Implemented in PR #353; validation pending on the resulting commit.** The six existing deterministic variants had several compound opening sentences that exceeded the editorial readability target. The fixtures now separate apartment orientation, buyer-relevant layout explanation and missing-investment-input statements into shorter sentences without changing facts, first-screen arguments or the owner-selected presentation CTA. The existing synthetic benchmark now asserts average sentence length ≤15 words, no sentence over 25 words, no paragraph over 85 words, and a GOOD readability diagnostic for every applicable variant. No new evaluator or generation path was introduced.
+**Implemented and verified at PR head `d2118e1836707b0ec612a67762a2870d6ff50159`.** The six existing deterministic variants had several compound opening sentences that exceeded the editorial readability target. The fixtures now separate apartment orientation, buyer-relevant layout explanation and missing-investment-input statements into shorter sentences without changing facts, first-screen arguments or the owner-selected presentation CTA. The existing synthetic benchmark now asserts average sentence length ≤15 words, no sentence over 25 words, no paragraph over 85 words, and a GOOD readability diagnostic for every applicable variant. No new evaluator or generation path was introduced.
 
 
 ### P1.64 — Buyer-fit proof and commercial benchmark score (2026-12-21)
 
-**Implemented in PR #353; validation pending.** The deterministic benchmark now supplies the scenario audience to the existing review pipeline and each applicable variant includes a practical, fact-linked buyer-fit sentence. The six cases are checked against the existing editorial acceptance report: total score ≥9/10 and full 2/2 scores for HOOK, JTBD and LEAD_MAGNET. Passport completeness remains separately `NEEDS_DATA`; this assertion does not change generation, save or export permissions. No new critic or scoring system was added.
+**Implemented and verified at PR head `d2118e1836707b0ec612a67762a2870d6ff50159`.** The deterministic benchmark now supplies the scenario audience to the existing review pipeline and each applicable variant includes a practical, fact-linked buyer-fit sentence. The six cases are checked against the existing editorial acceptance report: total score ≥9/10 and full 2/2 scores for HOOK, JTBD and LEAD_MAGNET. Passport completeness remains separately `NEEDS_DATA`; this assertion does not change generation, save or export permissions. No new critic or scoring system was added.
+
+### P1.65 — preserve the no-Brief first-screen fallback
+
+The NEW_BUILD prompt now conditions buyer-priority wording on a Buyer Brief actually being supplied. Without a brief, it uses a fact-linked provisional buyer hypothesis when available; otherwise it leads with the strongest distinctive verified property fact. This preserves the one-input workflow without inventing or overfitting a buyer task.
+
+### P1.66 — remove synthetic first-response fulfilment
+
+Removed the demo-only first-reply simulation and its isolated unused module. The synthetic demo now ends at the listing and its CTA; it does not invent presentation contents, simulate delivery, or introduce a post-lead qualification workflow. Production lead handling was not changed.
+
+### P1.67 — reject qualitative payback guarantees
+
+The investment critic detects unsupported qualitative promises about guaranteed payback or secured yield even when missing rental/operating data is disclosed elsewhere. Honest statements that the return cannot yet be assessed remain allowed.
+
+### P1.68 — issue-specific critic repair guidance
+
+Repair instructions now match the detected issue: unsupported return promise, missing entry parameter, missing financial context or ungrounded lifestyle feature. The critic no longer sends unrelated Buyer Brief strategy guidance for every angle-related issue.
+
+### P1.69 — preserve the mandatory presentation CTA during optional-offer repair
+
+When an unrelated optional asset is unavailable, repair guidance removes only that optional offer and explicitly preserves the final CTA requesting the detailed ЖК presentation in Avito chat. It adds no delivery-time or automatic-send promise.
+
+### P1.70 — canonical Buyer Brief evidence mapping and first-screen alignment
+
+The existing Buyer Brief analyzer now recognizes the canonical apartment-level passport keys `kitchenLivingAreaM2`, `bedroomOneAreaM2` and `bedroomTwoAreaM2` for layout/room-separation needs, plus `universityDistanceM` for an explicit university-proximity preference. This prevents relevant evidence from being dropped simply because the passport uses canonical lot-specific keys rather than generic kitchen/bedroom aliases.
+
+The family FACT_FIRST headline now leads with the 19.6 m² kitchen-living area, which is directly relevant to the shared-family-space need. The investor INVESTMENT headline combines the verified 6.45m ₽ entry price with the 900 m university distance; the copy continues to state that proximity does not prove rental demand and that missing rent/vacancy/cost data prevents a payback assessment. No demand, yield or return claim was added.
+
+The existing six-variant synthetic benchmark verifies the first-screen and buyer-fit contract, mobile readability, and total score ≥9/10 with HOOK, JTBD and LEAD_MAGNET each 2/2. At exact PR head `d2118e1836707b0ec612a67762a2870d6ff50159`, TypeScript passed; 1,372 tests passed, 1 skipped, 0 failed; repository sanity passed; Security scan passed. CI: https://github.com/geelylearning-droid/Avito/actions/runs/50867301127. Security: https://github.com/geelylearning-droid/Avito/actions/runs/50867301257.
+
+PR #353 remains open and unmerged. No live OpenAI call, paid API, production migration, merge or deployment was performed.
 
