@@ -133,9 +133,9 @@ const scenarios: Scenario[] = [
     variants: [
       {
         angle: "FACT_FIRST",
-        title: "Спальня 10,4 м² — ЖК «Северный парк»",
-        description: "В ЖК «Северный парк» — 1-комнатная квартира, 33,2 м² на 2 этаже: спальня 10,4 м² отделена от кухни-гостиной 16,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
-        usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenAreaM2", "bedroomAreaM2"],
+        title: "5,14 млн ₽ · спальня 10,4 м²",
+        description: "В ЖК «Северный парк» — 1-комнатная квартира, 33,2 м² на 2 этаже за 5 140 000 ₽: отдельная спальня 10,4 м² отделена от кухни-гостиной 16,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
+        usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "priceRubles", "kitchenAreaM2", "bedroomAreaM2"],
         strategyMap: { buyerNeed: null, primaryArgument: "Отдельная спальня 10,4 м² отвечает обязательному требованию первой покупки.", supportingFactKeys: ["bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать отдельную спальню как ключевое требование, затем пояснить отделение места для сна от кухни." },
       },
       {
