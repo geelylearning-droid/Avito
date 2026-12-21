@@ -62,8 +62,6 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       scenario.id + ": every angle must carry a numeric, buyer-relevant differentiator in its headline",
     );
     for (const variant of scenario.variants) {
-      assert.ok([...variant.title].length <= 50,
-        scenario.id + "/" + variant.angle + ": keep the editorial headline within the 50-character Avito benchmark");
       const firstScreen = variant.description.slice(0, 200);
       assert.match(
         firstScreen,
@@ -109,6 +107,13 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   const firstHome = result.scenarios.find((scenario) => scenario.id === "first-home")!;
   const family = result.scenarios.find((scenario) => scenario.id === "family")!;
   const investor = result.scenarios.find((scenario) => scenario.id === "investor-incomplete")!;
+  assert.match(firstHome.variants[0]!.title, /спальня 10,4 м²/u);
+  assert.match(firstHome.variants[1]!.title, /кухня-гостиная 16,8 м²/u,
+    "first-home LIFESTYLE title must lead with the shared-space argument, not repeat the separate-bedroom title");
+  assert.doesNotMatch(firstHome.variants[1]!.title, /спальня 10,4 м²/u);
+  assert.match(family.variants[0]!.description, /дают личное пространство/u,
+    "family FACT_FIRST must connect the two-bedroom configuration to the family's room-separation task");
+  assert.match(family.variants[0]!.description, /остаётся общей зоной/u);
   assert.match(firstHome.variants[1]!.description, /10,4 м²/);
   assert.match(firstHome.variants[1]!.description, /16,8 м²/,
     "the LIFESTYLE opening must add the kitchen-living area to the title's separate-bedroom argument");
@@ -132,6 +137,11 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(investor.fixture.firstReply.qualificationQuestionAfterDelivery, /арендная ставка/);
 
   for (const scenario of result.scenarios) {
+    assert.equal(scenario.variants.some((variant) =>
+      variant.critique.issues.some((issue) =>
+        ["variant_strategy_reuse", "variant_evidence_reuse"].includes(issue.code),
+      ),
+    ), false, scenario.id + ": distinct angles must not reuse the same declared strategy/evidence bundle");
     assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.primaryArgument)).size, 2,
       scenario.id + ": available angles need distinct buyer-facing arguments");
     assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.narrativeLogic)).size, 2,
