@@ -1867,7 +1867,7 @@ test("passes fresh verified project POIs to copywriter as complex-scoped facts, 
     fact.provenance.passportSubjectId === "complex-1"));
   assert.ok(result.input.facts.some(fact =>
     fact.key === "complex.location.poi.node_444.walking_minutes" && fact.value === 7));
-  assert.equal(result.input.displayedCharacteristics.some(value => value.includes("Парк Победы")), false);
+  assert.equal((result.input.displayedCharacteristics ?? []).some(value => value.includes("Парк Победы")), false);
 
   let modelInput: Parameters<CopywriterModel["generate"]>[0] | undefined;
   const model: CopywriterModel = {
