@@ -2711,6 +2711,21 @@ const server = createServer(async (req, res) => {
         sendJson(res, 400, { error: "Передайте одну публичную ссылку на страницу проекта.", code: "SEED_URL_REQUIRED" }); return;
       }
       const seedUrl = raw.seedUrl.trim();
+      let parsedSeedUrl: URL;
+      try {
+        parsedSeedUrl = new URL(seedUrl);
+      } catch {
+        sendJson(res, 422, {
+          code: "NEEDS_SOURCE_URL",
+          error: "Поиск ЖК только по названию пока не подключён: нет подтверждённого бесплатного источника с разрешённым коммерческим использованием. Вставьте публичную ссылку на страницу нужного ЖК.",
+          input: seedUrl,
+        });
+        return;
+      }
+      if (parsedSeedUrl.protocol !== "http:" && parsedSeedUrl.protocol !== "https:") {
+        sendJson(res, 400, { code: "INVALID_PUBLIC_URL", error: "Поддерживаются только публичные HTTP- и HTTPS-ссылки." });
+        return;
+      }
       const started = propertyResearchStore
         ? await propertyResearchStore.startOrClaimRun({
             runId: randomUUID(),
