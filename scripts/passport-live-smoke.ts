@@ -17,7 +17,7 @@ function robotsAllows(body: string, target: URL): { allowed: boolean; reason: st
   let current: { agents: string[]; rules: RobotsRule[] } | undefined;
   let hasRules = false;
 
-  for (const rawLine of body.split(/\\r?\\n/)) {
+  for (const rawLine of body.split(/\r?\n/)) {
     const line = rawLine.split("#", 1)[0]?.trim() ?? "";
     if (!line) continue;
     const separator = line.indexOf(":");
@@ -46,9 +46,8 @@ function robotsAllows(body: string, target: URL): { allowed: boolean; reason: st
   const path = target.pathname + target.search;
   const matching = selected.flatMap(group => group.rules).filter(rule => {
     if (!rule.path) return false;
-    const escaped = rule.path.replace(/[.+?^$()|[\\]{}]/g, "\\\\$&").replace(/\\*/g, ".*");
-    const expression = new RegExp("^" + escaped + (rule.path.endsWith("$") ? "" : ".*"));
-    return expression.test(path);
+    const prefix = rule.path.replace(/\*.*$/, "").replace(/\$$/, "");
+    return path.startsWith(prefix);
   }).sort((a, b) => b.path.length - a.path.length);
 
   const strongest = matching[0];
