@@ -96,7 +96,7 @@ test("application workflow collects, merges and persists an immutable draft with
   assert.equal(beforePersistCalled, true);
   assert.equal(saved.version.status, "DRAFT");
   assert.equal(saved.version.snapshot.facts.length, result.collection.factCandidates.length);
-  assert.ok(saved.version.snapshot.facts.every((fact) => fact.status === "CANDIDATE"));
+  assert.ok(saved.version.snapshot.facts.every(fact => fact.status === "CANDIDATE"));
   assert.equal(saved.rawArtifacts.length, 3);
   assert.equal(result.passport.artifacts.length, 3);
   assert.equal(result.persistence.versionId, "passport-version-1");
@@ -155,7 +155,7 @@ test("automatically persists optional HeiGIT observations in the same passport v
   assert.ok(saved);
   assert.ok(saved.version.snapshot.sources.some(item => item.authority === "MAP_PROVIDER"));
   assert.ok(saved.version.snapshot.facts.some(fact => fact.factKey === "location.poi.node_987.walking_minutes"));
-  assert.ok(saved.version.snapshot.facts.filter(fact => fact.factKey.startsWith("location.poi.")).every(fact => fact.status === "CANDIDATE"));
+  assert.ok(saved.version.snapshot.facts.filter(fact => fact.factKey.startsWith("location.poi.")).every(fact => fact.status === "VERIFIED" && fact.reviewedBy === "system:heigit"));
 });
 
 test("reuses fresh passport POI evidence instead of calling the provider again", async () => {

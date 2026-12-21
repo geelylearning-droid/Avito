@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
 import { toNewBuildIntakeProfile } from "../src/integrations/property-collector/passport-newbuild-intake-adapter.js";
+import { mergeNearbyDestinationsIntoPassport } from "../src/application/property/merge-nearby-destinations-into-passport.js";
 import { buildDisplayedCharacteristics, generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
 import type { CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import type { ReadyLeadMagnet } from "../src/application/content/description-intelligence.js";
@@ -1819,3 +1820,23 @@ test("passport copywriter passes a version-bound marketing profile scoped to the
   assert.ok(result.input?.marketingProfile?.characteristics.some((item) => item.sourceFactId === "fact-complex-courtyard"));
   assert.equal(result.input?.marketingProfile?.characteristics.some((item) => item.sourceFactId === "fact-other-lot-layout"), false);
 });
+
+test("keeps verified map-provider POIs in marketing context, not apartment listing facts", () => {
+  const merged = mergeNearbyDestinationsIntoPassport({
+    passport: passport(),
+    destinations: [{
+      id: "node:444", name: "Парк", category: "PARK", latitude: 51.7, longitude: 39.2,
+      walkingDistanceMeters: 500, walkingMinutes: 7,
+      routeBasis: "PEDESTRIAN_ROUTE", provider: "HEIGIT_OPENROUTESERVICE",
+      sourceUrl: "https://www.openstreetmap.org/node/444",
+      observedAt: timestamp, attribution: "© openrouteservice by HeiGIT | Data from OpenStreetMap",
+    }],
+    createId: (() => { let index = 0; return (kind: "fact" | "evidence") => `map-${kind}-${++index}`; })(),
+  });
+  const result = toNewBuildIntakeProfile(merged.passport, {
+    listingScope: "LOT", constructionStage: "UNKNOWN", selectedLotIds: ["lot-1"],
+  });
+  assert.equal(result.profile.lots[0]?.facts.some((fact) => fact.key.startsWith("location.poi.")), false);
+  assert.ok(result.profile.lots[0]?.facts.some((fact) => fact.key === "lot.total_area"));
+});
+

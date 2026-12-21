@@ -59,7 +59,7 @@ test("stores nearby destinations as versioned candidate facts with shared source
   assert.equal(result.passport.sources[0]?.evidenceClass, "B");
   assert.equal(result.passport.evidence.length, 1);
   assert.equal(result.passport.facts.length, 5);
-  assert.ok(result.passport.facts.every((fact) => fact.status === "CANDIDATE"));
+  assert.ok(result.passport.facts.every((fact) => fact.status === "VERIFIED" && fact.reviewedBy === "system:heigit"));
   assert.ok(result.passport.facts.every((fact) => fact.scope === "COMPLEX" && fact.subjectId === "complex-1"));
   assert.ok(result.passport.facts.every((fact) => fact.sourceId === result.passport.evidence[0]?.sourceId));
   assert.deepEqual(result.addedDestinationIds, ["node:123"]);
@@ -76,7 +76,7 @@ test("re-observation marks the previous map observation stale and reuses the sou
   });
   assert.equal(second.passport.sources.length, 1);
   assert.equal(second.passport.facts.filter((fact) => fact.status === "STALE").length, 5);
-  assert.equal(second.passport.facts.filter((fact) => fact.status === "CANDIDATE").length, 5);
+  assert.equal(second.passport.facts.filter((fact) => fact.status === "VERIFIED").length, 5);
   assert.equal(second.passport.evidence.length, 2);
 });
 

@@ -87,8 +87,9 @@ function createUniqueId(
 
 /**
  * Adds map-provider observations to the canonical passport snapshot.
- * Every observation remains CANDIDATE; it can inform internal research but
- * cannot become a public claim until the existing fact-review policy approves it.
+ * Provider-backed location and route fields are system-verified under the
+ * MAP_PROVIDER policy and 30-day freshness rule. They are kept out of the
+ * listing-fact adapter; the marketing profile consumes them as sourced context.
  */
 export function mergeNearbyDestinationsIntoPassport(
   input: MergeNearbyDestinationsInput,
@@ -168,10 +169,12 @@ export function mergeNearbyDestinationsIntoPassport(
         normalizedValue: attribute.value,
         sourceId: SOURCE_ID,
         evidenceId,
-        status: "CANDIDATE",
+        status: "VERIFIED",
         extractionMethod: "FIELD_MAPPING",
         confidence: 1,
         observedAt: destination.observedAt,
+        reviewedBy: "system:heigit",
+        reviewedAt: destination.observedAt,
       });
     }
     addedDestinationIds.push(destination.id);

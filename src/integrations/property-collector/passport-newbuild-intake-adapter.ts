@@ -39,6 +39,8 @@ function toNewBuildFact(
   applicability?: PassportFactApplicability,
   applicabilityTargetId?: string,
 ): { key: string; value: string | number; scope: "LOT" | "BUILDING" | "COMPLEX"; verified: boolean; passportFactId: string; observedAt: string; reviewedAt?: string; confidence: number; sourceKind?: PassportSource["kind"]; subjectId: string; sourceReference?: string; evidenceReference?: string; checkedAt?: string; checkedBy?: string; checkEvidenceReference?: string; buildingId?: string; appliesTo?: { relationId: string; targetScope: "LOT"; targetSubjectId: string; rationale: string; evidenceReference: string; reviewedBy: string; reviewedAt: string } } | undefined {
+  // Nearby POI observations are consumed by the marketing profile, not listing facts.
+  if (fact.factKey.startsWith("location.poi.")) return undefined;
   if (typeof fact.normalizedValue !== "string" && typeof fact.normalizedValue !== "number") return undefined;
   const source = sources.get(fact.sourceId);
   const locator = evidenceLocators.get(fact.evidenceId);
