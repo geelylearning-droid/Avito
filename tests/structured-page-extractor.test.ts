@@ -146,3 +146,31 @@ test("keeps building commissioning and key handover as separate labelled facts",
   assert.equal(mapPassportFactKey(handover.fieldKey, "BUILDING"), "building.handover");
   assert.equal(result.candidates.some((candidate) => candidate.value === "III квартал 2027"), false);
 });
+
+
+test("extracts explicitly labelled facts from two-cell developer tables with row provenance", () => {
+  const result = extractStructuredPropertyPage(`
+    <main>
+      <table>
+        <tr><th>Этажность корпуса</th><td>25 этажей</td></tr>
+        <tr><td>Передача ключей</td><td>IV квартал 2028</td></tr>
+        <tr><td>Площадь квартиры</td><td>48 м²</td><td>Подтверждено</td></tr>
+      </table>
+    </main>`,
+    "https://developer.example/projects/river-park/building-2",
+  );
+  const floors = result.candidates.find((candidate) => candidate.fieldKey === "property.floors_total");
+  const handover = result.candidates.find((candidate) => candidate.fieldKey === "property.handover");
+  assert.ok(floors);
+  assert.ok(handover);
+  assert.equal(floors.value, "25");
+  assert.equal(floors.subjectHint, "BUILDING");
+  assert.equal(floors.locator, "tr[0]");
+  assert.equal(floors.sourceExcerpt, "Этажность корпуса: 25 этажей");
+  assert.equal(mapPassportFactKey(floors.fieldKey, "BUILDING"), "building.floors_total");
+  assert.equal(handover.value, "IV квартал 2028");
+  assert.equal(handover.subjectHint, "BUILDING");
+  assert.equal(handover.locator, "tr[1]");
+  assert.equal(handover.sourceExcerpt, "Передача ключей: IV квартал 2028");
+  assert.equal(result.candidates.some((candidate) => candidate.fieldKey === "property.area"), false);
+});
