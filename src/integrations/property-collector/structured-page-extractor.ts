@@ -127,7 +127,7 @@ const JSON_LD_FIELDS: Array<{ fieldKey: string; paths: string[]; confidence: num
 function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
   // Exclude non-content and shared navigation regions before collecting readable blocks.
   const content = html
-    .replace(/<(script|style|noscript|svg|nav|header|footer|form)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<(script|style|noscript|svg|nav|header|footer|aside|form|template|iframe)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
     .replace(/<!--([\s\S]*?)-->/g, " ");
   const blocks: VisibleTextBlock[] = [];
   const tags: Array<{ tag: string; kind: VisibleTextBlock["kind"] }> = [
