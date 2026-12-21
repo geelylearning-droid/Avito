@@ -236,7 +236,7 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
               : undefined;
       if (kind) {
         const text = visibleNodeText(child, kind === "LIST_ITEM").replace(/\s+/g, " ").trim();
-        const minimumLength = kind === "H1" ? 4 : 24;
+        const minimumLength = kind === "H1" || kind === "LIST_ITEM" ? 4 : 24;
         if (text.length >= minimumLength && text.length <= 700 &&
             !/^(?:\$\(|(?:document|window)\.|function\s*\(|(?:var|let|const)\s+)/i.test(text)) {
           const index = kind === "PARAGRAPH" && isLeafContentDiv ? divCounter++ : counters[kind]++;
