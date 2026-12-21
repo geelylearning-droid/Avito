@@ -233,6 +233,14 @@ test("builds buyer ICP, JTBD, pain, objection and hook hypotheses with exact pas
   assert.ok(family.objectionHypotheses.length > 0);
   assert.ok(family.marketingHooks.length > 0);
   assert.ok(family.supportingAdvantageIds.length > 0);
+  assert.ok(profile.buyerInsights.length <= 4);
+  assert.ok(profile.marketingHooks.length <= 5);
+  assert.ok(profile.marketingHooks.length > 0);
+  for (const hook of profile.marketingHooks) {
+    assert.ok(hook.supportingAdvantageIds.every((id) =>
+      profile.advantages.some((advantage) => advantage.id === id)));
+    assert.ok(hook.supportingFactIds.length > 0);
+  }
   assert.ok(family.supportingFactIds.includes("fact-courtyard"));
   assert.ok(family.qualification.includes("не результат интервью"));
   for (const insight of profile.buyerInsights) {
