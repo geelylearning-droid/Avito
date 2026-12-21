@@ -156,6 +156,16 @@ test("new-build acceptance rejects a generic CTA even when no presentation asset
 });
 
 
+test("new-build CTA cannot route the buyer to an external messenger", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат Telegram, чтобы запросить подробную презентацию ЖК."),
+    facts: completeFacts,
+    leadMagnetAssets: [],
+  });
+  assert.ok(report.hardBlockers.includes("external_messenger_solicitation"));
+  assert.notEqual(report.status, "READY");
+});
+
 test("a missing presentation CTA is always a copy-quality blocker", () => {
   const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м².";
   const report = evaluateNewBuildCopyAcceptance({
