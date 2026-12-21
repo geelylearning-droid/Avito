@@ -400,14 +400,20 @@ export function buildComplexMarketingProfile(
       limitations: ["Направление позиционирования является гипотезой и должно соотноситься с конкретной квартирой и задачей покупателя."],
     };
   });
+  const passportFactIds = new Set(characteristics.map((item) => item.sourceFactId));
+  const evidenceBoundAdvantages = advantages.map((advantage) => ({
+    ...advantage,
+    supportingFactIds: (advantage.supportingFactIds ?? []).filter((factId) => passportFactIds.has(factId)),
+  }));
   const buyerInsights = positioning
     .filter((item) => item.supportingAdvantageIds.length > 0)
-    .map((item) => buyerInsightFor(item.audience, advantages))
+    .map((item) => buyerInsightFor(item.audience, evidenceBoundAdvantages))
+    .filter((item) => item.supportingFactIds.length > 0)
     .sort((left, right) => right.supportingFactIds.length - left.supportingFactIds.length)
     .slice(0, 4);
   const marketingHooks: MarketingHook[] = buyerInsights.flatMap((insight) =>
     insight.supportingAdvantageIds.flatMap((advantageId): MarketingHook[] => {
-      const advantage = advantages.find((item) => item.id === advantageId);
+      const advantage = evidenceBoundAdvantages.find((item) => item.id === advantageId);
       if (!advantage) return [];
       return [{
         id: `hook-${insight.audience.toLowerCase()}-${advantage.id}`,
