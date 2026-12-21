@@ -1,4 +1,15 @@
 # Project context — read this first
+
+## Passport intake branch checkpoint — 2026-12-21
+
+- PR #348 is open Draft and not merged: [automated passport intake](https://github.com/geelylearning-droid/Avito/pull/348). The latest tested code head is `df44432e6dbdd64baddd6120e55511e34aa9335b`; documentation-only status updates followed.
+- Isolated live smoke passed on ЖК «Облака», ЖК «Дом 48» and ЖК «Эклипс»: 5 assigned source pages, 12 CANDIDATE facts, 132 evidence excerpts. Neighboring projects and apartment-selection pages remained quarantined.
+- HTTP/PostgreSQL fixture acceptance covers metadata-only identity, a same-project child page, immutable DRAFT persistence, two cache hits and zero outbound requests.
+- CI: TypeScript passed; 1,347 tests passed, 1 skipped, 0 failed; Security scan passed.
+- Name-only lookup remains `NEEDS_SOURCE_URL`; no compliant free discovery API is verified. User-supplied URLs remain SECONDARY in production until authority is established.
+- Migration 0060 is not applied to production. Render was not changed or deployed. Direct network-level COMMIT-ack loss injection remains deferred; store-level recovery and route-level retry from a durable checkpoint are covered.
+
+
 ## Verified repository checkpoint — 2026-12-20
 
 - Current verified code checkpoint: `4fbe2be2ca2232b612d25ad1d3a5147f72c0aed1` ([commit](https://github.com/geelylearning-droid/Avito/commit/4fbe2be2ca2232b612d25ad1d3a5147f72c0aed1)). CI [50662280323](https://github.com/geelylearning-droid/Avito/actions/runs/50662280323) passed TypeScript and 1,294 tests (1 skipped); Security scan [50662280352](https://github.com/geelylearning-droid/Avito/actions/runs/50662280352) passed. The synthetic demo's nine variants use one final detailed-ЖК-presentation CTA without fabricated contents, SLA or asset-readiness metadata; synthetic New Build Acceptance remains `NEEDS_DATA`. The OpenAI prompt's CTA policy was consolidated to one NEW_BUILD-only source of truth, removing duplicated rules and a contradictory bare-CTA instruction; prompt length fell by 2,230 characters. This proves request wiring, not live-model output quality.
