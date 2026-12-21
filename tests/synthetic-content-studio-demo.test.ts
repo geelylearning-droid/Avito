@@ -62,6 +62,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       scenario.id + ": every angle must carry a numeric, buyer-relevant differentiator in its headline",
     );
     for (const variant of scenario.variants) {
+      assert.ok([...variant.title].length <= 50,
+        scenario.id + "/" + variant.angle + ": keep the editorial headline within the 50-character Avito benchmark");
       const firstScreen = variant.description.slice(0, 200);
       assert.match(
         firstScreen,
