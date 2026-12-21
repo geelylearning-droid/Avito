@@ -2954,7 +2954,7 @@ const server = createServer(async (req, res) => {
             resolvedCity: identity.identity.city,
             status: "COMPLETED",
             checkpoint: lastSafeCheckpoint,
-            sourceCount: result.collection.pages.length + 1,
+            sourceCount: result.collection.pages.length,
             fetchCount,
             cacheHitCount,
           });
