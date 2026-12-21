@@ -521,6 +521,72 @@ function extractMicrodataCandidates(html: string): PageFieldCandidate[] {
   return candidates;
 }
 
+function extractMicrodataSubjectGraph(
+  html: string,
+): { entities: StructuredSubjectEntity[]; relations: StructuredSubjectRelation[] } {
+  const root = parseFragment(html) as unknown as VisibleHtmlNode;
+  const entities = new Map<string, StructuredSubjectEntity>();
+  const pending: StructuredSubjectRelation[] = [];
+  let scopeIndex = 0;
+  const visit = (node: VisibleHtmlNode, parent?: { id: string; scope: StructuredSubjectEntity["scope"] }): void => {
+    let nextParent = parent;
+    if (isMicrodataScope(node)) {
+      const currentIndex = scopeIndex++;
+      const record = readMicrodataItem(node);
+      const hint = subjectHint(record);
+      const scope = hint === "COMPLEX" || hint === "BUILDING" || hint === "LOT" ? hint : undefined;
+      const name = textValue(record.name);
+      const rawId = htmlAttribute(node, "itemid")?.trim();
+      const id = scope && name ? (rawId || "microdata:" + currentIndex) : undefined;
+      if (id && scope && name) {
+        const nameReference = name.match(/(?:квартира|апартамент|помещение)\s*(?:№|номер|#)?\s*([A-ZА-ЯЁ0-9][A-ZА-ЯЁ0-9/-]{0,20})/iu)?.[1];
+        const reference = textValue(record.identifier) ?? textValue(record.unitReference) ??
+          textValue(record.sku) ?? textValue(record.productID) ?? nameReference;
+        entities.set(id, {
+          id,
+          scope,
+          name,
+          ...(reference ? { reference: reference.trim().slice(0, 80) } : {}),
+          locator: "microdata[item" + currentIndex + "]",
+        });
+        if (parent) {
+          const relationshipProps = itemProperties(node).filter((property) =>
+            ["hasPart", "containsPlace", "containedInPlace", "isPartOf"].includes(property));
+          if (relationshipProps.length === 1) {
+            const property = relationshipProps[0]!;
+            const reverse = property === "containedInPlace" || property === "isPartOf";
+            const parentEntityId = reverse ? id : parent.id;
+            const childEntityId = reverse ? parent.id : id;
+            const parentScope = reverse ? scope : parent.scope;
+            const childScope = reverse ? parent.scope : scope;
+            const validPair = (parentScope === "COMPLEX" && childScope === "BUILDING") ||
+              (parentScope === "BUILDING" && childScope === "LOT");
+            if (validPair) {
+              pending.push({
+                parentEntityId,
+                childEntityId,
+                relation: property as StructuredSubjectRelation["relation"],
+                locator: "microdata[item" + currentIndex + "]",
+              });
+            }
+          }
+        }
+        nextParent = { id, scope };
+      }
+    }
+    for (const child of node.childNodes ?? []) {
+      if (NON_CONTENT_TAGS.has(child.tagName ?? "") || isHiddenHtmlNode(child)) continue;
+      visit(child, nextParent);
+    }
+  };
+  visit(root);
+  const relations = [...new Map(pending.map((relation) => [
+    relation.parentEntityId + "|" + relation.childEntityId,
+    relation,
+  ])).values()];
+  return { entities: [...entities.values()], relations };
+}
+
 function addCandidate(
   candidates: PageFieldCandidate[],
   candidate: PageFieldCandidate,
@@ -721,6 +787,18 @@ export function extractStructuredPropertyPage(
   let metaTagsRead = 0;
   const subjectEntities = new Map<string, StructuredSubjectEntity>();
   const subjectRelations = new Map<string, StructuredSubjectRelation>();
+  const conflictedSubjectEntityIds = new Set<string>();
+  const addSubjectEntity = (entity: StructuredSubjectEntity): void => {
+    if (conflictedSubjectEntityIds.has(entity.id)) return;
+    const previous = subjectEntities.get(entity.id);
+    if (previous && (previous.scope !== entity.scope || previous.name !== entity.name ||
+        previous.reference !== entity.reference)) {
+      subjectEntities.delete(entity.id);
+      conflictedSubjectEntityIds.add(entity.id);
+      return;
+    }
+    if (!previous) subjectEntities.set(entity.id, entity);
+  };
 
   const canonicalMatch = html.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["'][^>]*>/i)
     ?? html.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*rel=["']canonical["'][^>]*>/i);
@@ -736,7 +814,7 @@ export function extractStructuredPropertyPage(
       const nodes: JsonRecord[] = [];
       collectJsonLdNodes(parsed, nodes);
       const subjectGraph = extractJsonLdSubjectGraph(parsed, jsonLdBlocks);
-      for (const entity of subjectGraph.entities) subjectEntities.set(entity.id, entity);
+      for (const entity of subjectGraph.entities) addSubjectEntity(entity);
       for (const relation of subjectGraph.relations) subjectRelations.set(relation.parentEntityId + "|" + relation.childEntityId, relation);
       for (const [nodeIndex, node] of nodes.entries()) {
         const hint = subjectHint(node);
@@ -762,6 +840,9 @@ export function extractStructuredPropertyPage(
   }
 
   candidates.push(...extractMicrodataCandidates(html));
+  const microdataGraph = extractMicrodataSubjectGraph(html);
+  for (const entity of microdataGraph.entities) addSubjectEntity(entity);
+  for (const relation of microdataGraph.relations) subjectRelations.set(relation.parentEntityId + "|" + relation.childEntityId, relation);
 
   const metaPattern = /<meta\b([^>]+)>/gi;
   for (const match of html.matchAll(metaPattern)) {
@@ -810,7 +891,9 @@ export function extractStructuredPropertyPage(
     ...(canonicalUrl ? { canonicalUrl } : {}),
     candidates: unique,
     subjectEntities: [...subjectEntities.values()],
-    subjectRelations: [...subjectRelations.values()],
+    subjectRelations: [...subjectRelations.values()].filter((relation) =>
+      subjectEntities.has(relation.parentEntityId) && subjectEntities.has(relation.childEntityId) &&
+      !conflictedSubjectEntityIds.has(relation.parentEntityId) && !conflictedSubjectEntityIds.has(relation.childEntityId)),
     visibleTextBlocks,
     diagnostics: {
       jsonLdBlocks,
