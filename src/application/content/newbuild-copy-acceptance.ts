@@ -180,15 +180,22 @@ export function evaluateNewBuildCopyAcceptance(input: {
   // references. This keeps the one-input workflow useful without presenting
   // an inferred task as an observed buyer need.
   const buyerHypothesis = content.generator?.strategyMap?.buyerHypothesis;
+  // Sale price is a dedicated Avito characteristic, not an advertising-copy hook.
+  // It can satisfy budget context through the structured listing field, but must
+  // never create a title/opening requirement or be repeated in generated prose.
+  const isStructuredSalePriceKey = (key: string): boolean =>
+    /^(?:price|priceRubles|purchaseCost|pricePerM2)$/i.test(key) ||
+    /^lot\.(?:price|price_per_m2|purchase_cost)$/i.test(key);
   const hypothesisFactKeys = new Set(
     (buyerHypothesis?.evidenceReferences ?? []).filter((key) =>
-      facts.some((fact) => fact.key === key && trusted(fact)),
+      !isStructuredSalePriceKey(key) && facts.some((fact) => fact.key === key && trusted(fact)),
     ),
   );
   const groundedBriefFactKeys = new Set(
     relevantBriefItems
       .filter((item) => item.evidenceStatus === "GROUNDED")
-      .flatMap((item) => item.evidenceFactKeys),
+      .flatMap((item) => item.evidenceFactKeys)
+      .filter((key) => !isStructuredSalePriceKey(key)),
   );
   const hasGroundedBuyerHypothesis = !input.buyerBrief &&
     !!buyerHypothesis?.statement.trim() &&
