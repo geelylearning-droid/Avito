@@ -185,6 +185,7 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
         const entries: VisibleHtmlNode[] = [];
         const collectDefinitionEntries = (nodes: VisibleHtmlNode[]): void => {
           for (const entry of nodes) {
+            if (NON_CONTENT_TAGS.has(entry.tagName ?? "") || isHiddenHtmlNode(entry)) continue;
             if (entry.tagName === "dt" || entry.tagName === "dd") {
               entries.push(entry);
             } else if (entry.tagName === "div") {
