@@ -180,6 +180,33 @@ test("objection metadata is retained only for an exact Buyer Brief concern answe
   const priceFact = { key: "priceRubles", value: 5140000, provenance };
   const [unsupported] = await createReviewedVariants(unsupportedModel, { property, facts: [priceFact], buyerBrief });
   assert.equal(unsupported?.content.generator?.strategyMap?.objectionAddressed, null);
+
+  const compoundBrief = { primaryGoal: "Оценить финансовые условия", concerns: ["Налоги и расходы на управление"] };
+  const taxFact = { key: "taxRate", value: "6%", provenance };
+  const incompleteCompoundModel: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "INVESTMENT",
+        title: "Налоговая ставка 6%",
+        description: "Налоговая ставка — 6%.",
+        usedFactKeys: ["taxRate"],
+        strategyMap: {
+          buyerNeed: compoundBrief.primaryGoal,
+          primaryArgument: "Известна налоговая ставка.",
+          supportingFactKeys: ["taxRate"],
+          objectionAddressed: compoundBrief.concerns[0]!,
+          narrativeLogic: "Назвать известную часть расходов.",
+        },
+      }];
+    },
+  };
+  const [incompleteCompound] = await createReviewedVariants(incompleteCompoundModel, {
+    property,
+    facts: [taxFact],
+    buyerBrief: compoundBrief,
+  });
+  assert.equal(incompleteCompound?.content.generator?.strategyMap?.objectionAddressed, null,
+    "one part of a compound concern cannot stand in for all requested cost inputs");
 });
 
 test("reviewed passport copy preserves owner research source lineage without storing raw document text", async () => {
