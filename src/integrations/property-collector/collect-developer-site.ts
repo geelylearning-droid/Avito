@@ -191,6 +191,18 @@ export async function collectDeveloperSiteCandidates(
     rawArtifacts.push({ artifactId, content: page.bodyBytes });
     if (!assignment) continue;
 
+    // Preserve visible copy as source context, separate from fact candidates and identity/scope decisions.
+    for (const block of extraction.visibleTextBlocks) {
+      evidence.push({
+        id: options.createId("evidence"),
+        sourceId: options.source.id,
+        artifactId,
+        locatorKind: "TEXT_EXCERPT",
+        locator: block.locator,
+        excerpt: block.text.slice(0, 500),
+      });
+    }
+
     const scopedCandidates = options.strictSubjectHints
       ? extraction.candidates.filter((candidate) => candidate.subjectHint === assignment.scope)
       : extraction.candidates;
