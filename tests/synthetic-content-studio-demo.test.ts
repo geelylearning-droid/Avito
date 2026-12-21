@@ -116,7 +116,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(family.variants[0]!.description, /остаётся общей зоной/u);
   assert.match(firstHome.variants[1]!.description, /10,4 м²/);
   assert.match(firstHome.variants[1]!.description, /16,8 м²/,
-    "the LIFESTYLE opening must add the kitchen-living area to the title's separate-bedroom argument");
+    "the LIFESTYLE opening must add the separate-bedroom fact to the title's shared-space argument");
   assert.match(firstHome.variants[1]!.description, /кухню-гостиную 16,8 м² можно использовать для готовки и отдыха/u);
   assert.match(family.variants[1]!.description, /кухню-гостиную 19,6 м² можно использовать для общего времени/u);
   assert.match(investor.variants[0]!.title, /900 м до университета/u,
