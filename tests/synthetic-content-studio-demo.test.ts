@@ -32,19 +32,19 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     };
     const firstScreenProofPatterns: Record<string, Record<string, RegExp>> = {
       "first-home": {
-        FACT_FIRST: /кухня-гостиная 16,8 м²/u,
-        LIFESTYLE: /отдельная спальня 10,4 м² остаётся местом для сна/u,
+        FACT_FIRST: /кухня-гостиная 16,8 м²/iu,
+        LIFESTYLE: /отдельная спальня 10,4 м² остаётся местом для сна/iu,
         INVESTMENT: /Отдельная спальня — 10,4 м²/u,
       },
       "family": {
-        FACT_FIRST: /кухня-гостиная 19,6 м²/u,
-        LIFESTYLE: /кухню-гостиную 19,6 м² можно использовать для общего времени семьи/u,
+        FACT_FIRST: /кухня-гостиная 19,6 м²/iu,
+        LIFESTYLE: /кухню-гостиную 19,6 м² можно использовать для общего времени семьи/iu,
         INVESTMENT: /Две спальни — 14,2 и 11,8 м²/u,
       },
       "investor-incomplete": {
         FACT_FIRST: /за 6 450 000 ₽/u,
         LIFESTYLE: /Площадь лота — 26,8 м²/u,
-        INVESTMENT: /университет находится на расстоянии 900 м/u,
+        INVESTMENT: /университет находится на расстоянии 900 м/iu,
       },
     };
     assert.ok(
@@ -124,9 +124,9 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     "family FACT_FIRST must connect the two-bedroom configuration to the family's room-separation task");
   assert.match(family.variants[0]!.description, /остаётся общей зоной/u);
   assert.match(firstHome.variants[1]!.description, /10,4 м²/);
-  assert.match(firstHome.variants[1]!.description, /кухн[а-яё-]*гостин[а-яё]*/u,
+  assert.match(firstHome.variants[1]!.description, /кухн[а-яё-]*гостин[а-яё]*/iu,
     "the LIFESTYLE opening must add the separate-bedroom fact to the title's shared-space argument");
-  assert.match(firstHome.variants[1]!.description, /кухню-гостиную можно использовать для готовки и отдыха/u);
+  assert.match(firstHome.variants[1]!.description, /кухню-гостиную можно использовать для готовки и отдыха/iu);
   assert.match(family.variants[1]!.description, /кухню-гостиную 19,6 м² можно использовать для общего времени семьи/u);
   assert.match(investor.variants[0]!.title, /900 м до университета/u,
     "investor FACT_FIRST should foreground the exact location input without claiming demand");
