@@ -3,7 +3,7 @@
 ## Current development slice — Complex Marketing Profile synthesis (2026-12-21)
 
 - Branch `feat/complex-marketing-profile-synthesis` extends the existing deterministic profile builder; it does not add another profile store, copywriter, model call or external dependency.
-- It adds product-derived, low-confidence and explicitly unvalidated buyer-job hypotheses, follow-up decision questions with evidence gaps, up to five source-linked hooks and the fixed detailed-ЖК-presentation lead-magnet fit.
+- It adds product-derived, low-confidence and explicitly unvalidated buyer-job hypotheses, follow-up decision questions with evidence gaps, up to five source-linked hooks and the fixed detailed-ЖК-presentation lead-magnet fit. The Passport workspace preview renders these sections, and the existing single-call Copywriter receives them with explicit rules for cautious use.
 - Actual buyer voice, CRM outcomes and public buyer observations remain `NOT_PROVIDED`; the profile must not fabricate quotes, buyer motives, prevalence or validated ICPs.
 - The new slice is not yet merged or deployed. Its acceptance evidence must be recorded after CI and review.
 
