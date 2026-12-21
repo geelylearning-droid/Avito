@@ -462,6 +462,62 @@ test("deduplicates equal inherited facts and prefers the more specific building 
   assert.equal(result.adapterIssues.some((issue) => issue.code === "applicable_fact_value_collision"), false);
 });
 
+test("an unverified direct lot candidate does not shadow a verified applicable complex fact", () => {
+  const input = passport();
+  const inherited = {
+    id: "fact-complex-courtyard",
+    factKey: "complex.courtyard",
+    scope: "COMPLEX" as const,
+    subjectId: "complex-1",
+    rawValue: "Двор без машин",
+    normalizedValue: "Двор без машин",
+    sourceId: "source-1",
+    evidenceId: "evidence-1",
+    status: "VERIFIED" as const,
+    extractionMethod: "DOCUMENT_PARSE" as const,
+    confidence: 0.99,
+    observedAt: timestamp,
+    reviewedBy: "manager-1",
+    reviewedAt: timestamp,
+  };
+  const directCandidate = {
+    ...inherited,
+    id: "fact-lot-courtyard-candidate",
+    scope: "LOT" as const,
+    subjectId: "lot-1",
+    rawValue: "Двор без машин",
+    status: "CANDIDATE" as const,
+    extractionMethod: "STRUCTURED_DATA" as const,
+    reviewedBy: undefined,
+    reviewedAt: undefined,
+  };
+  const result = toNewBuildIntakeProfile({
+    ...input,
+    facts: [...input.facts, inherited, directCandidate],
+    applicability: [{
+      id: "applicability-courtyard-lot-1",
+      factId: inherited.id,
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Факт комплекса явно применим к выбранному лоту.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  }, {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1"],
+  });
+
+  const matching = result.profile.lots[0]?.facts.filter((fact) => fact.key === "complex.courtyard") ?? [];
+  assert.equal(matching.length, 1);
+  assert.equal(matching[0]?.verified, true);
+  assert.equal(matching[0]?.scope, "COMPLEX");
+  assert.equal(matching[0]?.passportFactId, inherited.id);
+  assert.equal(result.adapterIssues.some((issue) => issue.code === "applicable_fact_value_collision"), false);
+});
+
 test("maps only the explicitly selected lot and keeps candidate facts unverified", () => {
   const result = toNewBuildIntakeProfile(passport(), {
     listingScope: "LOT",
