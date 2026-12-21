@@ -94,11 +94,14 @@ test("rejects malformed OSM evidence links and destinations without a real route
 });
 
 test("does not overwrite a conflicting reserved source registration", () => {
-  const input = passport();
-  input.sources.push({
-    id: "source-heigit-geospatial", kind: "SECONDARY", authority: "SECONDARY",
-    evidenceClass: "E", title: "Unexpected source", accessStatus: "ALLOWED", registeredAt: timestamp,
-  });
+  const base = passport();
+  const input: PropertyPassportDraft = {
+    ...base,
+    sources: [...base.sources, {
+      id: "source-heigit-geospatial", kind: "SECONDARY", authority: "SECONDARY",
+      evidenceClass: "E", title: "Unexpected source", accessStatus: "ALLOWED", registeredAt: timestamp,
+    }],
+  };
   assert.throws(() => mergeNearbyDestinationsIntoPassport({
     passport: input, destinations: [destination()], createId: idFactory(),
   }), /reserved HeiGIT source ID/);

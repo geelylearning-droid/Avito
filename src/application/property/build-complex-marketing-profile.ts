@@ -243,7 +243,7 @@ function deriveAdvantage(characteristic: MarketingCharacteristic): Omit<BuyerAdv
   return undefined;
 }
 
-const NEARBY_FACT_PATTERN = /^location\\.poi\\.(node|way|relation)_(\\d+)\\.(name|category|route_basis|walking_distance_meters|walking_minutes)$/;
+const NEARBY_FACT_PATTERN = /^location\.poi\.(node|way|relation)_(\d+)\.(name|category|route_basis|walking_distance_meters|walking_minutes)$/;
 
 function nearbyDestinationsFromPassport(passport: PropertyPassportDraft, asOf: string): NearbyDestinationInput[] {
   const referenceTime = Date.parse(asOf);
@@ -468,7 +468,11 @@ export function buildComplexMarketingProfile(
       limitations: ["Направление позиционирования является гипотезой и должно соотноситься с конкретной квартирой и задачей покупателя."],
     };
   });
-  const passportFactIds = new Set([...characteristics.map((item) => item.sourceFactId), ...nearbyDestinations.flatMap((item) => item.sourceFactIds ?? [])]);
+  const usablePassportFactIds = new Set(passport.facts.filter(usableFact).map((fact) => fact.id));
+  const passportFactIds = new Set([
+    ...characteristics.map((item) => item.sourceFactId),
+    ...nearbyDestinations.flatMap((item) => item.sourceFactIds ?? []).filter((factId) => usablePassportFactIds.has(factId)),
+  ]);
   const evidenceBoundAdvantages = advantages.map((advantage) => ({
     ...advantage,
     supportingFactIds: (advantage.supportingFactIds ?? []).filter((factId) => passportFactIds.has(factId)),
