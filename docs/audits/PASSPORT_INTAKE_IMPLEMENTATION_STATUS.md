@@ -49,6 +49,18 @@ Migration `0060_property_research_cache_and_runs.sql` defines:
 | Walking-route enrichment | NOT_IMPLEMENTED | No route adapter wired into this workflow |
 | End-to-end real-site acceptance | NOT_RUN | Must be tested against a known public Voronezh ЖК site before production use |
 
+## Candidate live smoke-test matrix (not yet executed)
+
+These public pages were identified as representative acceptance candidates. This is a test shortlist, not a claim that the current collector has passed them or that their raw JSON-LD has been inspected.
+
+| Candidate | Public page | Intended stress case |
+|---|---|---|
+| ЖК Z-town | https://z-town.ru/ | Dedicated project website; test identity resolution where visible project branding and address are present. |
+| ЖК «Городские сады» | https://vrndk.ru/projects/zhk_gorodskie_sady/ | Developer's project page; test project facts alongside multiple building references and related projects. |
+| ЖК «Облака» | https://semya.group/oblaka | Project page within a multi-project developer portal; test that navigation and neighboring projects do not contaminate the selected complex. |
+
+The collector must be run only in an isolated acceptance environment with disposable test storage. Do not create test passports in the Render production workspace. If a page does not expose unambiguous structured identity, the expected safe result is IDENTITY_NOT_RESOLVED—not a guessed passport.
+
 ## Release gates
 
 1. Typecheck and all tests pass on the current PR head, including real PostgreSQL integration coverage.
