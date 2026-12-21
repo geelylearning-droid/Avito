@@ -1,6 +1,6 @@
 import { parseFragment } from "parse5";
 
-export type PageExtractionStrategy = "JSON_LD" | "MICRODATA" | "OPEN_GRAPH" | "META" | "HTML_TITLE";
+export type PageExtractionStrategy = "JSON_LD" | "MICRODATA" | "OPEN_GRAPH" | "META" | "HTML_TITLE" | "VISIBLE_TEXT";
 export type PropertySubjectHint = "COMPLEX" | "BUILDING" | "LOT" | "DEVELOPER" | "UNRESOLVED";
 
 export interface PageFieldCandidate {
@@ -341,61 +341,75 @@ function addCandidate(
  * This function performs no network access and never marks facts as verified.
  */
 function explicitComplexName(value: string): string | undefined {
-  const quoted = value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс)\s*[«"“„]([^»"”]+)[»"”]/i);
+  const quoted = value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс|дом\s+на\s+набережной)\s*[«"“„]([^»"”]+)[»"”]/i);
   const unquoted = quoted ? undefined : value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс)\s+([^,.;:()[\]–—-]+)/i);
-  const name = quoted?.[1] ?? unquoted?.[1];
+  const newBuild = quoted || unquoted ? undefined : value.match(/новостройке\s+[«"“„]?([А-ЯЁA-Z][^,.;|]+?)(?=\s+(?:без\s+посредников|на\s+сайте|от\s+застройщика|в\s+Воронеже)|[|,.;]|$)/i);
+  const name = quoted?.[1] ?? unquoted?.[1] ?? newBuild?.[1];
   return name?.replace(/\s+/g, " ").trim() || undefined;
 }
 
 function explicitCityFromAddress(value: string): string | undefined {
-  const match = value.match(/(?:^|[\s[(])г\.\s*([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2})\s*,\s*(?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная)\s*/i);
+  const match = value.match(/(?:^|[\s[(])г\.\s*([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2})\s*,\s*(?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная|наб\.)\s*/i);
   return match?.[1]?.replace(/\s+/g, " ").trim();
 }
 
 function explicitStreetFromAddress(value: string): string | undefined {
-  const match = value.match(/(?:^|[\s[(])г\.\s*[А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2}\s*,\s*((?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная)[^)\]]{2,100})/i);
-  return match?.[1]?.replace(/[.;,]+$/, "").trim();
+  const match = value.match(/(?:^|[\s[(])г\.\s*[А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2}\s*,\s*((?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная|наб\.)[^)\]]{2,100})/i);
+  return match?.[1]?.replace(/\s+(?:Смотреть|Подробнее|На карте).*$/i, "").replace(/[.;,]+$/, "").trim();
 }
 
 /**
  * A conservative metadata fallback for developer pages that publish no schema.org data.
- * It requires the page title and a separate meta description to independently name the same ЖК
- * and repeat the same explicit city/address. These remain low-confidence CANDIDATE facts.
+ * The page title and a separate meta description must independently name the same project.
+ * An explicit city/street address must also appear in title, description, or visible page text.
+ * The resulting identity and description are still low-confidence CANDIDATE facts.
  */
-function addConsistentMetadataIdentityCandidates(candidates: PageFieldCandidate[], pageTitle?: string): void {
+function addConsistentMetadataIdentityCandidates(
+  candidates: PageFieldCandidate[],
+  pageTitle: string | undefined,
+  visibleTextBlocks: VisibleTextBlock[],
+): void {
   if (!pageTitle) return;
   const titleName = explicitComplexName(pageTitle);
-  const titleCity = explicitCityFromAddress(pageTitle);
-  if (!titleName || !titleCity) return;
+  if (!titleName) return;
 
   const descriptions = candidates.filter((candidate) => candidate.fieldKey === "page.description");
-  const matching = descriptions.filter((candidate) => {
-    const name = explicitComplexName(candidate.value);
-    const city = explicitCityFromAddress(candidate.value);
-    return name?.toLocaleLowerCase("ru") === titleName.toLocaleLowerCase("ru") &&
-      city?.toLocaleLowerCase("ru") === titleCity.toLocaleLowerCase("ru");
-  });
+  const matching = descriptions.filter((candidate) =>
+    explicitComplexName(candidate.value)?.toLocaleLowerCase("ru") === titleName.toLocaleLowerCase("ru"));
   const conflicting = descriptions.some((candidate) => {
     const name = explicitComplexName(candidate.value);
-    const city = explicitCityFromAddress(candidate.value);
-    return (name !== undefined && name.toLocaleLowerCase("ru") !== titleName.toLocaleLowerCase("ru")) ||
-      (city !== undefined && city.toLocaleLowerCase("ru") !== titleCity.toLocaleLowerCase("ru"));
+    return name !== undefined && name.toLocaleLowerCase("ru") !== titleName.toLocaleLowerCase("ru");
   });
   if (matching.length === 0 || conflicting) return;
 
+  const addressSources = [
+    ...(explicitCityFromAddress(pageTitle) ? [{ city: explicitCityFromAddress(pageTitle)!, street: explicitStreetFromAddress(pageTitle), strategy: "HTML_TITLE" as const, locator: "title" }] : []),
+    ...matching.flatMap((candidate) => {
+      const city = explicitCityFromAddress(candidate.value);
+      return city ? [{ city, street: explicitStreetFromAddress(candidate.value), strategy: candidate.strategy, locator: candidate.locator }] : [];
+    }),
+    ...visibleTextBlocks.flatMap((block) => {
+      const city = explicitCityFromAddress(block.text);
+      return city ? [{ city, street: explicitStreetFromAddress(block.text), strategy: "VISIBLE_TEXT" as const, locator: block.locator }] : [];
+    }),
+  ];
+  const cities = [...new Set(addressSources.map((source) => source.city.toLocaleLowerCase("ru")))];
+  if (cities.length !== 1) return;
+  const addressSource = addressSources[0]!;
   const description = matching.sort((left, right) => left.value.length - right.value.length)[0]!;
+
   addCandidate(candidates, {
     fieldKey: "property.name", value: "ЖК " + titleName, strategy: "HTML_TITLE",
     locator: "title", subjectHint: "COMPLEX", confidence: 0.62,
   });
   addCandidate(candidates, {
-    fieldKey: "property.city", value: titleCity, strategy: "META",
-    locator: description.locator, subjectHint: "COMPLEX", confidence: 0.6,
+    fieldKey: "property.city", value: addressSource.city, strategy: addressSource.strategy,
+    locator: addressSource.locator, subjectHint: "COMPLEX", confidence: 0.6,
   });
-  const street = explicitStreetFromAddress(description.value) ?? explicitStreetFromAddress(pageTitle);
-  if (street) addCandidate(candidates, {
-    fieldKey: "property.street", value: street, strategy: description.strategy,
-    locator: description.locator, subjectHint: "COMPLEX", confidence: 0.58,
+  const streetSource = addressSources.find((source) => source.street);
+  if (streetSource?.street) addCandidate(candidates, {
+    fieldKey: "property.street", value: streetSource.street, strategy: streetSource.strategy,
+    locator: streetSource.locator, subjectHint: "COMPLEX", confidence: 0.58,
   });
   addCandidate(candidates, {
     fieldKey: "property.description", value: description.value, strategy: description.strategy,
@@ -480,7 +494,8 @@ export function extractStructuredPropertyPage(
     });
   }
 
-  addConsistentMetadataIdentityCandidates(candidates, pageTitle);
+  const visibleTextBlocks = extractVisibleTextBlocks(html);
+  addConsistentMetadataIdentityCandidates(candidates, pageTitle, visibleTextBlocks);
 
   const seen = new Set<string>();
   const unique = candidates.filter((candidate) => {
@@ -494,7 +509,7 @@ export function extractStructuredPropertyPage(
     ...(pageTitle ? { pageTitle } : {}),
     ...(canonicalUrl ? { canonicalUrl } : {}),
     candidates: unique,
-    visibleTextBlocks: extractVisibleTextBlocks(html),
+    visibleTextBlocks,
     diagnostics: {
       jsonLdBlocks,
       malformedJsonLdBlocks,
