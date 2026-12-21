@@ -2775,11 +2775,11 @@ const server = createServer(async (req, res) => {
       const fetchMetrics = {
         onCacheHit: async () => {
           cacheHitCount += 1;
-          if (propertyResearchStore) await propertyResearchStore.touchRun(runId);
+          if (propertyResearchStore) await propertyResearchStore.touchRun(runId, { fetchCount, cacheHitCount });
         },
         onNetworkFetch: async () => {
           fetchCount += 1;
-          if (propertyResearchStore) await propertyResearchStore.touchRun(runId);
+          if (propertyResearchStore) await propertyResearchStore.touchRun(runId, { fetchCount, cacheHitCount });
         },
       };
       const researchRun = {
