@@ -247,9 +247,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
   // The detailed ЖК presentation is the owner-defined primary lead magnet.
   // Its preparation/delivery is the owner's responsibility, not generator readiness.
-  // Do not infer presentation contents, file attachment or delivery timing.
-  // The CTA asks the buyer to request the presentation in Avito chat.
-  // It must not promise automatic delivery, timing, or contents.
+  // Recognize the owner-selected presentation offer in the final Avito-chat CTA.
+  // This editorial check does not manage presentation preparation or fulfilment.
   const presentationOfferPresent =
     /напиш[а-яё]*\s+в\s+чат[^.!?\n]{0,80}(?:чтобы\s+)?запрос[а-яё]*[^.!?\n]{0,50}подробн[а-яё]*\s+презентац[а-яё]*\s+(?:жк|жилого\s+комплекса)|запрос[а-яё]*[^.!?\n]{0,50}подробн[а-яё]*\s+презентац[а-яё]*\s+(?:жк|жилого\s+комплекса)[^.!?\n]{0,80}напиш[а-яё]*\s+в\s+чат/i.test(ctaText);
   const ctaSpecific = presentationOfferPresent &&
