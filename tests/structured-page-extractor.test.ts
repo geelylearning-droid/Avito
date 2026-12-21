@@ -60,8 +60,8 @@ test("does not create hierarchy from untyped, invalid, or cross-level JSON-LD li
   })}</script>`;
   const result = extractStructuredPropertyPage(html, "https://developer.example/north");
   assert.equal(result.subjectRelations.length, 0);
-  assert.ok(result.subjectEntities.some(entity => entity.id === "#complex"));
-  assert.ok(result.subjectEntities.some(entity => entity.id === "#building"));
+  assert.ok(result.subjectEntities.some(entity => entity.id === "https://developer.example/north#complex"));
+  assert.ok(result.subjectEntities.some(entity => entity.id === "https://developer.example/north#building"));
 });
 
 test("supports JSON-LD graphs and classifies a developer organization separately", () => {
