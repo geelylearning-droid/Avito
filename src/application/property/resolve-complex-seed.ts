@@ -85,13 +85,13 @@ export function isWithinComplexSeedPath(seedUrl: string, pageUrl: string): boole
 
 function explicitProjectNameFromMetadata(value: string): string | undefined {
   const quoted = value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс|клубный\s+дом|дом\s+на\s+набережной)\s*[«"“„]([^»"”]+)[»"”]/i);
-  const unquoted = quoted ? undefined : value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс)\s+([^,.;:()[\]–—-]+)/i);
+  const unquoted = quoted ? undefined : value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс)\s+([^,.;:()[\]–—-]+?)(?=\s+(?:на|в|по|от|рядом)(?:\s|$)|[.,;]|$)/i);
   const newBuild = quoted || unquoted ? undefined : value.match(/новостройке\s+[«"“„]?([А-ЯЁA-Z][^,.;|]+?)(?=\s+(?:без\s+посредников|на\s+сайте|от\s+застройщика|в\s+Воронеже)|[|,.;]|$)/i);
   return (quoted?.[1] ?? unquoted?.[1] ?? newBuild?.[1])?.replace(/\s+/g, " ").trim();
 }
 
 function explicitCityFromMetadata(value: string): string | undefined {
-  return value.match(/(?:^|[\s[(])г\.\s*([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2})\s*,/i)?.[1]?.trim();
+  return value.match(/(?:^|[\s[(])(?:г\.\s*)?([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2})\s*,/i)?.[1]?.trim();
 }
 
 /**
