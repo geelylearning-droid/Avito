@@ -272,6 +272,21 @@ test("new-build acceptance blocks availability without reviewer and evidence pro
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:availability"));
 });
 
+test("conflicting trusted aliases for a required price are explicit data conflicts, not an arbitrary price choice", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м², 12 этаж. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    facts: [...completeFacts, fact("price", 9100000)],
+    asOf: at,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+
+  assert.ok(report.hardBlockers.includes("conflicting_fact_values:price"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:price"));
+  assert.ok(report.managerQuestions.some((question) => question.includes("противоречащие значения") && question.includes("цена")));
+  assert.equal(report.status, "NEEDS_DATA");
+});
+
 test("new-build acceptance blocks missing, stale or unavailable lot inventory", () => {
   const missing = evaluateNewBuildCopyAcceptance({
     content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «Презентация»."),
