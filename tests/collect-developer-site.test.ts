@@ -302,18 +302,18 @@ test("persists microdata candidates with structured evidence locators", async ()
 });
 
 
-test("keeps page description as a CANDIDATE only when caller assigns the project path", async () => {
-  const html = `<html><head><meta name="description" content="Жилой комплекс с благоустроенным двором и панорамными балконами." /></head>
-    <body><main><p>В проекте предусмотрены прогулочные зоны и места для отдыха жителей.</p></main></body></html>`;
+test("does not promote untyped page description even when caller assigns the project path", async () => {
+  const html = \`<html><head><meta name="description" content="Жилой комплекс с благоустроенным двором и панорамными балконами." /></head>
+    <body><main><p>В проекте предусмотрены прогулочные зоны и места для отдыха жителей.</p></main></body></html>\`;
   let id = 0;
-  const result = await collectDeveloperSiteCandidates(`${origin}/project`, {
+  const result = await collectDeveloperSiteCandidates(\`\${origin}/project\`, {
     source: {
       id: "path-scoped-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
       evidenceClass: "A", title: "Synthetic official developer site", url: origin,
       accessStatus: "ALLOWED", registeredAt: "2026-12-18T12:00:00.000Z",
     },
     observedAt: "2026-12-18T12:00:00.000Z",
-    createId: kind => `${kind}-path-${++id}`,
+    createId: kind => \`\${kind}-path-\${++id}\`,
     seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-1", basis: "PROJECT_PATH" },
     assignPage: () => undefined,
     onlyAssignedPages: true,
@@ -323,9 +323,7 @@ test("keeps page description as a CANDIDATE only when caller assigns the project
       request: async () => ({ statusCode: 200, headers: { "content-type": "text/html" }, body: html }),
     },
   });
-  assert.equal(result.factCandidates.length, 1);
-  assert.equal(result.factCandidates[0]?.factKey, "complex.description");
-  assert.equal(result.factCandidates[0]?.status, "CANDIDATE");
-  assert.equal(result.factCandidates[0]?.scope, "COMPLEX");
-  assert.ok(result.evidence.some(item => item.excerpt?.includes("Жилой комплекс с благоустроенным двором")));
+  assert.equal(result.factCandidates.length, 0, "untyped metadata must not become a passport fact");
+  assert.equal(result.artifacts.length, 1, "the assigned page is still retained as source material");
+  assert.ok(result.evidence.some(item => item.excerpt?.includes("прогулочные зоны")));
 });
