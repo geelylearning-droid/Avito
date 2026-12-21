@@ -406,18 +406,18 @@ export function buildComplexMarketingProfile(
     .sort((left, right) => right.supportingFactIds.length - left.supportingFactIds.length)
     .slice(0, 4);
   const marketingHooks: MarketingHook[] = buyerInsights.flatMap((insight) =>
-    insight.supportingAdvantageIds.map((advantageId) => {
+    insight.supportingAdvantageIds.flatMap((advantageId): MarketingHook[] => {
       const advantage = advantages.find((item) => item.id === advantageId);
-      if (!advantage) return undefined;
-      return {
+      if (!advantage) return [];
+      return [{
         id: `hook-${insight.audience.toLowerCase()}-${advantage.id}`,
         audience: insight.audience,
         statement: `${advantage.title}: ${advantage.buyerRelevance}`,
         supportingAdvantageIds: [advantage.id],
         supportingFactIds: [...(advantage.supportingFactIds ?? [])],
         qualification: "Редакционный угол на основе паспорта; не является доказанным преимуществом над конкурентами или результатом A/B-теста.",
-      };
-    }).filter((item): item is MarketingHook => item !== undefined)
+      }];
+    })
   ).slice(0, 5);
   const uspHypotheses = positioning.filter((item) => item.supportingAdvantageIds.length > 0).map((item) => ({
     id: `usp-${item.audience.toLowerCase()}`, audience: item.audience,
