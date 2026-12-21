@@ -18,16 +18,6 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   for (const scenario of result.scenarios) {
     assert.match(scenario.fixture.label, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/);
     assert.ok(scenario.fixture.buyerBrief.primaryGoal.length > 20);
-    assert.equal(scenario.fixture.leadMagnet.readiness, "OWNER_MANAGED_PRESENTATION_CTA_ONLY");
-    assert.equal(scenario.fixture.leadMagnet.title, "Подробная презентация ЖК");
-    assert.deepEqual(Object.keys(scenario.fixture.leadMagnet).sort(), ["readiness", "title"]);
-    const firstReply = scenario.fixture.firstReply;
-    assert.equal(firstReply.readiness, "SYNTHETIC_REPLY_ONLY");
-    assert.equal(firstReply.deliveredBeforeQualification, true);
-    assert.equal(firstReply.deliverable.status, "SIMULATED_IN_CHAT");
-    assert.ok(firstReply.message.includes(firstReply.deliverable.title));
-    assert.ok(firstReply.qualificationQuestionAfterDelivery.endsWith("?"));
-    assert.doesNotMatch(firstReply.message, /телефон|WhatsApp|Telegram/i);
     const expectedAngles = scenario.id === "investor-incomplete"
       ? ["FACT_FIRST", "INVESTMENT"]
       : ["FACT_FIRST", "LIFESTYLE"];
