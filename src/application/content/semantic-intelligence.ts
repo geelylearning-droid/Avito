@@ -170,6 +170,19 @@ function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
   const value = normalize(String(fact.value));
   if (!value) return false;
 
+  // Allow an exact monetary fact to use the common Russian "млн ₽" shorthand.
+  // This is a numeric equivalence check, not fuzzy matching or a rounded estimate.
+  if (/^(?:priceRubles|price|purchaseCost)$/i.test(fact.key)) {
+    const compactAmount = String(fact.value).replace(/\s+/g, "").replace(/[^\d.,-]/g, "");
+    const exactAmount = Number(compactAmount.replace(",", "."));
+    if (Number.isFinite(exactAmount) && exactAmount > 0) {
+      const millionAmounts = [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*млн(?:\s*(?:₽|руб(?:лей|ля)?))?/giu)];
+      if (millionAmounts.some((match) =>
+        Math.round(Number(match[1]!.replace(",", ".")) * 1_000_000) === Math.round(exactAmount),
+      )) return true;
+    }
+  }
+
   if (fact.key === "rooms") {
     const count = Number(value);
     const roomPattern = new RegExp("(?:^|\\s)" + count + "\\s*комнатн[а-я]*", "i");
