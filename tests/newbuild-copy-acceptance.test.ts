@@ -615,7 +615,7 @@ test("first screen must add a second buyer-relevant fact when one is available b
     passportVersion,
   });
   const firstScreen = report.checks.find((check) => check.id === "H1_FIRST_SCREEN");
-  assert.equal(firstScreen?.passed, false);
+  assert.equal(firstScreen?.passed, false, JSON.stringify(firstScreen));
   assert.ok(firstScreen?.evidence.includes("title_buyer_fact_keys:bedroomAreaM2"));
   assert.ok(!firstScreen?.evidence.some((item) => item.startsWith("opening_extends_title_fact:")));
   assert.notEqual(report.status, "READY");
