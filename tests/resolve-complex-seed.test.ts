@@ -86,7 +86,7 @@ test("captures visible project copy as research context without treating it as p
 
 
 test("resolves a residential complex from scoped schema.org microdata", () => {
-  const extraction = extractStructuredPropertyPage(\`
+  const extraction = extractStructuredPropertyPage(`
     <div itemscope itemtype="https://schema.org/ApartmentComplex">
       <h1 itemprop="name">ЖК Речной парк</h1>
       <p itemprop="description">Современный жилой квартал рядом с набережной.</p>
@@ -97,7 +97,7 @@ test("resolves a residential complex from scoped schema.org microdata", () => {
       <div itemprop="developer" itemscope itemtype="https://schema.org/Organization">
         <span itemprop="name">Застройщик Речной</span>
       </div>
-    </div>\`, url,
+    </div>`, url,
   );
   const result = resolveComplexSeedIdentity(extraction, url);
   assert.equal(result.status, "RESOLVED");
@@ -110,7 +110,7 @@ test("resolves a residential complex from scoped schema.org microdata", () => {
 });
 
 test("quarantines microdata pages containing a narrower apartment subject", () => {
-  const extraction = extractStructuredPropertyPage(\`
+  const extraction = extractStructuredPropertyPage(`
     <div itemscope itemtype="https://schema.org/ApartmentComplex">
       <span itemprop="name">ЖК Речной парк</span>
       <div itemprop="address" itemscope itemtype="https://schema.org/PostalAddress">
@@ -120,18 +120,18 @@ test("quarantines microdata pages containing a narrower apartment subject", () =
         <span itemprop="name">Квартира 12</span>
         <meta itemprop="numberOfRooms" content="2">
       </div>
-    </div>\`, url,
+    </div>`, url,
   );
   assert.equal(isClearlyComplexScopedPage(extraction, { name: "ЖК Речной парк", city: "Воронеж" }), false);
   assert.ok(extraction.candidates.some(candidate => candidate.subjectHint === "LOT" && candidate.value === "Квартира 12"));
 });
 
 test("generic Place microdata cannot resolve a residential complex", () => {
-  const extraction = extractStructuredPropertyPage(\`
+  const extraction = extractStructuredPropertyPage(`
     <div itemscope itemtype="https://schema.org/Place">
       <span itemprop="name">Речной парк</span>
       <span itemprop="addressLocality">Воронеж</span>
-    </div>\`, url,
+    </div>`, url,
   );
   assert.equal(resolveComplexSeedIdentity(extraction, url).status, "UNRESOLVED");
 });
