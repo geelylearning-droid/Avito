@@ -214,3 +214,62 @@ test("does not infer apartment benefits from absent or non-positive features", (
   assert.equal(profile.positioning.length, 0);
   assert.equal(profile.uspHypotheses.length, 0);
 });
+
+test("adds bounded product-derived JTBD, unanswered decision questions, hooks and the fixed presentation offer", () => {
+  const profile = buildComplexMarketingProfile(passport(), {
+    nearbyDestinations: [{
+      id: "park-1", name: "Парк Победы", category: "PARK",
+      walkingMinutes: 8, routeBasis: "OWNER_SUPPLIED", sourceFactIds: ["fact-school"],
+    }],
+  });
+
+  assert.equal(profile.buyerEvidenceStatus, "NOT_PROVIDED");
+  assert.match(profile.buyerEvidenceNote, /нет подтверждённых наблюдений покупателей/i);
+  assert.ok(profile.buyerHypotheses.length >= 2);
+  assert.ok(profile.buyerHypotheses.length <= 4);
+  assert.ok(profile.buyerHypotheses.every((item) =>
+    item.basis === "PRODUCT_DERIVED_HYPOTHESIS" &&
+    item.confidence === "LOW" &&
+    item.validationStatus === "UNVALIDATED" &&
+    item.supportingFactIds.length > 0 &&
+    item.limitations.length > 0));
+  assert.ok(profile.painObjectionHypotheses.length > 0);
+  assert.ok(profile.painObjectionHypotheses.every((item) =>
+    item.status === "UNVALIDATED_HYPOTHESIS" &&
+    item.supportingFactIds.length > 0 &&
+    item.evidenceGap.length > 0));
+  assert.ok(profile.marketingHooks.length > 0 && profile.marketingHooks.length <= 5);
+  assert.ok(profile.marketingHooks.every((item) =>
+    item.supportingFactIds.length > 0 &&
+    item.qualification.includes("не подтверждает спрос")));
+  assert.equal(profile.leadMagnetFit.primaryOffer, "DETAILED_COMPLEX_PRESENTATION");
+  assert.equal(profile.leadMagnetFit.fulfilmentOwner, "OWNER");
+  assert.equal(profile.leadMagnetFit.deliveryPromise, null);
+  assert.deepEqual(profile.leadMagnetFit.secondaryOffers, []);
+
+  const knownFactIds = new Set(passport().facts.map((fact) => fact.id));
+  for (const hypothesis of profile.buyerHypotheses) {
+    assert.ok(hypothesis.supportingFactIds.every((id) => knownFactIds.has(id)));
+  }
+});
+
+test("does not invent buyer jobs, objections or hooks when no product advantages exist", () => {
+  const input = passport();
+  const profile = buildComplexMarketingProfile({
+    ...input,
+    facts: [{
+      ...input.facts[0]!,
+      id: "fact-unmapped",
+      factKey: "complex.unknown_detail",
+      rawValue: "Неинтерпретированная характеристика",
+      normalizedValue: "Неинтерпретированная характеристика",
+    }],
+  });
+
+  assert.equal(profile.buyerHypotheses.length, 0);
+  assert.equal(profile.painObjectionHypotheses.length, 0);
+  assert.equal(profile.marketingHooks.length, 0);
+  assert.equal(profile.buyerEvidenceStatus, "NOT_PROVIDED");
+  assert.ok(profile.diagnostics.some((item) =>
+    item.code === "marketing_profile_no_product_derived_buyer_hypotheses"));
+});

@@ -23,3 +23,13 @@ test("stale marketing profile failures and cleanup cannot overwrite a newer refr
   );
   assert.ok(refresh.includes("if(!state){button.disabled=false;"), "the empty workspace must leave the refresh control usable");
 });
+
+test("marketing profile UI displays product-derived buyer jobs, open questions, hooks and the primary presentation offer", () => {
+  assert.ok(refresh.includes("const buyerJobs=p.buyerHypotheses.map"), "buyer-job hypotheses must be visible in the passport profile");
+  assert.ok(refresh.includes("const buyerQuestions=p.painObjectionHypotheses.map"), "potential objections must be rendered as questions with evidence gaps");
+  assert.ok(refresh.includes("const hooks=p.marketingHooks.map"), "fact-linked marketing hooks must be visible");
+  assert.ok(refresh.includes("p.buyerEvidenceNote"), "the UI must disclose when actual buyer evidence is not provided");
+  assert.ok(refresh.includes("Потенциальный вопрос, а не зафиксированное возражение"), "hypotheses must not be presented as observed buyer objections");
+  assert.ok(refresh.includes("Подробная презентация ЖК"), "the profile must show the primary owner-managed lead magnet");
+  assert.ok(refresh.includes("Срок передачи не обещается автоматически"), "the UI must not invent a presentation delivery promise");
+});

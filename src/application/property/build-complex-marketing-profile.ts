@@ -48,6 +48,42 @@ export interface BuyerPositioning {
   supportingAdvantageIds: readonly string[];
   limitations: readonly string[];
 }
+export interface BuyerJobHypothesis {
+  id: string;
+  situation: string;
+  functionalJob: string;
+  desiredProgress: string;
+  supportingAdvantageIds: readonly string[];
+  supportingFactIds: readonly string[];
+  basis: "PRODUCT_DERIVED_HYPOTHESIS";
+  confidence: "LOW";
+  validationStatus: "UNVALIDATED";
+  limitations: readonly string[];
+}
+export interface BuyerPainObjectionHypothesis {
+  id: string;
+  buyerHypothesisId: string;
+  question: string;
+  supportingAdvantageIds: readonly string[];
+  supportingFactIds: readonly string[];
+  evidenceGap: string;
+  status: "UNVALIDATED_HYPOTHESIS";
+}
+export interface MarketingHook {
+  id: string;
+  hook: string;
+  buyerTask: string;
+  supportingAdvantageIds: readonly string[];
+  supportingFactIds: readonly string[];
+  qualification: string;
+}
+export interface LeadMagnetFit {
+  primaryOffer: "DETAILED_COMPLEX_PRESENTATION";
+  buyerValue: string;
+  fulfilmentOwner: "OWNER";
+  deliveryPromise: null;
+  secondaryOffers: readonly [];
+}
 export interface ComplexMarketingProfile {
   passportId: string;
   passportVersion: number;
@@ -66,6 +102,12 @@ export interface ComplexMarketingProfile {
     supportingAdvantageIds: readonly string[];
     qualification: string;
   }[];
+  buyerEvidenceStatus: "NOT_PROVIDED";
+  buyerEvidenceNote: string;
+  buyerHypotheses: readonly BuyerJobHypothesis[];
+  painObjectionHypotheses: readonly BuyerPainObjectionHypothesis[];
+  marketingHooks: readonly MarketingHook[];
+  leadMagnetFit: LeadMagnetFit;
   diagnostics: readonly { code: string; message: string }[];
 }
 export interface BuildComplexMarketingProfileOptions {
@@ -249,6 +291,98 @@ function destinationAdvantage(destination: NearbyDestinationInput): BuyerAdvanta
   };
 }
 const unique = <T>(items: readonly T[]): T[] => [...new Set(items)];
+interface BuyerTaskTemplate {
+  key: string;
+  situation: string;
+  functionalJob: string;
+  desiredProgress: string;
+  question: string;
+  evidenceGap: string;
+}
+function buyerTaskForAdvantage(advantage: BuyerAdvantage): BuyerTaskTemplate {
+  const text = `${advantage.title} ${advantage.explanation}`.toLowerCase();
+  if (/спальн/.test(text)) return {
+    key: "private-room",
+    situation: "Покупатель сравнивает планировки с отдельной приватной комнатой.",
+    functionalJob: "Оценить, подходит ли указанная площадь спальни для предполагаемого использования.",
+    desiredProgress: "Понять, как распределить приватную и общую зоны в квартире.",
+    question: "Достаточна ли площадь спальни для нужной мебели и повседневного сценария?",
+    evidenceGap: "Нужны план квартиры и размеры проёмов/стен; одна площадь не подтверждает расстановку мебели.",
+  };
+  if (/кухн/.test(text)) return {
+    key: "shared-kitchen-zone",
+    situation: "Покупатель сравнивает квартиры по конфигурации общей кухонной зоны.",
+    functionalJob: "Понять, как использовать кухонную и общую зоны в рамках конкретной планировки.",
+    desiredProgress: "Сопоставить площадь и конфигурацию с необходимой мебелью и повседневными задачами.",
+    question: "Как фактически организована кухонная зона и какие варианты расстановки допускает план?",
+    evidenceGap: "Для ответа нужны планировка и размеры; название формата или площадь сами по себе не подтверждают расстановку.",
+  };
+  if (/двор|внутренн/.test(text)) return {
+    key: "courtyard-use",
+    situation: "Покупатель оценивает, как устроено пространство внутри жилого проекта.",
+    functionalJob: "Понять, какие сценарии использования двора поддерживают заявленные характеристики.",
+    desiredProgress: "Сопоставить устройство внутренней территории со своими повседневными маршрутами.",
+    question: "Какие именно зоны и элементы благоустройства входят в состав двора?",
+    evidenceGap: "Общее описание двора не раскрывает полный состав зон, оборудования и правила доступа.",
+  };
+  if (/зелён|парк|прогул/.test(text)) return {
+    key: "outdoor-routine",
+    situation: "Покупатель сравнивает варианты по доступу к местам для прогулок и отдыха.",
+    functionalJob: "Проверить, насколько конкретная зелёная зона доступна по реальному пешеходному маршруту.",
+    desiredProgress: "Понять, можно ли включить это место в регулярный маршрут.",
+    question: "Как проходит пешеходный маршрут до указанной зелёной зоны и какие у него особенности?",
+    evidenceGap: "Расстояние или время без сохранённой карты маршрута не раскрывает его путь и условия прохода.",
+  };
+  if (/образоват|школ|детск.*сад/.test(text)) return {
+    key: "education-route",
+    situation: "Покупатель оценивает доступность образовательной инфраструктуры.",
+    functionalJob: "Уточнить конкретный объект и реальный маршрут до него.",
+    desiredProgress: "Сопоставить подтверждённый маршрут с регулярными поездками.",
+    question: "Какой именно образовательный объект имеется в виду и каким маршрутом до него идти?",
+    evidenceGap: "Для полного ответа нужны точная идентификация объекта и подтверждённый пешеходный маршрут.",
+  };
+  if (/транспорт|останов/.test(text)) return {
+    key: "city-travel",
+    situation: "Покупатель сравнивает варианты по организации регулярных поездок по городу.",
+    functionalJob: "Проверить расположение остановки или станции и доступные маршруты.",
+    desiredProgress: "Понять, насколько транспортный вариант подходит нужным направлениям поездок.",
+    question: "Какие маршруты доступны от указанной остановки и какова актуальная частота движения?",
+    evidenceGap: "Наличие остановки не подтверждает направления маршрутов, расписание или частоту движения.",
+  };
+  if (/паркинг|парков/.test(text)) return {
+    key: "car-storage",
+    situation: "Покупатель выясняет, как организовано хранение автомобиля.",
+    functionalJob: "Сопоставить тип парковки, доступность и условия пользования.",
+    desiredProgress: "Понять реальные условия размещения автомобиля.",
+    question: "Какой тип парковки предусмотрен и на каких условиях ей можно пользоваться?",
+    evidenceGap: "Наличие парковочного решения не раскрывает тип места, доступность, стоимость и условия оформления.",
+  };
+  if (/отделк|ремонт/.test(text)) return {
+    key: "post-handover-work",
+    situation: "Покупатель сравнивает объём работ после передачи квартиры.",
+    functionalJob: "Уточнить состав отделки и перечень работ, которые останутся после получения ключей.",
+    desiredProgress: "Оценить предстоящие затраты времени и организационные задачи без расчёта неподтверждённых сумм.",
+    question: "Какие материалы, работы и инженерные элементы входят в заявленную отделку?",
+    evidenceGap: "Общее обозначение типа отделки не заменяет спецификацию материалов и состава работ.",
+  };
+  if (/медицин|поликлиник|больниц|аптек/.test(text)) return {
+    key: "healthcare-access",
+    situation: "Покупатель оценивает доступность медицинских услуг в окружении.",
+    functionalJob: "Уточнить конкретное учреждение, его профиль и маршрут.",
+    desiredProgress: "Понять, подходит ли расположение для нужных регулярных или плановых обращений.",
+    question: "Какое именно учреждение находится поблизости и какие услуги оно оказывает?",
+    evidenceGap: "Категория объекта не подтверждает его профиль, режим работы или доступность нужной услуги.",
+  };
+  return {
+    key: `product-choice-${advantage.id}`,
+    situation: "Покупатель сравнивает проекты по конкретной характеристике продукта.",
+    functionalJob: `Понять практическое значение характеристики «${advantage.title.toLowerCase()}» для своего сценария.`,
+    desiredProgress: "Сопоставить подтверждённую характеристику с личными критериями выбора.",
+    question: `Какие дополнительные детали помогут оценить: «${advantage.title.toLowerCase()}»?`,
+    evidenceGap: "Текущая характеристика объясняет общий признак, но не все детали его реализации и применимости.",
+  };
+}
+
 
 export function buildComplexMarketingProfile(
   passport: PropertyPassportDraft,
@@ -314,8 +448,71 @@ export function buildComplexMarketingProfile(
     supportingAdvantageIds: item.supportingAdvantageIds,
     qualification: "Рабочая гипотеза УТП на основе характеристик паспорта; не является доказанным превосходством над конкурентами.",
   }));
+  const buyerHypothesisMap = new Map<string, BuyerJobHypothesis>();
+  const taskByAdvantageId = new Map<string, BuyerTaskTemplate>();
+  for (const advantage of [...advantages].sort((a, b) =>
+    Number(b.strength === "DIRECT") - Number(a.strength === "DIRECT"))) {
+    const task = buyerTaskForAdvantage(advantage);
+    taskByAdvantageId.set(advantage.id, task);
+    const previous = buyerHypothesisMap.get(task.key);
+    buyerHypothesisMap.set(task.key, previous ? {
+      ...previous,
+      supportingAdvantageIds: unique([...previous.supportingAdvantageIds, advantage.id]),
+      supportingFactIds: unique([...previous.supportingFactIds, ...(advantage.supportingFactIds ?? [])]),
+    } : {
+      id: `buyer-job-${task.key}`,
+      situation: task.situation,
+      functionalJob: task.functionalJob,
+      desiredProgress: task.desiredProgress,
+      supportingAdvantageIds: [advantage.id],
+      supportingFactIds: [...(advantage.supportingFactIds ?? [])],
+      basis: "PRODUCT_DERIVED_HYPOTHESIS",
+      confidence: "LOW",
+      validationStatus: "UNVALIDATED",
+      limitations: [
+        "Выведено из характеристик продукта, а не из наблюдений реальных покупателей.",
+        "Не является подтверждённым ICP, частотой спроса или доказательством мотива конкретного человека.",
+      ],
+    });
+  }
+  const buyerHypotheses = [...buyerHypothesisMap.values()].slice(0, 4);
+  const painObjectionHypotheses: BuyerPainObjectionHypothesis[] = buyerHypotheses.map((hypothesis) => {
+    const related = advantages.filter((advantage) => hypothesis.supportingAdvantageIds.includes(advantage.id));
+    const task = related.map((advantage) => taskByAdvantageId.get(advantage.id)).find(Boolean)!;
+    return {
+      id: `buyer-question-${hypothesis.id}`,
+      buyerHypothesisId: hypothesis.id,
+      question: task.question,
+      supportingAdvantageIds: hypothesis.supportingAdvantageIds,
+      supportingFactIds: hypothesis.supportingFactIds,
+      evidenceGap: task.evidenceGap,
+      status: "UNVALIDATED_HYPOTHESIS",
+    };
+  });
+  const marketingHooks: MarketingHook[] = [...advantages]
+    .sort((a, b) => Number(b.strength === "DIRECT") - Number(a.strength === "DIRECT"))
+    .slice(0, 5)
+    .map((advantage) => {
+      const relatedTask = taskByAdvantageId.get(advantage.id);
+      const sourceCharacteristic = characteristics.find((item) =>
+        advantage.supportingCharacteristicIds.includes(item.id));
+      return {
+        id: `hook-${advantage.id}`,
+        hook: sourceCharacteristic
+          ? `${advantage.title}: ${asText(sourceCharacteristic.value)}`
+          : advantage.explanation,
+        buyerTask: relatedTask?.functionalJob ?? advantage.buyerRelevance,
+        supportingAdvantageIds: [advantage.id],
+        supportingFactIds: [...(advantage.supportingFactIds ?? [])],
+        qualification: "Редакторская гипотеза на основе фактов паспорта; не подтверждает спрос, CTR или конверсию.",
+      };
+    });
   const diagnostics: ComplexMarketingProfile["diagnostics"][number][] = [];
-  if (!characteristics.length) diagnostics.push({ code: "marketing_profile_no_characteristics", message: "В паспорте пока нет пригодных для маркетингового профиля характеристик с заполненными значениями." });
+  if (!characteristics.length) diagnostics.push({ code: "marketing_profile_no_characteristics", message: "В паспорте пока нет пригодных для маркетингового профиля характеристик с заполненными значениями." });  if (!buyerHypotheses.length) diagnostics.push({
+    code: "marketing_profile_no_product_derived_buyer_hypotheses",
+    message: "Недостаточно связанных преимуществ, чтобы сформировать даже предварительные продуктовые гипотезы задач покупателя.",
+  });
+
   if (!advantages.length) diagnostics.push({ code: "marketing_profile_no_derived_advantages", message: "Характеристики сохранены, но для них пока нет правил преобразования в покупательские преимущества." });
   if (nearbyDestinations.some((item) => item.walkingMinutes === undefined && item.walkingDistanceMeters === undefined)) diagnostics.push({
     code: "nearby_destination_missing_walk_metric", message: "Для части объектов окружения не передано расстояние или время пешком; система не стала придумывать эти значения.",
@@ -327,6 +524,17 @@ export function buildComplexMarketingProfile(
     passportId: passport.passportId, passportVersion: options.passportVersion ?? 1,
     complexId: passport.complex.id, complexName: passport.complex.name, city: passport.complex.city,
     productSummary: summaryParts.join(" · "), characteristics, advantages, nearbyDestinations,
-    positioning, uspHypotheses, diagnostics,
+    positioning, uspHypotheses,
+    buyerEvidenceStatus: "NOT_PROVIDED",
+    buyerEvidenceNote: "В текущем профиле нет подтверждённых наблюдений покупателей, интервью, CRM-исходов или публичных buyer-voice сигналов. Ниже приведены только низкоуверенные гипотезы из характеристик продукта.",
+    buyerHypotheses, painObjectionHypotheses, marketingHooks,
+    leadMagnetFit: {
+      primaryOffer: "DETAILED_COMPLEX_PRESENTATION",
+      buyerValue: "Предложение получить подробную презентацию ЖК для самостоятельного изучения и сравнения; конкретное содержание и срок передачи не обещаются.",
+      fulfilmentOwner: "OWNER",
+      deliveryPromise: null,
+      secondaryOffers: [],
+    },
+    diagnostics,
   };
 }
