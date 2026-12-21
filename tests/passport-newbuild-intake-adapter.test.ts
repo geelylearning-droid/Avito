@@ -480,16 +480,15 @@ test("an unverified direct lot candidate does not shadow a verified applicable c
     reviewedBy: "manager-1",
     reviewedAt: timestamp,
   };
+  const { reviewedBy: _reviewedBy, reviewedAt: _reviewedAt, ...candidateBase } = inherited;
   const directCandidate = {
-    ...inherited,
+    ...candidateBase,
     id: "fact-lot-courtyard-candidate",
     scope: "LOT" as const,
     subjectId: "lot-1",
     rawValue: "Двор без машин",
     status: "CANDIDATE" as const,
     extractionMethod: "STRUCTURED_DATA" as const,
-    reviewedBy: undefined,
-    reviewedAt: undefined,
   };
   const result = toNewBuildIntakeProfile({
     ...input,
