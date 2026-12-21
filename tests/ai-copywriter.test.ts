@@ -1621,6 +1621,29 @@ test("shared pipeline flags a central argument that contradicts the actual buyer
   ), true);
   assert.equal(reviewed?.critique.verdict, "REVIEW");
   assert.notEqual(reviewed?.content.complianceStatus, "BLOCKED", "strategy diagnostics remain advisory");
+
+  const unrelatedButDeclaredModel: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "LIFESTYLE",
+        title: "Отдельная спальня 12,4 м²",
+        description: "Отдельная спальня 12,4 м² выделяет личное место для сна. Цена квартиры — 5 140 000 ₽.",
+        usedFactKeys: ["bedroomAreaM2", "priceRubles"],
+        strategyMap: {
+          buyerNeed: buyerBrief.primaryGoal,
+          primaryArgument: "Цена квартиры — 5 140 000 ₽.",
+          supportingFactKeys: ["bedroomAreaM2", "priceRubles"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать цену, затем перейти к спальне.",
+        },
+      }];
+    },
+  };
+  const [unrelatedButDeclared] = await createReviewedVariants(unrelatedButDeclaredModel, { property, facts, buyerBrief });
+  assert.equal(unrelatedButDeclared?.critique.issues.some((issue) =>
+    issue.code === "variant_strategy_evidence_mismatch" &&
+    issue.reason.includes("центральный аргумент опирается на факт, не относящийся к выбранной задаче покупателя"),
+  ), true, "declaring an unrelated fact must not make it relevant to the selected buyer need");
 });
 
 test("primary draft ranking chooses the strongest reviewed result, never a blocked draft", () => {
