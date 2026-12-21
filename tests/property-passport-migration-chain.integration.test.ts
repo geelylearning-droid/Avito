@@ -662,7 +662,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           collection: { pages: Array<{ url: string }>; unassignedPages: unknown[] };
         };
         assert.ok(intakeBody.runId && intakeBody.passportId);
-        assert.deepEqual(intakeBody.identity, { name: "ЖК Речной парк", city: "Воронеж", developer: "Застройщик" });
+        assert.deepEqual(intakeBody.identity, { name: "ЖК Речной парк", city: "Воронеж", canonicalUrl: intakeSeedUrl, developer: "Застройщик" });
         assert.equal(intakeBody.version.version, 1);
         assert.equal(intakeBody.version.status, "DRAFT");
         assert.equal(intakeBody.collection.pages.length, 1, "the cached seed response must be reused without a second network fetch");
