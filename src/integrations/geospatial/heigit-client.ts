@@ -98,7 +98,7 @@ function geocodeCoordinate(value: unknown, city: string, countryCode: string, ex
     const resultName = normalizedText(String(properties?.name ?? properties?.label ?? ""));
     const label = normalizedText(String(properties?.label ?? ""));
     const cityMatches = resultCity === expectedCity || label.includes(expectedCity);
-    const countryMatches = !resultCountry || resultCountry === countryCode.toUpperCase();
+    const countryMatches = resultCountry === countryCode.toUpperCase();
     const nameMatches = resultName === expected || label.includes(expected);
     const rawConfidence = properties?.confidence;
     const confidence = finite(rawConfidence) ? rawConfidence : 0;
