@@ -158,6 +158,13 @@ test("a valid presentation request CTA cannot be combined with unverified delive
   });
   assert.ok(pronounBasedDeliveryPromise.hardBlockers.includes("presentation_fulfillment_promise"));
 
+  const timedReceiptPromise = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК. Получите её за 15 минут."),
+    facts: completeFacts,
+    leadMagnetAssets: [],
+  });
+  assert.ok(timedReceiptPromise.hardBlockers.includes("presentation_fulfillment_promise"));
+
   const presentationContentsPromise = evaluateNewBuildCopyAcceptance({
     content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК. В ней будут планировки и индивидуальные условия сделки."),
     facts: completeFacts,
