@@ -291,10 +291,14 @@ function extractMicrodataCandidates(html: string): PageFieldCandidate[] {
   collectScopes(root);
 
   const candidates: PageFieldCandidate[] = [];
-  for (const [scopeIndex, scope] of scopes.entries()) {
-    if (isHiddenHtmlNode(scope)) continue;
+  const parsedScopes = scopes.map((scope, scopeIndex) => {
     const record = readMicrodataItem(scope);
-    const hint = subjectHint(record);
+    return { scopeIndex, record, hint: subjectHint(record) };
+  });
+  const complexScopeCount = parsedScopes.filter((item) => item.hint === "COMPLEX").length;
+  for (const { scopeIndex, record, hint: rawHint } of parsedScopes) {
+    // Repeated complex scopes can be recommendation cards or duplicate entities; fail closed.
+    const hint = rawHint === "COMPLEX" && complexScopeCount > 1 ? "UNRESOLVED" : rawHint;
     for (const mapping of JSON_LD_FIELDS) {
       const values = [...new Set(mapping.paths.flatMap((path) => microdataPathValues(record, path)))];
       for (const value of values) {
