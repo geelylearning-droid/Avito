@@ -1,0 +1,25 @@
+name: Passport live-site smoke
+
+on:
+  push:
+    branches:
+      - feat/passport-research-engine-v2
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-site-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Collect from permitted public developer pages
+        run: node --import tsx scripts/passport-live-smoke.ts
