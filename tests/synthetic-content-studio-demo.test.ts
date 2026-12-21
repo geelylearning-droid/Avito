@@ -38,7 +38,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     const firstScreenProofPatterns: Record<string, Record<string, RegExp>> = {
       "first-home": {
         FACT_FIRST: /кухня-гостиная\s*[—-]?\s*16,8 м²/iu,
-        LIFESTYLE: /Отдельная спальня 10,4 м² остаётся личной зоной/iu,
+        LIFESTYLE: /Отдельная спальня 10,4 м² подойдёт паре/iu,
         INVESTMENT: /Отдельная спальня — 10,4 м²/u,
       },
       "family": {
@@ -150,7 +150,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(firstHome.variants[1]!.description, /10,4 м²/);
   assert.match(firstHome.variants[1]!.description, /кухн[а-яё-]*гостин[а-яё]*/iu,
     "the LIFESTYLE opening must add the separate-bedroom fact to the title's shared-space argument");
-  assert.match(firstHome.variants[1]!.description, /кухня-гостиная 16,8 м² — пространством для готовки и отдыха/iu);
+  assert.match(firstHome.variants[1]!.description, /кухня-гостиная 16,8 м² — пространство для готовки и отдыха/iu);
   assert.match(family.variants[1]!.description, /Кухня-гостиная 19,6 м² — общее пространство, где семья может проводить время вместе/iu);
   assert.match(investor.variants[0]!.title, /900 м до университета/u,
     "investor FACT_FIRST should foreground the exact location input without claiming demand");
