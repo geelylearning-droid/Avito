@@ -360,6 +360,15 @@ export async function createReviewedVariants(
       (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt) &&
       isVerifiedFactExpressedInText(fact, strategy.primaryArgument),
     );
+    // The strategy is useful only when its concrete central argument is visible
+    // to the buyer, not merely buried later in the description or retained as metadata.
+    const firstScreenText = variant.title + "\n" + variant.description.slice(0, 200);
+    const argumentFactsOutsideFirstScreen = concreteArgumentFacts
+      .filter((fact) => !isVerifiedFactExpressedInText(fact, firstScreenText));
+    if (argumentFactsOutsideFirstScreen.length) {
+      problems.push("центральный аргумент не раскрыт в заголовке/первом экране: " +
+        argumentFactsOutsideFirstScreen.map((fact) => fact.key).join(", "));
+    }
     const undeclaredArgumentFacts = concreteArgumentFacts
       .filter((fact) => !declaredKeys.has(fact.key) || !usedKeys.has(fact.key));
     if (undeclaredArgumentFacts.length) {
