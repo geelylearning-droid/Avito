@@ -783,6 +783,16 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.ok(persistedMicrodataIntake, "Microdata intake must persist an immutable DRAFT passport version");
         assert.ok(persistedMicrodataIntake.snapshot.facts.some(fact => fact.factKey === "complex.name"));
 
+        const nameOnlyIntakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seedUrl: "ЖК Речной парк, Воронеж" }),
+        });
+        assert.equal(nameOnlyIntakeResponse.status, 422);
+        const nameOnlyIntake = await nameOnlyIntakeResponse.json() as { code: string; error: string };
+        assert.equal(nameOnlyIntake.code, "NEEDS_SOURCE_URL");
+        assert.match(nameOnlyIntake.error, /Поиск ЖК только по названию пока не подключён/);
+
         const ambiguousSeedUrl = "https://developer.example.org/ambiguous";
         await researchStore.putResponse({
           url: ambiguousSeedUrl,
