@@ -5,8 +5,6 @@ import { collectDeveloperSiteCandidates } from "../src/integrations/property-col
 import { isClearlyComplexScopedPage, resolveComplexSeedIdentity } from "../src/application/property/resolve-complex-seed.js";
 
 const SITES = [
-  { id: "ztown", name: "Z-town", url: "https://z-town.ru/" },
-  { id: "city-gardens", name: "Городские сады", url: "https://vrndk.ru/projects/zhk_gorodskie_sady/" },
   { id: "clouds", name: "Облака", url: "https://semya.group/oblaka" },
 ] as const;
 
@@ -107,7 +105,16 @@ for (const site of SITES) {
         bytes: seed.bodyBytes.byteLength,
         candidateCount: extraction.candidates.length,
         complexCandidates: extraction.candidates.filter(candidate => candidate.subjectHint === "COMPLEX").length,
-        visibleBlocks: extraction.visibleTextBlocks.length,
+        pageTitle: extraction.pageTitle ?? null,
+        canonicalUrl: extraction.canonicalUrl ?? null,
+        candidates: extraction.candidates.map(candidate => ({
+          fieldKey: candidate.fieldKey,
+          value: candidate.value.slice(0, 180),
+          strategy: candidate.strategy,
+          subjectHint: candidate.subjectHint,
+          locator: candidate.locator,
+        })),
+        visibleTextBlocks: extraction.visibleTextBlocks.slice(0, 12),
         reason: identity.status === "UNRESOLVED" ? identity.reason : "Seed page also contains narrower building/lot subjects.",
       });
       continue;
