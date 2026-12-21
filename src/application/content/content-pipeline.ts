@@ -341,6 +341,15 @@ export async function createReviewedVariants(
               : "для этой задачи не найдено подтверждённых фактов"),
           );
         }
+        const argumentFactKeys = input.facts.filter((fact) =>
+          fact.provenance.source !== "ai" &&
+          (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt) &&
+          isVerifiedFactExpressedInText(fact, strategy.primaryArgument),
+        ).map((fact) => fact.key);
+        if (argumentFactKeys.length > 0 &&
+            !argumentFactKeys.some((key) => selectedNeed.evidenceFactKeys.includes(key))) {
+          problems.push("центральный аргумент опирается на факт, не относящийся к выбранной задаче покупателя");
+        }
       }
     }
     // Any concrete passport fact asserted inside the strategy argument must
