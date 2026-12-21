@@ -1862,3 +1862,28 @@ test("shared pipeline accepts a context-only Buyer Brief without inventing a buy
   assert.notEqual(reviewed?.content.complianceStatus, "BLOCKED");
 });
 
+
+
+test("optional unavailable lead magnets do not instruct removing the mandatory presentation CTA", () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const report = critiqueCopy(
+    {
+      id: "copy-lead-magnet-guidance",
+      propertyId: "p1",
+      title: "1-комнатная квартира 42,6 м²",
+      description: "1-комнатная квартира площадью 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК. Дополнительно можно запросить видеообзор квартиры.",
+      sellingPoints: [],
+      claims: [],
+    },
+    [{ key: "areaM2", value: 42.6, provenance }],
+  );
+  assert.equal(report.intelligence.quality.cta.present, true);
+  const optionalAssetIssue = report.issues.find((issue) => issue.code === "lead_magnet_unavailable");
+  assert.ok(optionalAssetIssue);
+  assert.match(optionalAssetIssue.suggestedAction, /Обязательный финальный CTA с запросом подробной презентации ЖК сохраните/u);
+  assert.match(optionalAssetIssue.suggestedAction, /не добавляйте обещаний срока или автоматической отправки/u);
+});
