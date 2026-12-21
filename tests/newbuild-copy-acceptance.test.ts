@@ -535,7 +535,7 @@ test("new-build editorial acceptance uses a traceable buyer-task hypothesis when
     "a single provisional hypothesis must not be presented as a three-item observed pain map");
 });
 
-test("unlinked buyer hypotheses cannot validate buyer-specific headline or JTBD quality", () => {
+test("unlinked buyer hypotheses cannot validate buyer-specific hook or JTBD quality", () => {
   const draft = {
     ...content("ЖК Метрополь: 1-комнатная квартира 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
     title: "Отдельная спальня 13,1 м² — ЖК Метрополь",
@@ -559,6 +559,7 @@ test("unlinked buyer hypotheses cannot validate buyer-specific headline or JTBD 
     facts: completeFacts,
     asOf: at,
   });
+  assert.equal(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed, false);
   assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, false);
   assert.equal(report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.passed, false);
   assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, false);
