@@ -150,3 +150,19 @@ test("does not resolve duplicate identical microdata complex scopes", () => {
   );
   assert.equal(resolveComplexSeedIdentity(extraction, url).status, "UNRESOLVED");
 });
+
+
+test("does not resolve structured items with conflicting complex and lot types", () => {
+  const jsonLd = extractStructuredPropertyPage(`<script type="application/ld+json">
+    {"@type":["ApartmentComplex","Apartment"],"name":"ЖК Речной парк","address":{"addressLocality":"Воронеж"}}
+  </script>`, url);
+  assert.equal(resolveComplexSeedIdentity(jsonLd, url).status, "UNRESOLVED");
+
+  const microdata = extractStructuredPropertyPage(`
+    <div itemscope itemtype="https://schema.org/ApartmentComplex https://schema.org/Apartment">
+      <span itemprop="name">ЖК Речной парк</span>
+      <span itemprop="addressLocality">Воронеж</span>
+    </div>`, url,
+  );
+  assert.equal(resolveComplexSeedIdentity(microdata, url).status, "UNRESOLVED");
+});
