@@ -61,7 +61,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.ok(variant.strategyMap);
       assert.equal(variant.strategyMap.buyerNeed, scenario.fixture.buyerBrief.primaryGoal);
       const displayedArea = String(scenario.fixture.property.areaM2).replace(".", ",") + " м²";
-      assert.ok(firstScreen.includes(displayedArea), "first screen must orient the buyer with the exact apartment area");
+      assert.ok(firstScreen.includes(displayedArea), `${scenario.id}/${variant.angle}: first screen must orient the buyer with exact area ${displayedArea}; got: ${firstScreen}`);
       assert.ok(firstScreen.includes(`${scenario.fixture.property.floor} этаже`), "first screen must include the exact floor");
       assert.ok(firstScreen.includes(scenario.id === "first-home" ? "ЖК «Северный парк»" : scenario.id === "family" ? "ЖК «Речной квартал»" : "ЖК «Маяк»"),
         "first screen must identify the exact complex");
