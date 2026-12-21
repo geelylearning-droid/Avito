@@ -48,7 +48,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       },
       "family": {
         FACT_FIRST: /кухня-гостиная 19,6 м²/u,
-        LIFESTYLE: /спальни 14,2 и 11,8 м² — отдельные места для сна/u,
+        LIFESTYLE: /спальни 14,2 м² и 11,8 м² — отдельные места для сна/u,
         INVESTMENT: /Две спальни — 14,2 и 11,8 м²/u,
       },
       "investor-incomplete": {
