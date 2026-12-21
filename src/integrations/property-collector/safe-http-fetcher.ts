@@ -31,10 +31,14 @@ export interface SafeHtmlFetchOptions {
   request?: (
     url: URL,
     addresses: readonly ResolvedPublicAddress[],
-    options: { timeoutMs: number; maxBytes: number },
+    options: { timeoutMs: number; maxBytes: number; headers?: Record<string, string> },
   ) => Promise<RawHttpResponse>;
   acceptedContentTypes?: readonly string[];
-  researchStore?: Pick<PostgresPropertyResearchStore, "getFreshResponse" | "putResponse">;
+  researchStore?: {
+    getFreshResponse: PostgresPropertyResearchStore["getFreshResponse"];
+    getCachedResponse?: PostgresPropertyResearchStore["getCachedResponse"];
+    putResponse: PostgresPropertyResearchStore["putResponse"];
+  };
   cacheTtlMs?: number;
   now?: () => Date;
   onCacheHit?: () => void | Promise<void>;
@@ -138,7 +142,7 @@ export async function resolvePublicHost(hostname: string): Promise<ResolvedPubli
 function requestPinned(
   url: URL,
   addresses: readonly ResolvedPublicAddress[],
-  options: { timeoutMs: number; maxBytes: number },
+  options: { timeoutMs: number; maxBytes: number; headers?: Record<string, string> },
 ): Promise<RawHttpResponse> {
   return new Promise((resolve, reject) => {
     const transport = url.protocol === "https:" ? httpsRequest : httpRequest;
@@ -161,6 +165,7 @@ function requestPinned(
         accept: "text/html,application/xhtml+xml",
         "accept-encoding": "identity",
         "user-agent": "AvitoContentStudio/1.0 (+public-page-fetch)",
+        ...(options.headers ?? {}),
       },
       lookup: pinnedLookup,
       ...(url.protocol === "https:" ? { servername: normalizedHostname(url) } : {}),
@@ -244,24 +249,30 @@ export async function fetchPublicHtml(
   if (allowedOrigins && !allowedOrigins.includes(currentUrl.origin)) {
     throw new Error("Requested URL is outside the configured allowed origins.");
   }
+  let staleCached: Awaited<ReturnType<PostgresPropertyResearchStore["getFreshResponse"]>> = null;
   if (options.researchStore) {
     const cached = await options.researchStore.getFreshResponse(currentUrl.toString());
-    if (cached) {
-      const accepted = options.acceptedContentTypes ?? ["text/html", "application/xhtml+xml"];
-      if (cached.statusCode === 200 && accepted.includes(cached.contentType.toLowerCase()) &&
-          cached.body.byteLength <= maxBytes) {
-        const bodyBytes = Buffer.from(cached.body);
-        await options.onCacheHit?.();
-        return {
-          finalUrl: cached.url,
-          statusCode: cached.statusCode,
-          contentType: cached.contentType,
-          body: bodyBytes.toString("utf8"),
-          bodyBytes,
-          resolvedAddresses: [],
-          fromCache: true,
-        };
-      }
+    const accepted = options.acceptedContentTypes ?? ["text/html", "application/xhtml+xml"];
+    const usable = cached && cached.statusCode === 200 &&
+      accepted.includes(cached.contentType.toLowerCase()) && cached.body.byteLength <= maxBytes;
+    if (usable) {
+      const bodyBytes = Buffer.from(cached.body);
+      await options.onCacheHit?.();
+      return {
+        finalUrl: cached.url,
+        statusCode: cached.statusCode,
+        contentType: cached.contentType,
+        body: bodyBytes.toString("utf8"),
+        bodyBytes,
+        resolvedAddresses: [],
+        fromCache: true,
+      };
+    }
+    if (options.researchStore.getCachedResponse) {
+      const candidate = await options.researchStore.getCachedResponse(currentUrl.toString());
+      if (candidate && candidate.statusCode === 200 &&
+          accepted.includes(candidate.contentType.toLowerCase()) &&
+          candidate.body.byteLength <= maxBytes) staleCached = candidate;
     }
   }
   const leases = new Map<string, HostRateLimitLease>();
@@ -278,7 +289,43 @@ export async function fetchPublicHtml(
       }
 
       await options.onNetworkFetch?.();
-      const response = await request(currentUrl, addresses, { timeoutMs, maxBytes });
+      const conditionalHeaders: Record<string, string> = {};
+      if (staleCached && staleCached.url === currentUrl.toString()) {
+        if (staleCached.etag) conditionalHeaders["if-none-match"] = staleCached.etag;
+        if (staleCached.lastModified) conditionalHeaders["if-modified-since"] = staleCached.lastModified;
+      }
+      const response = await request(currentUrl, addresses, {
+        timeoutMs,
+        maxBytes,
+        ...(Object.keys(conditionalHeaders).length ? { headers: conditionalHeaders } : {}),
+      });
+      if (response.statusCode === 304) {
+        if (!staleCached || staleCached.url !== currentUrl.toString()) {
+          throw new Error("Public page returned HTTP 304 without a matching cached representation.");
+        }
+        const bodyBytes = Buffer.from(staleCached.body);
+        const fetchedAt = now();
+        if (options.researchStore && cacheTtlMs > 0) {
+          await options.researchStore.putResponse({
+            ...staleCached,
+            body: bodyBytes,
+            ...(response.headers.etag ? { etag: response.headers.etag } : {}),
+            ...(response.headers["last-modified"] ? { lastModified: response.headers["last-modified"] } : {}),
+            fetchedAt: fetchedAt.toISOString(),
+            expiresAt: new Date(fetchedAt.getTime() + cacheTtlMs).toISOString(),
+          });
+        }
+        await options.onCacheHit?.();
+        return {
+          finalUrl: staleCached.url,
+          statusCode: 200,
+          contentType: staleCached.contentType,
+          body: bodyBytes.toString("utf8"),
+          bodyBytes,
+          resolvedAddresses: addresses.map((item) => item.address),
+          fromCache: true,
+        };
+      }
       if (REDIRECT_CODES.has(response.statusCode)) {
         if (redirectCount >= maxRedirects) throw new Error("Public page exceeded the redirect limit.");
         const location = response.headers.location;
