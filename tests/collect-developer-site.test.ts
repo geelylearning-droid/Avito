@@ -300,3 +300,32 @@ test("persists microdata candidates with structured evidence locators", async ()
   assert.ok(result.evidence.some(item => item.locatorKind === "TEXT_EXCERPT" && item.locator.startsWith("microdata[item")));
   assert.ok(result.factCandidates.every(fact => fact.status === "CANDIDATE"));
 });
+
+
+test("keeps page description as a CANDIDATE only when caller assigns the project path", async () => {
+  const html = `<html><head><meta name="description" content="Жилой комплекс с благоустроенным двором и панорамными балконами." /></head>
+    <body><main><p>В проекте предусмотрены прогулочные зоны и места для отдыха жителей.</p></main></body></html>`;
+  let id = 0;
+  const result = await collectDeveloperSiteCandidates(`${origin}/project`, {
+    source: {
+      id: "path-scoped-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A", title: "Synthetic official developer site", url: origin,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-18T12:00:00.000Z",
+    },
+    observedAt: "2026-12-18T12:00:00.000Z",
+    createId: kind => `${kind}-path-${++id}`,
+    seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-1", basis: "PROJECT_PATH" },
+    assignPage: () => undefined,
+    onlyAssignedPages: true,
+    strictSubjectHints: true,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async () => ({ statusCode: 200, headers: { "content-type": "text/html" }, body: html }),
+    },
+  });
+  assert.equal(result.factCandidates.length, 1);
+  assert.equal(result.factCandidates[0]?.factKey, "complex.description");
+  assert.equal(result.factCandidates[0]?.status, "CANDIDATE");
+  assert.equal(result.factCandidates[0]?.scope, "COMPLEX");
+  assert.ok(result.evidence.some(item => item.excerpt.includes("Жилой комплекс с благоустроенным двором")));
+});
