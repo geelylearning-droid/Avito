@@ -145,12 +145,21 @@ function validatedStrategyMap(
 ): CopyVariantStrategyMap | undefined {
   const strategy = variant.strategyMap;
   if (!strategy) return undefined;
-  const suppliedConcerns = input.buyerBrief?.concerns ?? [];
+  const buyerBrief = input.buyerBrief;
+  const allowedBuyerNeeds = [
+    buyerBrief?.primaryGoal,
+    ...(buyerBrief?.hardRequirements ?? []),
+    ...(buyerBrief?.preferences ?? []),
+    ...(buyerBrief?.concerns ?? []),
+  ].filter((value): value is string => !!value?.trim());
+  const exactBuyerNeed = allowedBuyerNeeds.find((value) => value.trim() === strategy.buyerNeed?.trim());
+  const suppliedConcerns = buyerBrief?.concerns ?? [];
   const exactConcern = suppliedConcerns.find((concern) =>
     concern.trim() === strategy.objectionAddressed?.trim(),
   );
   return {
     ...strategy,
+    buyerNeed: exactBuyerNeed ?? null,
     supportingFactKeys: strategy.supportingFactKeys.filter((key) =>
       variant.usedFactKeys.includes(key) && input.facts.some((fact) => fact.key === key && isTrustedFact(fact)),
     ),
