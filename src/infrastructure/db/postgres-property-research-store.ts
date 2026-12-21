@@ -113,6 +113,37 @@ export class PostgresPropertyResearchStore {
     } finally { client.release(); }
   }
 
+  async getCachedResponse(url: string): Promise<CachedPublicResponse | null> {
+    const key = cacheKey(url);
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query(
+        `SELECT canonical_url, http_status, content_type, content_bytes, etag, last_modified,
+                fetched_at, expires_at, content_sha256, byte_size
+         FROM property_research_source_cache
+         WHERE cache_key=$1`,
+        [key],
+      );
+      const row = result.rows[0];
+      if (!row) return null;
+      const body = Buffer.from(row.content_bytes as Uint8Array);
+      if (sha256(body) !== String(row.content_sha256).trim().toLowerCase() ||
+          body.byteLength !== Number(row.byte_size)) {
+        throw new Error("Cached public response failed integrity validation.");
+      }
+      return {
+        url: String(row.canonical_url),
+        statusCode: Number(row.http_status),
+        contentType: String(row.content_type ?? ""),
+        body,
+        ...(row.etag ? { etag: String(row.etag) } : {}),
+        ...(row.last_modified ? { lastModified: String(row.last_modified) } : {}),
+        fetchedAt: new Date(String(row.fetched_at)).toISOString(),
+        expiresAt: new Date(String(row.expires_at)).toISOString(),
+      };
+    } finally { client.release(); }
+  }
+
   async putResponse(input: CachedPublicResponse): Promise<void> {
     const body = Buffer.from(input.body);
     const digest = sha256(body);
