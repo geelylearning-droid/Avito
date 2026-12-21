@@ -7,7 +7,7 @@
 ## Implemented in this branch
 
 ### One-link URL intake
-- UI provides one public URL input as the primary workflow; legacy manual passport creation is collapsed into a fallback.
+- UI provides one public URL input as the primary workflow; legacy manual passport creation is collapsed into a fallback. The API explicitly returns `NEEDS_SOURCE_URL` for name-only input instead of treating a ЖК name as a malformed URL or guessing a source; name search remains NOT_IMPLEMENTED.
 - `POST /api/property-passport/intake` safely fetches the seed URL using the existing SSRF-aware public HTTP fetcher.
 - The fetched seed response is reused by the collector; the seed URL is not fetched twice.
 - Structured extraction resolves the project name and city from either JSON-LD or schema.org Microdata only when exactly one `ApartmentComplex`, `ResidentialComplex` or `ResidentialDevelopment` typed entity provides a name and `addressLocality`.
