@@ -149,6 +149,7 @@ function extractJsonLdSubjectGraph(
   sourceUrl: string,
 ): { entities: StructuredSubjectEntity[]; relations: StructuredSubjectRelation[] } {
   const entities = new Map<string, StructuredSubjectEntity>();
+  const conflictedIds = new Set<string>();
   const pending: Array<{
     fromId: string;
     toId: string;
@@ -180,13 +181,21 @@ function extractJsonLdSubjectGraph(
       const nameReference = name.match(/(?:квартира|апартамент|помещение)\s*(?:№|номер|#)?\s*([A-ZА-ЯЁ0-9][A-ZА-ЯЁ0-9/-]{0,20})/iu)?.[1];
       const reference = textValue(record.identifier) ?? textValue(record.unitReference) ??
         textValue(record.sku) ?? textValue(record.productID) ?? nameReference;
-      entities.set(id, {
+      const candidate: StructuredSubjectEntity = {
         id,
         scope,
         name,
         ...(reference ? { reference: reference.trim().slice(0, 80) } : {}),
         locator: "script[type=application/ld+json]#" + scriptIndex + "/" + path,
-      });
+      };
+      const previous = entities.get(id);
+      if (previous && (previous.scope !== candidate.scope || previous.name !== candidate.name ||
+          previous.reference !== candidate.reference)) {
+        entities.delete(id);
+        conflictedIds.add(id);
+      } else if (!previous && !conflictedIds.has(id)) {
+        entities.set(id, candidate);
+      }
     }
     if (parent && id) {
       const parentEntity = entities.get(parent.id);
@@ -556,13 +565,21 @@ function extractMicrodataSubjectGraph(
         const nameReference = name.match(/(?:квартира|апартамент|помещение)\s*(?:№|номер|#)?\s*([A-ZА-ЯЁ0-9][A-ZА-ЯЁ0-9/-]{0,20})/iu)?.[1];
         const reference = textValue(record.identifier) ?? textValue(record.unitReference) ??
           textValue(record.sku) ?? textValue(record.productID) ?? nameReference;
-        entities.set(id, {
+        const candidate: StructuredSubjectEntity = {
           id,
           scope,
           name,
           ...(reference ? { reference: reference.trim().slice(0, 80) } : {}),
           locator: "microdata[item" + currentIndex + "]",
-        });
+        };
+        const previous = entities.get(id);
+        if (previous && (previous.scope !== candidate.scope || previous.name !== candidate.name ||
+            previous.reference !== candidate.reference)) {
+          entities.delete(id);
+          conflictedIds.add(id);
+        } else if (!previous && !conflictedIds.has(id)) {
+          entities.set(id, candidate);
+        }
         if (parent) {
           const relationshipProps = itemProperties(node).filter((property) =>
             ["hasPart", "containsPlace", "containedInPlace", "isPartOf"].includes(property));
