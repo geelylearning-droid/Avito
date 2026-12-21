@@ -2,7 +2,7 @@ import type { Property } from "../../domain/model.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import type { CopyVariant, CopywriterModel } from "./ai-copywriter.js";
 import { createReviewedVariants } from "./content-pipeline.js";
-import { critiqueCopy } from "./copy-critic.js";
+import { critiqueCopy, requiredNewBuildCopyAngles } from "./copy-critic.js";
 import { evaluateNewBuildCopyAcceptance } from "./newbuild-copy-acceptance.js";
 import { buildSyntheticFirstReply } from "./synthetic-first-reply.js";
 
@@ -30,6 +30,7 @@ type Scenario = {
   displayedCharacteristics: string[];
   presentationTitle: string;
   variants: CopyVariant[];
+  withheldAngles: Array<{ angle: CopyVariant["angle"]; reason: string }>;
 };
 
 function makeScenario(input: {
@@ -46,6 +47,7 @@ function makeScenario(input: {
   displayedCharacteristics: string[];
   presentationTitle: string;
   variants: CopyVariant[];
+  withheldAngles: Array<{ angle: CopyVariant["angle"]; reason: string }>;
 }): Scenario {
   return {
     id: input.id,
@@ -74,6 +76,7 @@ function makeScenario(input: {
     facts: input.factValues.map(([key, value]) => ({ key, value, provenance })),
     displayedCharacteristics: input.displayedCharacteristics,
     presentationTitle: input.presentationTitle,
+    withheldAngles: input.withheldAngles,
     variants: input.variants.map((variant) => {
       const openingArgument = (variant.description.split(/(?<=[.!?])\s+/u)[0] ?? variant.description).trim();
       const narrativeLogic = variant.strategyMap?.narrativeLogic ?? (
@@ -124,118 +127,36 @@ const scenarios: Scenario[] = [
       ["complexName", "ЖК Северный парк"],
     ],
     displayedCharacteristics: ["1 комната", "33,2 м²", "2 этаж", "5 140 000 ₽", "черновая отделка"],
+    withheldAngles: [
+      { angle: "INVESTMENT", reason: "Buyer Brief описывает первую покупку для собственного проживания, а не инвестиционную или арендную задачу." },
+    ],
+    withheldAngles: [
+      { angle: "INVESTMENT", reason: "Buyer Brief описывает переезд семьи для собственного проживания; инвестиционная подача подменяла бы задачу покупателя." },
+    ],
+    withheldAngles: [
+      { angle: "LIFESTYLE", reason: "Единственный релевантный факт о локации — расстояние 900 м до университета; без маршрута или другой повседневной особенности lifestyle-вывод был бы натяжкой." },
+    ],
     variants: [
       {
         angle: "FACT_FIRST",
-        title: "Отдельная спальня 10,4 м² — ЖК «Северный парк»",
-        description: "Кухня-гостиная — 16,8 м²: у общей зоны и отдельной спальни разные функции, поэтому место для сна не приходится совмещать с приготовлением еды и отдыхом. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["complexName", "rooms", "kitchenAreaM2", "bedroomAreaM2"],
-        strategyMap: { buyerNeed: null, primaryArgument: "Отдельная спальня отвечает обязательному требованию первой покупки.", supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать разделение зон, затем предложить обсудить планировку." },
-      },
-      {
-        angle: "LIFESTYLE",
-        title: "Кухня-гостиная 16,8 м² — ЖК «Северный парк»",
-        description: "Отдельная спальня — 10,4 м²: место для сна отделено от общей зоны, где можно готовить и отдыхать. Такое разделение соответствует требованию отдельной спальни при первой покупке. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["kitchenAreaM2", "bedroomAreaM2"],
+        title: "Студия 26,8 м² и цена 6,45 млн ₽ — ЖК «Маяк»",
+        description: "В ЖК «Маяк» — студия 26,8 м² на 14 этаже за 6,45 млн ₽; университет указан в материалах комплекса на расстоянии 900 м. Это исходные параметры для сопоставления предложения, а не доказательство арендного спроса. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
+        usedFactKeys: ["complexName", "areaM2", "floor", "priceRubles", "universityDistanceM"],
       },
       {
         angle: "INVESTMENT",
-        title: "Цена 5,14 млн ₽ — ЖК «Северный парк»",
-        description: "Отдельная спальня — 10,4 м², кухня-гостиная — 16,8 м²: у места для сна и общей зоны разные функции. Цена 5,14 млн ₽ ниже указанного предела бюджета 5,3 млн ₽; ипотечный платёж по имеющимся данным не рассчитан. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["priceRubles", "bedroomAreaM2", "kitchenAreaM2"],
-      },
-    ],
-  }),
-  makeScenario({
-    id: "family",
-    name: "Семья с ребёнком",
-    complex: "ЖК «Речной квартал»",
-    rooms: 2,
-    area: 61.4,
-    floor: 5,
-    floorsTotal: 17,
-    priceRubles: 12400000,
-    buyerBrief: {
-      audienceContext: "Семья с одним ребёнком переезжает из однокомнатной квартиры.",
-      primaryGoal: "Получить отдельные спальни и общее семейное пространство.",
-      hardRequirements: ["Две отдельные спальни", "Кухня-гостиная"],
-      preferences: ["Кладовая", "Двор без машин"],
-      concerns: ["Как проходит маршрут до школы?", "Что входит в white-box отделку?"],
-    },
-    presentationTitle: "Подробная презентация ЖК",
-    factValues: [
-      ["complexName", "ЖК Речной квартал"], ["rooms", 2], ["areaM2", 61.4],
-      ["floor", 5], ["floorsTotal", 17], ["kitchenLivingAreaM2", 19.6],
-      ["bedroomOneAreaM2", 14.2], ["bedroomTwoAreaM2", 11.8],
-      ["storage", "есть"], ["courtyard", "двор без машин"], ["finish", "white-box"],
-      ["priceRubles", 12400000], ["delivery", "IV квартал 2027 года"],
-    ],
-    displayedCharacteristics: ["2 комнаты", "61,4 м²", "5 этаж", "12 400 000 ₽", "white-box"],
-    variants: [
-      {
-        angle: "FACT_FIRST",
-        title: "Две спальни 14,2 и 11,8 м² — ЖК «Речной квартал»",
-        description: "Кухня-гостиная — 19,6 м²: две отдельные спальни сочетаются с общей зоной для еды и отдыха. Так планировка разделяет личные комнаты и общее пространство семьи. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["complexName", "rooms", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
-      },
-      {
-        angle: "LIFESTYLE",
-        title: "Кухня-гостиная 19,6 м² — ЖК «Речной квартал»",
-        description: "Две отдельные спальни — 14,2 и 11,8 м²: общая зона не заменяет личные комнаты. Такая конфигурация соответствует задаче семьи разделить спальни и общее пространство. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
-      },
-      {
-        angle: "INVESTMENT",
-        title: "Цена квартиры — 12,4 млн ₽ — ЖК «Речной квартал»",
-        description: "Две спальни — 14,2 и 11,8 м², кухня-гостиная — 19,6 м²: подтверждённая конфигурация для сравнения семейных вариантов. Данных об инвестиционной доходности нет, поэтому этот текст не делает выводов о доходе или окупаемости. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["priceRubles", "bedroomOneAreaM2", "bedroomTwoAreaM2", "kitchenLivingAreaM2"],
-      },
-    ],
-  }),
-  makeScenario({
-    id: "investor-incomplete",
-    name: "Инвестор: данных пока недостаточно",
-    complex: "ЖК «Маяк»",
-    rooms: 0,
-    area: 26.8,
-    floor: 14,
-    floorsTotal: 25,
-    priceRubles: 6450000,
-    buyerBrief: {
-      audienceContext: "Покупатель сравнивает небольшие объекты для возможной сдачи в аренду.",
-      primaryGoal: "Оценить цену входа и достаточность данных для финансового анализа.",
-      hardRequirements: ["Бюджет до 6,5 млн ₽"],
-      preferences: ["Близость к университету"],
-      concerns: ["Арендная ставка", "Вакантность", "Налоги и расходы на управление", "Окупаемость"],
-    },
-    presentationTitle: "Подробная презентация ЖК",
-    factValues: [
-      ["complexName", "ЖК Маяк"], ["areaM2", 26.8], ["floor", 14],
-      ["floorsTotal", 25], ["priceRubles", 6450000], ["universityDistanceM", 900],
-    ],
-    displayedCharacteristics: ["Студия", "26,8 м²", "14 этаж", "6 450 000 ₽"],
-    variants: [
-      {
-        angle: "FACT_FIRST",
-        title: "Студия 26,8 м² на 14 этаже — ЖК «Маяк»",
-        description: "До университета — 900 м: точное расстояние можно использовать для сравнения локации; время в пути и арендный спрос не подтверждены. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["complexName", "areaM2", "floor", "universityDistanceM"],
-      },
-      {
-        angle: "LIFESTYLE",
-        title: "До университета — 900 м — ЖК «Маяк»",
-        description: "Площадь лота — 26,8 м², этаж — 14-й: эти параметры дополняют расстояние до университета, но сами по себе не подтверждают время или удобство маршрута. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["universityDistanceM", "areaM2", "floor"],
-      },
-      {
-        angle: "INVESTMENT",
-        title: "Цена входа — 6,45 млн ₽ — ЖК «Маяк»",
-        description: "До университета — 900 м, площадь лота — 26,8 м². Данных об арендной ставке, вакантности, налогах, управлении и расходах пока нет, поэтому вывод об окупаемости делать рано. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["priceRubles", "universityDistanceM", "areaM2"],
+        title: "Цена входа 6,45 млн ₽; университет — 900 м — ЖК «Маяк»",
+        description: "В ЖК «Маяк» — студия 26,8 м² на 14 этаже, цена входа 6,45 млн ₽; университет указан на расстоянии 900 м. Данных об арендной ставке, вакантности, налогах и расходах на управление нет; без них нельзя оценить окупаемость. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
+        usedFactKeys: ["complexName", "areaM2", "floor", "priceRubles", "universityDistanceM"],
       },
     ],
   }),
 ];
+
+function requiredAnglesForScenario(scenario: Scenario): CopyVariant["angle"][] {
+  return requiredNewBuildCopyAngles(scenario.facts, scenario.buyerBrief)
+    .filter((angle) => !scenario.withheldAngles.some((item) => item.angle === angle));
+}
 
 function scenarioById(id: string): Scenario {
   const scenario = scenarios.find((item) => item.id === id);
@@ -261,6 +182,7 @@ class DeterministicSyntheticCopywriter implements CopywriterModel {
 async function reviewScenario(scenario: Scenario) {
   const reviewed = await createReviewedVariants(new DeterministicSyntheticCopywriter(scenario), {
     property: scenario.property,
+    requiredAngles: requiredAnglesForScenario(scenario),
     facts: scenario.facts,
     newBuild: true,
     buyerBrief: scenario.buyerBrief,
@@ -269,6 +191,7 @@ async function reviewScenario(scenario: Scenario) {
   return {
     id: scenario.id,
     name: scenario.name,
+    withheldAngles: scenario.withheldAngles,
     fixture: {
       name: scenario.name + " — " + scenario.property.complex,
       label: "СИНТЕТИЧЕСКИЕ ДАННЫЕ · НЕ ДЛЯ ПУБЛИКАЦИИ",
@@ -336,6 +259,7 @@ export async function reviewSyntheticContentStudioEdit(input: {
   const scenario = scenarioById(input.scenarioId ?? "first-home");
   const generated = await createReviewedVariants(new DeterministicSyntheticCopywriter(scenario), {
     property: scenario.property,
+    requiredAngles: requiredAnglesForScenario(scenario),
     facts: scenario.facts,
     newBuild: true,
     buyerBrief: scenario.buyerBrief,
