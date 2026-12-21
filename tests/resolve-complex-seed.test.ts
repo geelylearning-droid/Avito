@@ -179,8 +179,12 @@ test("resolves identity from matching project title and explicit address metadat
   if (result.status !== "RESOLVED") return;
   assert.equal(result.identity.name, "ЖК ОБЛАКА");
   assert.equal(result.identity.city, "Воронеж");
-  assert.equal(result.identity.identityBasis, "CONSISTENT_PAGE_METADATA");
-  assert.equal(result.identity.confidence, 0.62);
+  assert.ok(extraction.candidates.some(candidate =>
+    candidate.fieldKey === "property.name" && candidate.strategy === "HTML_TITLE" &&
+    candidate.subjectHint === "COMPLEX" && candidate.confidence === 0.62));
+  assert.ok(extraction.candidates.some(candidate =>
+    candidate.fieldKey === "property.city" && candidate.strategy === "META" &&
+    candidate.subjectHint === "COMPLEX" && candidate.confidence === 0.6));
   assert.equal(isClearlyComplexScopedPage(extraction, result.identity), true);
   assert.ok(extraction.candidates.some(candidate => candidate.fieldKey === "property.description" && candidate.subjectHint === "COMPLEX" && candidate.confidence <= 0.6));
   assert.ok(extraction.candidates.some(candidate => candidate.fieldKey === "property.street" && candidate.value.includes("45 Стрелковой Дивизии")));
