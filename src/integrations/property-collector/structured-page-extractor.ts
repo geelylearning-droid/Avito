@@ -340,19 +340,19 @@ function addCandidate(
  * This function performs no network access and never marks facts as verified.
  */
 function explicitComplexName(value: string): string | undefined {
-  const quoted = value.match(/(?:\bЖК\b|\bжилой\s+комплекс\b)\s*[«"“„]([^»"”]+)[»"”]/i);
-  const unquoted = quoted ? undefined : value.match(/(?:\bЖК\b|\bжилой\s+комплекс\b)\s+([^,.;:()[\]–—-]+)/i);
+  const quoted = value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс)\s*[«"“„]([^»"”]+)[»"”]/i);
+  const unquoted = quoted ? undefined : value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс)\s+([^,.;:()[\]–—-]+)/i);
   const name = quoted?.[1] ?? unquoted?.[1];
   return name?.replace(/\s+/g, " ").trim() || undefined;
 }
 
 function explicitCityFromAddress(value: string): string | undefined {
-  const match = value.match(/\bг\.\s*([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2})\s*,\s*(?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная)\s*/i);
+  const match = value.match(/(?:^|[\s[(])г\.\s*([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2})\s*,\s*(?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная)\s*/i);
   return match?.[1]?.replace(/\s+/g, " ").trim();
 }
 
 function explicitStreetFromAddress(value: string): string | undefined {
-  const match = value.match(/\bг\.\s*[А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2}\s*,\s*((?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная)[^)\]]{2,100})/i);
+  const match = value.match(/(?:^|[\s[(])г\.\s*[А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2}\s*,\s*((?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная)[^)\]]{2,100})/i);
   return match?.[1]?.replace(/[.;,]+$/, "").trim();
 }
 
