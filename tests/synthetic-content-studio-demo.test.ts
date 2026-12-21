@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { reviewSyntheticContentStudioEdit, runSyntheticContentStudioDemo } from "../src/application/content/synthetic-content-studio-demo.js";
-import { isVerifiedFactExpressedInText } from "../src/application/content/semantic-intelligence.js";
+function containsVerifiedPrice(text: string, priceRubles: number): boolean {
+  const digits = text.replace(/\D/gu, "");
+  if (digits.includes(String(priceRubles))) return true;
+  return [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*млн\s*(?:₽|руб(?:лей|ля)?)/giu)].some((match) =>
+    Math.round(Number(match[1]!.replace(",", ".")) * 1_000_000) === priceRubles,
+  );
+}
+
 
 test("Content Studio synthetic demo runs three buyer scenarios through the existing reviewed pipeline", async () => {
   const result = await runSyntheticContentStudioDemo();
@@ -77,18 +84,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         null,
         "a concern must not be marked addressed unless the copy explicitly answers it with relevant trusted evidence",
       );
-      const priceFact = {
-        key: "priceRubles",
-        value: scenario.fixture.property.priceRub,
-        provenance: {
-          source: "operator" as const,
-          observedAt: "2026-12-19T00:00:00.000Z",
-          verifiedAt: "2026-12-19T00:00:00.000Z",
-          sourceRecordId: "synthetic-demo-only",
-        },
-      };
-      const priceInTitle = isVerifiedFactExpressedInText(priceFact, variant.title);
-      const priceInDescription = isVerifiedFactExpressedInText(priceFact, variant.description);
+      const priceInTitle = containsVerifiedPrice(variant.title, scenario.fixture.property.priceRub);
+      const priceInDescription = containsVerifiedPrice(variant.description, scenario.fixture.property.priceRub);
       assert.equal(priceInTitle && priceInDescription, false,
         `${scenario.id}/${variant.angle}: do not repeat the verified price in both title and description`);
       assert.equal(priceInTitle || priceInDescription, true,
