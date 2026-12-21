@@ -356,6 +356,34 @@ test("editorial score does not penalize unavailable mandatory passport facts", (
   assert.ok(!report.hardBlockers.includes("walking_location_fact_missing_from_copy"));
 });
 
+test("buyer-pain editorial score covers available passport evidence without penalizing unknown dimensions", () => {
+  const availableFacts = [
+    fact("complex", "ЖК Метрополь"),
+    fact("rooms", 1),
+    fact("areaM2", 42.6),
+    fact("floor", 12),
+    fact("priceRubles", 8950000),
+    fact("delivery", "IV квартал 2027"),
+    fact("bedroomAreaM2", 13.1),
+  ];
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь: 1-комнатная квартира, 42,6 м², 12 этаж. Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Отдельная спальня — 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    facts: availableFacts,
+    asOf: at,
+    buyerBrief,
+  });
+
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:deal"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:finish"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:school"));
+  assert.equal(report.checks.find((check) => check.id === "P1_PAIN_MAP")?.passed, true,
+    "the buyer-pain score should require coverage of available dimensions, not facts absent from the passport");
+  assert.ok(report.checks.find((check) => check.id === "P1_PAIN_MAP")?.evidence
+    .some((item) => item.includes("buyer_questions_covered:2/2_available")));
+  assert.equal(report.status, "NEEDS_DATA",
+    "editorial quality must not turn missing deal, finish and location evidence into publication readiness");
+});
+
 test("new-build acceptance flags distance in metres without a walking-time equivalent", () => {
   const report = evaluateNewBuildCopyAcceptance({
     content: content("ЖК Метрополь, 12 этаж, 42,6 м². До школы 400 метров. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
