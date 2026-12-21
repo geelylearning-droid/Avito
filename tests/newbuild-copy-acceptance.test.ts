@@ -564,3 +564,34 @@ test("unlinked buyer hypotheses cannot validate buyer-specific hook or JTBD qual
   assert.equal(report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.passed, false);
   assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, false);
 });
+
+
+test("a provisional buyer hypothesis cannot override an explicit but unsupported Buyer Brief", () => {
+  const draft = {
+    ...content("ЖК Метрополь: 1-комнатная квартира 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Планировка подойдёт покупателю, которому важно разделить зону сна и общую кухню-гостиную. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    title: "Отдельная спальня 13,1 м² — ЖК Метрополь",
+    generator: {
+      strategyMap: {
+        buyerNeed: buyerBrief.primaryGoal,
+        primaryArgument: "Отдельная спальня помогает разделить приватную и общую зоны",
+        supportingFactKeys: ["bedroomAreaM2", "kitchenAreaM2"],
+        objectionAddressed: null,
+        narrativeLogic: "Сначала показать отдельную спальню, затем объяснить разделение зон",
+        buyerHypothesis: {
+          statement: "Покупателю может быть важно разделить место для сна и общую зону",
+          evidenceReferences: ["bedroomAreaM2", "kitchenAreaM2"],
+          confidence: "LOW" as const,
+        },
+      },
+    },
+  };
+  const report = evaluateNewBuildCopyAcceptance({
+    content: draft,
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief,
+  });
+  assert.equal(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed, false);
+  assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, false);
+  assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, false);
+});
