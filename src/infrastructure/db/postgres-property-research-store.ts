@@ -246,14 +246,29 @@ export class PostgresPropertyResearchStore {
     } finally { client.release(); }
   }
 
-  async touchRun(runId: string): Promise<void> {
-    if (!runId.trim()) throw new Error("Research run ID is required.");
+  async touchRun(
+    runId: string,
+    counters?: { fetchCount: number; cacheHitCount: number },
+  ): Promise<void> {
+    if (!runId.trim() || (counters && (
+      !Number.isSafeInteger(counters.fetchCount) || counters.fetchCount < 0 ||
+      !Number.isSafeInteger(counters.cacheHitCount) || counters.cacheHitCount < 0
+    ))) {
+      throw new Error("Research run heartbeat data is invalid.");
+    }
     const client = await this.pool.connect();
     try {
-      await client.query(
-        "UPDATE property_research_runs SET updated_at=$2 WHERE run_id=$1 AND status='RUNNING'",
-        [runId, this.now()],
-      );
+      if (counters) {
+        await client.query(
+          "UPDATE property_research_runs SET updated_at=$2, fetch_count=$3, cache_hit_count=$4 WHERE run_id=$1 AND status='RUNNING'",
+          [runId, this.now(), counters.fetchCount, counters.cacheHitCount],
+        );
+      } else {
+        await client.query(
+          "UPDATE property_research_runs SET updated_at=$2 WHERE run_id=$1 AND status='RUNNING'",
+          [runId, this.now()],
+        );
+      }
     } finally { client.release(); }
   }
 
