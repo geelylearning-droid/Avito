@@ -87,7 +87,7 @@ export function toPassportFactCandidate(
     sourceId: context.sourceId,
     evidenceId: context.evidenceId,
     status: "CANDIDATE",
-    extractionMethod: candidate.strategy === "JSON_LD" ? "STRUCTURED_DATA" : "FIELD_MAPPING",
+    extractionMethod: candidate.strategy === "JSON_LD" || candidate.strategy === "MICRODATA" ? "STRUCTURED_DATA" : "FIELD_MAPPING",
     confidence: candidate.confidence,
     observedAt: context.observedAt,
   };
