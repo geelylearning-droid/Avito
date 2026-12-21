@@ -183,7 +183,14 @@ export async function collectDeveloperSiteCandidates(
   const factCandidates: PassportFactObservation[] = [];
   const unassignedPages: DeveloperCollectionResult["unassignedPages"] = [];
 
+  const processedPageUrls = new Set<string>();
   for (const page of fetched) {
+    const pageKey = normalizedDiscoveredPageUrl(page.url);
+    if (processedPageUrls.has(pageKey)) {
+      skipped.push({ url: page.url, reason: "Duplicate canonical page URL; duplicate response ignored." });
+      continue;
+    }
+    processedPageUrls.add(pageKey);
     const extraction = extractStructuredPropertyPage(page.body, page.url);
     pages.push({ url: page.url, ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}), extraction });
     if (page.discovery === undefined && options.skipSeedPage) continue;
@@ -261,5 +268,11 @@ export async function collectDeveloperSiteCandidates(
 
   artifacts.push(...documentArtifacts);
   rawArtifacts.push(...documentRawArtifacts);
-  return { pages, rawArtifacts, discoveredDocuments, downloadedDocuments, artifacts, evidence, factCandidates, skipped, unassignedPages };
+  const assignedArtifactUrls = new Set(artifacts.map((artifact) => normalizedDiscoveredPageUrl(artifact.url)));
+  const uniqueUnassignedPages = [...new Map(
+    unassignedPages
+      .filter((page) => !assignedArtifactUrls.has(normalizedDiscoveredPageUrl(page.url)))
+      .map((page) => [normalizedDiscoveredPageUrl(page.url), page] as const),
+  ).values()];
+  return { pages, rawArtifacts, discoveredDocuments, downloadedDocuments, artifacts, evidence, factCandidates, skipped, unassignedPages: uniqueUnassignedPages };
 }
