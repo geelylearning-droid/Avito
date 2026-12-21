@@ -103,11 +103,14 @@ function subjectHint(record: JsonRecord): PropertySubjectHint {
   const types = (Array.isArray(rawType) ? rawType : [rawType])
     .filter((item): item is string => typeof item === "string")
     .map((item) => item.toLowerCase());
-  if (types.some((type) => /apartmentcomplex|residentialcomplex|residentialdevelopment/.test(type))) return "COMPLEX";
-  if (types.some((type) => /apartment|residence|singlefamily|house/.test(type))) return "LOT";
-  if (types.some((type) => /organization|corporation|realestateagent/.test(type))) return "DEVELOPER";
-  if (types.some((type) => /building/.test(type))) return "BUILDING";
-  return "UNRESOLVED";
+  const classifications = new Set<PropertySubjectHint>();
+  for (const type of types) {
+    if (/apartmentcomplex|residentialcomplex|residentialdevelopment/.test(type)) classifications.add("COMPLEX");
+    else if (/apartment|residence|singlefamily|house/.test(type)) classifications.add("LOT");
+    else if (/building/.test(type)) classifications.add("BUILDING");
+    else if (/organization|corporation|realestateagent/.test(type)) classifications.add("DEVELOPER");
+  }
+  return classifications.size === 1 ? [...classifications][0]! : "UNRESOLVED";
 }
 
 const JSON_LD_FIELDS: Array<{ fieldKey: string; paths: string[]; confidence: number }> = [
