@@ -492,3 +492,74 @@ test("headline number must quantify the buyer-relevant differentiator itself", (
   );
   assert.ok(report.hardBlockers.includes("title_missing_buyer_relevant_distinction"));
 });
+
+
+test("new-build editorial acceptance uses a traceable buyer-task hypothesis when no Buyer Brief is supplied", () => {
+  const description = "ЖК Метрополь: 1-комнатная квартира 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Планировка подойдёт покупателю, которому важно разделить зону сна и общую кухню-гостиную: отдельная спальня 13,1 м² позволяет отделить место для отдыха от общей зоны. Цена — 8 950 000 ₽. Сдача — IV квартал 2027. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.";
+  const draft = {
+    ...content(description),
+    audience: undefined,
+    title: "Отдельная спальня 13,1 м² — ЖК Метрополь",
+    generator: {
+      strategyMap: {
+        buyerNeed: null,
+        primaryArgument: "Отдельная спальня помогает разделить приватную и общую зоны",
+        supportingFactKeys: ["bedroomAreaM2", "kitchenAreaM2"],
+        objectionAddressed: null,
+        narrativeLogic: "Сначала показать отдельную спальню, затем объяснить разделение зон",
+        buyerHypothesis: {
+          statement: "Покупателю может быть важно разделить место для сна и общую зону",
+          evidenceReferences: ["bedroomAreaM2", "kitchenAreaM2"],
+          confidence: "LOW" as const,
+        },
+      },
+    },
+  };
+  const report = evaluateNewBuildCopyAcceptance({
+    content: draft,
+    facts: completeFacts,
+    asOf: at,
+    leadMagnetAssets: [],
+  });
+
+  assert.equal(report.status, "READY", JSON.stringify({
+    score: report.score,
+    checks: report.checks,
+    hardBlockers: report.hardBlockers,
+  }));
+  assert.equal(report.score, 9);
+  assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "P1_PAIN_MAP")?.passed, false,
+    "a single provisional hypothesis must not be presented as a three-item observed pain map");
+});
+
+test("unlinked buyer hypotheses cannot validate buyer-specific headline or JTBD quality", () => {
+  const draft = {
+    ...content("ЖК Метрополь: 1-комнатная квартира 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    title: "Отдельная спальня 13,1 м² — ЖК Метрополь",
+    generator: {
+      strategyMap: {
+        buyerNeed: null,
+        primaryArgument: "Планировка может быть полезна покупателю",
+        supportingFactKeys: ["bedroomAreaM2"],
+        objectionAddressed: null,
+        narrativeLogic: "Показать планировку",
+        buyerHypothesis: {
+          statement: "Покупателю может быть важно отдельное пространство",
+          evidenceReferences: ["not-a-passport-fact"],
+          confidence: "LOW" as const,
+        },
+      },
+    },
+  };
+  const report = evaluateNewBuildCopyAcceptance({
+    content: draft,
+    facts: completeFacts,
+    asOf: at,
+  });
+  assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, false);
+  assert.equal(report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.passed, false);
+  assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, false);
+});
