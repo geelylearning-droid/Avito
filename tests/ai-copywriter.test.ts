@@ -1887,3 +1887,65 @@ test("optional unavailable lead magnets do not instruct removing the mandatory p
   assert.match(optionalAssetIssue.suggestedAction, /Обязательный финальный CTA с запросом подробной презентации ЖК сохраните/u);
   assert.match(optionalAssetIssue.suggestedAction, /не добавляйте обещаний срока или автоматической отправки/u);
 });
+
+
+test("central strategy facts must be visible in the title or first 200 description characters", async () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const facts = [
+    { key: "areaM2", value: 42.6, provenance },
+    { key: "priceRubles", value: "5 140 000 ₽", provenance },
+  ];
+  const lateArgumentModel: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира 42,6 м²",
+        description: "В ЖК «Северный парк» — квартира площадью 42,6 м². Планировка и параметры объекта позволяют сначала оценить доступное пространство, а затем перейти к финансовым условиям. Цена квартиры — 5 140 000 ₽.",
+        usedFactKeys: ["areaM2", "priceRubles"],
+        strategyMap: {
+          buyerNeed: null,
+          primaryArgument: "Цена квартиры — 5 140 000 ₽.",
+          supportingFactKeys: ["priceRubles"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать цену как основной параметр сравнения.",
+        },
+      }];
+    },
+  };
+  const [lateArgument] = await createReviewedVariants(lateArgumentModel, { property, facts });
+  assert.ok(lateArgument?.critique.issues.some((issue) =>
+    issue.code === "variant_strategy_evidence_mismatch" &&
+    issue.reason.includes("центральный аргумент не раскрыт в заголовке/первом экране") &&
+    issue.reason.includes("priceRubles"),
+  ), "a strategy fact mentioned only after the first screen must not represent the visible central argument");
+  assert.equal(lateArgument?.critique.verdict, "REVIEW");
+  assert.notEqual(lateArgument?.content.complianceStatus, "BLOCKED",
+    "the first-screen strategy diagnostic remains advisory");
+
+  const visibleArgumentModel: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "5,14 млн ₽ · квартира 42,6 м²",
+        description: "В ЖК «Северный парк» — квартира площадью 42,6 м². Остальные параметры можно сопоставить отдельно.",
+        usedFactKeys: ["areaM2", "priceRubles"],
+        strategyMap: {
+          buyerNeed: null,
+          primaryArgument: "Цена квартиры — 5 140 000 ₽.",
+          supportingFactKeys: ["priceRubles"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать цену как основной параметр сравнения.",
+        },
+      }];
+    },
+  };
+  const [visibleArgument] = await createReviewedVariants(visibleArgumentModel, { property, facts });
+  assert.equal(visibleArgument?.critique.issues.some((issue) =>
+    issue.code === "variant_strategy_evidence_mismatch" &&
+    issue.reason.includes("центральный аргумент не раскрыт в заголовке/первом экране"),
+  ), false, "a verified central-argument fact in the headline is visible to the buyer");
+});
