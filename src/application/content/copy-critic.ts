@@ -251,8 +251,11 @@ function evaluateAngleConformance(
       /(?:гарантированн[а-яё]*\s+(?:доход|доходност|прибыл)|пассивн[а-яё]*\s+доход|рост\s+стоимост[ьи]|арендн[а-яё]*\s+доход)/i.test(text);
     const positiveRentalIncomePromise =
       /(?:квартир[а-яё]*|объект|инвестиц[а-яё]*|аренд[а-яё]*)[^.!?\n]{0,60}(?:будет\s+)?(?:приносить|приносит|обеспечит|даст)\s+(?:стабильн[а-яё]*\s+|регулярн[а-яё]*\s+)?(?:арендн[а-яё]*\s+)?доход|(?:доход|прибыл[ьи])\s+от\s+аренд[а-яё]*[^.!?\n]{0,50}(?:гарантирован|обеспечен|стабилен|ожидает)/i.test(text);
+    const positiveFinancialOutcomePromise =
+      /(?:окупаемост[ьи]|доходност[ьи])[^.!?\n]{0,40}(?:гарантирован[а-яё]*|обеспечен[а-яё]*|подтвержден[а-яё]*|достижим[а-яё]*)|(?:гарантирован[а-яё]*|обеспечен[а-яё]*|подтвержден[а-яё]*|достижим[а-яё]*)[^.!?\n]{0,40}(?:окупаемост[ьи]|доходност[ьи])/i.test(text);
     const unsupportedReturnLanguage =
       (quantifiedYieldClaim && !hasVerifiedYieldFact) ||
+      (positiveFinancialOutcomePromise && !hasVerifiedYieldFact) ||
       (quantifiedRentClaim && !hasVerifiedRentalFact) ||
       (positiveRentalIncomePromise && !hasVerifiedRentalFact) ||
       (!explicitFinancialGap && /(?:доходност[ьи]|окупаемост[ьи])/i.test(text) && !hasVerifiedYieldFact) ||
