@@ -60,6 +60,14 @@ export interface DeveloperCollectionResult {
  * Scope assignment is always provided by the caller; extracted values stay CANDIDATE.
  * DOCX and RTF documents are downloaded as original artifacts; parsing is handled by the shared editable-document workflow.
  */
+function normalizedDiscoveredPageUrl(value: string): string {
+  const url = new URL(value);
+  url.hash = "";
+  url.pathname = url.pathname.replace(/\/+$/, "") || "/";
+  url.searchParams.sort();
+  return url.toString();
+}
+
 export async function collectDeveloperSiteCandidates(
   seedUrl: string,
   options: DeveloperCollectorOptions,
@@ -85,7 +93,14 @@ export async function collectDeveloperSiteCandidates(
   const fetchOptions = { ...options.fetchOptions, allowedOrigins: [registeredOrigin] };
   const seed = options.seedPageSnapshot ?? await fetchPublicHtml(seedUrl, fetchOptions);
   const discovered = discoverRelevantPages(seed.body, seed.finalUrl, { maxCandidates: 40 });
-  const htmlPages = discovered.filter((page) => page.kind === "HTML_PAGE").slice(0, maxHtmlPages);
+  const seenDiscoveredPageUrls = new Set([normalizedDiscoveredPageUrl(seed.finalUrl)]);
+  const htmlPages = discovered.filter((page) => {
+    if (page.kind !== "HTML_PAGE") return false;
+    const key = normalizedDiscoveredPageUrl(page.url);
+    if (seenDiscoveredPageUrls.has(key)) return false;
+    seenDiscoveredPageUrls.add(key);
+    return true;
+  }).slice(0, maxHtmlPages);
   const discoveredDocuments = discovered.filter((page) => page.kind === "DOCUMENT_CANDIDATE");
   const fetched = [{ url: seed.finalUrl, body: seed.body, bodyBytes: seed.bodyBytes, contentType: seed.contentType, discovery: undefined as DiscoveredPageCandidate | undefined }];
   const skipped: DeveloperCollectionResult["skipped"] = [];
@@ -152,6 +167,14 @@ export async function collectDeveloperSiteCandidates(
       });
     }
   }
+
+  const uniqueFetchedPages = new Map<string, (typeof fetched)[number]>();
+  for (const page of fetched) {
+    const key = normalizedDiscoveredPageUrl(page.url);
+    if (!uniqueFetchedPages.has(key)) uniqueFetchedPages.set(key, page);
+    else skipped.push({ url: page.url, reason: "Duplicate canonical page URL; already collected." });
+  }
+  fetched.splice(0, fetched.length, ...uniqueFetchedPages.values());
 
   const pages: CollectedDeveloperPage[] = [];
   const artifacts: PassportSourceArtifact[] = [];
