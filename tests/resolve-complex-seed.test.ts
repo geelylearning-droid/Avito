@@ -251,3 +251,22 @@ test("quarantines a child URL when its metadata names a different ЖК", () => {
     pageUrl,
   }), false);
 });
+
+test("resolves a project when metadata names it and visible page text supplies its explicit address", () => {
+  const html = `<html><head>
+    <title>Купить квартиру в новостройке Эклипс без посредников | Застройщик ГК Развитие</title>
+    <meta property="og:description" content="Продажа квартир в новостройке Эклипс на сайте застройщика. Минимальные цены на недвижимость в Воронеже." />
+  </head><body><main>
+    <div>г. Воронеж, Центральный р-н</div>
+    <div>Воронежская область, г. Воронеж, наб. Массалитинова, д. 1/1 Смотреть на карте</div>
+    <div>Дом на набережной «Эклипс» – жилой дом бизнес-класса в историческом районе.</div>
+  </main></body></html>`;
+  const extraction = extractStructuredPropertyPage(html, "https://rzv.example/objects/eklips/");
+  const result = resolveComplexSeedIdentity(extraction, "https://rzv.example/objects/eklips/");
+  assert.equal(result.status, "RESOLVED");
+  if (result.status !== "RESOLVED") return;
+  assert.equal(result.identity.name, "ЖК Эклипс");
+  assert.equal(result.identity.city, "Воронеж");
+  assert.ok(extraction.candidates.some(candidate => candidate.fieldKey === "property.street" && candidate.strategy === "VISIBLE_TEXT" && candidate.value === "наб. Массалитинова, д. 1/1"));
+  assert.ok(extraction.candidates.some(candidate => candidate.fieldKey === "property.description" && candidate.subjectHint === "COMPLEX"));
+});
