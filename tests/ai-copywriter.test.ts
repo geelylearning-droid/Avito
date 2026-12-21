@@ -129,7 +129,7 @@ test("reviewed content persists the buyer strategy map alongside grounded claims
     evidenceCapturedAt: "2026-12-19T12:00:00.000Z",
   };
   const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief });
-  assert.deepEqual(reviewed?.content.generator?.strategyMap, { ...strategyMap, objectionAddressed: null }, "a model assertion is not accepted when it is not an exact supplied concern supported by a relevant fact");
+  assert.deepEqual(reviewed?.content.generator?.strategyMap, { ...strategyMap, buyerNeed: null, objectionAddressed: null }, "model metadata is retained only when it exactly matches supplied Buyer Brief fields and evidence");
   assert.deepEqual(reviewed?.content.generator?.strategyMap?.buyerHypothesis, strategyMap.buyerHypothesis);
   assert.deepEqual(reviewed?.content.generator?.buyerBrief, buyerBrief);
 });
@@ -157,6 +157,7 @@ test("objection metadata is retained only for an exact Buyer Brief concern answe
     },
   };
   const [supported] = await createReviewedVariants(supportedModel, { property, facts: [fact], buyerBrief });
+  assert.equal(supported?.content.generator?.strategyMap?.buyerNeed, buyerBrief.primaryGoal);
   assert.equal(supported?.content.generator?.strategyMap?.objectionAddressed, concern);
 
   const unsupportedModel: CopywriterModel = {
