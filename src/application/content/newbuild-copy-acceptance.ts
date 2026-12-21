@@ -162,6 +162,26 @@ export function evaluateNewBuildCopyAcceptance(input: {
     ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
   });
   const relevantBriefItems = intelligence.buyerBrief.items;
+  // When the operator has not supplied a Buyer Brief, use only the model's
+  // explicitly provisional buyer-task hypothesis and its exact trusted fact
+  // references. This keeps the one-input workflow useful without presenting
+  // an inferred task as an observed buyer need.
+  const buyerHypothesis = content.generator?.strategyMap?.buyerHypothesis;
+  const hypothesisFactKeys = new Set(
+    (buyerHypothesis?.evidenceReferences ?? []).filter((key) =>
+      facts.some((fact) => fact.key === key && trusted(fact)),
+    ),
+  );
+  const groundedBriefFactKeys = new Set(
+    relevantBriefItems
+      .filter((item) => item.evidenceStatus === "GROUNDED")
+      .flatMap((item) => item.evidenceFactKeys),
+  );
+  const hasGroundedBuyerHypothesis = !!buyerHypothesis?.statement.trim() &&
+    hypothesisFactKeys.size > 0;
+  const buyerRelevanceFactKeys = groundedBriefFactKeys.size > 0
+    ? groundedBriefFactKeys
+    : hasGroundedBuyerHypothesis ? hypothesisFactKeys : undefined;
   const titleFacts = facts.filter((fact) =>
     trusted(fact) && factExpressed(fact, content.title),
   );
@@ -171,8 +191,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   ]);
   const buyerRelevantTitleFactKeys = titleFactKeys.filter((key) =>
     !baselineTitleFacts.has(key) &&
-    (relevantBriefItems.length === 0 || relevantBriefItems.some((item) =>
-      item.evidenceStatus === "GROUNDED" && item.evidenceFactKeys.includes(key))),
+    (!buyerRelevanceFactKeys || buyerRelevanceFactKeys.has(key)),
   );
   // The number must quantify the same buyer-relevant differentiator. A generic
   // area or price elsewhere in the title cannot validate an unquantified feature.
@@ -180,12 +199,12 @@ export function evaluateNewBuildCopyAcceptance(input: {
     buyerRelevantTitleFactKeys.includes(fact.key) &&
     /^\d+(?:[.,]\d+)?$/.test(String(fact.value).trim()),
   );
-  const painFactInOpening = relevantBriefItems.some((item) =>
-    item.evidenceStatus === "GROUNDED" &&
-    item.evidenceFactKeys.some((key) => {
-      const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
-      return factExpressed(fact, opening);
-    }));
+  const painFactInOpening = buyerRelevanceFactKeys
+    ? [...buyerRelevanceFactKeys].some((key) => {
+        const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
+        return factExpressed(fact, opening);
+      })
+    : false;
   const ctaText = extractCtaSentences(description).join(" ");
   const ctaActionCount = countPrimaryCtaActions(ctaText);
   const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
@@ -269,21 +288,35 @@ export function evaluateNewBuildCopyAcceptance(input: {
       id: "P2_MAIN_PAIN_PROOF",
       criterion: "BUYER_PAIN",
       passed: painFactInOpening,
-      evidence: [...relevantBriefItems.filter((item) => item.evidenceStatus === "GROUNDED").flatMap((item) => item.evidenceFactKeys), "buyer_questions_covered:" + buyerQuestionCount + "/5"],
+      evidence: [
+        ...relevantBriefItems.filter((item) => item.evidenceStatus === "GROUNDED").flatMap((item) => item.evidenceFactKeys),
+        ...(!relevantBriefItems.length && hasGroundedBuyerHypothesis ? [...hypothesisFactKeys].map((key) => "hypothesis_fact:" + key) : []),
+        "buyer_questions_covered:" + buyerQuestionCount + "/5",
+      ],
       failure: "Главная боль сегмента не закрыта подтверждённым фактом в первом экране.",
     },
     {
       id: "J1_SEGMENT_AND_JOB",
       criterion: "JTBD",
-      passed: !!content.audience?.trim() && !!input.buyerBrief?.audienceContext?.trim() && !!input.buyerBrief?.primaryGoal?.trim(),
-      evidence: [content.audience, input.buyerBrief?.audienceContext, input.buyerBrief?.primaryGoal].filter((value): value is string => !!value?.trim()),
+      passed: (!!content.audience?.trim() && !!input.buyerBrief?.audienceContext?.trim() && !!input.buyerBrief?.primaryGoal?.trim()) ||
+        (!input.buyerBrief && hasGroundedBuyerHypothesis),
+      evidence: [
+        ...[content.audience, input.buyerBrief?.audienceContext, input.buyerBrief?.primaryGoal].filter((value): value is string => !!value?.trim()),
+        ...(!input.buyerBrief && hasGroundedBuyerHypothesis ? ["provisional_buyer_hypothesis:" + buyerHypothesis.statement, ...[...hypothesisFactKeys].map((key) => "fact:" + key)] : []),
+      ],
       failure: "Укажите один сегмент, контекст покупателя и основную задачу покупки (JTBD).",
     },
     {
       id: "J2_COPY_ALIGNS_WITH_JOB",
       criterion: "JTBD",
-      passed: !!content.audience?.trim() && !!input.buyerBrief?.primaryGoal?.trim() && painFactInOpening && fitSentenceGrounded,
-      evidence: [...(painFactInOpening ? ["opening supports the stated buyer job"] : []), ...(fitSentenceGrounded ? ["fact-grounded for-whom sentence"] : [])],
+      passed: (
+        !!content.audience?.trim() && !!input.buyerBrief?.primaryGoal?.trim() ||
+        !input.buyerBrief && hasGroundedBuyerHypothesis
+      ) && painFactInOpening && fitSentenceGrounded,
+      evidence: [
+        ...(painFactInOpening ? [input.buyerBrief ? "opening supports the stated buyer job" : "opening supports a provisional, fact-linked buyer-task hypothesis"] : []),
+        ...(fitSentenceGrounded ? ["fact-grounded practical buyer-fit sentence"] : []),
+      ],
       failure: "Текст не связывает выбранный сценарий с главным подтверждённым аргументом.",
     },
     {
