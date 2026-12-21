@@ -88,6 +88,16 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.ok(variant.usedFacts.every((fact) =>
         fact.source === "operator" && fact.sourceRecordId === "synthetic-demo-only"));
       assert.equal(variant.newBuildAcceptance?.status, "NEEDS_DATA");
+      const acceptance = variant.newBuildAcceptance!;
+      assert.ok(acceptance.score >= 9,
+        `${scenario.id}/${variant.angle}: synthetic copy must meet the 9/10 editorial benchmark even while passport readiness remains NEEDS_DATA`);
+      for (const criterion of ["HOOK", "JTBD", "LEAD_MAGNET"] as const) {
+        assert.equal(
+          acceptance.criteria.find((item) => item.key === criterion)?.score,
+          2,
+          `${scenario.id}/${variant.angle}: ${criterion} is a mandatory full-score commercial criterion`,
+        );
+      }
       assert.notEqual(variant.complianceStatus, "BLOCKED");
       assert.ok(variant.critique.intelligence.quality.dimensions.length === 7);
       const readability = variant.critique.intelligence.quality.readability;

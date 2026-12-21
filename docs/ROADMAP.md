@@ -343,3 +343,8 @@ Both shared semantic fact matching and investment-angle entry-price checks now r
 
 **Implemented in PR #353; validation pending on the resulting commit.** The six existing deterministic variants had several compound opening sentences that exceeded the editorial readability target. The fixtures now separate apartment orientation, buyer-relevant layout explanation and missing-investment-input statements into shorter sentences without changing facts, first-screen arguments or the owner-selected presentation CTA. The existing synthetic benchmark now asserts average sentence length ≤15 words, no sentence over 25 words, no paragraph over 85 words, and a GOOD readability diagnostic for every applicable variant. No new evaluator or generation path was introduced.
 
+
+### P1.64 — Buyer-fit proof and commercial benchmark score (2026-12-21)
+
+**Implemented in PR #353; validation pending.** The deterministic benchmark now supplies the scenario audience to the existing review pipeline and each applicable variant includes a practical, fact-linked buyer-fit sentence. The six cases are checked against the existing editorial acceptance report: total score ≥9/10 and full 2/2 scores for HOOK, JTBD and LEAD_MAGNET. Passport completeness remains separately `NEEDS_DATA`; this assertion does not change generation, save or export permissions. No new critic or scoring system was added.
+
