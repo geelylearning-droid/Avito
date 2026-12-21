@@ -224,10 +224,17 @@ export function evaluateNewBuildCopyAcceptance(input: {
     buyerRelevantOpeningFactKeys.some((key) => !buyerRelevantTitleFactKeys.includes(key));
   // The number must quantify the same buyer-relevant differentiator. A generic
   // area or price elsewhere in the title cannot validate an unquantified feature.
+  const buyerRelevantNumericFactAvailable = facts.some((fact) =>
+    trusted(fact) &&
+    (!buyerRelevanceFactKeys || buyerRelevanceFactKeys.has(fact.key)) &&
+    /^\d+(?:[.,]\d+)?$/.test(String(fact.value).trim()),
+  );
   const titleHasDistinctiveProof = titleFacts.some((fact) =>
     buyerRelevantTitleFactKeys.includes(fact.key) &&
     /^\d+(?:[.,]\d+)?$/.test(String(fact.value).trim()),
-  );
+  ) || (!buyerRelevantNumericFactAvailable && titleFacts.some((fact) =>
+    buyerRelevantTitleFactKeys.includes(fact.key),
+  ));
   const painFactInOpening = buyerRelevanceFactKeys
     ? [...buyerRelevanceFactKeys].some((key) => {
         const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
