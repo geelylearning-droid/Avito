@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-21  
 **Branch:** `feat/passport-research-engine-v2`  
-**Status:** partial runtime slice; not production-accepted.
+**Status:** partial runtime slice; not production-accepted. Latest scope-isolation fix is awaiting its own CI run.
 
 ## Implemented in this branch
 
@@ -19,12 +19,12 @@
 - User-supplied public URLs are recorded as `SECONDARY` / evidence class D until official ownership/authority is independently established.
 - Extracted facts remain `CANDIDATE`.
 - Seed facts can be assigned to COMPLEX only after identity resolution and are filtered by explicit structured entity type.
-- Discovered pages can be assigned to COMPLEX only if structured data contains a COMPLEX entity and no BUILDING/LOT entity.
+- Discovered pages can be assigned to COMPLEX only if structured data contains exactly one matching complex name and city, with no BUILDING/LOT entity. Pages containing recommendation carousels or structured data for another ЖК are quarantined rather than mixed into this passport.
 - Pages with no safe scope or narrower scope are returned as unassigned exceptions; their facts are not attached.
 - No building or lot subjects are fabricated.
 
 ### Automated tests added
-- `tests/resolve-complex-seed.test.ts`: explicit structured identity, missing/untyped data, ambiguous names, region-vs-city and generic Place.
+- `tests/resolve-complex-seed.test.ts`: explicit structured identity, missing/untyped data, ambiguous names, region-vs-city, generic Place, cross-complex recommendation carousels and mismatched city.
 - `tests/collect-developer-site.test.ts`: seed response reuse and strict scope quarantine for discovered pages.
 
 ## Additional persistence foundation added in this branch
