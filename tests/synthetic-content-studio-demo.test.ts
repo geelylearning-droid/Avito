@@ -32,12 +32,12 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     const firstScreenProofPatterns: Record<string, Record<string, RegExp>> = {
       "first-home": {
         FACT_FIRST: /кухня-гостиная 16,8 м²/iu,
-        LIFESTYLE: /отдельная спальня 10,4 м² остаётся местом для сна/iu,
+        LIFESTYLE: /Отдельная спальня 10,4 м² остаётся личной зоной/iu,
         INVESTMENT: /Отдельная спальня — 10,4 м²/u,
       },
       "family": {
         FACT_FIRST: /кухня-гостиная 19,6 м²/iu,
-        LIFESTYLE: /кухню-гостиную 19,6 м² можно использовать для общего времени семьи/iu,
+        LIFESTYLE: /Кухня-гостиная 19,6 м² — общее пространство/iu,
         INVESTMENT: /Две спальни — 14,2 и 11,8 м²/u,
       },
       "investor-incomplete": {
@@ -131,12 +131,10 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   const family = result.scenarios.find((scenario) => scenario.id === "family")!;
   const investor = result.scenarios.find((scenario) => scenario.id === "investor-incomplete")!;
   assert.match(firstHome.variants[0]!.title, /спальня 10,4 м²/iu);
-  assert.match(firstHome.variants[0]!.title, /5,14 млн ₽/u,
-    "first-home FACT_FIRST should combine the verified entry price with the separate-bedroom requirement");
-  assert.doesNotMatch(firstHome.variants[0]!.description, /за 5 140 000 ₽/u,
-    "the description should extend the headline instead of repeating its exact price");
-  assert.ok(firstHome.variants[0]!.usedFacts.some((fact) => fact.claim.startsWith("priceRubles=")),
-    "the first-home price in public copy must retain its fact trace");
+  assert.doesNotMatch(firstHome.variants[0]!.title, /5,14 млн ₽/u,
+    "lot price belongs in Avito structured characteristics, not the headline");
+  assert.doesNotMatch(firstHome.variants[0]!.description, /5 140 000 ₽/u,
+    "lot price must not be repeated in the description");
   assert.match(firstHome.variants[1]!.title, /кухня-гостиная 16,8 м²/iu,
     "first-home LIFESTYLE title must lead with the shared-space argument, not repeat the separate-bedroom title");
   assert.doesNotMatch(firstHome.variants[1]!.title, /спальня 10,4 м²/u);
@@ -159,8 +157,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     "state the missing financial inputs instead of treating investment objections as resolved");
   assert.match(family.variants[1]!.description, /14,2 м²/);
   assert.match(family.variants[1]!.description, /11,8 м²/);
-  assert.match(investor.variants[1]!.title, /6,45 млн ₽.*900 м до университета/u,
-    "the investment headline should combine entry price with a verified location differentiator");
+  assert.doesNotMatch(investor.variants[1]!.title, /6,45 млн ₽/u,
+    "investment angle must not use the structured lot price as a headline hook");
   assert.match(investor.variants[1]!.description, /900 м/,
     "keep the exact university distance as a secondary location input, without converting it into a demand claim");
   assert.match(investor.variants[1]!.description, /Данных об арендной ставке/);
