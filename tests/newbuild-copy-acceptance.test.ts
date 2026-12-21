@@ -285,6 +285,16 @@ test("conflicting trusted aliases for a required price are explicit data conflic
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:price"));
   assert.ok(report.managerQuestions.some((question) => question.includes("противоречащие значения") && question.includes("цена")));
   assert.equal(report.status, "NEEDS_DATA");
+
+  const samePriceDifferentFormatting = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м², 12 этаж. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    facts: [...completeFacts, fact("price", "8 950 000 ₽")],
+    asOf: at,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+  assert.equal(samePriceDifferentFormatting.hardBlockers.includes("conflicting_fact_values:price"), false,
+    "equivalent prices with different separators/currency formatting are not contradictory");
 });
 
 test("new-build acceptance blocks missing, stale or unavailable lot inventory", () => {
