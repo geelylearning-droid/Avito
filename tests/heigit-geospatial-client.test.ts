@@ -70,7 +70,7 @@ test("rejects ambiguous project geocoding results", async () => {
   response.features.push({
     type: "Feature",
     geometry: { type: "Point", coordinates: [39.3, 51.8] },
-    properties: { name: "ЖК Сосновый", city: "Воронеж", countrycode: "RU", country: "Россия" },
+    properties: { name: "ЖК Сосновый", city: "Воронеж", countrycode: "RU", country: "Россия", osm_type: "W", osm_id: 124 },
   });
   const client = new HeiGITGeospatialClient({ apiKey: "test-key" }, async () => jsonResponse(response));
   await assert.rejects(
