@@ -87,6 +87,12 @@ function factByAliases(facts: readonly VerifiedPropertyFact[], keys: readonly st
   if (matches.length !== 1) return undefined;
   return matches[0];
 }
+function hasConflictingAliasValues(facts: readonly VerifiedPropertyFact[], keys: readonly string[]): boolean {
+  const values = new Set(facts
+    .filter((fact) => keys.includes(fact.key) && trusted(fact))
+    .map((fact) => String(fact.value).trim().replace(/\\s+/gu, " ").toLocaleLowerCase("ru")));
+  return values.size > 1;
+}
 function factExpressed(fact: VerifiedPropertyFact | undefined, text: string): boolean {
   if (!fact) return false;
   if (isVerifiedFactExpressedInText(fact, text)) return true;
@@ -120,7 +126,12 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const blockers: string[] = [];
   const questions: string[] = [];
   const required = new Map(REQUIRED_FIELDS.map((field) => {
-    const fact = factByAliases(facts, field.keys);
+    const conflictingAliases = hasConflictingAliasValues(facts, field.keys);
+    const fact = conflictingAliases ? undefined : factByAliases(facts, field.keys);
+    if (conflictingAliases) {
+      blockers.push("conflicting_fact_values:" + field.id);
+      questions.push("Сверить противоречащие значения: " + field.label + ".");
+    }
     const value = fact ? String(fact.value).trim() : "";
     const checkAge = fact?.checkedAt && Number.isFinite(Date.parse(fact.checkedAt)) && Number.isFinite(Date.parse(asOf))
       ? (Date.parse(asOf) - Date.parse(fact.checkedAt)) / 86_400_000
@@ -328,7 +339,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
       evidence: [
         ...relevantBriefItems.filter((item) => item.evidenceStatus === "GROUNDED").flatMap((item) => item.evidenceFactKeys),
         ...(!relevantBriefItems.length && hasGroundedBuyerHypothesis ? [...hypothesisFactKeys].map((key) => "hypothesis_fact:" + key) : []),
-        "buyer_questions_covered:" + buyerQuestionCount + "/5",
+        "buyer_questions_covered:" + buyerQuestionCount + "/" + availableBuyerQuestionCount + "_available",
       ],
       failure: "Главная боль сегмента не закрыта подтверждённым фактом в первом экране.",
     },
