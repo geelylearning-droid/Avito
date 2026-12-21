@@ -342,7 +342,7 @@ function addCandidate(
  */
 function explicitComplexName(value: string): string | undefined {
   const quoted = value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс|клубный\s+дом|дом\s+на\s+набережной)\s*[«"“„]([^»"”]+)[»"”]/i);
-  const unquoted = quoted ? undefined : value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс)\s+([^,.;:()[\]–—-]+?)(?=\s+(?:на|в|по|от|рядом)(?:\s|$)|[.,;]|$)/i);
+  const unquoted = quoted ? undefined : value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс)\s+([^,.;:()[\]–—-]+?)(?=\s+(?:на|в|по|от|рядом|расположен|расположена|расположено|находится|строится|строительство|предусмотрен|предусмотрены|включает|состоит|предлагает|предлагаются|квартиры|планировки)(?:\s|$)|[.,;]|$)/i);
   const newBuild = quoted || unquoted ? undefined : value.match(/новостройке\s+[«"“„]?([А-ЯЁA-Z][^,.;|]+?)(?=\s+(?:без\s+посредников|на\s+сайте|от\s+застройщика|в\s+Воронеже)|[|,.;]|$)/i);
   const name = quoted?.[1] ?? unquoted?.[1] ?? newBuild?.[1];
   return name?.replace(/\s+/g, " ").trim() || undefined;
@@ -381,8 +381,9 @@ function addConsistentMetadataIdentityCandidates(
     return name !== undefined && name.toLocaleLowerCase("ru") !== titleName.toLocaleLowerCase("ru");
   });
   const conflictingVisibleName = visibleTextBlocks.some((block) => {
-    const name = explicitComplexName(block.text);
-    return name !== undefined && name.toLocaleLowerCase("ru") !== titleName.toLocaleLowerCase("ru");
+    const quoted = block.text.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс|клубный\s+дом|дом\s+на\s+набережной)\s*[«"“„]([^»"”]+)[»"”]/i);
+    return quoted?.[1] !== undefined &&
+      quoted[1].toLocaleLowerCase("ru") !== titleName.toLocaleLowerCase("ru");
   });
   if (matching.length === 0 || conflicting || conflictingVisibleName) return;
 
