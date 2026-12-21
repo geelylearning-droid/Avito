@@ -137,6 +137,8 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /must differ in the buyer argument and information order/i);
     assert.match(request.instructions, /different opening argument/i);
     assert.match(request.instructions, /FIELD SEPARATION/i);
+    assert.match(request.instructions, /PRICE FIELD RULE: the lot price is always a separate Avito structured characteristic/i);
+    assert.match(request.instructions, /NEVER put the lot purchase price in the generated title or description/i);
     assert.match(request.instructions, /Buyer Brief outranks the requested creative angle/i);
     assert.match(request.instructions, /must not turn the offer into an investment thesis/i);
     assert.match(request.instructions, /avoid empty CTAs such as/i);
