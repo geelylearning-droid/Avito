@@ -168,7 +168,7 @@ export function toNewBuildIntakeProfile(
         }
             return [mapped];
           });
-        const inheritedFacts = (passport.applicability ?? [])
+        const inheritedCandidates = (passport.applicability ?? [])
           .filter((relation) => relation.targetScope === "LOT" &&
             relation.targetSubjectIds.includes(lot.id) &&
             isPassportFactApplicabilityCurrent(relation) &&
@@ -179,21 +179,36 @@ export function toNewBuildIntakeProfile(
             const fact = passport.facts.find((item) => item.id === relation.factId);
             if (!fact) return [];
             const mapped = toNewBuildFact(fact, sources, evidenceLocators, policyBlockedFactIds, relation, lot.id);
-            if (!mapped) return [];
-            const direct = directFacts.find((item) => item.key === mapped.key);
-            if (direct) {
-              if (direct.value !== mapped.value) {
-                adapterIssues.push({
-                  code: "applicable_fact_value_collision",
-                  severity: "BLOCK",
-                  message: `Факт «${mapped.key}» для лота «${lot.id}» расходится с прямым фактом лота; требуется разрешить конфликт.`,
-                  recordId: relation.id,
-                });
-              }
-              return [];
-            }
-            return [mapped];
+            return mapped ? [{ mapped, relation }] : [];
           });
+        const inheritedByKey = new Map<string, typeof inheritedCandidates>();
+        for (const candidate of inheritedCandidates) {
+          const group = inheritedByKey.get(candidate.mapped.key) ?? [];
+          group.push(candidate);
+          inheritedByKey.set(candidate.mapped.key, group);
+        }
+        const inheritedFacts = [...inheritedByKey.entries()].flatMap(([key, candidates]) => {
+          const direct = directFacts.find((item) => item.key === key);
+          const distinctValues = new Set(candidates.map(({ mapped }) => JSON.stringify(mapped.value)));
+          if (distinctValues.size > 1 || (direct && candidates.some(({ mapped }) => mapped.value !== direct.value))) {
+            adapterIssues.push({
+              code: "applicable_fact_value_collision",
+              severity: "BLOCK",
+              message: `Для факта «${key}» лота «${lot.id}» найдены противоречащие прямые или унаследованные значения; требуется разрешить конфликт.`,
+              recordId: candidates[0]!.relation.id,
+            });
+            return [];
+          }
+          if (direct) return [];
+          // Equal inherited values may be repeated at complex/building scope.
+          // Prefer the nearest explicit scope; break same-scope ties by stable fact ID.
+          const selected = [...candidates].sort((a, b) => {
+            const rank = (scope: string) => scope === "BUILDING" ? 2 : scope === "COMPLEX" ? 1 : 0;
+            return rank(b.mapped.scope) - rank(a.mapped.scope) ||
+              a.mapped.passportFactId.localeCompare(b.mapped.passportFactId);
+          })[0];
+          return selected ? [selected.mapped] : [];
+        });
         return [...directFacts, ...inheritedFacts];
       })(),
     }));
