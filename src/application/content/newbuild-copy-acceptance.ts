@@ -263,7 +263,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const deliveryExpressed = factExpressed(delivery, description);
   const dealExpressed = factExpressed(required.get("deal"), description);
   const finishExpressed = factExpressed(required.get("finish"), description);
-  const priceExpressed = factExpressed(required.get("price"), description);
+  const priceExpressed = factExpressed(required.get("price"), description) || factExpressed(required.get("price"), content.title);
   const locationExpressed = ["school", "kindergarten", "stop"]
     .some((key) => factExpressed(required.get(key), description));
   const availableLocationFact = ["school", "kindergarten", "stop"].some((key) => !!required.get(key));
@@ -418,7 +418,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
         ...(deliveryExpressed ? ["delivery-in-copy"] : []),
         ...(dealExpressed ? ["deal-in-copy"] : []),
         ...(finishExpressed ? ["finish-in-copy"] : []),
-        ...(priceExpressed ? ["price-in-copy"] : []),
+        ...(priceExpressed ? [factExpressed(required.get("price"), description) ? "price-in-description" : "price-in-title"] : []),
         ...(locationExpressed ? ["location-in-copy"] : []),
         ...(ctaExactlyOne ? ["exactly-one-final-cta"] : []),
         ...(ctaSpecific ? ["cta-specific"] : []),
