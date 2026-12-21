@@ -1587,6 +1587,42 @@ test("same apartment produces buyer-specific arguments when only Buyer Brief cha
 });
 
 
+test("shared pipeline flags a central argument that contradicts the actual buyer-specific copy", async () => {
+  const provenance = { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" };
+  const buyerBrief = {
+    primaryGoal: "Найти квартиру с отдельной спальней",
+    hardRequirements: ["Отдельная спальня"],
+  };
+  const facts = [
+    { key: "bedroomAreaM2", value: 12.4, provenance },
+    { key: "priceRubles", value: 5140000, provenance },
+  ];
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "LIFESTYLE",
+        title: "Отдельная спальня 12,4 м²",
+        description: "Отдельная спальня 12,4 м² позволяет выделить личное место для сна отдельно от общей зоны.",
+        usedFactKeys: ["bedroomAreaM2"],
+        strategyMap: {
+          buyerNeed: buyerBrief.primaryGoal,
+          primaryArgument: "Цена квартиры 5 140 000 рублей — главный аргумент для покупателя.",
+          supportingFactKeys: ["bedroomAreaM2"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать отдельную спальню, затем связать её с задачей покупателя.",
+        },
+      }];
+    },
+  };
+  const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief });
+  assert.equal(reviewed?.critique.issues.some((issue) =>
+    issue.code === "variant_strategy_evidence_mismatch" &&
+    issue.reason.includes("центральный аргумент стратегии недостаточно отражён"),
+  ), true);
+  assert.equal(reviewed?.critique.verdict, "REVIEW");
+  assert.notEqual(reviewed?.content.complianceStatus, "BLOCKED", "strategy diagnostics remain advisory");
+});
+
 test("primary draft ranking chooses the strongest reviewed result, never a blocked draft", () => {
   const make = (
     angle: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT",
