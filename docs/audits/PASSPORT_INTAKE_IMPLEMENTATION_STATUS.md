@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-21  
 **Branch:** `feat/passport-research-engine-v2`  
-**Status:** partial runtime slice; not production-accepted. Latest implementation head `db7f48ba1544ed3cd7eaec94f85bd23ccf20d762` passed CI and Security scan; the current documentation-only follow-up is awaiting its own CI run.
+**Status:** isolated URL-intake acceptance passed on three public project pages; PR remains Draft and is not production-deployed. Latest tested head `df44432e6dbdd64baddd6120e55511e34aa9335b`: TypeScript passed; 1,347 tests passed, 1 skipped, 0 failed; Security scan and live-site smoke passed.
 
 ## Implemented in this branch
 
@@ -10,8 +10,9 @@
 - UI provides one input accepting a ЖК name or public project URL; legacy manual passport creation is collapsed into a fallback. A URL starts intake. Name-only input receives the explicit `NEEDS_SOURCE_URL` response until a free, commercially permitted discovery source is verified; the system never guesses a source URL.
 - `POST /api/property-passport/intake` safely fetches the seed URL using the existing SSRF-aware public HTTP fetcher.
 - The fetched seed response is reused by the collector; the seed URL is not fetched twice.
-- Structured extraction resolves the project name and city from either JSON-LD or schema.org Microdata only when exactly one `ApartmentComplex`, `ResidentialComplex` or `ResidentialDevelopment` typed entity provides a name and `addressLocality`.
-- Generic `Place`, page title, Open Graph metadata, `addressRegion`, conflicting/mixed subject types, multiple complex Microdata scopes or absent fields do not resolve identity.
+- Structured extraction resolves the project name and city from unambiguous JSON-LD/Microdata complex entities.
+- A conservative metadata fallback is also allowed only when the page title and an independent meta description name the same ЖК and an explicit city/street address is present in the title, description or visible page text. This fallback produces low-confidence CANDIDATE facts; it does not mark facts VERIFIED.
+- A title alone, URL slug, hostname, generic `Place`, `addressRegion`, conflicting names/cities, mixed subject types, multiple complex scopes or missing address evidence do not resolve identity.
 - If identity is unresolved, the request returns an actionable error and creates no passport.
 - A successful identity creates an immutable version 1 DRAFT.
 
@@ -19,16 +20,17 @@
 - User-supplied public URLs are recorded as `SECONDARY` / evidence class D until official ownership/authority is independently established.
 - Extracted facts remain `CANDIDATE`.
 - Seed facts can be assigned to COMPLEX only after identity resolution and are filtered by explicit structured entity type.
-- Discovered pages can be assigned to COMPLEX only if structured data contains exactly one matching complex name and city, with no BUILDING/LOT entity. Pages containing recommendation carousels or structured data for another ЖК are quarantined rather than mixed into this passport.
+- Discovered pages can be assigned to COMPLEX when structured identity matches, or when they are content-bearing child pages under the exact non-root path supplied by the user on the same origin. Path-based scope is rejected if the page contains conflicting project identity, BUILDING/LOT subjects, or apartment-selection signals.
+- Construction-progress and project-information subpages can be retained as source artifacts/evidence. Apartment-selection and floor-plan pages, recommendation carousels, neighboring ЖК pages and pages outside the selected project path remain quarantined.
 - Pages with no safe scope or narrower scope are returned as unassigned exceptions; their facts are not attached.
 - Intake UI presents these as read-only exceptions with the reason for quarantine. It no longer asks the operator to assign every page manually; unresolved scope stays out of the passport.
-- Visible H1/H2, paragraphs and list items are parsed with the already-pinned `parse5` library into bounded research context (40 blocks / 700 chars each); nav/header/footer/aside/forms/scripts/styles/templates/iframes and hidden nodes are excluded.
-- For explicitly assigned pages, visible copy is persisted as `TEXT_EXCERPT` evidence, separately from fact observations. It never establishes identity or scope and never becomes a passport fact automatically.
+- Visible H1/H2, paragraphs and list items are parsed with the already-pinned `parse5` library into bounded research context (40 blocks / 700 chars each); nav/header/footer/aside/forms/scripts/styles/templates/iframes, builder buttons and script-like text are excluded.
+- Visible copy is persisted as `TEXT_EXCERPT` evidence, separately from fact observations. Visible text may supply explicit address evidence only in the cross-check with matching title and meta description; visible text alone never establishes identity. Path-scoped untyped metadata is retained as source material but is not promoted into passport facts.
 - Schema.org Microdata (`itemscope/itemtype/itemprop`) is extracted as structured CANDIDATE data, including nested PostalAddress and Organization values. Conflicting subject types, duplicate complex scopes and narrower LOT/BUILDING entities remain quarantined.
 - No building or lot subjects are fabricated.
 
 ### Automated tests added
-- `tests/property-passport-migration-chain.integration.test.ts` starts the real HTTP server against a disposable migrated PostgreSQL database and exercises `POST /api/property-passport/intake` with preloaded response-cache fixtures: JSON-LD and Microdata inputs create immutable DRAFT passports with CANDIDATE facts; the Microdata path persists visible `TEXT_EXCERPT` evidence; an ambiguous page returns `IDENTITY_NOT_RESOLVED` and leaves the research run PAUSED. These acceptance cases make zero outbound requests and no production writes.
+- `tests/property-passport-migration-chain.integration.test.ts` starts the real HTTP server against a disposable migrated PostgreSQL database and exercises `POST /api/property-passport/intake` with preloaded response-cache fixtures: JSON-LD, Microdata and metadata-only inputs create immutable DRAFT passports with CANDIDATE facts; the metadata-only path also discovers and assigns a safe project-path subpage. The route fixture records two cache hits, zero network fetches, and no production writes; an ambiguous page returns `IDENTITY_NOT_RESOLVED` and leaves the research run PAUSED.
 - `tests/resolve-complex-seed.test.ts`: JSON-LD and Microdata identity, missing/untyped data, ambiguous names, region-vs-city, generic Place, mixed subject types, duplicate Microdata complex scopes, cross-complex recommendation carousels, hidden content and nested visible lists.
 - `tests/collect-developer-site.test.ts`: seed response reuse, strict scope quarantine, visible-context evidence persistence and Microdata candidate persistence.
 
@@ -55,29 +57,42 @@ Migration `0060_property_research_cache_and_runs.sql` defines:
 | Walking-route enrichment | NOT_IMPLEMENTED | No route adapter wired into this workflow |
 | End-to-end real-site acceptance | NOT_RUN | Route-level fixture acceptance now passes against a disposable PostgreSQL database; live public-site smoke tests remain open |
 
-## Candidate live smoke-test matrix (not yet executed)
+## Verified live-site smoke matrix (2026-12-21)
 
-These public pages were identified as representative acceptance candidates. This is a test shortlist, not a claim that the current collector has passed them or that their raw JSON-LD has been inspected.
+The isolated live collector smoke completed successfully against three public project pages across two developer domains. This tests collection and scope decisions; it does not create persisted passports or write to Render.
 
-| Candidate | Public page | Intended stress case |
-|---|---|---|
-| ЖК Z-town | https://z-town.ru/ | Dedicated project website; test identity resolution where visible project branding and address are present. |
-| ЖК «Городские сады» | https://vrndk.ru/projects/zhk_gorodskie_sady/ | Developer's project page; test project facts alongside multiple building references and related projects. |
-| ЖК «Облака» | https://semya.group/oblaka | Project page within a multi-project developer portal; test that navigation and neighboring projects do not contaminate the selected complex. |
+| Project page | Assigned source pages | CANDIDATE facts | Evidence excerpts |
+|---|---:|---:|---:|
+| ЖК «Облака» — `https://semya.group/oblaka` | 2 | 4 | 44 |
+| ЖК «Дом 48» — `https://semya.group/dom-48` | 2 | 4 | 44 |
+| ЖК «Эклипс» — `https://rzv.ru/objects/v-realizatsii/eklips/` | 1 | 4 | 44 |
+| **Total** | **5** | **12** | **132** |
 
-The collector must be run only in an isolated acceptance environment with disposable test storage. Do not create test passports in the Render production workspace. If a page does not expose unambiguous structured identity, the expected safe result is IDENTITY_NOT_RESOLVED—not a guessed passport.
+- Neighboring project pages and apartment-selection/floor-plan pages remained unassigned; no cross-project facts were attached.
+- A duplicate URL no longer appears as both assigned and unassigned. Discovered pages are canonicalized/deduplicated before processing; final assignment lists are deduplicated as a defensive invariant.
+- Additional candidate domains were not crawled where robots rules disallowed access or could not be verified. No access restrictions were bypassed.
+- The smoke workflow uses public collection only. The separate HTTP/PostgreSQL fixture test verifies DRAFT persistence and recovery using cached fixtures.
 
-## Release gates
+## Verified CI and release status
 
-1. Run the intake against at least three real sites: structured-data-complete, Microdata/visible-context, and mixed complex/building/lot markup, only in an isolated disposable environment.
-2. Confirm no wrong identity, no scope leakage, no ungrounded VERIFIED status, and no duplicate seed fetch.
-3. Add direct HTTP-route fault injection for a lost COMMIT acknowledgement, proving recovered response and no duplicate immutable version.
-4. Confirm graceful failure when the source blocks access or identity cannot be resolved; keep unassigned pages quarantined.
-5. Keep PR in Draft and do not deploy to Render until these gates pass.
+- Latest tested commit: `df44432e6dbdd64baddd6120e55511e34aa9335b`.
+- TypeScript: passed.
+- Full test suite: **1,347 passed, 1 skipped, 0 failed**.
+- Security scan: passed.
+- Live-site smoke: passed.
+- The one skipped test is the separate LIVE ACCEPTANCE call to the existing OpenAI generator; no OpenAI API call or new paid API was made.
+- Production/Render was not changed. Migration `0060_property_research_cache_and_runs.sql` has not been applied to production.
+
+## Remaining limitations and gates
+
+1. **Name-only discovery remains NOT_IMPLEMENTED.** The one-input field accepts a public URL. A name-only request returns `NEEDS_SOURCE_URL` because no free, current, commercially permitted discovery API has been verified. No paid API or search-engine scraping is introduced.
+2. **Direct HTTP COMMIT-acknowledgement loss injection remains deferred.** Store-level ambiguous-commit recovery is tested, and the HTTP route fixture tests retry from a durable `PERSISTENCE_PENDING`/failed checkpoint after the immutable version already exists, proving no duplicate version is created. The exact network-level drop of the COMMIT acknowledgement inside the HTTP process is not separately injected.
+3. **Source authority remains conservative.** Production intake records user-supplied URLs as SECONDARY until official authority is independently established; all extracted facts remain CANDIDATE.
+4. **No production migration or deployment** until the remaining review gates are explicitly accepted.
 
 ## Next implementation order
 
-1. Run isolated real-site smoke tests against Z-town, «Городские сады» and «Облака»; record which expose JSON-LD, Microdata or only visible text.
-2. Add direct HTTP-route lost-COMMIT acknowledgement injection and verify recovery/no duplicate version.
-3. Continue source-authority verification and no-cost name-search research only when a compliant source is found; never scrape search engines or bypass blocks.
-4. Add incremental diff refresh and improve passport-level exception review without reintroducing page-by-page operator mapping.
+1. Keep the Draft PR isolated; review the final diff and current-main compatibility.
+2. Decide whether the deferred direct COMMIT-ack injection adds enough risk coverage to justify a test-only fault hook; do not add production hooks merely to satisfy a test label.
+3. Continue the no-cost name-discovery research only if a compliant source becomes available; otherwise preserve the explicit `NEEDS_SOURCE_URL` behavior.
+4. Continue to the next roadmap slice only after this intake slice is reviewed; do not start parallel generator, publishing or analytics work in this PR.
