@@ -380,7 +380,11 @@ function addConsistentMetadataIdentityCandidates(
     const name = explicitComplexName(candidate.value);
     return name !== undefined && name.toLocaleLowerCase("ru") !== titleName.toLocaleLowerCase("ru");
   });
-  if (matching.length === 0 || conflicting) return;
+  const conflictingVisibleName = visibleTextBlocks.some((block) => {
+    const name = explicitComplexName(block.text);
+    return name !== undefined && name.toLocaleLowerCase("ru") !== titleName.toLocaleLowerCase("ru");
+  });
+  if (matching.length === 0 || conflicting || conflictingVisibleName) return;
 
   const addressSources = [
     ...(explicitCityFromAddress(pageTitle) ? [{ city: explicitCityFromAddress(pageTitle)!, street: explicitStreetFromAddress(pageTitle), strategy: "HTML_TITLE" as const, locator: "title" }] : []),
