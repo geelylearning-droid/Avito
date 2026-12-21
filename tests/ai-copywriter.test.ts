@@ -129,9 +129,55 @@ test("reviewed content persists the buyer strategy map alongside grounded claims
     evidenceCapturedAt: "2026-12-19T12:00:00.000Z",
   };
   const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief });
-  assert.deepEqual(reviewed?.content.generator?.strategyMap, strategyMap);
+  assert.deepEqual(reviewed?.content.generator?.strategyMap, { ...strategyMap, objectionAddressed: null }, "a model assertion is not accepted when it is not an exact supplied concern supported by a relevant fact");
   assert.deepEqual(reviewed?.content.generator?.strategyMap?.buyerHypothesis, strategyMap.buyerHypothesis);
   assert.deepEqual(reviewed?.content.generator?.buyerBrief, buyerBrief);
+});
+
+test("objection metadata is retained only for an exact Buyer Brief concern answered by a relevant trusted fact", async () => {
+  const provenance = { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" };
+  const buyerBrief = { primaryGoal: "Найти квартиру с отдельной спальней", concerns: ["Нужно отдельное пространство для сна"] };
+  const fact = { key: "bedroomAreaM2", value: 12.4, provenance };
+  const supportedModel: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "LIFESTYLE",
+        title: "Отдельная спальня 12,4 м²",
+        description: "Отдельная спальня 12,4 м² позволяет выделить место для сна отдельно от общей зоны.",
+        usedFactKeys: ["bedroomAreaM2"],
+        strategyMap: {
+          buyerNeed: buyerBrief.primaryGoal,
+          primaryArgument: "Отдельное место для сна подтверждено площадью спальни.",
+          supportingFactKeys: ["bedroomAreaM2"],
+          objectionAddressed: buyerBrief.concerns[0],
+          narrativeLogic: "Сначала показать отдельную спальню, затем связать её с задачей покупателя.",
+        },
+      }];
+    },
+  };
+  const [supported] = await createReviewedVariants(supportedModel, { property, facts: [fact], buyerBrief });
+  assert.equal(supported?.content.generator?.strategyMap?.objectionAddressed, buyerBrief.concerns[0]);
+
+  const unsupportedModel: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира за 5,14 млн ₽",
+        description: "Цена квартиры — 5 140 000 ₽.",
+        usedFactKeys: ["priceRubles"],
+        strategyMap: {
+          buyerNeed: buyerBrief.primaryGoal,
+          primaryArgument: "Цена квартиры.",
+          supportingFactKeys: ["priceRubles"],
+          objectionAddressed: buyerBrief.concerns[0],
+          narrativeLogic: "Сначала показать цену.",
+        },
+      }];
+    },
+  };
+  const priceFact = { key: "priceRubles", value: 5140000, provenance };
+  const [unsupported] = await createReviewedVariants(unsupportedModel, { property, facts: [priceFact], buyerBrief });
+  assert.equal(unsupported?.content.generator?.strategyMap?.objectionAddressed, null);
 });
 
 test("reviewed passport copy preserves owner research source lineage without storing raw document text", async () => {
