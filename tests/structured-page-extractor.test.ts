@@ -202,6 +202,24 @@ test("extracts explicitly labelled building facts from definition lists with sou
   assert.equal(result.candidates.some((candidate) => candidate.value === "III квартал 2027"), false);
 });
 
+test("extracts labelled building facts from definition-list pairs wrapped in div elements", () => {
+  const result = extractStructuredPropertyPage(
+    "<main><dl><div><dt>Этажность корпуса</dt><dd>25 этажей</dd></div><div><dt>Передача ключей</dt><dd>IV квартал 2028</dd></div></dl></main>",
+    "https://developer.example/projects/river-park/building-2",
+  );
+  const floors = result.candidates.find((candidate) => candidate.fieldKey === "property.floors_total");
+  const handover = result.candidates.find((candidate) => candidate.fieldKey === "property.handover");
+  assert.ok(floors);
+  assert.ok(handover);
+  assert.equal(floors.value, "25");
+  assert.equal(floors.subjectHint, "BUILDING");
+  assert.equal(floors.locator, "dl[0]/dt[0]+dd[1]");
+  assert.equal(floors.sourceExcerpt, "Этажность корпуса: 25 этажей");
+  assert.equal(handover.value, "IV квартал 2028");
+  assert.equal(handover.subjectHint, "BUILDING");
+  assert.equal(handover.locator, "dl[0]/dt[2]+dd[3]");
+  assert.equal(handover.sourceExcerpt, "Передача ключей: IV квартал 2028");
+});
 test("skips ambiguous definition-list terms with multiple definitions", () => {
   const result = extractStructuredPropertyPage(`
     <dl>
