@@ -228,7 +228,7 @@ test("autonomous intake reuses seed fetch and quarantines untyped or narrower-sc
     <script type="application/ld+json">{"@type":"ApartmentComplex","name":"ЖК Речной парк","address":{"addressLocality":"Воронеж"}}</script>
     <a href="/about">О проекте</a><a href="/apartments">Квартиры и планировки</a>
   </body></html>`;
-  const aboutHtml = `<script type="application/ld+json">{"@type":"ApartmentComplex","name":"ЖК Речной парк","description":"Описание проекта"}</script>`;
+  const aboutHtml = `<script type="application/ld+json">{"@type":"ApartmentComplex","name":"ЖК Речной парк","description":"Описание проекта"}</script><main><h1>О жилом квартале</h1><p>Закрытая территория и прогулочные аллеи для жителей жилого комплекса.</p></main>`;
   const apartmentsHtml = `<script type="application/ld+json">{"@type":"Apartment","name":"Квартира 12","floorSize":{"value":54}}</script>`;
   const requests: string[] = [];
   let id = 0;
@@ -267,4 +267,6 @@ test("autonomous intake reuses seed fetch and quarantines untyped or narrower-sc
   assert.ok(result.factCandidates.length > 0);
   assert.ok(result.factCandidates.every(fact => fact.scope === "COMPLEX" && fact.subjectId === "complex-1"));
   assert.ok(result.unassignedPages.some(page => page.url.endsWith("/apartments")));
+  assert.ok(result.evidence.some(item => item.locatorKind === "TEXT_EXCERPT" && item.excerpt?.includes("Закрытая территория")));
+  assert.ok(!result.factCandidates.some(fact => String(fact.normalizedValue).includes("Закрытая территория")), "visible copy is evidence context, not an automatically generated fact");
 });
