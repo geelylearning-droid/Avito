@@ -235,7 +235,7 @@ export class PostgresPropertyResearchStore {
           (run_id, status, input_kind, input_value, checkpoint, source_count, fetch_count,
            cache_hit_count, started_at, updated_at)
          VALUES ($1,'RUNNING',$2,$3,$4::jsonb,$5,$6,$7,$8,$8)`,
-        [newRun.runId, newRun.inputKind, newRun.inputValue, JSON.stringify(normalizedRun.checkpoint),
+        [newRun.runId, newRun.inputKind, normalizedInputValue, JSON.stringify(normalizedRun.checkpoint),
           newRun.sourceCount, newRun.fetchCount, newRun.cacheHitCount, now],
       );
       await client.query("COMMIT");
