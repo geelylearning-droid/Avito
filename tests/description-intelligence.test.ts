@@ -352,6 +352,18 @@ test("ready lead magnet is optional, and a promised unavailable asset is only an
   assert.equal(noOffer.quality.leadMagnet.proposed, false);
 });
 
+test("separately keyed bedroom and kitchen-living areas substantiate their own numeric claims", () => {
+  const bedroomOne = { key: "bedroomOneAreaM2", value: 14.2, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } };
+  const bedroomTwo = { key: "bedroomTwoAreaM2", value: 11.8, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } };
+  const kitchenLiving = { key: "kitchenLivingAreaM2", value: 19.6, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } };
+  const result = analyzeDescriptionIntelligence({
+    content: { ...content("Спальни 14,2 м² и 11,8 м² дают личное пространство. Кухня-гостиная 19,6 м² остаётся общей зоной."), title: "ЖК «Речной квартал»" },
+    facts: [bedroomOne, bedroomTwo, kitchenLiving],
+  });
+  assert.deepEqual(result.factIntegrity.suspiciousNumericClaims, []);
+  assert.equal(result.factIntegrity.status, "PASS");
+});
+
 test("unmatched numeric claims require review; unsupported declared claims block", () => {
   const suspicious = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². До метро 3 минуты. Напишите для просмотра."),

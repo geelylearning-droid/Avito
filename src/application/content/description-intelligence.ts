@@ -378,8 +378,8 @@ function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedProp
     // Match each number against every relevant area key in that context.
     eligible = facts.filter((fact) =>
       fact.key === "areaM2" ||
-      (bedroomContext && fact.key === "bedroomAreaM2") ||
-      (kitchenContext && ["kitchenAreaM2", "layout"].includes(fact.key)),
+      (bedroomContext && ["bedroomAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"].includes(fact.key)) ||
+      (kitchenContext && ["kitchenAreaM2", "kitchenLivingAreaM2", "layout"].includes(fact.key)),
     );
   } else if (/этаж/i.test(lower)) {
     eligible = facts.filter((fact) => /этаж(?:ей|н)/i.test(lower)
