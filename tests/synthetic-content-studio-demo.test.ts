@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { reviewSyntheticContentStudioEdit, runSyntheticContentStudioDemo } from "../src/application/content/synthetic-content-studio-demo.js";
+import { isVerifiedFactExpressedInText } from "../src/application/content/semantic-intelligence.js";
 
 test("Content Studio synthetic demo runs three buyer scenarios through the existing reviewed pipeline", async () => {
   const result = await runSyntheticContentStudioDemo();
@@ -76,6 +77,22 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         null,
         "a concern must not be marked addressed unless the copy explicitly answers it with relevant trusted evidence",
       );
+      const priceFact = {
+        key: "priceRubles",
+        value: scenario.fixture.property.priceRub,
+        provenance: {
+          source: "operator" as const,
+          observedAt: "2026-12-19T00:00:00.000Z",
+          verifiedAt: "2026-12-19T00:00:00.000Z",
+          sourceRecordId: "synthetic-demo-only",
+        },
+      };
+      const priceInTitle = isVerifiedFactExpressedInText(priceFact, variant.title);
+      const priceInDescription = isVerifiedFactExpressedInText(priceFact, variant.description);
+      assert.equal(priceInTitle && priceInDescription, false,
+        `${scenario.id}/${variant.angle}: do not repeat the verified price in both title and description`);
+      assert.equal(priceInTitle || priceInDescription, true,
+        `${scenario.id}/${variant.angle}: show the verified price in at least one public copy field`);
       assert.ok(variant.usedFacts.length > 0);
       if (scenario.id !== "investor-incomplete") {
         const delivery = scenario.id === "first-home" ? "I квартал 2028 года" : "IV квартал 2027 года";
