@@ -83,3 +83,55 @@ test("captures visible project copy as research context without treating it as p
   assert.equal(extraction.candidates.some(candidate => candidate.fieldKey === "page.visible_text"), false);
   assert.equal(resolveComplexSeedIdentity(extraction, url).status, "UNRESOLVED", "visible copy alone must never resolve ЖК identity");
 });
+
+
+test("resolves a residential complex from scoped schema.org microdata", () => {
+  const extraction = extractStructuredPropertyPage(\`
+    <div itemscope itemtype="https://schema.org/ApartmentComplex">
+      <h1 itemprop="name">ЖК Речной парк</h1>
+      <p itemprop="description">Современный жилой квартал рядом с набережной.</p>
+      <div itemprop="address" itemscope itemtype="https://schema.org/PostalAddress">
+        <span itemprop="addressLocality">Воронеж</span>
+        <span itemprop="streetAddress">улица Набережная, 10</span>
+      </div>
+      <div itemprop="developer" itemscope itemtype="https://schema.org/Organization">
+        <span itemprop="name">Застройщик Речной</span>
+      </div>
+    </div>\`, url,
+  );
+  const result = resolveComplexSeedIdentity(extraction, url);
+  assert.equal(result.status, "RESOLVED");
+  if (result.status !== "RESOLVED") return;
+  assert.equal(result.identity.name, "ЖК Речной парк");
+  assert.equal(result.identity.city, "Воронеж");
+  assert.equal(result.identity.developer, "Застройщик Речной");
+  assert.ok(extraction.candidates.some(candidate => candidate.strategy === "MICRODATA" && candidate.fieldKey === "property.street"));
+  assert.equal(isClearlyComplexScopedPage(extraction, { name: "ЖК Речной парк", city: "Воронеж" }), true);
+});
+
+test("quarantines microdata pages containing a narrower apartment subject", () => {
+  const extraction = extractStructuredPropertyPage(\`
+    <div itemscope itemtype="https://schema.org/ApartmentComplex">
+      <span itemprop="name">ЖК Речной парк</span>
+      <div itemprop="address" itemscope itemtype="https://schema.org/PostalAddress">
+        <span itemprop="addressLocality">Воронеж</span>
+      </div>
+      <div itemscope itemtype="https://schema.org/Apartment">
+        <span itemprop="name">Квартира 12</span>
+        <meta itemprop="numberOfRooms" content="2">
+      </div>
+    </div>\`, url,
+  );
+  assert.equal(isClearlyComplexScopedPage(extraction, { name: "ЖК Речной парк", city: "Воронеж" }), false);
+  assert.ok(extraction.candidates.some(candidate => candidate.subjectHint === "LOT" && candidate.value === "Квартира 12"));
+});
+
+test("generic Place microdata cannot resolve a residential complex", () => {
+  const extraction = extractStructuredPropertyPage(\`
+    <div itemscope itemtype="https://schema.org/Place">
+      <span itemprop="name">Речной парк</span>
+      <span itemprop="addressLocality">Воронеж</span>
+    </div>\`, url,
+  );
+  assert.equal(resolveComplexSeedIdentity(extraction, url).status, "UNRESOLVED");
+});
