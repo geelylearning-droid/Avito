@@ -82,6 +82,16 @@ export function isWithinComplexSeedPath(seedUrl: string, pageUrl: string): boole
   }
 }
 
+function explicitProjectNameFromMetadata(value: string): string | undefined {
+  const quoted = value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс)\s*[«"“„]([^»"”]+)[»"”]/i);
+  const unquoted = quoted ? undefined : value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс)\s+([^,.;:()[\]–—-]+)/i);
+  return (quoted?.[1] ?? unquoted?.[1])?.replace(/\s+/g, " ").trim();
+}
+
+function explicitCityFromMetadata(value: string): string | undefined {
+  return value.match(/(?:^|[\s[(])г\.\s*([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2})\s*,/i)?.[1]?.trim();
+}
+
 /**
  * A discovered page may be attached to COMPLEX only when structured identity matches,
  * or when it is a content-bearing child of the exact user-supplied project path.
@@ -111,6 +121,22 @@ export function isClearlyComplexScopedPage(
   }
 
   if (!pathContext || !isWithinComplexSeedPath(pathContext.seedUrl, pathContext.pageUrl)) return false;
+  if (expectedIdentity) {
+    const expectedName = expectedIdentity.name.replace(/^ЖК\\s*/i, "").trim().toLocaleLowerCase("ru");
+    const expectedCity = expectedIdentity.city.trim().toLocaleLowerCase("ru");
+    const metadata = extraction.candidates
+      .filter((candidate) => candidate.fieldKey === "page.title" || candidate.fieldKey === "page.description")
+      .map((candidate) => candidate.value);
+    const conflictingName = metadata.some((value) => {
+      const name = explicitProjectNameFromMetadata(value);
+      return name !== undefined && name.toLocaleLowerCase("ru") !== expectedName;
+    });
+    const conflictingCity = metadata.some((value) => {
+      const city = explicitCityFromMetadata(value);
+      return city !== undefined && city.toLocaleLowerCase("ru") !== expectedCity;
+    });
+    if (conflictingName || conflictingCity) return false;
+  }
   const hasPageContext = extraction.visibleTextBlocks.length > 0 ||
     extraction.candidates.some((candidate) => candidate.fieldKey === "page.description");
   return hasPageContext;
