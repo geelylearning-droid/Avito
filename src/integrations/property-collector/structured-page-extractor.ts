@@ -1,6 +1,6 @@
 import { parseFragment } from "parse5";
 
-export type PageExtractionStrategy = "JSON_LD" | "OPEN_GRAPH" | "META" | "HTML_TITLE";
+export type PageExtractionStrategy = "JSON_LD" | "MICRODATA" | "OPEN_GRAPH" | "META" | "HTML_TITLE";
 export type PropertySubjectHint = "COMPLEX" | "BUILDING" | "LOT" | "DEVELOPER" | "UNRESOLVED";
 
 export interface PageFieldCandidate {
@@ -194,6 +194,123 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
   return blocks;
 }
 
+function htmlAttribute(node: VisibleHtmlNode, name: string): string | undefined {
+  return node.attrs?.find((attr) => attr.name === name)?.value;
+}
+
+function itemProperties(node: VisibleHtmlNode): string[] {
+  return (htmlAttribute(node, "itemprop") ?? "").split(/\s+/).map((value) => value.trim()).filter(Boolean);
+}
+
+function isMicrodataScope(node: VisibleHtmlNode): boolean {
+  return node.attrs?.some((attr) => attr.name === "itemscope") ?? false;
+}
+
+function microdataPropertyValue(node: VisibleHtmlNode): string | undefined {
+  const tag = node.tagName ?? "";
+  const attrName = tag === "meta" ? "content"
+    : tag === "a" || tag === "area" || tag === "link" ? "href"
+      : tag === "img" || tag === "source" || tag === "video" || tag === "audio" ? "src"
+        : tag === "data" || tag === "meter" ? "value"
+          : tag === "time" ? "datetime"
+            : undefined;
+  const attributeValue = attrName ? htmlAttribute(node, attrName) : undefined;
+  const value = attributeValue ?? visibleNodeText(node).replace(/\s+/g, " ").trim();
+  return value.trim() || undefined;
+}
+
+function appendMicrodataValue(record: JsonRecord, key: string, value: unknown): void {
+  if (record[key] === undefined) record[key] = value;
+  else if (Array.isArray(record[key])) (record[key] as unknown[]).push(value);
+  else record[key] = [record[key], value];
+}
+
+function readMicrodataItem(scope: VisibleHtmlNode): JsonRecord {
+  const itemType = htmlAttribute(scope, "itemtype") ?? "";
+  const record: JsonRecord = { "@type": itemType.split(/\s+/).filter(Boolean) };
+  const visit = (node: VisibleHtmlNode): void => {
+    for (const child of node.childNodes ?? []) {
+      if (isMicrodataScope(child)) {
+        const properties = itemProperties(child);
+        if (properties.length > 0) {
+          const nested = readMicrodataItem(child);
+          for (const property of properties) appendMicrodataValue(record, property, nested);
+        }
+        // A nested item without itemprop is an independent subject, never a parent field.
+        continue;
+      }
+      const properties = itemProperties(child);
+      if (properties.length > 0) {
+        const value = microdataPropertyValue(child);
+        if (value !== undefined) {
+          for (const property of properties) appendMicrodataValue(record, property, value);
+        }
+      }
+      visit(child);
+    }
+  };
+  visit(scope);
+
+  // Some publishers put PostalAddress itemprops directly on the parent item.
+  const directAddressFields = ["addressLocality", "addressRegion", "streetAddress", "postalCode"];
+  const address = record.address && typeof record.address === "object" && !Array.isArray(record.address)
+    ? record.address as JsonRecord
+    : {};
+  for (const key of directAddressFields) {
+    if (record[key] !== undefined && address[key] === undefined) address[key] = record[key];
+  }
+  if (Object.keys(address).length > 0) record.address = address;
+  return record;
+}
+
+function microdataPathValues(record: JsonRecord, path: string): string[] {
+  let values: unknown[] = [record];
+  for (const segment of path.split(".")) {
+    values = values.flatMap((current) => Array.isArray(current) ? current : [current])
+      .map((current) => current && typeof current === "object"
+        ? (current as JsonRecord)[segment]
+        : undefined)
+      .filter((value) => value !== undefined && value !== null);
+  }
+  return values.flatMap((value) => Array.isArray(value) ? value : [value])
+    .map(textValue)
+    .filter((value): value is string => value !== undefined);
+}
+
+function extractMicrodataCandidates(html: string): PageFieldCandidate[] {
+  const root = parseFragment(html) as unknown as VisibleHtmlNode;
+  const scopes: VisibleHtmlNode[] = [];
+  const collectScopes = (node: VisibleHtmlNode): void => {
+    for (const child of node.childNodes ?? []) {
+      if (isMicrodataScope(child)) scopes.push(child);
+      collectScopes(child);
+    }
+  };
+  collectScopes(root);
+
+  const candidates: PageFieldCandidate[] = [];
+  for (const [scopeIndex, scope] of scopes.entries()) {
+    if (isHiddenHtmlNode(scope)) continue;
+    const record = readMicrodataItem(scope);
+    const hint = subjectHint(record);
+    for (const mapping of JSON_LD_FIELDS) {
+      const values = [...new Set(mapping.paths.flatMap((path) => microdataPathValues(record, path)))];
+      for (const value of values) {
+        const valuePath = mapping.paths.find((path) => microdataPathValues(record, path).includes(value)) ?? mapping.paths[0]!;
+        addCandidate(candidates, {
+          fieldKey: mapping.fieldKey,
+          value,
+          strategy: "MICRODATA",
+          locator: "microdata[item" + scopeIndex + "]/" + valuePath,
+          subjectHint: hint,
+          confidence: Math.max(0.5, mapping.confidence - 0.02),
+        });
+      }
+    }
+  }
+  return candidates;
+}
+
 function addCandidate(
   candidates: PageFieldCandidate[],
   candidate: PageFieldCandidate,
@@ -250,6 +367,8 @@ export function extractStructuredPropertyPage(
       malformedJsonLdBlocks += 1;
     }
   }
+
+  candidates.push(...extractMicrodataCandidates(html));
 
   const metaPattern = /<meta\b([^>]+)>/gi;
   for (const match of html.matchAll(metaPattern)) {
