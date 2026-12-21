@@ -188,16 +188,19 @@ export class HeiGITGeospatialClient {
     }
   }
 
+  private buildHeaders(input: HeadersInit | undefined): Headers {
+    const headers = new Headers(input);
+    headers.set("authorization", this.config.apiKey);
+    if (!headers.has("accept")) headers.set("accept", "application/json");
+    return headers;
+  }
+
   private async request(path: string, init: RequestInit): Promise<unknown> {
     let response: Response;
     try {
       response = await this.fetchImpl(`${API_BASE}${path}`, {
         ...init,
-        headers: {
-          authorization: this.config.apiKey,
-          accept: "application/json",
-          ...init.headers,
-        },
+        headers: this.buildHeaders(init.headers),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch {
