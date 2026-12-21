@@ -6,11 +6,11 @@ import { isClearlyComplexScopedPage, isWithinComplexSeedPath, resolveComplexSeed
 import { resolvePassportSubjectHierarchy } from "../src/application/property/resolve-passport-subject-hierarchy.js";
 
 const SITES = [
-  // Second cohort: official Voronezh developer project pages selected to inspect whether
-  // their published HTML exposes explicit structured complex/building/lot relationships.
-  { id: "krymsky-kvartal", name: "Крымский квартал", url: "https://dsk.vrn.ru/proekty/krymskij-kvartal/" },
-  { id: "leto", name: "Лето", url: "https://vmu-2.ru/residential-complexes/complex/leto/" },
-  { id: "city-gardens", name: "Городские сады", url: "https://vrndk.ru/projects/zhk_gorodskie_sady/" },
+  // Stable permitted baseline cohort. These sites resolve complex identity and yield
+  // source-linked facts, but their HTML currently exposes no explicit hierarchy graph.
+  { id: "clouds", name: "Облака", url: "https://semya.group/oblaka" },
+  { id: "dom-48", name: "Дом 48", url: "https://semya.group/dom-48" },
+  { id: "eclipse", name: "Эклипс", url: "https://rzv.ru/objects/v-realizatsii/eklips/" },
 ] as const;
 
 type RobotsRule = { allow: boolean; path: string };
