@@ -213,7 +213,13 @@ function evaluateAngleConformance(
       if (!Number.isFinite(numericValue) || numericValue <= 0) return false;
       const digits = String(Math.round(numericValue));
       const textDigits = text.replace(/\D/g, "");
-      return textDigits.includes(digits);
+      if (textDigits.includes(digits)) return true;
+      // Buyer-facing headlines often abbreviate prices in millions (e.g. 6,45 млн ₽).
+      // Match the normalized amount to the verified passport value, not arbitrary digits.
+      const millionAmounts = [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*млн(?:\s*₽)?/giu)];
+      return millionAmounts.some((match) =>
+        Math.round(Number(match[1]!.replace(",", ".")) * 1_000_000) === Math.round(numericValue),
+      );
     });
     const explicitFinancialGap = /(?:нет\s+(?:данных|информации)|данн[а-яё]*.{0,100}\s+нет|не\s+(?:указан[аоы]?|известн[аоы]?)|требу[ею]т\s+(?:отдельного\s+)?расч[её]та|нужно\s+(?:уточнить|рассчитать)|остальн[а-яё]*\s+(?:расход[а-яё]*|услови[а-яё]*).{0,80}(?:уточнить|рассчитать|сопоставить|требу[ею]т)|без\s+(?:данных|расч[её]та))/i.test(text);
     const hasVerifiedYieldFact = facts.some((fact) =>
