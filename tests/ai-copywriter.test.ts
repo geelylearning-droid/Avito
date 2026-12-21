@@ -1595,7 +1595,7 @@ test("shared pipeline flags a central argument that contradicts the actual buyer
   };
   const facts = [
     { key: "bedroomAreaM2", value: 12.4, provenance },
-    { key: "priceRubles", value: 5140000, provenance },
+    { key: "priceRubles", value: "5 140 000 ₽", provenance },
   ];
   const model: CopywriterModel = {
     async generate() {
@@ -1606,7 +1606,7 @@ test("shared pipeline flags a central argument that contradicts the actual buyer
         usedFactKeys: ["bedroomAreaM2"],
         strategyMap: {
           buyerNeed: buyerBrief.primaryGoal,
-          primaryArgument: "Цена квартиры 5 140 000 рублей — главный аргумент для покупателя.",
+          primaryArgument: "Цена квартиры — 5 140 000 ₽.",
           supportingFactKeys: ["bedroomAreaM2"],
           objectionAddressed: null,
           narrativeLogic: "Сначала показать отдельную спальню, затем связать её с задачей покупателя.",
@@ -1617,7 +1617,7 @@ test("shared pipeline flags a central argument that contradicts the actual buyer
   const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief });
   assert.equal(reviewed?.critique.issues.some((issue) =>
     issue.code === "variant_strategy_evidence_mismatch" &&
-    issue.reason.includes("центральный аргумент стратегии недостаточно отражён"),
+    issue.reason.includes("центральный аргумент содержит факты вне supportingFactKeys/usedFactKeys"),
   ), true);
   assert.equal(reviewed?.critique.verdict, "REVIEW");
   assert.notEqual(reviewed?.content.complianceStatus, "BLOCKED", "strategy diagnostics remain advisory");
