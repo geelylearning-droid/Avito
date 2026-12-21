@@ -658,7 +658,11 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           passportId: string;
           identity: { name: string; city: string };
           version: { id: string; version: number; status: string };
-          passport: { facts: Array<{ status: string }> };
+          passport: {
+            complex: { id: string; name: string; city: string };
+            sources: Array<{ id: string }>;
+            facts: Array<{ status: string }>;
+          };
           collection: { pages: Array<{ url: string }>; unassignedPages: unknown[] };
         };
         assert.ok(intakeBody.runId && intakeBody.passportId);
