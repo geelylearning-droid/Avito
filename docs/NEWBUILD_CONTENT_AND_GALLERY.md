@@ -48,10 +48,10 @@ The operator's explicit Buyer Brief priorities outrank default segment heuristic
 5. **Draft the title and description.** Use exact property parameters and natural search language. No keyword tails, stuffing, unsupported urgency, generic hype or copied competitor text.
 6. **Structure the description.** Cover the lot and layout; building/complex and courtyard; verified location; construction stage and handover timing; purchase/transaction conditions; one useful next step. Omit blocks with no evidence. Order arguments by the operator's priorities and the buyer's material concerns.
 7. **Edit for clarity.** Shorten, simplify and remove filler while preserving every material fact, number, condition and date. The imported 15–30% reduction and sentence-length thresholds are editorial heuristics, not hard product limits.
-8. **Keep claims grounded and offers truthful.** Compare text claims with the canonical facts and current category rules. An owner-attached presentation for the exact passport scope may be offered without separate passport approval, rights-confirmation or SLA. If no presentation is attached, omit that offer; it never blocks generation, editing, saving or export. Do not invent its contents or a delivery time.
+8. **Keep claims grounded and offers truthful.** Compare text claims with the canonical facts and current category rules. The detailed ЖК presentation remains the mandatory owner-selected lead magnet, regardless of attached asset metadata. Preparation and delivery are outside the generator's scope and do not block generation, editing, saving or export.
 9. **Return the listing package.** Title, description, selected positioning, used fact keys and optional editorial suggestions. The owner decides whether to place the listing; no separate system or manager approval is required.
 
-A presentation is eligible when its exact asset is attached to the selected passport scope and the owner has supplied a concise buyer-benefit description. The system selects it automatically. Mortgage calculations, viewing bookings and other personalized services require their actual data and fulfilment processes before they can be promised.
+The detailed ЖК presentation is the fixed owner-selected primary lead magnet. The generator includes its CTA without selecting, validating or managing the presentation asset. Mortgage calculations, viewing bookings and other personalized services require their actual data and fulfilment processes before they can be promised.
 
 ## 4. Gallery planning workflow
 
