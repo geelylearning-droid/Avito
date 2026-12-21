@@ -2,7 +2,7 @@ import { fetchPublicHtml } from "../src/integrations/property-collector/safe-htt
 import { HostRateLimiter } from "../src/integrations/property-collector/host-rate-limiter.js";
 import { extractStructuredPropertyPage } from "../src/integrations/property-collector/structured-page-extractor.js";
 import { collectDeveloperSiteCandidates } from "../src/integrations/property-collector/collect-developer-site.js";
-import { isClearlyComplexScopedPage, resolveComplexSeedIdentity } from "../src/application/property/resolve-complex-seed.js";
+import { isClearlyComplexScopedPage, isWithinComplexSeedPath, resolveComplexSeedIdentity } from "../src/application/property/resolve-complex-seed.js";
 
 const SITES = [
   { id: "clouds", name: "Облака", url: "https://semya.group/oblaka" },
@@ -137,9 +137,13 @@ for (const site of SITES) {
       observedAt,
       seedPageSnapshot: seed,
       seedPageAssignment: { scope: "COMPLEX", subjectId: `complex-${site.id}` },
-      assignPage: ({ extraction: pageExtraction }) => pageExtraction && isClearlyComplexScopedPage(pageExtraction, identity.identity)
-        ? { scope: "COMPLEX", subjectId: `complex-${site.id}` }
-        : undefined,
+      assignPage: ({ url: pageUrl, extraction: pageExtraction }) => {
+        if (!pageExtraction) return undefined;
+        const pathScoped = isWithinComplexSeedPath(seed.finalUrl, pageUrl);
+        return isClearlyComplexScopedPage(pageExtraction, identity.identity, { seedUrl: seed.finalUrl, pageUrl })
+          ? { scope: "COMPLEX", subjectId: `complex-${site.id}`, basis: pathScoped ? "PROJECT_PATH" : "IDENTITY_MATCH" }
+          : undefined;
+      },
       createId: kind => `${kind}-${site.id}-${++id}`,
       maxHtmlPages: 8,
       onlyAssignedPages: true,
@@ -160,17 +164,19 @@ for (const site of SITES) {
 
     resolvedCollections += 1;
     totalCandidateFacts += collection.factCandidates.length;
-    if (collection.pages.length >= 2 && collection.factCandidates.length > 0) multiPageCollections += 1;
+    const assignedPageUrls = [...new Set(collection.artifacts.map(artifact => artifact.url).filter((url): url is string => !!url))];
+    if (assignedPageUrls.length >= 2 && collection.factCandidates.length > 0) multiPageCollections += 1;
     reports.push({
       site: site.name,
       status: "COLLECTED",
       identity: identity.identity,
       pageCount: collection.pages.length,
       assignedArtifacts: collection.artifacts.length,
+      assignedPageUrls,
       evidenceCount: collection.evidence.length,
       candidateFacts: collection.factCandidates.length,
-      unassignedPages: collection.unassignedPages.length,
-      skipped: collection.skipped.length,
+      unassignedPages: collection.unassignedPages.map(page => ({ url: page.url, title: page.title ?? null, candidateCount: page.candidateCount })),
+      skipped: collection.skipped.map(item => ({ url: item.url, reason: item.reason })),
     });
   } catch (error) {
     reports.push({ site: site.name, status: "FETCH_OR_COLLECTION_FAILED", reason: error instanceof Error ? error.message : String(error) });
