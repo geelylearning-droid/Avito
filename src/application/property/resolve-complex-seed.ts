@@ -123,6 +123,19 @@ export function isClearlyComplexScopedPage(
   }
 
   if (!pathContext || !isWithinComplexSeedPath(pathContext.seedUrl, pathContext.pageUrl)) return false;
+  const pagePath = new URL(pathContext.pageUrl).pathname.toLocaleLowerCase("ru");
+  const pageText = [
+    extraction.pageTitle ?? "",
+    ...extraction.candidates
+      .filter((candidate) => candidate.fieldKey === "page.title" || candidate.fieldKey === "page.description")
+      .map((candidate) => candidate.value),
+    ...extraction.visibleTextBlocks.map((block) => block.text),
+  ].join(" ").toLocaleLowerCase("ru");
+  const isLotSelectionPage =
+    /(?:^|\\/)(?:plan(?:-[^/]+)?|choice-flat|vibor-kv[^/]*|select-flat|apartments?)(?:\\/|$)/i.test(pagePath) ||
+    /выбор\\s+квартир|планировк|(?:\\d+)[- ]?комнатн\\w*\\s+квартир|квартира\\s+\\d+[\\d.,]*\\s*м²|подбор\\s+квартир/i.test(pageText);
+  if (isLotSelectionPage) return false;
+  const isProjectSubpage = /ход\\s+строительства|о\\s+проекте|инфраструктур|расположени|генплан|документ|преимуществ|галере|фото/i.test(pageText);
   if (expectedIdentity) {
     const expectedName = expectedIdentity.name.replace(/^ЖК\s*/i, "").trim().toLocaleLowerCase("ru");
     const expectedCity = expectedIdentity.city.trim().toLocaleLowerCase("ru");
@@ -140,6 +153,7 @@ export function isClearlyComplexScopedPage(
     if (conflictingName || conflictingCity) return false;
   }
   const hasPageContext = extraction.visibleTextBlocks.length > 0 ||
-    extraction.candidates.some((candidate) => candidate.fieldKey === "page.description");
+    extraction.candidates.some((candidate) => candidate.fieldKey === "page.description") ||
+    isProjectSubpage;
   return hasPageContext;
 }
