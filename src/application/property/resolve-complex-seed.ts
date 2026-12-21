@@ -62,18 +62,18 @@ export function resolveComplexSeedIdentity(
  */
 export function isClearlyComplexScopedPage(
   extraction: StructuredPageExtraction,
-  expectedComplexName?: string,
+  expectedIdentity?: Pick<ResolvedComplexSeedIdentity, "name" | "city">,
 ): boolean {
   const hasComplex = extraction.candidates.some((candidate) => candidate.subjectHint === "COMPLEX");
   const hasNarrowerScope = extraction.candidates.some((candidate) =>
     candidate.subjectHint === "BUILDING" || candidate.subjectHint === "LOT");
   if (!hasComplex || hasNarrowerScope) return false;
-  if (expectedComplexName === undefined) return true;
-  const normalizedExpected = expectedComplexName.trim().toLocaleLowerCase("ru");
-  const scopedNames = [...new Set(extraction.candidates
-    .filter((candidate) => candidate.subjectHint === "COMPLEX" && candidate.fieldKey === "property.name")
-    .map((candidate) => candidate.value.trim())
-    .filter(Boolean))];
-  return scopedNames.length === 1 &&
-    scopedNames[0]!.toLocaleLowerCase("ru") === normalizedExpected;
+  if (expectedIdentity === undefined) return true;
+  const normalizedExpectedName = expectedIdentity.name.trim().toLocaleLowerCase("ru");
+  const normalizedExpectedCity = expectedIdentity.city.trim().toLocaleLowerCase("ru");
+  const scopedNames = uniqueValues(extraction.candidates, "property.name");
+  const scopedCities = uniqueValues(extraction.candidates, "property.city", "/address.addressLocality");
+  return scopedNames.length === 1 && scopedCities.length === 1 &&
+    scopedNames[0]!.toLocaleLowerCase("ru") === normalizedExpectedName &&
+    scopedCities[0]!.toLocaleLowerCase("ru") === normalizedExpectedCity;
 }
