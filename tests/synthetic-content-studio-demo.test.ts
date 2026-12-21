@@ -77,6 +77,13 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         "a concern must not be marked addressed unless the copy explicitly answers it with relevant trusted evidence",
       );
       assert.ok(variant.usedFacts.length > 0);
+      if (scenario.id !== "investor-incomplete") {
+        const delivery = scenario.id === "first-home" ? "I квартал 2028 года" : "IV квартал 2027 года";
+        assert.ok(variant.description.includes(delivery),
+          `${scenario.id}/${variant.angle}: include the supplied handover date when it is available`);
+        assert.ok(variant.usedFacts.some((fact) => fact.claim === `delivery=${delivery}`),
+          `${scenario.id}/${variant.angle}: retain provenance for the handover date used in public copy`);
+      }
       const presentationCtas = variant.description.match(/Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК\./gu) ?? [];
       assert.equal(presentationCtas.length, 1, "exactly one owner-managed presentation CTA");
       assert.ok(variant.description.trim().endsWith(presentationCtas[0]!));
