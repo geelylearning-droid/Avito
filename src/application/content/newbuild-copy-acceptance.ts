@@ -252,7 +252,12 @@ export function evaluateNewBuildCopyAcceptance(input: {
   // It must not promise automatic delivery, timing, or contents.
   const presentationOfferPresent =
     /напиш[а-яё]*\s+в\s+чат[^.!?\n]{0,80}(?:чтобы\s+)?запрос[а-яё]*[^.!?\n]{0,50}подробн[а-яё]*\s+презентац[а-яё]*\s+(?:жк|жилого\s+комплекса)|запрос[а-яё]*[^.!?\n]{0,50}подробн[а-яё]*\s+презентац[а-яё]*\s+(?:жк|жилого\s+комплекса)[^.!?\n]{0,80}напиш[а-яё]*\s+в\s+чат/i.test(ctaText);
+  // A valid request CTA does not authorize an additional promise about fulfilment.
+  // Delivery, timing and specific presentation contents are owner-managed.
+  const presentationFulfillmentPromise =
+    /(?:отправ(?:лю|им|ит|ляем)|пришл(?:ю|ём|ет|ют)|вышл(?:ю|ем|ет|ют)|направ(?:лю|им|ит)|получ(?:ите|ишь|ат))[^.!?\n]{0,80}презентац[а-яё]*|презентац[а-яё]*[^.!?\n]{0,80}(?:отправ(?:лю|им|ит|ляем)|пришл(?:ю|ём|ет|ют)|вышл(?:ю|ем|ет|ют)|направ(?:лю|им|ит)|будет\s+отправлен)|(?:в\s+течение|за|через|сразу|сегодня|до\s+конца\s+дня)[^.!?\n]{0,60}(?:отправ|пришл|вышл|презентац)|презентац[а-яё]*[^.!?\n]{0,80}(?:содержит|включает|будет\s+включать|с\s+планировк|с\s+услови|с\s+ценами)/i.test(description);
   const ctaSpecific = presentationOfferPresent &&
+    !presentationFulfillmentPromise &&
     !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
   const ctaDescribesValue = presentationOfferPresent;
   const servicePhrases = SERVICE_TEXT.test(description);
@@ -395,7 +400,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "C1_CLAIMS_AND_LANGUAGE",
       criterion: "COMPLIANCE",
-      passed: factIntegrityPass && !phoneSolicitation && !servicePhrases && !genericHeading && distanceOnlyClaims.length === 0 && missingPaymentInputs.length === 0,
+      passed: factIntegrityPass && !phoneSolicitation && !servicePhrases && !genericHeading && !presentationFulfillmentPromise && distanceOnlyClaims.length === 0 && missingPaymentInputs.length === 0,
       evidence: [
         "fact_integrity:" + intelligence.factIntegrity.status,
         ...intelligence.factIntegrity.issues.map((issue) => issue.code),
@@ -431,6 +436,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (required.get("price") && !priceExpressed) blockers.push("price_missing_from_copy");
   if (availableLocationFact && !locationExpressed) blockers.push("walking_location_fact_missing_from_copy");
   if (missingPaymentInputs.length) blockers.push("monthly_payment_missing_required_inputs");
+  if (presentationFulfillmentPromise) blockers.push("presentation_fulfillment_promise");
   if (/[?？]/u.test(opening)) blockers.push("rhetorical_question_in_hook");
   if (coreParametersInOpening < 2) blockers.push("fewer_than_two_core_parameters_in_first_200_chars");
   if (!complex || !factExpressed(complex, opening)) blockers.push("complex_missing_from_first_screen");
