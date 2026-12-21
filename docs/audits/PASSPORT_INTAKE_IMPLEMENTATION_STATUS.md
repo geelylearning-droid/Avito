@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-21  
 **Branch:** `feat/passport-research-engine-v2`  
-**Status:** partial runtime slice; not production-accepted. Latest head `db7f48ba1544ed3cd7eaec94f85bd23ccf20d762` passed CI and Security scan.
+**Status:** partial runtime slice; not production-accepted. Latest implementation head `db7f48ba1544ed3cd7eaec94f85bd23ccf20d762` passed CI and Security scan; the current documentation-only follow-up is awaiting its own CI run.
 
 ## Implemented in this branch
 
@@ -28,10 +28,9 @@
 - No building or lot subjects are fabricated.
 
 ### Automated tests added
-- `tests/property-passport-migration-chain.integration.test.ts` now starts the real HTTP server against a disposable migrated PostgreSQL database and exercises `POST /api/property-passport/intake` with preloaded response-cache fixtures: a valid one-link input creates and persists a DRAFT with CANDIDATE facts, records a cache hit and performs zero network fetches; an ambiguous page returns `IDENTITY_NOT_RESOLVED` and leaves the research run PAUSED. No external requests or production writes are made by this acceptance case.
+- `tests/property-passport-migration-chain.integration.test.ts` starts the real HTTP server against a disposable migrated PostgreSQL database and exercises `POST /api/property-passport/intake` with preloaded response-cache fixtures: JSON-LD and Microdata inputs create immutable DRAFT passports with CANDIDATE facts; the Microdata path persists visible `TEXT_EXCERPT` evidence; an ambiguous page returns `IDENTITY_NOT_RESOLVED` and leaves the research run PAUSED. These acceptance cases make zero outbound requests and no production writes.
 - `tests/resolve-complex-seed.test.ts`: JSON-LD and Microdata identity, missing/untyped data, ambiguous names, region-vs-city, generic Place, mixed subject types, duplicate Microdata complex scopes, cross-complex recommendation carousels, hidden content and nested visible lists.
 - `tests/collect-developer-site.test.ts`: seed response reuse, strict scope quarantine, visible-context evidence persistence and Microdata candidate persistence.
-- `tests/property-passport-migration-chain.integration.test.ts`: a second real HTTP + disposable PostgreSQL intake fixture verifies Microdata identity, CANDIDATE facts, visible `TEXT_EXCERPT` evidence and immutable DRAFT persistence using only a preloaded response-cache fixture (no outbound network).
 
 ## Additional persistence foundation added in this branch
 
