@@ -87,7 +87,7 @@ const passportVersion: PropertyPassportVersion = {
 };
 function content(description: string, audience = "Покупатель первой квартиры"): ContentVersion {
   return {
-    id: "c1", propertyId: "p1", title: "1-комнатная квартира 42,6 м² с отдельной спальней 13,1 м² — ЖК Метрополь",
+    id: "c1", propertyId: "p1", title: "Отдельная спальня 13,1 м² — ЖК Метрополь",
     description, audience, sellingPoints: [], claims: [],
     complianceStatus: "PENDING", createdAt: at,
   };
@@ -594,4 +594,51 @@ test("a provisional buyer hypothesis cannot override an explicit but unsupported
   assert.equal(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed, false);
   assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, false);
   assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, false);
+});
+
+
+test("first screen must add a second buyer-relevant fact when one is available beyond the title", () => {
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня — 13,1 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content(description, "Пара, которой нужна отдельная спальня"),
+      title: "Отдельная спальня 13,1 м² — ЖК Метрополь",
+    },
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
+      concerns: ["Нужна отдельная спальня", "Размер общей зоны", "Ежедневные маршруты"],
+    },
+    leadMagnetAssets,
+    passportVersion,
+  });
+  const firstScreen = report.checks.find((check) => check.id === "H1_FIRST_SCREEN");
+  assert.equal(firstScreen?.passed, false);
+  assert.ok(firstScreen?.evidence.includes("title_buyer_fact_keys:bedroomAreaM2"));
+  assert.ok(!firstScreen?.evidence.some((item) => item.startsWith("opening_extends_title_fact:")));
+  assert.notEqual(report.status, "READY");
+});
+
+test("a 9-of-10 score cannot be READY when a commercial criterion is incomplete", () => {
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content(description, "Пара, которой нужна отдельная спальня"),
+      title: "1-комнатная квартира 42,6 м²",
+    },
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
+      concerns: ["Нужна отдельная спальня", "Размер общей зоны", "Ежедневные маршруты"],
+    },
+    leadMagnetAssets,
+    passportVersion,
+  });
+  assert.ok(report.score >= 9);
+  assert.equal(report.criteria.find((criterion) => criterion.key === "HOOK")?.score, 1);
+  assert.notEqual(report.status, "READY");
 });
