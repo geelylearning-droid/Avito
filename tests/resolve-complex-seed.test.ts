@@ -73,11 +73,12 @@ test("captures visible project copy as research context without treating it as p
     `<html><body><nav><p>Общий пункт навигации который не должен попасть в контекст страницы.</p></nav>
     <main><h1>Жилой квартал у набережной</h1><h2>Благоустроенная территория</h2>
     <p>Закрытый двор без машин, прогулочные аллеи и детские площадки для жителей комплекса.</p>
-    <ul><li>Школа и детский сад находятся рядом с жилым кварталом.</li></ul></main>
+    <ul><li>Школа и детский сад находятся рядом с жилым кварталом.<ul><li>Детская площадка расположена во внутреннем дворе комплекса.</li></ul></li></ul></main>
     <aside><p>Описание другого жилого комплекса из блока рекомендаций на сайте.</p></aside><div hidden><p>Скрытый контент который не должен попадать в результат.</p></div><div style="display:none"><p>Ещё один скрытый текст который не должен попасть в результат.</p></div><footer><p>Общий текст подвала сайта, не относящийся к странице.</p></footer></body></html>`, url,
   );
-  assert.deepEqual(extraction.visibleTextBlocks.map(block => block.kind), ["H1", "H2", "PARAGRAPH", "LIST_ITEM"]);
+  assert.deepEqual(extraction.visibleTextBlocks.map(block => block.kind), ["H1", "H2", "PARAGRAPH", "LIST_ITEM", "LIST_ITEM"]);
   assert.ok(extraction.visibleTextBlocks.some(block => block.text.includes("Закрытый двор")));
+  assert.ok(extraction.visibleTextBlocks.some(block => block.text.includes("Детская площадка")));
   assert.ok(extraction.visibleTextBlocks.every(block => !block.text.includes("навигации") && !block.text.includes("подвала") && !block.text.includes("рекомендаций") && !block.text.includes("Скрытый контент") && !block.text.includes("скрытый текст")));
   assert.equal(extraction.candidates.some(candidate => candidate.fieldKey === "page.visible_text"), false);
   assert.equal(resolveComplexSeedIdentity(extraction, url).status, "UNRESOLVED", "visible copy alone must never resolve ЖК identity");
