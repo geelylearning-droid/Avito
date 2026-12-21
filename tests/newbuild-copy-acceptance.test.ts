@@ -381,6 +381,41 @@ test("editorial score does not penalize unavailable mandatory passport facts", (
   assert.ok(!report.hardBlockers.includes("walking_location_fact_missing_from_copy"));
 });
 
+test("a verified qualitative buyer distinction can lead the title when no buyer-relevant number exists", () => {
+  const facts = [
+    fact("complex", "ЖК Метрополь"),
+    fact("rooms", 1),
+    fact("areaM2", 42.6),
+    fact("floor", 12),
+    fact("balcony", "лоджия"),
+  ];
+  const draft = {
+    ...content("ЖК Метрополь: 1-комнатная, 42,6 м², 12 этаж. Лоджия помогает организовать дополнительное место для хранения. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    title: "Лоджия — ЖК Метрополь",
+    generator: {
+      strategyMap: {
+        buyerNeed: null,
+        primaryArgument: "Лоджия как дополнительное пространство",
+        supportingFactKeys: ["balcony"],
+        objectionAddressed: null,
+        narrativeLogic: "Показать подтверждённую особенность и её практическое использование.",
+        buyerHypothesis: {
+          statement: "Покупатель может оценивать наличие дополнительного пространства.",
+          evidenceReferences: ["balcony"],
+          confidence: "LOW" as const,
+        },
+      },
+    },
+  };
+  const report = evaluateNewBuildCopyAcceptance({ content: draft, facts, asOf: at });
+
+  assert.equal(report.hardBlockers.includes("title_missing_buyer_relevant_distinction"), false);
+  assert.equal(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, true);
+  assert.ok(report.score >= 9, "a verified qualitative distinction should not be penalized when no buyer-relevant numeric fact exists");
+});
+
 test("buyer-pain editorial score covers available passport evidence without penalizing unknown dimensions", () => {
   const availableFacts = [
     fact("complex", "ЖК Метрополь"),
