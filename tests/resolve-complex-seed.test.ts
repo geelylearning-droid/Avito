@@ -239,3 +239,15 @@ test("assigns content-bearing child pages only within the exact supplied project
     pageUrl,
   }), false);
 });
+
+test("quarantines a child URL when its metadata names a different ЖК", () => {
+  const pageUrl = "https://developer.example/projects/river-park/about";
+  const extraction = extractStructuredPropertyPage(`<html><head>
+    <title>ЖК "Северный" – г. Воронеж, ул. Плехановская</title>
+    <meta name="description" content="Жилой комплекс &quot;Северный&quot; – г. Воронеж, ул. Плехановская" />
+  </head><body><main><p>Описание другого жилого комплекса в Воронеже.</p></main></body></html>`, pageUrl);
+  assert.equal(isClearlyComplexScopedPage(extraction, { name: "ЖК Речной парк", city: "Воронеж" }, {
+    seedUrl: "https://developer.example/projects/river-park",
+    pageUrl,
+  }), false);
+});
