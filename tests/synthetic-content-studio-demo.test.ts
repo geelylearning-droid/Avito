@@ -81,9 +81,11 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       const usedFactKeys = variant.usedFacts.map((fact) => fact.claim.split("=")[0]);
       assert.ok(variant.strategyMap.supportingFactKeys.length > 0);
       assert.ok(variant.strategyMap.supportingFactKeys.every((key) => usedFactKeys.includes(key)));
-      if (variant.angle !== "FACT_FIRST" || scenario.id !== "first-home") {
-        assert.equal(variant.strategyMap.objectionAddressed, null, "do not mark a Buyer Brief concern as addressed by default");
-      }
+      assert.equal(
+        variant.strategyMap.objectionAddressed,
+        null,
+        "a concern must not be marked addressed unless the copy explicitly answers it with relevant trusted evidence",
+      );
       assert.ok(variant.usedFacts.length > 0);
       const presentationCtas = variant.description.match(/Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК\./gu) ?? [];
       assert.equal(presentationCtas.length, 1, "exactly one owner-managed presentation CTA");
@@ -106,6 +108,12 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(firstHome.variants[1]!.description, /10,4 м²/);
   assert.match(firstHome.variants[1]!.description, /16,8 м²/,
     "the LIFESTYLE opening must add the kitchen-living area to the title's separate-bedroom argument");
+  assert.doesNotMatch(firstHome.variants[0]!.description, /ипотечн(?:ый|ого) плат[её]ж|чернов(?:ая|ой) отделк/u,
+    "do not imply that the monthly payment or finish concern is resolved when the copy only has a finish label and no payment terms");
+  assert.doesNotMatch(family.variants[0]!.description, /маршрут до школы|время в пути до школы/u,
+    "do not imply a verified school route when no route evidence exists");
+  assert.match(investor.variants[1]!.description, /нет; без них нельзя оценить окупаемость/u,
+    "state the missing financial inputs instead of treating investment objections as resolved");
   assert.match(family.variants[1]!.description, /14,2 м²/);
   assert.match(family.variants[1]!.description, /11,8 м²/);
   assert.match(investor.variants[1]!.description, /900 м/);
