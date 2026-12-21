@@ -94,12 +94,12 @@ function content(description: string, audience = "Покупатель перв�
 }
 
 
-test("a verified price in the title need not be repeated in the description", () => {
+test("structured lot price is not required in the title or description", () => {
   const draft = content(
     "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
     "Пара, которой нужна отдельная спальня",
   );
-  draft.title = "8,95 млн ₽ · отдельная спальня 13,1 м²";
+  draft.title = "Отдельная спальня 13,1 м² — ЖК Метрополь";
   const report = evaluateNewBuildCopyAcceptance({
     content: draft,
     facts: completeFacts,
@@ -112,7 +112,8 @@ test("a verified price in the title need not be repeated in the description", ()
   });
   assert.equal(report.hardBlockers.includes("price_missing_from_copy"), false);
   assert.ok(report.checks.find((check) => check.id === "C2_AVAILABLE_FIELDS_AND_CTA")?.passed);
-  assert.ok(report.checks.find((check) => check.id === "C2_AVAILABLE_FIELDS_AND_CTA")?.evidence.includes("price-in-title"));
+  assert.doesNotMatch(draft.title, /8[,.]?950[,.]?000|8[,.]?95\s*млн/iu);
+  assert.doesNotMatch(draft.description, /8[,.]?950[,.]?000|8[,.]?95\s*млн/iu);
 });
 
 test("complete evidence-backed new-build draft can pass the 9-of-10 publication gate", () => {
