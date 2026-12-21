@@ -184,6 +184,7 @@ export async function collectDeveloperSiteCandidates(
   const unassignedPages: DeveloperCollectionResult["unassignedPages"] = [];
 
   const processedPageUrls = new Set<string>();
+  const assignedPageUrls = new Set<string>();
   for (const page of fetched) {
     const pageKey = normalizedDiscoveredPageUrl(page.url);
     if (processedPageUrls.has(pageKey)) {
@@ -203,6 +204,7 @@ export async function collectDeveloperSiteCandidates(
           ...(page.discovery ? { discovery: page.discovery } : {}),
           extraction,
         });
+    if (assignment) assignedPageUrls.add(pageKey);
     if (!assignment) {
       skipped.push({ url: page.url, reason: "No explicit passport subject/scope assignment was provided." });
       unassignedPages.push({ url: page.url, ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}), candidateCount: extraction.candidates.length });
@@ -268,10 +270,9 @@ export async function collectDeveloperSiteCandidates(
 
   artifacts.push(...documentArtifacts);
   rawArtifacts.push(...documentRawArtifacts);
-  const assignedArtifactUrls = new Set(artifacts.map((artifact) => normalizedDiscoveredPageUrl(artifact.url)));
   const uniqueUnassignedPages = [...new Map(
     unassignedPages
-      .filter((page) => !assignedArtifactUrls.has(normalizedDiscoveredPageUrl(page.url)))
+      .filter((page) => !assignedPageUrls.has(normalizedDiscoveredPageUrl(page.url)))
       .map((page) => [normalizedDiscoveredPageUrl(page.url), page] as const),
   ).values()];
   return { pages, rawArtifacts, discoveredDocuments, downloadedDocuments, artifacts, evidence, factCandidates, skipped, unassignedPages: uniqueUnassignedPages };
