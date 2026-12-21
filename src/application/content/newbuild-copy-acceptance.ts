@@ -91,7 +91,7 @@ function hasConflictingAliasValues(facts: readonly VerifiedPropertyFact[], keys:
   const values = new Set(facts
     .filter((fact) => keys.includes(fact.key) && trusted(fact))
     .map((fact) => String(fact.value).trim().toLocaleLowerCase("ru")
-      .replace(/[\\s\\u00a0]/gu, "").replace(/(?:₽|руб(?:лей|ля)?|р\\.?)/gu, "").replace(",", ".")));
+      .replace(/[\s\u00a0]/gu, "").replace(/(?:₽|руб(?:лей|ля)?|р\.?)/gu, "").replace(",", ".")));
   return values.size > 1;
 }
 function factExpressed(fact: VerifiedPropertyFact | undefined, text: string): boolean {
