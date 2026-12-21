@@ -3,6 +3,20 @@ import { parseFragment } from "parse5";
 export type PageExtractionStrategy = "JSON_LD" | "MICRODATA" | "OPEN_GRAPH" | "META" | "HTML_TITLE" | "VISIBLE_TEXT";
 export type PropertySubjectHint = "COMPLEX" | "BUILDING" | "LOT" | "DEVELOPER" | "UNRESOLVED";
 
+export interface StructuredSubjectEntity {
+  id: string;
+  scope: "COMPLEX" | "BUILDING" | "LOT";
+  name: string;
+  locator: string;
+}
+
+export interface StructuredSubjectRelation {
+  parentEntityId: string;
+  childEntityId: string;
+  relation: "HAS_PART" | "CONTAINS_PLACE" | "CONTAINED_IN_PLACE" | "IS_PART_OF";
+  locator: string;
+}
+
 export interface PageFieldCandidate {
   fieldKey: string;
   value: string;
@@ -24,6 +38,9 @@ export interface StructuredPageExtraction {
   pageTitle?: string;
   canonicalUrl?: string;
   candidates: PageFieldCandidate[];
+  /** Explicit JSON-LD subject identities and parent-child links; never inferred from page layout or URL. */
+  subjectEntities: StructuredSubjectEntity[];
+  subjectRelations: StructuredSubjectRelation[];
   /** Full visible page context for research; only explicitly labelled fields become separate CANDIDATEs. */
   visibleTextBlocks: VisibleTextBlock[];
   diagnostics: {
@@ -113,6 +130,109 @@ function subjectHint(record: JsonRecord): PropertySubjectHint {
     else if (/organization|corporation|realestateagent/.test(type)) classifications.add("DEVELOPER");
   }
   return classifications.size === 1 ? [...classifications][0]! : "UNRESOLVED";
+}
+
+
+function extractJsonLdSubjectGraph(
+  value: unknown,
+  scriptIndex: number,
+): { entities: StructuredSubjectEntity[]; relations: StructuredSubjectRelation[] } {
+  const entities = new Map<string, StructuredSubjectEntity>();
+  const pending: Array<{
+    fromId: string;
+    toId: string;
+    relation: StructuredSubjectRelation["relation"];
+    locator: string;
+  }> = [];
+  const entityScope = (hint: PropertySubjectHint): StructuredSubjectEntity["scope"] | undefined =>
+    hint === "COMPLEX" || hint === "BUILDING" || hint === "LOT" ? hint : undefined;
+  const walk = (current: unknown, path: string, parent?: {
+    id: string;
+    scope: StructuredSubjectEntity["scope"];
+    relation: StructuredSubjectRelation["relation"];
+    reverse: boolean;
+  }): void => {
+    if (Array.isArray(current)) {
+      current.forEach((item, index) => walk(item, path + "[" + index + "]", parent));
+      return;
+    }
+    if (!current || typeof current !== "object") return;
+    const record = current as JsonRecord;
+    const scope = entityScope(subjectHint(record));
+    const name = textValue(record.name);
+    const rawId = typeof record["@id"] === "string" ? record["@id"].trim() : "";
+    const id = scope && name
+      ? (rawId || "jsonld:" + scriptIndex + ":" + path)
+      : rawId;
+    if (scope && name && id) {
+      entities.set(id, {
+        id,
+        scope,
+        name,
+        locator: "script[type=application/ld+json]#" + scriptIndex + "/" + path,
+      });
+    }
+    if (parent && id) {
+      const parentEntity = entities.get(parent.id);
+      const childEntity = entities.get(id);
+      if (parentEntity && childEntity) {
+        pending.push({
+          fromId: parent.reverse ? id : parent.id,
+          toId: parent.reverse ? parent.id : id,
+          relation: parent.relation,
+          locator: "script[type=application/ld+json]#" + scriptIndex + "/" + path,
+        });
+      } else {
+        pending.push({
+          fromId: parent.reverse ? id : parent.id,
+          toId: parent.reverse ? parent.id : id,
+          relation: parent.relation,
+          locator: "script[type=application/ld+json]#" + scriptIndex + "/" + path,
+        });
+      }
+    }
+    if (!id || !scope) {
+      // @id-only reference nodes are retained as relation endpoints and resolved after the graph walk.
+    }
+    const forwardKeys = ["hasPart", "containsPlace"] as const;
+    const reverseKeys = ["containedInPlace", "isPartOf"] as const;
+    for (const key of forwardKeys) {
+      if (record[key] !== undefined && id && scope) {
+        walk(record[key], path + "/" + key, { id, scope, relation: key === "hasPart" ? "HAS_PART" : "CONTAINS_PLACE", reverse: false });
+      } else if (record[key] !== undefined) {
+        walk(record[key], path + "/" + key);
+      }
+    }
+    for (const key of reverseKeys) {
+      if (record[key] !== undefined && id && scope) {
+        walk(record[key], path + "/" + key, { id, scope, relation: key === "isPartOf" ? "IS_PART_OF" : "CONTAINED_IN_PLACE", reverse: true });
+      } else if (record[key] !== undefined) {
+        walk(record[key], path + "/" + key);
+      }
+    }
+    for (const key of ["@graph", "@included", "mainEntity", "mainEntityOfPage"]) {
+      if (record[key] !== undefined) walk(record[key], path + "/" + key);
+    }
+  };
+  walk(value, "root");
+  const validPair = (parent: StructuredSubjectEntity, child: StructuredSubjectEntity): boolean =>
+    (parent.scope === "COMPLEX" && child.scope === "BUILDING") ||
+    (parent.scope === "BUILDING" && child.scope === "LOT");
+  const relations = [...new Map(pending
+    .map((item) => {
+      const parent = entities.get(item.fromId);
+      const child = entities.get(item.toId);
+      return parent && child && validPair(parent, child)
+        ? [parent.id + "|" + child.id, {
+            parentEntityId: parent.id,
+            childEntityId: child.id,
+            relation: item.relation,
+            locator: item.locator,
+          } satisfies StructuredSubjectRelation] as const
+        : undefined;
+    })
+    .filter((item): item is readonly [string, StructuredSubjectRelation] => item !== undefined)).values()];
+  return { entities: [...entities.values()], relations };
 }
 
 const JSON_LD_FIELDS: Array<{ fieldKey: string; paths: string[]; confidence: number }> = [
@@ -593,6 +713,8 @@ export function extractStructuredPropertyPage(
   let jsonLdBlocks = 0;
   let malformedJsonLdBlocks = 0;
   let metaTagsRead = 0;
+  const subjectEntities = new Map<string, StructuredSubjectEntity>();
+  const subjectRelations = new Map<string, StructuredSubjectRelation>();
 
   const canonicalMatch = html.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["'][^>]*>/i)
     ?? html.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*rel=["']canonical["'][^>]*>/i);
@@ -607,6 +729,9 @@ export function extractStructuredPropertyPage(
       const parsed: unknown = JSON.parse((match[1] ?? "").trim());
       const nodes: JsonRecord[] = [];
       collectJsonLdNodes(parsed, nodes);
+      const subjectGraph = extractJsonLdSubjectGraph(parsed, jsonLdBlocks);
+      for (const entity of subjectGraph.entities) subjectEntities.set(entity.id, entity);
+      for (const relation of subjectGraph.relations) subjectRelations.set(relation.parentEntityId + "|" + relation.childEntityId, relation);
       for (const [nodeIndex, node] of nodes.entries()) {
         const hint = subjectHint(node);
         for (const mapping of JSON_LD_FIELDS) {
@@ -678,6 +803,8 @@ export function extractStructuredPropertyPage(
     ...(pageTitle ? { pageTitle } : {}),
     ...(canonicalUrl ? { canonicalUrl } : {}),
     candidates: unique,
+    subjectEntities: [...subjectEntities.values()],
+    subjectRelations: [...subjectRelations.values()],
     visibleTextBlocks,
     diagnostics: {
       jsonLdBlocks,

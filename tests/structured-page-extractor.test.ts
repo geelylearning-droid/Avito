@@ -24,6 +24,46 @@ test("extracts JSON-LD property fields with field-level source locators", () => 
   assert.ok(result.candidates.every((item) => item.locator.includes("script[type=application/ld+json]")));
 });
 
+
+test("extracts only explicit JSON-LD complex-to-building-to-lot relationships", () => {
+  const html = `<script type="application/ld+json">${JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@id": "#complex", "@type": "ApartmentComplex", name: "ЖК Речной парк", containsPlace: { "@id": "#building" } },
+      { "@id": "#building", "@type": "ApartmentBuilding", name: "Корпус 2", containsPlace: { "@id": "#lot" } },
+      { "@id": "#lot", "@type": "Apartment", name: "Квартира 42", numberOfRooms: 2 },
+      { "@id": "#unlinked", "@type": "ApartmentBuilding", name: "Корпус 9" }
+    ]
+  })}</script>`;
+  const result = extractStructuredPropertyPage(html, "https://developer.example/river-park");
+  assert.deepEqual(result.subjectEntities.map(entity => [entity.id, entity.scope, entity.name]), [
+    ["#complex", "COMPLEX", "ЖК Речной парк"],
+    ["#building", "BUILDING", "Корпус 2"],
+    ["#lot", "LOT", "Квартира 42"],
+    ["#unlinked", "BUILDING", "Корпус 9"],
+  ]);
+  assert.deepEqual(result.subjectRelations.map(relation => [relation.parentEntityId, relation.childEntityId]), [
+    ["#complex", "#building"],
+    ["#building", "#lot"],
+  ]);
+  assert.ok(result.subjectRelations.every(relation => relation.locator.includes("application/ld+json")));
+});
+
+test("does not create hierarchy from untyped, invalid, or cross-level JSON-LD links", () => {
+  const html = `<script type="application/ld+json">${JSON.stringify({
+    "@graph": [
+      { "@id": "#complex", "@type": "ApartmentComplex", name: "ЖК Север", hasPart: { "@id": "#lot" } },
+      { "@id": "#lot", "@type": "Apartment", name: "Квартира 12" },
+      { "@id": "#building", "@type": "ApartmentBuilding", name: "Корпус 1", containsPlace: { "@id": "#unknown" } },
+      { "@id": "#unknown", name: "Неизвестный объект" }
+    ]
+  })}</script>`;
+  const result = extractStructuredPropertyPage(html, "https://developer.example/north");
+  assert.equal(result.subjectRelations.length, 0);
+  assert.ok(result.subjectEntities.some(entity => entity.id === "#complex"));
+  assert.ok(result.subjectEntities.some(entity => entity.id === "#building"));
+});
+
 test("supports JSON-LD graphs and classifies a developer organization separately", () => {
   const html = `<script type="application/ld+json">{
     "@graph": [
