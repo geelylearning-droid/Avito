@@ -276,3 +276,27 @@ test("run heartbeat durably checkpoints fetch counters during collection", async
   assert.match(pool.client.calls[0]?.sql ?? "", /cache_hit_count=\$4/);
   assert.deepEqual(pool.client.calls[0]?.params, ["run-active", now, 7, 3]);
 });
+
+
+test("expired cache lookup returns validator metadata after verifying stored bytes", async () => {
+  const pool = new FakePool();
+  const body = Buffer.from("<html>stale but reusable</html>");
+  pool.client.rows = [{
+    canonical_url: "https://example.org/project",
+    http_status: 200,
+    content_type: "text/html",
+    content_bytes: body,
+    etag: '"project-v2"',
+    last_modified: "Sun, 20 Dec 2026 10:00:00 GMT",
+    fetched_at: "2026-12-20T10:00:00.000Z",
+    expires_at: "2026-12-20T11:00:00.000Z",
+    content_sha256: digest(body),
+    byte_size: body.length,
+  }];
+  const store = new PostgresPropertyResearchStore(pool as never);
+  const cached = await store.getCachedResponse("https://example.org/project#section");
+  assert.equal(cached?.etag, '"project-v2"');
+  assert.equal(cached?.lastModified, "Sun, 20 Dec 2026 10:00:00 GMT");
+  assert.deepEqual(Buffer.from(cached?.body ?? []), body);
+  assert.doesNotMatch(pool.client.calls[0]?.sql ?? "", /expires_at >/);
+});
