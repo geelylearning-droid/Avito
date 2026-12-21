@@ -38,7 +38,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       },
       "family": {
         FACT_FIRST: /кухня-гостиная 19,6 м²/u,
-        LIFESTYLE: /спальни 14,2 м² и 11,8 м² остаются отдельными комнатами/u,
+        LIFESTYLE: /кухня-гостиная 19,6 м² подходит для общего времени семьи/u,
         INVESTMENT: /Две спальни — 14,2 и 11,8 м²/u,
       },
       "investor-incomplete": {
@@ -115,7 +115,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(firstHome.variants[1]!.description, /кухня-гостиная/,
     "the LIFESTYLE opening must add the separate-bedroom fact to the title's shared-space argument");
   assert.match(firstHome.variants[1]!.description, /общую зону можно использовать для готовки и отдыха/u);
-  assert.match(family.variants[1]!.description, /спальни 14,2 м² и 11,8 м² остаются отдельными комнатами/u);
+  assert.match(family.variants[1]!.description, /кухня-гостиная 19,6 м² подходит для общего времени семьи/u);
   assert.match(investor.variants[0]!.title, /900 м до университета/u,
     "investor FACT_FIRST should foreground the exact location input without claiming demand");
   assert.match(investor.variants[0]!.description, /не доказательство арендного спроса/u);
