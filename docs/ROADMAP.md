@@ -324,3 +324,7 @@ This closes the repository-verifiable prompt-alignment slice only. The fixture t
 
 
 **Current next action — Passport Builder research:** implement the one-input name/URL path using approved source adapters, bounded safe discovery and evidence-preserving extraction; then extend the existing Complex Marketing Profile with evidence-linked buyer/JTBD, pains/objections and hooks. Reuse the current passport store, immutable versions and copywriter hand-off. Do not add paid APIs, live model calls, a second profile store or a parallel agent framework. Browser/operator acceptance and live-model copy quality remain separate deferred validations.
+
+### Evidence-linked buyer intelligence in the existing Complex Marketing Profile — 2026-12-21
+
+The existing deterministic profile now derives structured ICP and JTBD hypotheses, possible buyer pains and objections, and marketing hooks for supported buyer use-cases. Every insight carries the exact supporting advantage and passport fact IDs. Unsupported audiences are omitted rather than populated with generic buyer personas. All ICP/JTBD/pain/objection language is explicitly qualified as a hypothesis: it is not represented as interview evidence, demand statistics, competitor research or validated conversion insight. Hooks are assembled only from existing evidence-linked advantages. This is a deterministic first synthesis layer; source-backed qualitative buyer research and model-written synthesis remain separate follow-up work. No second profile store, extra model call, paid API or manager workflow is introduced.
