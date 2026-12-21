@@ -41,7 +41,7 @@ Migration `0060_property_research_cache_and_runs.sql` defines:
 
 | Capability | Status | Why it remains open |
 |---|---|---|
-| Search by ЖК name | NOT_IMPLEMENTED | No runtime search adapter exists; no search scraping or paid provider has been added |
+| Search by ЖК name | NOT_IMPLEMENTED — source audit complete | No confirmed free, commercially permitted and current API was found. Official ЕИСЖС API access is governed by business access terms; do not use non-commercial mirrors or scrape search-engine/internal catalog endpoints. See `TARGETED_JK_RESEARCH_PROMPT_SKILL_AUDIT.md` §7.1. |
 | Official-source verification | NOT_IMPLEMENTED | A user-provided URL is not proof of domain ownership or developer authority |
 | Wider field extraction | PARTIAL | Current extractor covers JSON-LD and selected metadata; most real estate facts need source-specific parsers |
 | Source cache / content fingerprints | CONDITIONAL_REVALIDATION_TESTED_PENDING_MIGRATION | Safe fetcher and intake/collection routes use PostgreSQL cache; expired entries support ETag / Last-Modified conditional requests and 304 reuse; CI passes, migration remains unapplied |
