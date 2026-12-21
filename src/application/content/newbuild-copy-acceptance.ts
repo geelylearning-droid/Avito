@@ -256,11 +256,23 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const missingPaymentInputs = paymentClaimed
     ? paymentInputs.filter((key) => !factByAliases(facts, [key]))
     : [];
-  const moneyCovered = priceExpressed &&
-    (factExpressed(monthlyPaymentFact, description) || selectedAsset?.kind === "PAYMENT_CALCULATION");
+  // Count only buyer-question dimensions for which the passport actually has
+  // evidence. Unknown delivery/deal/finish/location/payment data must not lower
+  // editorial quality merely because the generator correctly refuses to invent it.
+  const moneyEvidenceAvailable = !!required.get("price") || !!monthlyPaymentFact ||
+    selectedAsset?.kind === "PAYMENT_CALCULATION";
+  const moneyCovered = priceExpressed || factExpressed(monthlyPaymentFact, description) ||
+    selectedAsset?.kind === "PAYMENT_CALCULATION";
+  const buyerQuestionAvailability = [
+    !!delivery, !!required.get("deal"), moneyEvidenceAvailable,
+    !!required.get("finish"), availableLocationFact,
+  ];
+  const availableBuyerQuestionCount = buyerQuestionAvailability.filter(Boolean).length;
   const buyerQuestionCount = [
     deliveryExpressed, dealExpressed, moneyCovered, finishExpressed, locationExpressed,
   ].filter(Boolean).length;
+  const buyerQuestionCoverageSufficient = availableBuyerQuestionCount > 0 &&
+    buyerQuestionCount >= Math.min(3, availableBuyerQuestionCount);
   const fitSentence = description.split(/[.!?]+/u).find((sentence) =>
     /(?:подойд[её]т|для\s+(?:пары|тех|семьи|покупателя))/iu.test(sentence),
   );
@@ -302,8 +314,11 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "P1_PAIN_MAP",
       criterion: "BUYER_PAIN",
-      passed: relevantBriefItems.length >= 3 && buyerQuestionCount >= 3,
-      evidence: [...relevantBriefItems.map((item) => item.classification + ":" + item.statement), "buyer_questions_covered:" + buyerQuestionCount + "/5"],
+      passed: relevantBriefItems.length >= 3 && buyerQuestionCoverageSufficient,
+      evidence: [
+        ...relevantBriefItems.map((item) => item.classification + ":" + item.statement),
+        "buyer_questions_covered:" + buyerQuestionCount + "/" + availableBuyerQuestionCount + "_available",
+      ],
       failure: "Нужно сопоставить минимум три боли/требования покупателя с фактами или вопросами менеджеру.",
     },
     {
