@@ -1210,7 +1210,7 @@ test("FACT_FIRST requires complex, area and floor in the opening; room count can
   assert.equal(correctOpening.angleConformance?.status, "PASS");
 });
 
-test("INVESTMENT requires financial context beyond merely repeating the entry price", async () => {
+test("INVESTMENT uses structured sale price without copying it and still requires financial context", async () => {
   const provenance = {
     source: "operator" as const,
     observedAt: "2026-12-19T00:00:00Z",
@@ -1221,8 +1221,8 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
     async generate() {
       return [{
         angle: "INVESTMENT" as const,
-        title: "Цена 6,45 млн ₽",
-        description: "Цена квартиры — 6 450 000 ₽. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
+        title: "Студия 26,8 м²",
+        description: "Студия 26,8 м². Данных об арендной ставке и эксплуатационных расходах нет; без них нельзя оценить доходность. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["priceRubles"],
       }];
     },
@@ -1255,12 +1255,14 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
       buyerBrief: { primaryGoal: "Оценить цену входа и достаточность данных для финансового анализа" },
     },
   );
+  assert.equal(isVerifiedFactExpressedInText(priceFact, wrongUnit.content.title + "\\n" + wrongUnit.content.description), false,
+  "an unrelated million-count must not be interpreted as the structured ruble price in advertising copy");
   assert.equal(wrongUnit.angleConformance?.checks
-    .some((check) => check.id === "KNOWN_ENTRY_PARAMETER" && check.passed), false,
-  "an unrelated million-count must not satisfy the verified entry-price check");
+    .some((check) => check.id === "KNOWN_ENTRY_PARAMETER" && check.passed), true,
+  "the verified sale price remains available as a structured listing characteristic, independent of copy text");
 
   const missingBuyerBrief = critiqueCopy(
-    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
+    { ...base!.content, description: "Студия 26,8 м². Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
     facts,
     undefined,
     { angle: "INVESTMENT" },
@@ -1270,7 +1272,7 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
     .some((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE" && !check.passed));
 
   const disclaimerCannotMaskYield = critiqueCopy(
-    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде нет, но доходность составит 12% годовых." },
+    { ...base!.content, description: "Студия 26,8 м². Данных об аренде нет, но доходность составит 12% годовых." },
     facts,
     undefined,
     {
@@ -1283,7 +1285,7 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
   "a missing-data disclaimer must not neutralize a quantified unsupported yield claim");
 
   const unsupportedRent = critiqueCopy(
-    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Арендная ставка составит 45 000 ₽ в месяц." },
+    { ...base!.content, description: "Студия 26,8 м². Арендная ставка составит 45 000 ₽ в месяц." },
     facts,
     undefined,
     {
@@ -1296,7 +1298,7 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
   "an unverified rental rate must not be presented as a fact");
 
   const disclaimerCannotMaskQualitativeIncomePromise = critiqueCopy(
-    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде пока нет, но квартира будет приносить стабильный доход." },
+    { ...base!.content, description: "Студия 26,8 м². Данных об аренде пока нет, но квартира будет приносить стабильный доход." },
     facts,
     undefined,
     {
@@ -1309,7 +1311,7 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
   "a missing-data disclaimer must not neutralize an unquantified positive rental-income promise");
 
   const disclaimerCannotMaskGuaranteedPayback = critiqueCopy(
-    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде и эксплуатационных расходах нет, но окупаемость гарантирована." },
+    { ...base!.content, description: "Студия 26,8 м². Данных об аренде и эксплуатационных расходах нет, но окупаемость гарантирована." },
     facts,
     undefined,
     {
@@ -1327,7 +1329,7 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
   );
 
   const verifiedRentDoesNotProveYield = critiqueCopy(
-    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Арендная ставка — 45 000 ₽ в месяц. Доходность составит 12% годовых." },
+    { ...base!.content, description: "Студия 26,8 м². Арендная ставка — 45 000 ₽ в месяц. Доходность составит 12% годовых." },
     [...facts, { key: "rentRublesPerMonth", value: 45000, provenance: {
       source: "operator" as const,
       observedAt: "2026-12-19T00:00:00Z",
@@ -1344,7 +1346,7 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
   "a verified rent amount must not be treated as evidence for a claimed yield");
 
   const honestGap = critiqueCopy(
-    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
+    { ...base!.content, description: "Студия 26,8 м². Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
     facts,
     undefined,
     {
