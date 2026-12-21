@@ -218,6 +218,11 @@ function evaluateAngleConformance(
       if (!isTrustedAngleFact(fact) ||
         !/^(?:priceRubles|price|pricePerM2|purchaseCost|downPayment|equityContribution)$/i.test(fact.key) &&
         !/^lot\.(?:price|price_per_m2|purchase_cost|down_payment|equity_contribution)$/i.test(fact.key)) return false;
+      // Total lot sale price is already rendered in Avito’s dedicated price field.
+      // Its verified presence is enough for the investment entry-parameter check;
+      // never require the copywriter to repeat it in title or description.
+      if (/^(?:priceRubles|price|purchaseCost)$/i.test(fact.key) ||
+        /^lot\.(?:price|purchase_cost)$/i.test(fact.key)) return true;
       if (isVerifiedFactExpressedInText(fact, text)) return true;
       // Prices are commonly formatted with spaces or non-breaking spaces
       // (e.g. 5 140 000 ₽), while passport values are stored as integers.
