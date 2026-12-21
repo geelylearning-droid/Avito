@@ -32,15 +32,38 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
     ]);
     const titleProofPatterns: Record<string, RegExp> = {
-      "first-home": /10,4 м²|16,8 м²/u,
-      "family": /14,2 м²|11,8 м²|19,6 м²/u,
-      "investor-incomplete": /900 м/u,
+      "first-home": /10,4 м²|16,8 м²|5,14 млн ₽/u,
+      "family": /14,2 м²|11,8 м²|19,6 м²|12,4 млн ₽/u,
+      "investor-incomplete": /900 м|26,8 м²|6,45 млн ₽/u,
+    };
+    const firstScreenProofPatterns: Record<string, Record<string, RegExp>> = {
+      "first-home": {
+        FACT_FIRST: /Кухня-гостиная — 16,8 м²/u,
+        LIFESTYLE: /Отдельная спальня — 10,4 м²/u,
+        INVESTMENT: /Отдельная спальня — 10,4 м²/u,
+      },
+      "family": {
+        FACT_FIRST: /Кухня-гостиная — 19,6 м²/u,
+        LIFESTYLE: /Две отдельные спальни — 14,2 и 11,8 м²/u,
+        INVESTMENT: /Две спальни — 14,2 и 11,8 м²/u,
+      },
+      "investor-incomplete": {
+        FACT_FIRST: /До университета — 900 м/u,
+        LIFESTYLE: /Площадь лота — 26,8 м²/u,
+        INVESTMENT: /До университета — 900 м/u,
+      },
     };
     assert.ok(
       scenario.variants.every((variant) => titleProofPatterns[scenario.id]!.test(variant.title)),
       scenario.id + ": every angle must carry a numeric, buyer-relevant differentiator in its headline",
     );
     for (const variant of scenario.variants) {
+      const firstScreen = variant.description.slice(0, 200);
+      assert.match(
+        firstScreen,
+        firstScreenProofPatterns[scenario.id]![variant.angle]!,
+        scenario.id + "/" + variant.angle + ": first screen must add a distinct buyer-relevant fact beyond the title",
+      );
       assert.ok(variant.strategyMap);
       assert.equal(variant.strategyMap.buyerNeed, scenario.fixture.buyerBrief.primaryGoal);
       const displayedArea = String(scenario.fixture.property.areaM2).replace(".", ",") + " м²";
@@ -73,7 +96,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   const family = result.scenarios.find((scenario) => scenario.id === "family")!;
   const investor = result.scenarios.find((scenario) => scenario.id === "investor-incomplete")!;
   assert.match(firstHome.variants[1]!.description, /10,4 м²/);
-  assert.match(firstHome.variants[1]!.description, /16,8 м²/);
+  assert.doesNotMatch(firstHome.variants[1]!.description, /16,8 м²/,
+    "the LIFESTYLE opening must not repeat the title's kitchen-living area");
   assert.match(family.variants[1]!.description, /14,2 м²/);
   assert.match(family.variants[1]!.description, /11,8 м²/);
   assert.match(investor.variants[2]!.description, /900 м/);
