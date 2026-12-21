@@ -2901,7 +2901,7 @@ const server = createServer(async (req, res) => {
           createId: () => randomUUID(),
           seedPageAssignment: { scope: "COMPLEX", subjectId: complexId },
           assignPage: ({ extraction: pageExtraction }) =>
-            pageExtraction && isClearlyComplexScopedPage(pageExtraction, identity.identity.name)
+            pageExtraction && isClearlyComplexScopedPage(pageExtraction, { name: identity.identity.name, city: identity.identity.city })
               ? { scope: "COMPLEX", subjectId: complexId }
               : undefined,
           strictSubjectHints: true,
