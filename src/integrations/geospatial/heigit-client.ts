@@ -47,23 +47,18 @@ interface PoiCandidate extends Coordinate {
 
 const API_BASE = "https://api.heigit.org";
 const ATTRIBUTION = "© openrouteservice by HeiGIT | Data from OpenStreetMap";
-const CATEGORY_IDS = [
-  131, 132, 133, 134, 153, 156, 202, 203, 204, 206, 208,
-  266, 268, 271, 272, 280, 282, 283, 288, 292, 299,
-  426, 451, 456, 475, 492, 518, 587, 588, 604, 605, 610, 622,
-] as const;
 const CATEGORY_BY_ID: Readonly<Record<number, NearbyPoiCategory>> = {
-  131: "CULTURE", 132: "CULTURE", 133: "CULTURE", 134: "CULTURE", 299: "CULTURE", 622: "CULTURE",
+  131: "CULTURE", 132: "CULTURE", 133: "CULTURE", 134: "CULTURE", 299: "CULTURE",
   153: "KINDERGARTEN", 156: "SCHOOL",
   202: "HEALTHCARE", 203: "HEALTHCARE", 204: "HEALTHCARE", 206: "HEALTHCARE",
-  208: "PHARMACY",
-  266: "SQUARE", 268: "PARK", 272: "PARK", 280: "PARK",
+  208: "PHARMACY", 280: "PARK", 622: "OTHER",
   271: "SPORTS", 282: "SPORTS", 283: "SPORTS", 288: "SPORTS", 292: "SPORTS",
   426: "GROCERY", 451: "GROCERY", 475: "GROCERY", 518: "GROCERY",
   456: "SHOPPING", 492: "SHOPPING",
   587: "PUBLIC_TRANSPORT", 588: "PUBLIC_TRANSPORT", 604: "PUBLIC_TRANSPORT",
   605: "PUBLIC_TRANSPORT", 610: "PUBLIC_TRANSPORT",
 };
+const CATEGORY_IDS = Object.keys(CATEGORY_BY_ID).map(Number);
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -79,41 +74,38 @@ function normalizedText(value: string): string {
     .replace(/[ё]/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
-function geocodeCoordinate(value: unknown, city: string, countryCode: string, expectedName: string): Coordinate {
+function geocodeCoordinate(value: unknown, city: string, countryCode: string, expectedQuery: string): Coordinate {
   const root = record(value);
   const features = Array.isArray(root?.features) ? root.features : [];
   const expectedCity = normalizedText(city);
-  const expected = normalizedText(expectedName);
+  const expected = normalizedText(expectedQuery);
   const candidates = features.flatMap((item) => {
     const feature = record(item);
     const properties = record(feature?.properties);
     const geometry = record(feature?.geometry);
     const coordinates = geometry?.coordinates;
-    if (!Array.isArray(coordinates)) return [];
+    if (!properties || !Array.isArray(coordinates)) return [];
     const longitude = coordinates[0];
     const latitude = coordinates[1];
-    if (!finite(longitude) || !finite(latitude)) return [];
-    const resultCity = normalizedText(String(properties?.locality ?? properties?.localadmin ?? ""));
-    const resultCountry = String(properties?.country_a ?? properties?.country_code ?? "").toUpperCase();
-    const resultName = normalizedText(String(properties?.name ?? properties?.label ?? ""));
-    const label = normalizedText(String(properties?.label ?? ""));
-    const cityMatches = resultCity === expectedCity || label.includes(expectedCity);
-    const countryMatches = resultCountry === countryCode.toUpperCase();
-    const nameMatches = resultName === expected || label.includes(expected);
-    const rawConfidence = properties?.confidence;
-    const confidence = finite(rawConfidence) ? rawConfidence : 0;
-    return cityMatches && countryMatches && nameMatches && confidence >= 0.5
-      ? [{ longitude, latitude, confidence }]
+    if (!finite(longitude) || !finite(latitude) || longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90) return [];
+    const resultCity = normalizedText(String(properties.city ?? ""));
+    const resultCountry = String(properties.countrycode ?? "").toUpperCase();
+    const searchable = normalizedText([
+      properties.name, properties.street, properties.housenumber,
+      properties.city, properties.district, properties.state, properties.country,
+    ].filter((part): part is string => typeof part === "string").join(" "));
+    return resultCity === expectedCity && resultCountry === countryCode.toUpperCase() && searchable.includes(expected)
+      ? [{ longitude, latitude }]
       : [];
-  }).sort((a, b) => b.confidence - a.confidence);
+  });
   if (!candidates.length) {
-    throw new Error("HeiGIT geocoding did not return a confident project-name match in the requested city and country.");
+    throw new Error("HeiGIT Photon did not return an exact project/address match in the requested city and country.");
   }
-  if (candidates.length > 1 && candidates[0]!.confidence === candidates[1]!.confidence &&
-      (candidates[0]!.longitude !== candidates[1]!.longitude || candidates[0]!.latitude !== candidates[1]!.latitude)) {
-    throw new Error("HeiGIT geocoding returned ambiguous project locations.");
-  }
-  return { longitude: candidates[0]!.longitude, latitude: candidates[0]!.latitude };
+  const unique = new Map(candidates.map((candidate) => [
+    `${candidate.longitude.toFixed(6)},${candidate.latitude.toFixed(6)}`, candidate,
+  ]));
+  if (unique.size > 1) throw new Error("HeiGIT Photon returned ambiguous project locations.");
+  return [...unique.values()][0]!;
 }
 
 function categoryFromProperties(properties: Record<string, unknown>): NearbyPoiCategory | undefined {
@@ -143,9 +135,11 @@ function parsePoiFeatures(value: unknown, maxDestinations: number): PoiCandidate
     const tags = record(properties.osm_tags);
     const name = String(properties.name ?? tags?.name ?? "").trim();
     const rawOsmType = properties.osm_type;
-    const osmType = rawOsmType === 1 ? "node" : rawOsmType === 2 ? "way" : rawOsmType === 3 ? "relation"
-      : typeof rawOsmType === "string" && ["node", "way", "relation"].includes(rawOsmType.toLowerCase())
-        ? rawOsmType.toLowerCase() : undefined;
+    const osmType = rawOsmType === 1 || rawOsmType === "N" ? "node"
+      : rawOsmType === 2 || rawOsmType === "W" ? "way"
+        : rawOsmType === 3 || rawOsmType === "R" ? "relation"
+          : typeof rawOsmType === "string" && ["node", "way", "relation"].includes(rawOsmType.toLowerCase())
+            ? rawOsmType.toLowerCase() : undefined;
     const osmId = properties.osm_id;
     if (!name || !osmType ||
         !(typeof osmId === "number" || (typeof osmId === "string" && /^\d+$/.test(osmId)))) continue;
@@ -231,10 +225,11 @@ export class HeiGITGeospatialClient {
       throw new Error("A complex name, city and two-letter country code are required.");
     }
     const query = input.address?.trim() || complexName;
-    const geocodeUrl = new URL(`${API_BASE}/pelias/v1/search`);
-    geocodeUrl.searchParams.set("text", `${query}, ${city}`);
-    geocodeUrl.searchParams.set("boundary.country", countryCode);
-    geocodeUrl.searchParams.set("size", "5");
+    const geocodeUrl = new URL(`${API_BASE}/photon/v1/api`);
+    geocodeUrl.searchParams.set("q", `${query}, ${city}`);
+    geocodeUrl.searchParams.set("countrycode", countryCode);
+    geocodeUrl.searchParams.set("limit", "5");
+    geocodeUrl.searchParams.set("lang", "ru");
     const geocoded = await this.request(`${geocodeUrl.pathname}${geocodeUrl.search}`, { method: "GET" });
     const origin = geocodeCoordinate(geocoded, city, countryCode, query);
 
