@@ -14,7 +14,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   ]);
 
   const totalVariants = result.scenarios.flatMap((scenario) => scenario.variants);
-  assert.equal(totalVariants.length, 9);
+  assert.equal(totalVariants.length, 6);
   for (const scenario of result.scenarios) {
     assert.match(scenario.fixture.label, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/);
     assert.ok(scenario.fixture.buyerBrief.primaryGoal.length > 20);
@@ -28,9 +28,13 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     assert.ok(firstReply.message.includes(firstReply.deliverable.title));
     assert.ok(firstReply.qualificationQuestionAfterDelivery.endsWith("?"));
     assert.doesNotMatch(firstReply.message, /телефон|WhatsApp|Telegram/i);
-    assert.deepEqual(scenario.variants.map((variant) => variant.angle), [
-      "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
-    ]);
+    const expectedAngles = scenario.id === "investor-incomplete"
+      ? ["FACT_FIRST", "INVESTMENT"]
+      : ["FACT_FIRST", "LIFESTYLE"];
+    assert.deepEqual(scenario.variants.map((variant) => variant.angle), expectedAngles);
+    const expectedWithheldAngle = scenario.id === "investor-incomplete" ? "LIFESTYLE" : "INVESTMENT";
+    assert.deepEqual(scenario.withheldAngles.map((item) => item.angle), [expectedWithheldAngle]);
+    assert.ok(scenario.withheldAngles[0]!.reason.length > 40);
     const titleProofPatterns: Record<string, RegExp> = {
       "first-home": /10,4 м²|16,8 м²|5,14 млн ₽/u,
       "family": /14,2 м²|11,8 м²|19,6 м²|12,4 млн ₽/u,
@@ -67,7 +71,12 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.ok(variant.strategyMap);
       assert.equal(variant.strategyMap.buyerNeed, scenario.fixture.buyerBrief.primaryGoal);
       const displayedArea = String(scenario.fixture.property.areaM2).replace(".", ",") + " м²";
-      assert.ok(!variant.description.includes(displayedArea), "description must add value instead of repeating structured total area");
+      const firstScreen = variant.description.slice(0, 200);
+      assert.ok(firstScreen.includes(displayedArea), "first screen must orient the buyer with the exact apartment area");
+      assert.ok(firstScreen.includes(`${scenario.fixture.property.floor} этаже`), "first screen must include the exact floor");
+      assert.ok(firstScreen.includes(scenario.id === "first-home" ? "ЖК «Северный парк»" : scenario.id === "family" ? "ЖК «Речной квартал»" : "ЖК «Маяк»"),
+        "first screen must identify the exact complex");
+      assert.ok(!variant.description.slice(200).includes(displayedArea), "do not mechanically repeat structured area after the first screen");
       assert.ok(variant.strategyMap!.primaryArgument.length > 20);
       assert.ok(variant.strategyMap!.narrativeLogic.length > 20);
       const usedFactKeys = variant.usedFacts.map((fact) => fact.claim.split("=")[0]);
@@ -77,7 +86,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         assert.equal(variant.strategyMap.objectionAddressed, null, "do not mark a Buyer Brief concern as addressed by default");
       }
       assert.ok(variant.usedFacts.length > 0);
-      const presentationCtas = variant.description.match(/Напишите в чат «(?:ПЛАН|СРАВНЕНИЕ)», чтобы получить подробную презентацию ЖК\./gu) ?? [];
+      const presentationCtas = variant.description.match(/Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК\./gu) ?? [];
       assert.equal(presentationCtas.length, 1, "exactly one owner-managed presentation CTA");
       assert.ok(variant.description.trim().endsWith(presentationCtas[0]!));
       assert.doesNotMatch(variant.description, /в течение \d+ минут|планировку с размерами|распределением комнат|таблицу исходных параметров/iu,
@@ -100,27 +109,37 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     "the LIFESTYLE opening must not repeat the title's kitchen-living area");
   assert.match(family.variants[1]!.description, /14,2 м²/);
   assert.match(family.variants[1]!.description, /11,8 м²/);
-  assert.match(investor.variants[2]!.description, /900 м/);
-  assert.match(investor.variants[2]!.description, /Данных об арендной ставке/);
+  assert.match(investor.variants[1]!.description, /900 м/);
+  assert.match(investor.variants[1]!.description, /Данных об арендной ставке/);
   assert.doesNotMatch(investor.variants[2]!.description, /окупаемость составит|доходность гарантирована/i);
   assert.ok(investor.fixture.firstReply.deliverable.contents.some((item) => item.label === "Не хватает данных"));
   assert.match(investor.fixture.firstReply.message, /Доходность, окупаемость и инвестиционный результат не рассчитываются/);
   assert.match(investor.fixture.firstReply.qualificationQuestionAfterDelivery, /арендная ставка/);
 
   for (const scenario of result.scenarios) {
-    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.primaryArgument)).size, 3,
-      scenario.id + ": each angle needs its own buyer-facing argument");
-    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.narrativeLogic)).size, 3,
-      scenario.id + ": each angle needs its own narrative logic");
-    const investment = scenario.variants.find((variant) => variant.angle === "INVESTMENT")!;
-    const goalCheck = investment.critique.angleConformance?.checks
-      .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
-    assert.equal(goalCheck?.passed, scenario.id === "investor-incomplete", scenario.id);
+    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.primaryArgument)).size, 2,
+      scenario.id + ": available angles need distinct buyer-facing arguments");
+    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.narrativeLogic)).size, 2,
+      scenario.id + ": available angles need distinct narrative logic");
+    const investment = scenario.variants.find((variant) => variant.angle === "INVESTMENT");
+    if (scenario.id === "investor-incomplete") {
+      assert.ok(investment, "investment copy is available only for the explicit investment task");
+      const goalCheck = investment.critique.angleConformance?.checks
+        .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
+      assert.equal(goalCheck?.passed, true, scenario.id);
+    } else {
+      assert.equal(investment, undefined, "do not generate investment copy for an owner-occupier brief");
+      assert.ok(scenario.withheldAngles.some((item) => item.angle === "INVESTMENT"));
+    }
+    if (scenario.id === "investor-incomplete") {
+      assert.ok(scenario.withheldAngles.some((item) => item.angle === "LIFESTYLE"),
+        "do not force a lifestyle angle from distance-only evidence");
+    }
   }
 });
 
 test("synthetic demo re-reviews an edit against the selected buyer scenario without saving it", async () => {
-  const edited = "Две отдельные спальни и общая кухня-гостиная. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.";
+  const edited = "Две отдельные спальни и общая кухня-гостиная. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.";
   const result = await reviewSyntheticContentStudioEdit({
     scenarioId: "family",
     angle: "LIFESTYLE",
