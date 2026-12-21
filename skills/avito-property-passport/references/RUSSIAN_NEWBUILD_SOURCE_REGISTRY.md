@@ -33,6 +33,22 @@ The official ЕИСЖС API is a high-value source for developer, residential-co
 
 Treat API ЕИСЖС as NOT_AVAILABLE until the agency has a valid agreement, access credentials and approved commercial terms. Do not reverse-engineer undocumented endpoints or substitute a third-party mirror. Public availability of individual registry pages does not by itself establish permission for automated crawling; any public-page adapter still requires a documented access/terms review and bounded implementation.
 
+## Open-data discovery and ЕРЗ boundary verified 2026-12-21
+
+The Russian federal Open Data Portal (data.gov.ru) defines open data as machine-readable information intended for repeated, free use and provides a searchable catalog. This is a legitimate place to look for government-published regional construction datasets, but the targeted catalog searches did **not** identify a current nationwide dataset mapping ЖК names to official developer websites. The construction category contains heterogeneous, often regional datasets (for example, individual construction-permit registers); their coverage and freshness vary by publisher. Treat each dataset as a separate source: inspect its passport, owner, structure, update date, actual downloadable file and any stated conditions before use. Do not infer that a regional permit register is a complete ЖК catalogue or that it proves a marketing brand's official website.
+
+- Portal and open-data definition: https://data.gov.ru/ and https://data.gov.ru/portal-back/api/v1/storage?id=2f13ba60-554a-4629-b1f2-59b8491c2dd5#page=2
+- Construction-category catalog: https://data.gov.ru/datasets?search=%22category%22%3A%227f000101-8a81-1c49-818a-83f3a27f0000%22
+- Example of a current regional construction-permit dataset (Nizhny Novgorod region, not a nationwide ЖК register): https://data.gov.ru/datasets/d418cb9e-291b-47af-84dd-81fc8a330a4d
+
+ЕРЗ.РФ is a potentially useful professional discovery catalogue, but it is not currently an approved automated source for this product. Its published service page describes database exports, lists ЖК name, address and website fields among selectable export fields, and advertises a free standard field set alongside custom exports from 10,000 RUB. The actual export form is a request/contact workflow and states a minimum 10,000 RUB for the submitted export request. The portal also states that use of its information is permitted only with a hyperlink to the specific page; the database and processing software are registered intellectual property. These public statements do not establish a right to crawl the catalogue, extract its database or reuse it commercially in an automated product. Do not scrape ERZ or rely on a third-party mirror. A manually obtained export may be considered only after the exact offer, licence, permitted fields, update cadence and commercial/automated-use rights are confirmed in writing.
+
+- ERZ service/pricing description: https://profi.erzrf.ru/info/services/
+- ERZ export form and field/price selection: https://profi.erzrf.ru/unloading_erz/
+- ERZ database and software notice: https://profi.erzrf.ru/info/
+
+**Decision:** no qualifying free, current, commercially permitted and machine-usable name-to-official-URL discovery source has been verified. Keep name-only intake at NEEDS_SOURCE_URL. Government open-data discovery can be revisited for a specific region/dataset when a complete, relevant, current dataset is identified; it does not justify a generic crawler or weakening source authority.
+
 ## Buyer-voice source restrictions verified 2026-12-21
 
 The following public real-estate platforms are useful for manually understanding buyer concerns, but their current published terms do **not** authorize the automated collection path required by Content Studio:
