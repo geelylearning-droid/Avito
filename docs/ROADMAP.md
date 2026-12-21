@@ -1,5 +1,11 @@
 # Roadmap — Content Studio MVP
 
+## Current verified checkpoint — 2026-12-21
+
+The current `main` checkpoint includes the merged and deployed passport URL-intake engine (PR #348, merge commit `71c8fa482b2f11d26ae790804b29b145150795e1`). PR #353 adds evidence-linked buyer intelligence to the existing marketing profile and copywriter handoff. Its application/test code passed TypeScript, 1,350 tests (1 skipped), repository sanity and Security scan on code head `725fd17ae6144786300ee6d95280784f1f13ea6c`; later PR commits only updated documentation. **PR #353 remains open and is not merged**; merging to `main` auto-deploys production and requires explicit owner approval.
+
+The latest source audit found no verified free, current, commercially permitted automated source for name-only ЖК-to-official-URL discovery. ЕИСЖС API requires formal access; ЕРЗ export/database use needs explicit rights confirmation; the federal Open Data Portal has relevant regional datasets but no identified nationwide ЖК-name-to-official-site dataset. Keep the safe `NEEDS_SOURCE_URL` behavior until a qualifying source is verified. Details and source links are in the [Russian New-Build Source Registry](../skills/avito-property-passport/references/RUSSIAN_NEWBUILD_SOURCE_REGISTRY.md).
+
 > **Requirements map:** [MVP requirements, implementation inventory and research decisions](MVP_REQUIREMENTS_MAP.md) is the working decomposition for the owner journey. It separates required outcomes from existing code, GitHub research candidates and deferred scope. Update it when a requirement or implementation status materially changes.
 ## Current verified checkpoint — 2026-12-20
 
@@ -7,9 +13,9 @@ Current verified code checkpoint: `1f37b7a409a3db21154a42adbae5af94d67b3c9f` ([c
 
 The current repository includes the passport-backed NEW_BUILD workflow, DOCX/RTF intake and evidence mapping, exact-lot/stage selection, Buyer Brief/JTBD context, existing AI Copywriter pipeline, editing, immutable version history and Avito export. Synthetic disposable-PostgreSQL HTTP coverage verifies generation, edit-save, lineage and recovery after an application-process restart. The latest copywriter changes explicitly pass new-build classification and structured displayed characteristics into the OpenAI request; the request-level regression verifies those fields and the mandatory presentation-CTA prompt rules. This proves request construction, not live-model output quality.
 
-## Passport URL-intake vertical slice — 2026-12-21 (PR #348, Draft)
+## Passport URL-intake vertical slice — 2026-12-21 (PR #348, merged and deployed)
 
-The URL-based passport intake is implemented in [PR #348](https://github.com/geelylearning-droid/Avito/pull/348) but is **not yet in main**. Its latest tested code head `df44432e6dbdd64baddd6120e55511e34aa9335b` passed TypeScript, 1,347 tests (1 skipped), Security scan and isolated live-site smoke.
+The URL-based passport intake was merged into `main` in commit `71c8fa482b2f11d26ae790804b29b145150795e1` after explicit owner approval and deployed to Render (deployment `dep-dckhhig473hc73e4g3pg`). The tested code passed TypeScript, 1,347 tests (1 skipped), Security scan and isolated live-site smoke before merge.
 
 Verified live collection on three project pages (two domains):
 - ЖК «Облака»: 2 assigned pages, 4 CANDIDATE facts, 44 evidence excerpts.
@@ -19,7 +25,7 @@ Verified live collection on three project pages (two domains):
 
 The collector quarantines neighboring projects and apartment-selection pages; it does not bypass robots restrictions. A separate disposable-PostgreSQL HTTP fixture verifies metadata-only identity resolution, safe child-page assignment, DRAFT persistence, two cache hits and zero outbound fetches. No production passport was created.
 
-Remaining constraints are explicit: name-only lookup returns `NEEDS_SOURCE_URL` until a free, commercially permitted discovery source is verified; production intake continues to label user-supplied URLs SECONDARY until authority is established; migration 0060 has not been applied to production. Store-level ambiguous-COMMIT recovery and route-level durable-checkpoint retry are covered; a direct network-level lost-COMMIT-ack injection remains deferred. No Render deployment or paid API was used.
+Remaining constraints are explicit: name-only lookup returns `NEEDS_SOURCE_URL` because no free, current, commercially permitted discovery source has been verified (see the source registry audit of ЕИСЖС, ЕРЗ and the federal Open Data Portal); user-supplied URLs remain SECONDARY until official-domain authority is established. Store-level ambiguous-COMMIT recovery and route-level durable-checkpoint retry are covered; a direct network-level lost-COMMIT-ack injection remains deferred. No Render deployment or paid API was used.
 
 **Roadmap discipline:** do not recreate manual page-by-page assignment or build a second collector. Keep PR #348 isolated until reviewed. After this slice is merged or deliberately deferred, the next P0 is to use the existing passport-backed copywriter and synthetic quality benchmark to improve the finished NEW_BUILD listing outcome; do not call the live OpenAI API without explicit owner approval.
 
