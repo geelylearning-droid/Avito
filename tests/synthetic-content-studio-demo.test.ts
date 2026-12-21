@@ -108,6 +108,11 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   const family = result.scenarios.find((scenario) => scenario.id === "family")!;
   const investor = result.scenarios.find((scenario) => scenario.id === "investor-incomplete")!;
   assert.match(firstHome.variants[0]!.title, /спальня 10,4 м²/iu);
+  assert.match(firstHome.variants[0]!.title, /5,14 млн ₽/u,
+    "first-home FACT_FIRST should combine the verified entry price with the separate-bedroom requirement");
+  assert.match(firstHome.variants[0]!.description, /за 5 140 000 ₽/u);
+  assert.ok(firstHome.variants[0]!.usedFacts.some((fact) => fact.claim.startsWith("priceRubles=")),
+    "the first-home price in public copy must retain its fact trace");
   assert.match(firstHome.variants[1]!.title, /кухня-гостиная 16,8 м²/iu,
     "first-home LIFESTYLE title must lead with the shared-space argument, not repeat the separate-bedroom title");
   assert.doesNotMatch(firstHome.variants[1]!.title, /спальня 10,4 м²/u);
