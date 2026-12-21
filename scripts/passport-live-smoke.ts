@@ -6,6 +6,8 @@ import { isClearlyComplexScopedPage, isWithinComplexSeedPath, resolveComplexSeed
 
 const SITES = [
   { id: "clouds", name: "Облака", url: "https://semya.group/oblaka" },
+  { id: "krymsky", name: "Крымский квартал", url: "https://dsk.vrn.ru/proekty/krymskij-kvartal/" },
+  { id: "eclipse", name: "Эклипс", url: "https://rzv.ru/objects/v-realizatsii/eklips/" },
 ] as const;
 
 type RobotsRule = { allow: boolean; path: string };
@@ -184,6 +186,6 @@ for (const site of SITES) {
 }
 
 console.log(JSON.stringify({ observedAt, reports, totals: { resolvedCollections, multiPageCollections, totalCandidateFacts } }, null, 2));
-if (resolvedCollections === 0 || multiPageCollections === 0 || totalCandidateFacts === 0) {
-  throw new Error("Live-site acceptance not met: no identity-resolved multi-page collection with sourced candidate facts.");
+if (resolvedCollections < 3 || multiPageCollections < 3 || totalCandidateFacts < 12) {
+  throw new Error("Live-site acceptance not met: all three permitted developer sites must produce identity-resolved multi-page candidate collections.");
 }
