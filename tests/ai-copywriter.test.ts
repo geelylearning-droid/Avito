@@ -1246,6 +1246,32 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
   assert.ok(missingBuyerBrief.angleConformance?.checks
     .some((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE" && !check.passed));
 
+  const disclaimerCannotMaskYield = critiqueCopy(
+    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде нет, но доходность составит 12% годовых." },
+    facts,
+    undefined,
+    {
+      angle: "INVESTMENT",
+      buyerBrief: { primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа" },
+    },
+  );
+  assert.equal(disclaimerCannotMaskYield.angleConformance?.checks
+    .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
+  "a missing-data disclaimer must not neutralize a quantified unsupported yield claim");
+
+  const unsupportedRent = critiqueCopy(
+    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Арендная ставка составит 45 000 ₽ в месяц." },
+    facts,
+    undefined,
+    {
+      angle: "INVESTMENT",
+      buyerBrief: { primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа" },
+    },
+  );
+  assert.equal(unsupportedRent.angleConformance?.checks
+    .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
+  "an unverified rental rate must not be presented as a fact");
+
   const honestGap = critiqueCopy(
     { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
     facts,
