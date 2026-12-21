@@ -640,6 +640,8 @@ test("buyer-fit wording must explain a practical use, not merely attach a fact t
     false,
     "a grounded price alone must not count as an explanation of buyer value",
   );
+  assert.ok(report.hardBlockers.includes("structured_price_repeated_in_copy"),
+    "sale price repeated in the description must be flagged even when it is a verified fact");
 });
 
 
