@@ -10,10 +10,18 @@ export interface PageFieldCandidate {
   confidence: number;
 }
 
+export interface VisibleTextBlock {
+  kind: "H1" | "H2" | "PARAGRAPH" | "LIST_ITEM";
+  text: string;
+  locator: string;
+}
+
 export interface StructuredPageExtraction {
   pageTitle?: string;
   canonicalUrl?: string;
   candidates: PageFieldCandidate[];
+  /** Visible page context retained for research only; never mapped to passport facts automatically. */
+  visibleTextBlocks: VisibleTextBlock[];
   diagnostics: {
     jsonLdBlocks: number;
     malformedJsonLdBlocks: number;
@@ -116,6 +124,28 @@ const JSON_LD_FIELDS: Array<{ fieldKey: string; paths: string[]; confidence: num
   { fieldKey: "property.longitude", paths: ["geo.longitude"], confidence: 0.8 },
 ];
 
+function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
+  // Exclude non-content and shared navigation regions before collecting readable blocks.
+  const content = html
+    .replace(/<(script|style|noscript|svg|nav|header|footer|form)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, " ")
+    .replace(/<!--([\\s\\S]*?)-->/g, " ");
+  const blocks: VisibleTextBlock[] = [];
+  const tags: Array<{ tag: string; kind: VisibleTextBlock["kind"] }> = [
+    { tag: "h1", kind: "H1" }, { tag: "h2", kind: "H2" },
+    { tag: "p", kind: "PARAGRAPH" }, { tag: "li", kind: "LIST_ITEM" },
+  ];
+  for (const { tag, kind } of tags) {
+    const pattern = new RegExp("<" + tag + "\\\\b[^>]*>([\\\\s\\\\S]*?)<\\\\/" + tag + "\\\\s*>", "gi");
+    for (const match of content.matchAll(pattern)) {
+      const text = decodeHtml((match[1] ?? "").replace(/<[^>]+>/g, " ").replace(/\\s+/g, " "));
+      if (text.length < 24 || text.length > 700) continue;
+      blocks.push({ kind, text, locator: tag + "[" + (blocks.length + 1) + "]" });
+      if (blocks.length >= 40) return blocks;
+    }
+  }
+  return blocks;
+}
+
 function addCandidate(
   candidates: PageFieldCandidate[],
   candidate: PageFieldCandidate,
@@ -215,6 +245,7 @@ export function extractStructuredPropertyPage(
     ...(pageTitle ? { pageTitle } : {}),
     ...(canonicalUrl ? { canonicalUrl } : {}),
     candidates: unique,
+    visibleTextBlocks: extractVisibleTextBlocks(html),
     diagnostics: {
       jsonLdBlocks,
       malformedJsonLdBlocks,
