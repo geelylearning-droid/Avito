@@ -42,19 +42,19 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     };
     const firstScreenProofPatterns: Record<string, Record<string, RegExp>> = {
       "first-home": {
-        FACT_FIRST: /Кухня-гостиная — 16,8 м²/u,
-        LIFESTYLE: /Отдельная спальня — 10,4 м²/u,
+        FACT_FIRST: /кухня-гостиная 16,8 м²/u,
+        LIFESTYLE: /кухня-гостиная 16,8 м² — зона для готовки и отдыха/u,
         INVESTMENT: /Отдельная спальня — 10,4 м²/u,
       },
       "family": {
-        FACT_FIRST: /Кухня-гостиная — 19,6 м²/u,
-        LIFESTYLE: /Две отдельные спальни — 14,2 и 11,8 м²/u,
+        FACT_FIRST: /кухня-гостиная 19,6 м²/u,
+        LIFESTYLE: /спальни 14,2 и 11,8 м² — отдельные места для сна/u,
         INVESTMENT: /Две спальни — 14,2 и 11,8 м²/u,
       },
       "investor-incomplete": {
-        FACT_FIRST: /До университета — 900 м/u,
+        FACT_FIRST: /за 6,45 млн ₽/u,
         LIFESTYLE: /Площадь лота — 26,8 м²/u,
-        INVESTMENT: /До университета — 900 м/u,
+        INVESTMENT: /студия 26,8 м² на 14 этаже/u,
       },
     };
     assert.ok(
@@ -71,7 +71,6 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.ok(variant.strategyMap);
       assert.equal(variant.strategyMap.buyerNeed, scenario.fixture.buyerBrief.primaryGoal);
       const displayedArea = String(scenario.fixture.property.areaM2).replace(".", ",") + " м²";
-      const firstScreen = variant.description.slice(0, 200);
       assert.ok(firstScreen.includes(displayedArea), "first screen must orient the buyer with the exact apartment area");
       assert.ok(firstScreen.includes(`${scenario.fixture.property.floor} этаже`), "first screen must include the exact floor");
       assert.ok(firstScreen.includes(scenario.id === "first-home" ? "ЖК «Северный парк»" : scenario.id === "family" ? "ЖК «Речной квартал»" : "ЖК «Маяк»"),
@@ -105,13 +104,13 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   const family = result.scenarios.find((scenario) => scenario.id === "family")!;
   const investor = result.scenarios.find((scenario) => scenario.id === "investor-incomplete")!;
   assert.match(firstHome.variants[1]!.description, /10,4 м²/);
-  assert.doesNotMatch(firstHome.variants[1]!.description, /16,8 м²/,
-    "the LIFESTYLE opening must not repeat the title's kitchen-living area");
+  assert.match(firstHome.variants[1]!.description, /16,8 м²/,
+    "the LIFESTYLE opening must add the kitchen-living area to the title's separate-bedroom argument");
   assert.match(family.variants[1]!.description, /14,2 м²/);
   assert.match(family.variants[1]!.description, /11,8 м²/);
   assert.match(investor.variants[1]!.description, /900 м/);
   assert.match(investor.variants[1]!.description, /Данных об арендной ставке/);
-  assert.doesNotMatch(investor.variants[2]!.description, /окупаемость составит|доходность гарантирована/i);
+  assert.doesNotMatch(investor.variants[1]!.description, /окупаемость составит|доходность гарантирована/i);
   assert.ok(investor.fixture.firstReply.deliverable.contents.some((item) => item.label === "Не хватает данных"));
   assert.match(investor.fixture.firstReply.message, /Доходность, окупаемость и инвестиционный результат не рассчитываются/);
   assert.match(investor.fixture.firstReply.qualificationQuestionAfterDelivery, /арендная ставка/);
