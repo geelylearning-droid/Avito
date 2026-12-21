@@ -1255,7 +1255,7 @@ test("INVESTMENT uses structured sale price without copying it and still require
       buyerBrief: { primaryGoal: "Оценить цену входа и достаточность данных для финансового анализа" },
     },
   );
-  assert.equal(isVerifiedFactExpressedInText(priceFact, wrongUnit.content.title + "\\n" + wrongUnit.content.description), false,
+  assert.equal(isVerifiedFactExpressedInText(priceFact, wrongUnit.content.title + "\n" + wrongUnit.content.description), false,
   "an unrelated million-count must not be interpreted as the structured ruble price in advertising copy");
   assert.equal(wrongUnit.angleConformance?.checks
     .some((check) => check.id === "KNOWN_ENTRY_PARAMETER" && check.passed), true,
