@@ -167,6 +167,32 @@ test("buyer-specific kitchen and bedroom areas become concrete arguments without
   assert.match(result.buyerFit.argumentHypotheses.find((item) => item.factKey === "bedroomAreaM2")?.suggestedCopy ?? "", /Площадь спальни — 12,6 м²/);
 });
 
+test("family Buyer Brief links canonical kitchen-living and separate-bedroom facts", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("ЖК Пример. Спальни 14,2 м² и 11,8 м². Кухня-гостиная 19,6 м²."),
+    facts: [
+      { key: "rooms", value: 2, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+      { key: "areaM2", value: 61.4, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+      { key: "kitchenLivingAreaM2", value: 19.6, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+      { key: "bedroomOneAreaM2", value: 14.2, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+      { key: "bedroomTwoAreaM2", value: 11.8, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+    ],
+    buyerBrief: {
+      primaryGoal: "Получить отдельные спальни и общее семейное пространство",
+      hardRequirements: ["Две отдельные спальни", "Кухня-гостиная"],
+    },
+  });
+
+  const primaryGoal = result.buyerBrief.items[0]!;
+  assert.equal(primaryGoal.evidenceStatus, "GROUNDED");
+  assert.ok(primaryGoal.evidenceFactKeys.includes("kitchenLivingAreaM2"));
+  assert.ok(primaryGoal.evidenceFactKeys.includes("bedroomOneAreaM2"));
+  assert.ok(primaryGoal.evidenceFactKeys.includes("bedroomTwoAreaM2"));
+
+  const kitchenRequirement = result.buyerBrief.items.find((item) => item.statement === "Кухня-гостиная")!;
+  assert.deepEqual(kitchenRequirement.evidenceFactKeys, ["kitchenLivingAreaM2"]);
+});
+
 test("missing Buyer Brief keeps the conservative existing BuyerFit behavior", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите для просмотра."),
