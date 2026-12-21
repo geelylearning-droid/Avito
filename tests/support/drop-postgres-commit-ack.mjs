@@ -22,7 +22,7 @@ if (Number.isSafeInteger(targetInsertNumber) && targetInsertNumber > 0) {
         const sql = typeof first === "string" ? first : first && typeof first === "object" ? first.text ?? "" : "";
         const result = originalQuery(...queryArgs);
 
-        if (/^\\s*INSERT\\s+INTO\\s+property_passport_versions\\b/i.test(sql) &&
+        if (/^\s*INSERT\s+INTO\s+property_passport_versions\b/i.test(sql) &&
             !queryArgs.some((arg) => typeof arg === "function")) {
           return result.then((value) => {
             versionInsertCount += 1;
@@ -31,11 +31,11 @@ if (Number.isSafeInteger(targetInsertNumber) && targetInsertNumber > 0) {
           });
         }
 
-        if (/^\\s*COMMIT\\s*;?\\s*$/i.test(sql) && dropNextCommitAcknowledgement &&
+        if (/^\s*COMMIT\s*;?\s*$/i.test(sql) && dropNextCommitAcknowledgement &&
             !queryArgs.some((arg) => typeof arg === "function")) {
           return result.then((value) => {
             dropNextCommitAcknowledgement = false;
-            process.stderr.write("TEST_FAULT: PostgreSQL COMMIT succeeded but its acknowledgement was dropped.\\n");
+            process.stderr.write("TEST_FAULT: PostgreSQL COMMIT succeeded but its acknowledgement was dropped.\n");
             throw new Error("TEST_FAULT: lost PostgreSQL COMMIT acknowledgement after successful commit");
           });
         }
