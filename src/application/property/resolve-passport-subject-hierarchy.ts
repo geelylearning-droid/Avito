@@ -33,13 +33,16 @@ export function resolvePassportSubjectHierarchy(
       relation.parentEntityId === complexEntityId && relation.childEntityId === entity.id));
   const buildings: BuildingPassportSubject[] = [];
   const sourceEntitySubjects = new Map<string, { scope: "BUILDING" | "LOT"; subjectId: string }>();
-  const buildingNames = new Set<string>();
+  const buildingNameCounts = new Map<string, number>();
+  for (const entity of buildingEntities) {
+    const key = normalize(entity.name);
+    buildingNameCounts.set(key, (buildingNameCounts.get(key) ?? 0) + 1);
+  }
   for (const entity of buildingEntities) {
     const parents = extraction.subjectRelations.filter((relation) => relation.childEntityId === entity.id);
     const normalizedName = normalize(entity.name);
     if (parents.length !== 1 || parents[0]!.parentEntityId !== complexEntityId ||
-        !normalizedName || buildingNames.has(normalizedName)) continue;
-    buildingNames.add(normalizedName);
+        !normalizedName || buildingNameCounts.get(normalizedName) !== 1) continue;
     const id = createId();
     buildings.push({ id, complexId: complex.id, name: entity.name });
     sourceEntitySubjects.set(entity.id, { scope: "BUILDING", subjectId: id });
