@@ -285,3 +285,14 @@ test("resolves numeric ЖК names with explicit city and street metadata", () =>
   assert.equal(result.identity.city, "Воронеж");
   assert.ok(extraction.candidates.some(candidate => candidate.fieldKey === "property.street" && candidate.value === "Проспект Труда 48"));
 });
+
+test("accepts construction-progress child pages but quarantines apartment-selection pages", () => {
+  const seedUrl = "https://developer.example/projects/river-park";
+  const progressUrl = `${seedUrl}/hod-stroitelstva`;
+  const progress = extractStructuredPropertyPage(`<html><head><title>Ход строительства</title></head><body><main><h1>Ход строительства</h1></main></body></html>`, progressUrl);
+  assert.equal(isClearlyComplexScopedPage(progress, { name: "ЖК Речной парк", city: "Воронеж" }, { seedUrl, pageUrl: progressUrl }), true);
+
+  const selectionUrl = `${seedUrl}/plan-2-19-all`;
+  const selection = extractStructuredPropertyPage(`<html><head><title>Выбор квартиры</title></head><body><main><h1>Выбор квартиры в ЖК Речной парк</h1></main></body></html>`, selectionUrl);
+  assert.equal(isClearlyComplexScopedPage(selection, { name: "ЖК Речной парк", city: "Воронеж" }, { seedUrl, pageUrl: selectionUrl }), false);
+});
