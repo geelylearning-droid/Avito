@@ -1,13 +1,21 @@
 # Project context — read this first
 
-## Passport intake branch checkpoint — 2026-12-21
+## Current development slice — Complex Marketing Profile synthesis (2026-12-21)
 
-- PR #348 is open Draft and not merged: [automated passport intake](https://github.com/geelylearning-droid/Avito/pull/348). The latest tested code head is `df44432e6dbdd64baddd6120e55511e34aa9335b`; documentation-only status updates followed.
+- Branch `feat/complex-marketing-profile-synthesis` extends the existing deterministic profile builder; it does not add another profile store, copywriter, model call or external dependency.
+- It adds product-derived, low-confidence and explicitly unvalidated buyer-job hypotheses, follow-up decision questions with evidence gaps, up to five source-linked hooks and the fixed detailed-ЖК-presentation lead-magnet fit.
+- Actual buyer voice, CRM outcomes and public buyer observations remain `NOT_PROVIDED`; the profile must not fabricate quotes, buyer motives, prevalence or validated ICPs.
+- The new slice is not yet merged or deployed. Its acceptance evidence must be recorded after CI and review.
+
+## Passport intake release checkpoint — 2026-12-21
+
+- PR #348 was merged into `main` as `71c8fa482b2f11d26ae790804b29b145150795e1`: [automated passport intake](https://github.com/geelylearning-droid/Avito/pull/348).
+- Render service `Avito` deployed that exact merge commit; deploy `dep-dckhhig473hc73e4g3pg` reached `live`.
+- Startup migration log confirms `0060_property_research_cache_and_runs.sql` was applied successfully.
 - Isolated live smoke passed on ЖК «Облака», ЖК «Дом 48» and ЖК «Эклипс»: 5 assigned source pages, 12 CANDIDATE facts, 132 evidence excerpts. Neighboring projects and apartment-selection pages remained quarantined.
-- HTTP/PostgreSQL fixture acceptance covers metadata-only identity, a same-project child page, immutable DRAFT persistence, two cache hits and zero outbound requests.
-- CI: TypeScript passed; 1,347 tests passed, 1 skipped, 0 failed; Security scan passed.
-- Name-only lookup remains `NEEDS_SOURCE_URL`; no compliant free discovery API is verified. User-supplied URLs remain SECONDARY in production until authority is established.
-- Migration 0060 is not applied to production. Render was not changed or deployed. Direct network-level COMMIT-ack loss injection remains deferred; store-level recovery and route-level retry from a durable checkpoint are covered.
+- PR-head CI and Security scan passed: 1,347 tests passed, 1 skipped, 0 failed. No live OpenAI call was made.
+- Name-only lookup remains `NEEDS_SOURCE_URL`; no compliant free discovery API is verified. User-supplied URLs remain SECONDARY until authority is established.
+- Remaining intake limitations: unstructured free-text extraction, incremental fact diffs, Buyer Intelligence source connectors and automatic recovery from PAUSED identity-review runs are not implemented.
 
 
 ## Verified repository checkpoint — 2026-12-20
