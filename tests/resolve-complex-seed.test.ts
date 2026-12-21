@@ -135,3 +135,18 @@ test("generic Place microdata cannot resolve a residential complex", () => {
   );
   assert.equal(resolveComplexSeedIdentity(extraction, url).status, "UNRESOLVED");
 });
+
+
+test("does not resolve duplicate identical microdata complex scopes", () => {
+  const extraction = extractStructuredPropertyPage(\`
+    <div itemscope itemtype="https://schema.org/ApartmentComplex">
+      <span itemprop="name">ЖК Речной парк</span>
+      <span itemprop="addressLocality">Воронеж</span>
+    </div>
+    <div itemscope itemtype="https://schema.org/ApartmentComplex">
+      <span itemprop="name">ЖК Речной парк</span>
+      <span itemprop="addressLocality">Воронеж</span>
+    </div>\`, url,
+  );
+  assert.equal(resolveComplexSeedIdentity(extraction, url).status, "UNRESOLVED");
+});
