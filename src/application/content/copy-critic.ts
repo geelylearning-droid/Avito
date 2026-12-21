@@ -153,8 +153,8 @@ function evaluateAngleConformance(
   facts: readonly VerifiedPropertyFact[],
   buyerBrief?: BuyerBriefInput,
 ): AngleConformanceReport {
-  const text = content.description;
-  const opening = text.slice(0, 200);
+  const text = content.title + "\n" + content.description;
+  const opening = content.description.slice(0, 200);
   const expressed = (fact: VerifiedPropertyFact | undefined, source: string): boolean =>
     !!fact && isTrustedAngleFact(fact) && isVerifiedFactExpressedInText(fact, source);
   const findFact = (keys: readonly string[]): VerifiedPropertyFact | undefined => {
