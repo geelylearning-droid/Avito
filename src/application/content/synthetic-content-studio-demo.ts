@@ -130,9 +130,88 @@ const scenarios: Scenario[] = [
     withheldAngles: [
       { angle: "INVESTMENT", reason: "Buyer Brief описывает первую покупку для собственного проживания, а не инвестиционную или арендную задачу." },
     ],
+    variants: [
+      {
+        angle: "FACT_FIRST",
+        title: "Спальня 10,4 м² отдельно от кухни — ЖК «Северный парк»",
+        description: "В ЖК «Северный парк» — 1-комнатная квартира, 33,2 м² на 2 этаже: отдельная спальня 10,4 м² и кухня-гостиная 16,8 м². Место для сна не совмещено с кухонной зоной. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
+        usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenAreaM2", "bedroomAreaM2"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Отдельная спальня 10,4 м² отвечает обязательному требованию первой покупки.", supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать отдельную спальню как ключевое требование, затем пояснить отделение места для сна от кухни." },
+      },
+      {
+        angle: "LIFESTYLE",
+        title: "Кухня-гостиная 16,8 м² и спальня 10,4 м² — ЖК «Северный парк»",
+        description: "В ЖК «Северный парк» — 1-комнатная квартира, 33,2 м² на 2 этаже: кухня-гостиная 16,8 м² для общей зоны и отдельная спальня 10,4 м² для сна. Общая и спальная зоны выполняют разные повседневные функции. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
+        usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenAreaM2", "bedroomAreaM2"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Кухня-гостиная 16,8 м² сохраняет отдельную спальню для сна.", supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Начать с общей зоны, затем показать, что место для сна вынесено в отдельную комнату." },
+      },
+    ],
+  }),
+  makeScenario({
+    id: "family",
+    name: "Семья с ребёнком",
+    complex: "ЖК «Речной квартал»",
+    rooms: 2,
+    area: 61.4,
+    floor: 5,
+    floorsTotal: 17,
+    priceRubles: 12400000,
+    buyerBrief: {
+      audienceContext: "Семья с одним ребёнком переезжает из однокомнатной квартиры.",
+      primaryGoal: "Получить отдельные спальни и общее семейное пространство.",
+      hardRequirements: ["Две отдельные спальни", "Кухня-гостиная"],
+      preferences: ["Кладовая", "Двор без машин"],
+      concerns: ["Как проходит маршрут до школы?", "Что входит в white-box отделку?"],
+    },
+    presentationTitle: "Подробная презентация ЖК",
+    factValues: [
+      ["complexName", "ЖК Речной квартал"], ["rooms", 2], ["areaM2", 61.4],
+      ["floor", 5], ["floorsTotal", 17], ["kitchenLivingAreaM2", 19.6],
+      ["bedroomOneAreaM2", 14.2], ["bedroomTwoAreaM2", 11.8],
+      ["storage", "есть"], ["courtyard", "двор без машин"], ["finish", "white-box"],
+      ["priceRubles", 12400000], ["delivery", "IV квартал 2027 года"],
+    ],
+    displayedCharacteristics: ["2 комнаты", "61,4 м²", "5 этаж", "12 400 000 ₽", "white-box"],
     withheldAngles: [
       { angle: "INVESTMENT", reason: "Buyer Brief описывает переезд семьи для собственного проживания; инвестиционная подача подменяла бы задачу покупателя." },
     ],
+    variants: [
+      {
+        angle: "FACT_FIRST",
+        title: "Две спальни 14,2 и 11,8 м² — ЖК «Речной квартал»",
+        description: "В ЖК «Речной квартал» — 2-комнатная квартира, 61,4 м² на 5 этаже: две отдельные спальни 14,2 и 11,8 м² и кухня-гостиная 19,6 м². Планировка разделяет личные комнаты и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
+        usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
+      },
+      {
+        angle: "LIFESTYLE",
+        title: "Кухня-гостиная 19,6 м² и две отдельные спальни — ЖК «Речной квартал»",
+        description: "В ЖК «Речной квартал» — 2-комнатная квартира, 61,4 м² на 5 этаже: кухня-гостиная 19,6 м² — общая зона, спальни 14,2 и 11,8 м² — отдельные комнаты. Общая часть подходит для совместного времени, спальни сохраняют разделение личного пространства. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
+        usedFactKeys: ["complexName", "rooms", "areaM2", "floor", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
+      },
+    ],
+  }),
+  makeScenario({
+    id: "investor-incomplete",
+    name: "Инвестор: данных пока недостаточно",
+    complex: "ЖК «Маяк»",
+    rooms: 0,
+    area: 26.8,
+    floor: 14,
+    floorsTotal: 25,
+    priceRubles: 6450000,
+    buyerBrief: {
+      audienceContext: "Покупатель сравнивает небольшие объекты для возможной сдачи в аренду.",
+      primaryGoal: "Оценить цену входа и достаточность данных для финансового анализа.",
+      hardRequirements: ["Бюджет до 6,5 млн ₽"],
+      preferences: ["Близость к университету"],
+      concerns: ["Арендная ставка", "Вакантность", "Налоги и расходы на управление", "Окупаемость"],
+    },
+    presentationTitle: "Подробная презентация ЖК",
+    factValues: [
+      ["complexName", "ЖК Маяк"], ["areaM2", 26.8], ["floor", 14],
+      ["floorsTotal", 25], ["priceRubles", 6450000], ["universityDistanceM", 900],
+    ],
+    displayedCharacteristics: ["Студия", "26,8 м²", "14 этаж", "6 450 000 ₽"],
     withheldAngles: [
       { angle: "LIFESTYLE", reason: "Единственный релевантный факт о локации — расстояние 900 м до университета; без маршрута или другой повседневной особенности lifestyle-вывод был бы натяжкой." },
     ],
@@ -152,7 +231,6 @@ const scenarios: Scenario[] = [
     ],
   }),
 ];
-
 function requiredAnglesForScenario(scenario: Scenario): CopyVariant["angle"][] {
   return requiredNewBuildCopyAngles(scenario.facts, scenario.buyerBrief)
     .filter((angle) => !scenario.withheldAngles.some((item) => item.angle === angle));
