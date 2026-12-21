@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { analyzeDescriptionIntelligence, countPrimaryCtaActions, extractCtaSentences, isOperationallyReadyLeadMagnet } from "../src/application/content/description-intelligence.js";
-import { analyzeSemanticCoverage } from "../src/application/content/semantic-intelligence.js";
+import { analyzeSemanticCoverage, isVerifiedFactExpressedInText } from "../src/application/content/semantic-intelligence.js";
 import type { ContentVersion } from "../src/domain/model.js";
 
 const at = "2026-11-09T10:00:00.000Z";
@@ -20,6 +20,13 @@ test("CTA detection does not mistake the noun арендный спрос for a 
 function content(description: string, claims: ContentVersion["claims"] = []): ContentVersion {
   return { id: "c1", propertyId: "p1", title: "2-комнатная квартира, 56 м²", description, sellingPoints: [], claims, complianceStatus: "PENDING", createdAt: at };
 }
+
+test("Russian decimal commas in apartment area copy remain linked to trusted facts", () => {
+  const area = { key: "areaM2", value: 33.2, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } };
+  const kitchen = { key: "kitchenAreaM2", value: 16.8, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } };
+  assert.equal(isVerifiedFactExpressedInText(area, "Квартира площадью 33,2 м²."), true);
+  assert.equal(isVerifiedFactExpressedInText(kitchen, "Кухня-гостиная — 16,8 м²."), true);
+});
 
 test("Buyer Brief preserves operator priorities and only maps trusted, unambiguous property evidence", () => {
   const result = analyzeDescriptionIntelligence({
