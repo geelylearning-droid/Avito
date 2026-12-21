@@ -119,7 +119,7 @@ function objectionEvidenceIsGrounded(
     { concern: /(?:первоначальн.{0,12}взнос|собственн.{0,12}средств)/u, factKey: /^(?:downPayment|downPaymentPercent|equityContribution)$/i },
     { concern: /(?:отделк|ремонт|white[ -]?box|чернов)/u, factKey: /^(?:finishComposition|finishDetails|finishPackage|finishItems|renovationMaterials)$/i },
     { concern: /(?:маршрут|школ|детск.{0,8}сад|останов|пешком)/u, factKey: /^(?:schoolRoute|schoolWalkRoute|schoolWalkTime|schoolTravelTime|kindergartenRoute|kindergartenWalkTime|stopWalkTime|routeToSchool)$/i },
-    { concern: /(?:спальн|место для сна|пространств.{0,8}для сна|личн.{0,8}зон|отдельн.{0,12}комнат)/u, factKey: /^(?:bedroom(?:One|Two)?AreaM2|bedroomCount|layout|roomCount|rooms)$/i },
+    { concern: /(?:спальн|место для сна|пространств.{0,8}для сна|личн.{0,8}зон|отдельн.{0,12}комнат)/u, factKey: /^(?:bedroom(?:One|Two)?AreaM2|bedroomCount|layout)$/i },
     { concern: /(?:арендн.{0,12}ставк|аренд.{0,8}плат|доход.{0,8}аренд)/u, factKey: /^(?:rent|rentalRate|monthlyRent|rentRubles)$/i },
     { concern: /(?:вакант|простоя)/u, factKey: /^(?:vacancy|vacancyRate|occupancy|occupancyRate)$/i },
     { concern: /(?:налог)/u, factKey: /^(?:tax|taxes|taxRate)$/i },
@@ -127,16 +127,15 @@ function objectionEvidenceIsGrounded(
     { concern: /(?:окупаем|доходност|рентабельност|прибыл)/u, factKey: /^(?:yield|roi|paybackPeriod|netIncome|netReturn)$/i },
     { concern: /(?:цен|бюджет|стоимост)/u, factKey: /^(?:priceRubles|price|purchaseCost|budget)$/i },
   ];
-  const rule = rules.find((item) => item.concern.test(normalized));
-  if (!rule) return false;
+  const matchingRules = rules.filter((item) => item.concern.test(normalized));
+  if (matchingRules.length === 0) return false;
   const usedKeys = new Set(variant.usedFactKeys);
   const supportedKeys = new Set(variant.strategyMap?.supportingFactKeys ?? []);
-  return facts.some((fact) => {
+  const sentences = variant.description.split(/(?<=[.!?])\s+/u);
+  return matchingRules.every((rule) => facts.some((fact) => {
     if (!isTrustedFact(fact) || !usedKeys.has(fact.key) || !supportedKeys.has(fact.key) || !rule.factKey.test(fact.key)) return false;
-    return variant.description.split(/(?<=[.!?])\s+/u).some((sentence) =>
-      isVerifiedFactExpressedInText(fact, sentence),
-    );
-  });
+    return sentences.some((sentence) => isVerifiedFactExpressedInText(fact, sentence));
+  }));
 }
 
 function validatedStrategyMap(
