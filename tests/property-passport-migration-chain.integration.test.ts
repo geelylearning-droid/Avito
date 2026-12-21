@@ -699,7 +699,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         };
         await pool.query(
           "UPDATE property_research_runs SET status='FAILED', checkpoint=$2::jsonb, completed_at=NULL WHERE run_id=$1",
-          [intakeBody.runId, JSON.stringify(committedCheckpoint)],
+          [intakeBody.runId, JSON.stringify({ phase: "FAILED", lastSafeCheckpoint: committedCheckpoint })],
         );
         const recoveredIntakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
           method: "POST",
