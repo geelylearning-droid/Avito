@@ -170,7 +170,7 @@ test("objection metadata is retained only for an exact Buyer Brief concern answe
           buyerNeed: buyerBrief.primaryGoal,
           primaryArgument: "Цена квартиры.",
           supportingFactKeys: ["priceRubles"],
-          objectionAddressed: buyerBrief.concerns[0],
+          objectionAddressed: concern,
           narrativeLogic: "Сначала показать цену.",
         },
       }];
