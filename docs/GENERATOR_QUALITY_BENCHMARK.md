@@ -466,7 +466,7 @@ This closes a product gap between the autonomous one-input workflow and the edit
 
 ## P1.45 — First-screen argument extension and commercial acceptance (2026-12-21)
 
-**Status: implemented; CI verification pending.**
+**Status: implemented; CI verified at PR #353 head `d8751be386cbf87fbc8fb6d0d980cd45b3168df3` (run `50813994108`).**
 
 The benchmark requires the title to make one buyer-relevant promise and the first description screen to continue it with a second, non-duplicative verified argument when another suitable fact exists. The previous acceptance check could count the same fact in both places and still pass H1.
 
@@ -485,7 +485,7 @@ This is a deterministic editorial gate, not semantic persuasion evaluation or a 
 
 ## P1.46 — Buyer-fit explanation must use buyer-relevant evidence (2026-12-21)
 
-**Status: implemented; CI verification pending.**
+**Status: implemented; CI verified at PR #353 head `d8751be386cbf87fbc8fb6d0d980cd45b3168df3` (run `50813994108`).**
 
 The JTBD acceptance previously required a grounded practical buyer-fit sentence, but the sentence could be grounded by any trusted property fact. That allowed an unrelated fact such as total price to substantiate a sentence about separating private and shared space, provided a separate buyer-relevant fact appeared elsewhere in the opening.
 
@@ -494,3 +494,22 @@ The existing check now requires the practical buyer-fit sentence itself to expre
 An offline regression confirms that the buyer-relevant feature in the first screen does not validate a buyer-fit sentence that relies only on an unrelated grounded price.
 
 This is a deterministic evidence-link check, not semantic proof that the feature actually satisfies the buyer or persuades them. No live OpenAI request or spend was made.
+
+
+
+## P1.47 — Synthetic buyer-angle applicability and first-screen differentiation (2026-12-21)
+
+**Status: implemented; CI verified at PR #353 head `d8751be386cbf87fbc8fb6d0d980cd45b3168df3` (run `50813994108`; 1,356 passed, 1 skipped, 0 failed).**
+
+The deterministic Content Studio demo previously emitted all three editorial angles for every scenario. That created an investment-labelled draft for first-home and family owner-occupier briefs, and a lifestyle-labelled draft for the incomplete investor case even though its only relevant location evidence was a 900 m distance with no route or daily-use context.
+
+The demo now reuses the production `requiredNewBuildCopyAngles` selector:
+- First-home: FACT_FIRST and LIFESTYLE. INVESTMENT is withheld because the brief is about the buyer's own first home.
+- Family: FACT_FIRST and LIFESTYLE. INVESTMENT is withheld because the brief is about an owner-occupier move.
+- Incomplete investor: FACT_FIRST and INVESTMENT. LIFESTYLE is withheld because distance alone does not support a practical route or daily-use claim.
+
+Each withheld angle is returned with a reason rather than silently fabricated. The demo therefore returns six applicable variants instead of nine forced combinations. The six drafts use the same scenario facts but distinct title/opening arguments; the first screen identifies the exact complex, apartment area and floor, and adds the second buyer-relevant fact. Every draft retains one final Avito-chat CTA offering the detailed ЖК presentation. The investor copy identifies missing rent, vacancy, tax and operating-cost inputs without estimating returns.
+
+**Offline regressions:** `tests/synthetic-content-studio-demo.test.ts` checks the selected and withheld angle sets, reasons, distinct first-screen proof, exact complex/area/floor, claim lineage, one final presentation CTA and continued `NEEDS_DATA` publication status. The HTTP smoke test confirms the demo endpoint exposes only the applicable first-home angles.
+
+**Evidence boundary:** these remain deterministic fictional fixtures, not live-model generations. The change demonstrates correct angle selection and stable copy structure only; it does not prove persuasion, live OpenAI quality, conversion lift or publication readiness. No live API request or spend was made.
