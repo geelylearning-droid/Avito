@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { collectDeveloperSiteCandidates } from "../src/integrations/property-collector/collect-developer-site.js";
+import { isClearlyComplexScopedPage } from "../src/application/property/resolve-complex-seed.js";
 import type { RawHttpResponse } from "../src/integrations/property-collector/safe-http-fetcher.js";
 
 const origin = "https://developer-fixture.example.org";
@@ -219,4 +220,146 @@ test("downloads discovered RTF documents as immutable original artifacts", async
   const raw = result.rawArtifacts.find(item => item.artifactId === artifact?.id);
   assert.deepEqual(Array.from(raw?.content ?? []), Array.from(bytes));
   assert.equal(raw?.fileName, "project-passport.rtf");
+});
+
+test("autonomous intake reuses seed fetch and quarantines untyped or narrower-scope pages", async () => {
+  const seedUrl = origin + "/project";
+  const seedHtml = `<html><body>
+    <script type="application/ld+json">{"@type":"ApartmentComplex","name":"ЖК Речной парк","address":{"addressLocality":"Воронеж"}}</script>
+    <a href="/about">О проекте</a><a href="/apartments">Квартиры и планировки</a>
+  </body></html>`;
+  const aboutHtml = `<script type="application/ld+json">{"@type":"ApartmentComplex","name":"ЖК Речной парк","description":"Описание проекта"}</script><main><h1>О жилом квартале</h1><p>Закрытая территория и прогулочные аллеи для жителей жилого комплекса.</p></main>`;
+  const apartmentsHtml = `<script type="application/ld+json">{"@type":"Apartment","name":"Квартира 12","floorSize":{"value":54}}</script>`;
+  const requests: string[] = [];
+  let id = 0;
+  const result = await collectDeveloperSiteCandidates(seedUrl, {
+    source: {
+      id: "secondary-intake-source", kind: "SECONDARY", authority: "SECONDARY",
+      evidenceClass: "D", title: "User-supplied public URL", url: seedUrl,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-20T12:00:00.000Z",
+    },
+    allowSecondarySource: true,
+    strictSubjectHints: true,
+    seedPageSnapshot: {
+      finalUrl: seedUrl,
+      body: seedHtml,
+      bodyBytes: new Uint8Array(Buffer.from(seedHtml)),
+      contentType: "text/html; charset=utf-8",
+    },
+    observedAt: "2026-12-20T12:00:00.000Z",
+    seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-1" },
+    assignPage: ({ extraction }) => extraction && isClearlyComplexScopedPage(extraction)
+      ? { scope: "COMPLEX", subjectId: "complex-1" }
+      : undefined,
+    createId: kind => kind + "-auto-" + (++id),
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async url => {
+        requests.push(url.pathname);
+        const body = url.pathname === "/about" ? aboutHtml : url.pathname === "/apartments" ? apartmentsHtml : "";
+        return { statusCode: body ? 200 : 404, headers: { "content-type": "text/html; charset=utf-8" }, body };
+      },
+    },
+  });
+  assert.equal(requests.includes("/project"), false, "seed HTML must be reused, not fetched again");
+  assert.ok(requests.includes("/about"));
+  assert.ok(requests.includes("/apartments"));
+  assert.ok(result.factCandidates.length > 0);
+  assert.ok(result.factCandidates.every(fact => fact.scope === "COMPLEX" && fact.subjectId === "complex-1"));
+  assert.ok(result.unassignedPages.some(page => page.url.endsWith("/apartments")));
+  assert.ok(result.evidence.some(item => item.locatorKind === "TEXT_EXCERPT" && item.excerpt?.includes("Закрытая территория")));
+  assert.ok(!result.factCandidates.some(fact => String(fact.normalizedValue).includes("Закрытая территория")), "visible copy is evidence context, not an automatically generated fact");
+});
+
+
+test("persists microdata candidates with structured evidence locators", async () => {
+  const html = `<div itemscope itemtype="https://schema.org/ApartmentComplex">
+    <span itemprop="name">ЖК Речной парк</span>
+    <div itemprop="address" itemscope itemtype="https://schema.org/PostalAddress">
+      <span itemprop="addressLocality">Воронеж</span>
+    </div>
+    <p itemprop="description">Современный жилой комплекс с благоустроенной территорией.</p>
+  </div>`;
+  let id = 0;
+  const result = await collectDeveloperSiteCandidates(origin + "/", {
+    source: {
+      id: "microdata-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A", title: "Synthetic official developer site", url: origin,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-18T12:00:00.000Z",
+    },
+    observedAt: "2026-12-18T12:00:00.000Z",
+    seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-1" },
+    createId: kind => kind + "-microdata-" + (++id),
+    assignPage: () => undefined,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async () => ({ statusCode: 200, headers: { "content-type": "text/html" }, body: html }),
+    },
+  });
+  assert.ok(result.factCandidates.some(fact => fact.factKey === "complex.name" && fact.extractionMethod === "STRUCTURED_DATA"));
+  assert.ok(result.evidence.some(item => item.locatorKind === "TEXT_EXCERPT" && item.locator.startsWith("microdata[item")));
+  assert.ok(result.factCandidates.every(fact => fact.status === "CANDIDATE"));
+});
+
+
+test("does not promote untyped page description even when caller assigns the project path", async () => {
+  const html = `<html><head><meta name="description" content="Жилой комплекс с благоустроенным двором и панорамными балконами." /></head>
+    <body><main><p>В проекте предусмотрены прогулочные зоны и места для отдыха жителей.</p></main></body></html>`;
+  let id = 0;
+  const result = await collectDeveloperSiteCandidates(`${origin}/project`, {
+    source: {
+      id: "path-scoped-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A", title: "Synthetic official developer site", url: origin,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-18T12:00:00.000Z",
+    },
+    observedAt: "2026-12-18T12:00:00.000Z",
+    createId: kind => `${kind}-path-${++id}`,
+    seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-1", basis: "PROJECT_PATH" },
+    assignPage: () => undefined,
+    onlyAssignedPages: true,
+    strictSubjectHints: true,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async () => ({ statusCode: 200, headers: { "content-type": "text/html" }, body: html }),
+    },
+  });
+  assert.equal(result.factCandidates.length, 0, "untyped metadata must not become a passport fact");
+  assert.equal(result.artifacts.length, 1, "the assigned page is still retained as source material");
+  assert.ok(result.evidence.some(item => item.excerpt?.includes("прогулочные зоны")));
+});
+
+test("deduplicates the same discovered page across trailing-slash URL variants", async () => {
+  const seedHtml = `<html><body>
+    <a href="/project/details">Ход строительства</a>
+    <a href="/project/details/">Подробнее о ходе строительства</a>
+  </body></html>`;
+  const childHtml = `<html><head><title>Ход строительства</title></head><body><main>
+    <p>Выполняется благоустройство дворовой территории и внутренних проездов.</p>
+  </main></body></html>`;
+  let id = 0;
+  const result = await collectDeveloperSiteCandidates(`${origin}/project`, {
+    source: {
+      id: "dedupe-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A", title: "Synthetic official developer site", url: origin,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-18T12:00:00.000Z",
+    },
+    observedAt: "2026-12-18T12:00:00.000Z",
+    createId: kind => `${kind}-dedupe-${++id}`,
+    seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-1" },
+    assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-1" }),
+    onlyAssignedPages: true,
+    strictSubjectHints: true,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async (url: URL) => ({
+        statusCode: 200,
+        headers: { "content-type": "text/html" },
+        body: new URL(url).pathname.endsWith("/project") ? seedHtml : childHtml,
+      }),
+    },
+  });
+  assert.equal(result.pages.length, 2, "seed and one canonical child page should be processed once each");
+  assert.equal(result.artifacts.length, 2);
+  assert.equal(new Set(result.artifacts.map(artifact => artifact.url)).size, 2);
+  assert.equal(result.unassignedPages.length, 0);
 });

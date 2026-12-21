@@ -1,0 +1,47 @@
+# Russian New-Build Source Registry
+
+**Version:** 1.0  
+**Status:** research routing contract; source availability and runtime adapters must be verified per run.
+
+This registry prevents one source from being treated as authoritative for every fact. Authority is field-specific. Evidence class and fact status follow `docs/PROPERTY_DATA_CONTRACT.md`.
+
+| Fact family | Preferred source | Fallback / discovery source | What it can establish | Limits / required checks |
+|---|---|---|---|---|
+| ЖК identity, developer, address | Official developer project page; official project documentation | ЕИСЖС / наш.дом.рф; municipal address records; professional portals for discovery | Project naming, developer, declared location and project relationship | Marketing brand may differ from legal project entity; resolve aliases and city |
+| Project declaration and disclosed construction facts | ЕИСЖС / наш.дом.рф and linked official declaration | Official developer disclosure page | Declared project/building facts, legal developer, declared dates and characteristics | Exact project/building identifier matters; registry does not verify every marketing claim |
+| Building / phase / section mapping | Official project documentation and registry records for each building | Official developer phase pages; permits/disclosures | Which building belongs to which phase/project | Never assume all branded phases share one legal project or deadline |
+| Construction progress / commissioning | Official registry disclosures and dated developer progress reports | Municipal records; dated professional reporting for discovery | Declared status and dated progress statements | “Planned”, “under construction”, “commissioned” and “operating” are different states |
+| Architecture, facade, entrances, courtyard, common areas | Official project specification, signed/issued project materials, developer materials | Dated brochures and professional coverage | What is designed/promised or physically described | Distinguish renderings/promises from completed/operating features |
+| Apartment layouts, areas, floors, finish | Exact lot card, approved inventory/feed, project documentation applicable to that building/lot | Official price list or plan | Specific lot attributes when the source identifies the exact lot | Do not transfer a typical layout or another lot's data |
+| Current price and availability | Authorized current developer/agency inventory with timestamp | Official lot page or price list with retrieval date | Current commercial offer at the exact lot | Highly volatile; apply code freshness policy and explicit recheck |
+| Mortgage, installment, promotion, payment schedule | Current official program terms and applicable bank/developer conditions | Authorized operator confirmation with evidence | Terms for the named program and eligibility context | Never generalize from headline rate; preserve conditions, date and eligibility |
+| Project internal infrastructure | Official project specification / handover documentation | Dated developer updates | Included/planned project facilities | Label planned vs built vs open; do not infer availability from render |
+| External POIs and addresses | Municipal/open institutional data; official POI operator page | Reputable map provider | Destination identity, category and location | A map pin alone may not establish operating status or service quality |
+| Pedestrian routes and travel time | Route provider returning pedestrian route | Owner-supplied route evidence with date | Route distance/time for the specified mode | Never convert straight-line distance; record provider, mode, endpoints and date |
+| Resident / buyer language | First-party CRM, calls, chats, interviews and viewing feedback (authorized) | Public reviews, resident forums, local discussions | Actual statements/questions/concerns in the sampled source | Public samples are self-selected; quote with context/date and bias |
+| Market demand and buyer priorities | Dated studies with sample/methodology | Official statistics and professional market reports | Broader market patterns within the study's scope | Does not prove demand or ICP for one ЖК |
+| Competitor positioning and public offer | Competitor's official project pages and current inventory | Aggregators for discovery/cross-check | Publicly stated product and offer differences | Do not infer sales, lead quality, conversion or superiority |
+| Media authenticity and rights | Owner/developer asset register and explicit usage permission | Original source metadata and written confirmation | Rights and asset provenance | Visual appearance does not establish rights, price, area or lot identity |
+
+## Source selection rules
+
+1. Choose the source competent for the exact field, not the source with the most polished page.
+2. Verify the exact project, building or lot identifier before extracting.
+3. A source may be primary for one field and secondary for another.
+4. Search snippets and AI-generated summaries are discovery-only.
+5. Aggregator copies and syndicated articles are not independent corroboration.
+6. If primary source is inaccessible, state the gap; do not silently promote a weak fallback to primary evidence.
+7. Preserve the source's own wording when it is a promise, forecast or marketing statement.
+8. Keep publication date and retrieval date separate.
+9. Use current code freshness thresholds; this registry does not override them.
+10. If the runtime lacks a connector/browser for a source, mark it NOT_AVAILABLE instead of pretending it was checked.
+
+## Default source classes
+
+Use the A–E provisional evidence-class rubric in `docs/PROPERTY_DATA_CONTRACT.md`. This registry does not assign a universal class to an entire domain. Classify each source in relation to the specific fact it supports.
+
+## Minimum source metadata
+
+`sourceId, canonicalUrl, publisher, sourceType, fieldAuthority, evidenceClass, title, publishedAt, retrievedAt, accessStatus, contentFingerprint`
+
+Only persist fields supported by the actual source and runtime schema. Unknown metadata stays unknown; never fabricate publication dates, publishers or hashes.

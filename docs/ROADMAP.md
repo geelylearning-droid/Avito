@@ -7,6 +7,22 @@ Current verified code checkpoint: `1f37b7a409a3db21154a42adbae5af94d67b3c9f` ([c
 
 The current repository includes the passport-backed NEW_BUILD workflow, DOCX/RTF intake and evidence mapping, exact-lot/stage selection, Buyer Brief/JTBD context, existing AI Copywriter pipeline, editing, immutable version history and Avito export. Synthetic disposable-PostgreSQL HTTP coverage verifies generation, edit-save, lineage and recovery after an application-process restart. The latest copywriter changes explicitly pass new-build classification and structured displayed characteristics into the OpenAI request; the request-level regression verifies those fields and the mandatory presentation-CTA prompt rules. This proves request construction, not live-model output quality.
 
+## Passport URL-intake vertical slice — 2026-12-21 (PR #348, Draft)
+
+The URL-based passport intake is implemented in [PR #348](https://github.com/geelylearning-droid/Avito/pull/348) but is **not yet in main**. Its latest tested code head `df44432e6dbdd64baddd6120e55511e34aa9335b` passed TypeScript, 1,347 tests (1 skipped), Security scan and isolated live-site smoke.
+
+Verified live collection on three project pages (two domains):
+- ЖК «Облака»: 2 assigned pages, 4 CANDIDATE facts, 44 evidence excerpts.
+- ЖК «Дом 48»: 2 assigned pages, 4 CANDIDATE facts, 44 evidence excerpts.
+- ЖК «Эклипс»: 1 assigned page, 4 CANDIDATE facts, 44 evidence excerpts.
+- Total: 5 assigned pages, 12 CANDIDATE facts, 132 evidence excerpts.
+
+The collector quarantines neighboring projects and apartment-selection pages; it does not bypass robots restrictions. A separate disposable-PostgreSQL HTTP fixture verifies metadata-only identity resolution, safe child-page assignment, DRAFT persistence, two cache hits and zero outbound fetches. No production passport was created.
+
+Remaining constraints are explicit: name-only lookup returns `NEEDS_SOURCE_URL` until a free, commercially permitted discovery source is verified; production intake continues to label user-supplied URLs SECONDARY until authority is established; migration 0060 has not been applied to production. Store-level ambiguous-COMMIT recovery and route-level durable-checkpoint retry are covered; a direct network-level lost-COMMIT-ack injection remains deferred. No Render deployment or paid API was used.
+
+**Roadmap discipline:** do not recreate manual page-by-page assignment or build a second collector. Keep PR #348 isolated until reviewed. After this slice is merged or deliberately deferred, the next P0 is to use the existing passport-backed copywriter and synthetic quality benchmark to improve the finished NEW_BUILD listing outcome; do not call the live OpenAI API without explicit owner approval.
+
 The mandatory detailed ЖК presentation CTA is a fixed copywriting rule and must not depend on an attached presentation asset or readiness metadata. Missing asset metadata does not block generation, editing, saving or export. The owner prepares and delivers the presentation; the generator must not invent its contents or delivery timing. Mortgage calculation and viewing remain secondary optional offers.
 
 **Release state:** late MVP implementation with repository-level verification. Real browser/Android WebView usability, clipboard behavior, production database operations, live OpenAI quality, real-material operator acceptance, actual Avito placement and commercial impact remain unverified. Synthetic tests and green CI must never be described as proof of those outcomes.

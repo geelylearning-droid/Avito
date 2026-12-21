@@ -50,8 +50,10 @@ test("application workflow collects, merges and persists an immutable draft with
   };
   let id = 0;
   let saved: Parameters<PropertyPassportVersionStore["saveVersion"]>[0] | undefined;
+  let beforePersistCalled = false;
   const store: PropertyPassportVersionStore = {
     async saveVersion(input) {
+      assert.equal(beforePersistCalled, true, "pre-persistence checkpoint callback must run before version persistence");
       saved = input;
       return {
         versionId: input.version.id,
@@ -72,6 +74,12 @@ test("application workflow collects, merges and persists an immutable draft with
     versionNumber: 1,
     createdBy: "manager-1",
     createId: (kind) => `${kind}-${++id}`,
+    beforePersist: async details => {
+      beforePersistCalled = true;
+      assert.equal(details.passportId, passport.passportId);
+      assert.equal(details.versionId, "passport-version-1");
+      assert.equal(details.versionNumber, 1);
+    },
     assignPage: ({ url }) => {
       if (url.endsWith("/apartments")) return { scope: "LOT", subjectId: "lot-1204" };
       if (url.endsWith("/building-1")) return { scope: "BUILDING", subjectId: "building-1" };
@@ -84,6 +92,7 @@ test("application workflow collects, merges and persists an immutable draft with
   }, store);
 
   assert.ok(saved);
+  assert.equal(beforePersistCalled, true);
   assert.equal(saved.version.status, "DRAFT");
   assert.equal(saved.version.snapshot.facts.length, result.collection.factCandidates.length);
   assert.ok(saved.version.snapshot.facts.every((fact) => fact.status === "CANDIDATE"));

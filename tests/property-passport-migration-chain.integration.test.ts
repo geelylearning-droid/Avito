@@ -9,6 +9,7 @@ import pg from "pg";
 import { isMigrationFile } from "../src/infrastructure/db/migration-file-filter.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
+import { PostgresPropertyResearchStore } from "../src/infrastructure/db/postgres-property-research-store.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import type { ContentVersion, Property } from "../src/domain/model.js";
@@ -578,7 +579,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       // Exercise the real Content Studio HTTP routes against this same disposable
       // PostgreSQL database. This covers the server boundary, not only store methods.
       const port = await reserveLocalPort();
-      const studio = spawn(process.execPath, ["--import", "tsx", "scripts/content-studio-server.ts"], {
+      const studio = spawn(process.execPath, ["--import", "tsx", "--import", "./tests/support/drop-postgres-commit-ack.mjs", "scripts/content-studio-server.ts"], {
         cwd: process.cwd(),
         env: {
           ...process.env,
@@ -588,6 +589,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           PORT: String(port),
           OPENAI_API_KEY: "",
           CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE: "1",
+          CONTENT_STUDIO_TEST_DROP_COMMIT_ACK_AFTER_VERSION_INSERT: "2",
         },
         stdio: ["ignore", "pipe", "pipe"],
       });
@@ -626,6 +628,213 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         }
         assert.match(operatorPage, /Создать основной черновик/);
         assert.match(operatorPage, /Поля доступны для копирования в Avito/);
+
+        // Exercise the one-input passport intake route using a preloaded, bounded
+        // response-cache fixture. This covers the actual HTTP route and PostgreSQL
+        // persistence without making outbound requests or writing to production.
+        const researchStore = new PostgresPropertyResearchStore(pool);
+        const intakeSeedUrl = "https://developer.example.org/river-park";
+        const intakeChildUrl = `${intakeSeedUrl}/hod-stroitelstva`;
+        const intakeSeedHtml = `<!doctype html><html><head>
+          <title>ЖК "Речной парк" – г. Воронеж, ул. Лесная, 12</title>
+          <meta name="description" content="Жилой комплекс &quot;Речной парк&quot; – квартиры от застройщика. г. Воронеж, ул. Лесная, 12" />
+        </head><body>
+          <a href="/river-park/hod-stroitelstva">Ход строительства</a>
+          <main><div>Жилой комплекс «Речной парк» расположен в Воронеже.</div></main>
+        </body></html>`;
+        const intakeChildHtml = `<!doctype html><html><head>
+          <title>Ход строительства</title>
+          <meta name="description" content="Актуальные фото и этапы строительства жилого комплекса." />
+        </head><body><main><h1>Ход строительства</h1>
+          <p>Выполняется благоустройство дворовой территории и внутренних проездов.</p>
+        </main></body></html>`;
+        for (const [url, html] of [[intakeSeedUrl, intakeSeedHtml], [intakeChildUrl, intakeChildHtml]] as const) {
+          await researchStore.putResponse({
+            url,
+            statusCode: 200,
+            contentType: "text/html",
+            body: Buffer.from(html, "utf8"),
+            fetchedAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+          });
+        }
+        const intakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seedUrl: intakeSeedUrl }),
+        });
+        assert.equal(intakeResponse.status, 201, "a single public URL with unambiguous structured identity must create a DRAFT passport");
+        const intakeBody = await intakeResponse.json() as {
+          runId: string;
+          passportId: string;
+          identity: { name: string; city: string };
+          version: { id: string; version: number; status: string };
+          passport: {
+            complex: { id: string; name: string; city: string };
+            sources: Array<{ id: string }>;
+            facts: Array<{ status: string }>;
+          };
+          collection: { pages: Array<{ url: string }>; unassignedPages: unknown[] };
+        };
+        assert.ok(intakeBody.runId && intakeBody.passportId);
+        assert.deepEqual(intakeBody.identity, { name: "ЖК Речной парк", city: "Воронеж", canonicalUrl: intakeSeedUrl });
+        assert.equal(intakeBody.version.version, 1);
+        assert.equal(intakeBody.version.status, "DRAFT");
+        assert.equal(intakeBody.collection.pages.length, 2, "the cached seed and project subpage must both be collected");
+        assert.equal(intakeBody.collection.pages[0]?.url, intakeSeedUrl);
+        assert.equal(intakeBody.collection.pages[1]?.url, intakeChildUrl);
+        assert.ok(intakeBody.passport.facts.length > 0, "structured seed fields must produce reviewable passport fact candidates");
+        assert.ok(intakeBody.passport.facts.every(fact => fact.status === "CANDIDATE"),
+          "automated intake must never promote extracted facts to VERIFIED");
+        const persistedIntake = await passportStore.getLatestVersion(intakeBody.passportId);
+        assert.equal(persistedIntake?.id, intakeBody.version.id, "the HTTP route must persist the immutable DRAFT snapshot");
+        assert.equal(persistedIntake?.version, 1);
+        const completedIntakeRun = await researchStore.loadRun(intakeBody.runId);
+        assert.equal(completedIntakeRun?.status, "COMPLETED");
+        assert.equal(completedIntakeRun?.fetchCount, 0, "a fresh cached response must avoid network fetches");
+        assert.equal(completedIntakeRun?.cacheHitCount, 2, "both cached page responses must be recorded in the durable research run");
+
+        // Simulate a process crash after the immutable passport version committed
+        // but before the client received the successful HTTP response. Reclaim the
+        // durable run and verify the retry restores the exact UI response contract.
+        const committedCheckpoint = {
+          phase: "PERSISTENCE_PENDING",
+          seedUrl: intakeSeedUrl,
+          finalUrl: intakeSeedUrl,
+          passportId: intakeBody.passportId,
+          complexId: intakeBody.passport.complex.id,
+          sourceId: intakeBody.passport.sources[0]?.id,
+          versionId: intakeBody.version.id,
+          versionNumber: intakeBody.version.version,
+          resolvedComplexName: intakeBody.identity.name,
+          resolvedCity: intakeBody.identity.city,
+        };
+        await pool.query(
+          "UPDATE property_research_runs SET status='FAILED', checkpoint=$2::jsonb, completed_at=NULL WHERE run_id=$1",
+          [intakeBody.runId, JSON.stringify({ phase: "FAILED", lastSafeCheckpoint: committedCheckpoint })],
+        );
+        const recoveredIntakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seedUrl: intakeSeedUrl }),
+        });
+        assert.equal(recoveredIntakeResponse.status, 200,
+          "a retry after a committed-but-unacknowledged write must restore the passport workspace");
+        const recoveredIntake = await recoveredIntakeResponse.json() as {
+          runId: string;
+          passportId: string;
+          passport: { complex: { name: string; city: string }; facts: Array<{ status: string }> };
+          version: { id: string; version: number; status: string };
+          persistence: { versionId: string; version: number };
+          identity: { name: string; city: string };
+          recovered: boolean;
+        };
+        assert.equal(recoveredIntake.recovered, true);
+        assert.equal(recoveredIntake.runId, intakeBody.runId);
+        assert.equal(recoveredIntake.passportId, intakeBody.passportId);
+        assert.equal(recoveredIntake.passport.complex.name, "ЖК Речной парк");
+        assert.equal(recoveredIntake.passport.complex.city, "Воронеж");
+        assert.equal(recoveredIntake.version.id, intakeBody.version.id);
+        assert.equal(recoveredIntake.version.version, 1);
+        assert.equal(recoveredIntake.version.status, "DRAFT");
+        assert.equal(recoveredIntake.persistence.versionId, intakeBody.version.id);
+        assert.equal(recoveredIntake.persistence.version, 1);
+        assert.deepEqual(recoveredIntake.identity, { name: "ЖК Речной парк", city: "Воронеж" });
+        assert.ok(recoveredIntake.passport.facts.length > 0);
+        const versionsAfterRecovery = await passportStore.listVersions(intakeBody.passportId);
+        assert.equal(versionsAfterRecovery.length, 1,
+          "recovery must restore the existing immutable version without creating a duplicate");
+        const recoveredRun = await researchStore.loadRun(intakeBody.runId);
+        assert.equal(recoveredRun?.status, "COMPLETED");
+        assert.equal(recoveredRun?.checkpoint.phase, "RECOVERED_AFTER_COMMIT");
+
+        // Exercise the same HTTP intake path with schema.org Microdata rather than JSON-LD.
+        const microdataSeedUrl = "https://developer.example.org/microdata-river";
+        const microdataSeedHtml = `<!doctype html><html><body>
+          <main itemscope itemtype="https://schema.org/ApartmentComplex">
+            <h1 itemprop="name">ЖК Микроданные</h1>
+            <div itemprop="address" itemscope itemtype="https://schema.org/PostalAddress">
+              <span itemprop="addressLocality">Воронеж</span>
+            </div>
+            <p itemprop="description">Современный жилой комплекс с благоустроенной территорией и прогулочными аллеями.</p>
+          </main>
+        </body></html>`;
+        await researchStore.putResponse({
+          url: microdataSeedUrl,
+          statusCode: 200,
+          contentType: "text/html",
+          body: Buffer.from(microdataSeedHtml, "utf8"),
+          fetchedAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        });
+        const microdataIntakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seedUrl: microdataSeedUrl }),
+        });
+        assert.equal(microdataIntakeResponse.status, 200,
+          "the route must recover the saved passport when PostgreSQL commits but the COMMIT acknowledgement is lost");
+        const microdataIntake = await microdataIntakeResponse.json() as {
+          runId: string;
+          passportId: string;
+          recovered: boolean;
+          identity: { name: string; city: string };
+          version: { id: string; version: number; status: string };
+          passport: {
+            facts: Array<{ factKey: string; status: string }>;
+            evidence: Array<{ locatorKind: string; locator: string; excerpt?: string }>;
+          };
+        };
+        assert.equal(microdataIntake.recovered, true);
+        assert.deepEqual(microdataIntake.identity, { name: "ЖК Микроданные", city: "Воронеж" });
+        assert.equal(microdataIntake.version.version, 1);
+        assert.equal(microdataIntake.version.status, "DRAFT");
+        assert.ok(microdataIntake.passport.facts.some(fact => fact.factKey === "complex.name" && fact.status === "CANDIDATE"));
+        assert.ok(microdataIntake.passport.facts.some(fact => fact.factKey === "complex.city" && fact.status === "CANDIDATE"));
+        assert.ok(microdataIntake.passport.evidence.some(item =>
+          item.locatorKind === "TEXT_EXCERPT" && item.excerpt?.includes("благоустроенной территорией")));
+        assert.ok(studioOutput.includes("TEST_FAULT: PostgreSQL COMMIT succeeded but its acknowledgement was dropped."),
+          "the test must prove that the database commit succeeded before the client acknowledgement was dropped");
+        const persistedMicrodataIntake = await passportStore.getLatestVersion(microdataIntake.passportId);
+        assert.ok(persistedMicrodataIntake, "Microdata intake must persist an immutable DRAFT passport version");
+        assert.equal(persistedMicrodataIntake.id, microdataIntake.version.id);
+        assert.ok(persistedMicrodataIntake.snapshot.facts.some(fact => fact.factKey === "complex.name"));
+        const microdataRun = await researchStore.loadRun(microdataIntake.runId);
+        assert.equal(microdataRun?.status, "COMPLETED");
+        assert.equal(microdataRun?.checkpoint.phase, "RECOVERED_AFTER_COMMIT");
+        const microdataVersions = await passportStore.listVersions(microdataIntake.passportId);
+        assert.equal(microdataVersions.length, 1, "lost acknowledgement recovery must not duplicate the immutable passport version");
+
+        const nameOnlyIntakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seedUrl: "ЖК Речной парк, Воронеж" }),
+        });
+        assert.equal(nameOnlyIntakeResponse.status, 422);
+        const nameOnlyIntake = await nameOnlyIntakeResponse.json() as { code: string; error: string };
+        assert.equal(nameOnlyIntake.code, "NEEDS_SOURCE_URL");
+        assert.match(nameOnlyIntake.error, /Поиск ЖК только по названию пока не подключён/);
+
+        const ambiguousSeedUrl = "https://developer.example.org/ambiguous";
+        await researchStore.putResponse({
+          url: ambiguousSeedUrl,
+          statusCode: 200,
+          contentType: "text/html",
+          body: Buffer.from('<html><head><title>ЖК Речной парк</title></head><body><p>Нет однозначной структурированной сущности.</p></body></html>', "utf8"),
+          fetchedAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        });
+        const ambiguousIntakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seedUrl: ambiguousSeedUrl }),
+        });
+        assert.equal(ambiguousIntakeResponse.status, 422, "ambiguous identity must fail closed instead of creating a guessed passport");
+        const ambiguousIntake = await ambiguousIntakeResponse.json() as { code: string; runId: string };
+        assert.equal(ambiguousIntake.code, "IDENTITY_NOT_RESOLVED");
+        const ambiguousRun = await researchStore.loadRun(ambiguousIntake.runId);
+        assert.equal(ambiguousRun?.status, "PAUSED");
+        assert.equal(ambiguousRun?.checkpoint.phase, "IDENTITY_REVIEW_REQUIRED");
 
         // Exercise the real version-bound subject-addition route against PostgreSQL.
         // The fixture uses synthetic multi-building inventory and verifies immutable snapshots.

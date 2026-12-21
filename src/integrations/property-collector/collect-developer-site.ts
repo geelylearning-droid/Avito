@@ -8,19 +8,20 @@ import type {
 } from "../../domain/property-passport.js";
 import { toPassportFactCandidate } from "./passport-candidate-adapter.js";
 import { discoverRelevantPages, type DiscoveredPageCandidate } from "./page-discovery.js";
-import { fetchPublicHtml, validatePublicHttpUrl, type SafeHtmlFetchOptions } from "./safe-http-fetcher.js";
+import { fetchPublicHtml, validatePublicHttpUrl, type SafeHtmlFetchOptions, type SafeHtmlFetchResponse } from "./safe-http-fetcher.js";
 import { extractStructuredPropertyPage, type StructuredPageExtraction } from "./structured-page-extractor.js";
 
 export interface DeveloperPageAssignment {
   scope: PassportScope;
   subjectId: string;
+  basis?: "IDENTITY_MATCH" | "PROJECT_PATH";
 }
 
 export interface DeveloperCollectorOptions {
   source: PassportSource;
   observedAt: string;
   /** Caller-controlled identity mapping. HTML hints and anchor labels never assign passport scope. */
-  assignPage: (page: { url: string; title?: string; discovery?: DiscoveredPageCandidate }) => DeveloperPageAssignment | undefined;
+  assignPage: (page: { url: string; title?: string; discovery?: DiscoveredPageCandidate; extraction?: StructuredPageExtraction }) => DeveloperPageAssignment | undefined;
   /** Explicit scope for the seed page only; discovered pages still require their own mapping. */
   seedPageAssignment?: DeveloperPageAssignment;
   onlyAssignedPages?: boolean;
@@ -29,6 +30,11 @@ export interface DeveloperCollectorOptions {
   maxHtmlPages?: number;
   fetchOptions?: SafeHtmlFetchOptions;
   artifactUploadedBy?: string;
+  /** Reuse an already safely fetched seed response to avoid fetching the same URL twice. */
+  seedPageSnapshot?: Pick<SafeHtmlFetchResponse, "finalUrl" | "body" | "bodyBytes" | "contentType">;
+  /** In autonomous intake, accept only candidates whose structured entity type matches the assigned scope. */
+  strictSubjectHints?: boolean;
+  allowSecondarySource?: boolean;
 }
 
 export interface CollectedDeveloperPage {
@@ -54,13 +60,23 @@ export interface DeveloperCollectionResult {
  * Scope assignment is always provided by the caller; extracted values stay CANDIDATE.
  * DOCX and RTF documents are downloaded as original artifacts; parsing is handled by the shared editable-document workflow.
  */
+function normalizedDiscoveredPageUrl(value: string): string {
+  const url = new URL(value);
+  url.hash = "";
+  url.pathname = url.pathname.replace(/\/+$/, "") || "/";
+  url.searchParams.sort();
+  return url.toString();
+}
+
 export async function collectDeveloperSiteCandidates(
   seedUrl: string,
   options: DeveloperCollectorOptions,
 ): Promise<DeveloperCollectionResult> {
+  const officialDeveloperSource = options.source.kind === "DEVELOPER_WEBSITE" && options.source.authority === "OFFICIAL_DEVELOPER";
+  const explicitlyAllowedSecondarySource = options.allowSecondarySource === true &&
+    options.source.kind === "SECONDARY" && options.source.authority === "SECONDARY";
   if (!options.source.id.trim() || options.source.accessStatus !== "ALLOWED" ||
-      options.source.kind !== "DEVELOPER_WEBSITE" ||
-      options.source.authority !== "OFFICIAL_DEVELOPER" ||
+      (!officialDeveloperSource && !explicitlyAllowedSecondarySource) ||
       !options.source.url || !Number.isFinite(Date.parse(options.observedAt))) {
     throw new Error("An allowed, registered official developer website source and valid observation timestamp are required.");
   }
@@ -75,9 +91,16 @@ export async function collectDeveloperSiteCandidates(
     throw new Error("Seed URL must belong to the registered developer source origin.");
   }
   const fetchOptions = { ...options.fetchOptions, allowedOrigins: [registeredOrigin] };
-  const seed = await fetchPublicHtml(seedUrl, fetchOptions);
+  const seed = options.seedPageSnapshot ?? await fetchPublicHtml(seedUrl, fetchOptions);
   const discovered = discoverRelevantPages(seed.body, seed.finalUrl, { maxCandidates: 40 });
-  const htmlPages = discovered.filter((page) => page.kind === "HTML_PAGE").slice(0, maxHtmlPages);
+  const seenDiscoveredPageUrls = new Set([normalizedDiscoveredPageUrl(seed.finalUrl)]);
+  const htmlPages = discovered.filter((page) => {
+    if (page.kind !== "HTML_PAGE") return false;
+    const key = normalizedDiscoveredPageUrl(page.url);
+    if (seenDiscoveredPageUrls.has(key)) return false;
+    seenDiscoveredPageUrls.add(key);
+    return true;
+  }).slice(0, maxHtmlPages);
   const discoveredDocuments = discovered.filter((page) => page.kind === "DOCUMENT_CANDIDATE");
   const fetched = [{ url: seed.finalUrl, body: seed.body, bodyBytes: seed.bodyBytes, contentType: seed.contentType, discovery: undefined as DiscoveredPageCandidate | undefined }];
   const skipped: DeveloperCollectionResult["skipped"] = [];
@@ -145,6 +168,14 @@ export async function collectDeveloperSiteCandidates(
     }
   }
 
+  const uniqueFetchedPages = new Map<string, (typeof fetched)[number]>();
+  for (const page of fetched) {
+    const key = normalizedDiscoveredPageUrl(page.url);
+    if (!uniqueFetchedPages.has(key)) uniqueFetchedPages.set(key, page);
+    else skipped.push({ url: page.url, reason: "Duplicate canonical page URL; already collected." });
+  }
+  fetched.splice(0, fetched.length, ...uniqueFetchedPages.values());
+
   const pages: CollectedDeveloperPage[] = [];
   const artifacts: PassportSourceArtifact[] = [];
   const rawArtifacts: DeveloperCollectionResult["rawArtifacts"] = [];
@@ -152,7 +183,15 @@ export async function collectDeveloperSiteCandidates(
   const factCandidates: PassportFactObservation[] = [];
   const unassignedPages: DeveloperCollectionResult["unassignedPages"] = [];
 
+  const processedPageUrls = new Set<string>();
+  const assignedPageUrls = new Set<string>();
   for (const page of fetched) {
+    const pageKey = normalizedDiscoveredPageUrl(page.url);
+    if (processedPageUrls.has(pageKey)) {
+      skipped.push({ url: page.url, reason: "Duplicate canonical page URL; duplicate response ignored." });
+      continue;
+    }
+    processedPageUrls.add(pageKey);
     const extraction = extractStructuredPropertyPage(page.body, page.url);
     pages.push({ url: page.url, ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}), extraction });
     if (page.discovery === undefined && options.skipSeedPage) continue;
@@ -163,7 +202,9 @@ export async function collectDeveloperSiteCandidates(
           url: page.url,
           ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}),
           ...(page.discovery ? { discovery: page.discovery } : {}),
+          extraction,
         });
+    if (assignment) assignedPageUrls.add(pageKey);
     if (!assignment) {
       skipped.push({ url: page.url, reason: "No explicit passport subject/scope assignment was provided." });
       unassignedPages.push({ url: page.url, ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}), candidateCount: extraction.candidates.length });
@@ -183,10 +224,25 @@ export async function collectDeveloperSiteCandidates(
     rawArtifacts.push({ artifactId, content: page.bodyBytes });
     if (!assignment) continue;
 
-    for (const candidate of extraction.candidates) {
+    // Preserve visible copy as source context, separate from fact candidates and identity/scope decisions.
+    for (const block of extraction.visibleTextBlocks) {
+      evidence.push({
+        id: options.createId("evidence"),
+        sourceId: options.source.id,
+        artifactId,
+        locatorKind: "TEXT_EXCERPT",
+        locator: block.locator,
+        excerpt: block.text.slice(0, 500),
+      });
+    }
+
+    const scopedCandidates = options.strictSubjectHints
+      ? extraction.candidates.filter((candidate) => candidate.subjectHint === assignment.scope)
+      : extraction.candidates;
+    for (const candidate of scopedCandidates) {
       try {
         const evidenceId = options.createId("evidence");
-        const locatorKind = candidate.strategy === "JSON_LD" ? "JSON_PATH" : "CSS_SELECTOR";
+        const locatorKind = candidate.strategy === "JSON_LD" ? "JSON_PATH" : candidate.strategy === "MICRODATA" ? "TEXT_EXCERPT" : "CSS_SELECTOR";
         evidence.push({
           id: evidenceId,
           sourceId: options.source.id,
@@ -214,5 +270,10 @@ export async function collectDeveloperSiteCandidates(
 
   artifacts.push(...documentArtifacts);
   rawArtifacts.push(...documentRawArtifacts);
-  return { pages, rawArtifacts, discoveredDocuments, downloadedDocuments, artifacts, evidence, factCandidates, skipped, unassignedPages };
+  const uniqueUnassignedPages = [...new Map(
+    unassignedPages
+      .filter((page) => !assignedPageUrls.has(normalizedDiscoveredPageUrl(page.url)))
+      .map((page) => [normalizedDiscoveredPageUrl(page.url), page] as const),
+  ).values()];
+  return { pages, rawArtifacts, discoveredDocuments, downloadedDocuments, artifacts, evidence, factCandidates, skipped, unassignedPages: uniqueUnassignedPages };
 }

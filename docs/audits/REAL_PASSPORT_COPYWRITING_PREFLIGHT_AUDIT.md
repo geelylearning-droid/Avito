@@ -1,3 +1,5 @@
+> **SUPERSEDED IN PART (2026-12-21):** Any recommendation in this historical audit that makes the NEW_BUILD presentation CTA conditional on manager-approved fulfilment, an available presentation file, or an SLA is obsolete. The current owner-approved copywriting contract requires exactly one final CTA offering the detailed ЖК presentation in the Avito chat. The generator must not invent presentation contents or delivery timing. This notice supersedes only the conflicting CTA recommendation; unrelated audit findings remain historical context.
+
 # Real passport preflight audit — Metropol and Gorodskie Sady
 
 **Date:** 2026-12-18  

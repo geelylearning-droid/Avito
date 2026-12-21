@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
+import { PostgresPropertyResearchStore } from "../src/infrastructure/db/postgres-property-research-store.js";
 import { reviewPassportFact } from "../src/application/property/review-passport-fact.js";
 
 const html = "<html><title>ЖК Пример</title></html>";
@@ -763,3 +764,49 @@ test("rejects an invalid historical passport version before querying PostgreSQL"
   assert.equal(fake.calls.length, 0);
 });
 
+
+
+test("detects an immutable version after the database commits but the client loses the COMMIT response", async () => {
+  let committed = false;
+  const passportCalls: string[] = [];
+  const passportPool = {
+    async connect() {
+      return {
+        async query(sql: string) {
+          passportCalls.push(sql);
+          if (sql === "COMMIT") {
+            committed = true;
+            throw new Error("connection lost after database commit");
+          }
+          return { rows: [] };
+        },
+        release() {},
+      };
+    },
+  };
+  const passportStore = new PostgresPropertyPassportStore(passportPool);
+  await assert.rejects(
+    () => passportStore.saveVersion({
+      version,
+      rawArtifacts: [{ artifactId: "artifact-1", content: bytes }],
+    }),
+    /connection lost after database commit/,
+  );
+
+  const researchPool = {
+    async connect() {
+      return {
+        async query(sql: string, params?: unknown[]) {
+          assert.match(sql, /SELECT 1 FROM property_passport_versions/);
+          assert.deepEqual(params, ["passport-version-1"]);
+          return { rows: committed ? [{ exists: 1 }] : [] };
+        },
+        release() {},
+      };
+    },
+  };
+  const researchStore = new PostgresPropertyResearchStore(researchPool);
+  assert.equal(await researchStore.hasPassportVersion(version.id), true);
+  assert.equal(passportCalls.filter((sql) => sql.includes("INSERT INTO property_passport_versions")).length, 1);
+  assert.equal(committed, true);
+});

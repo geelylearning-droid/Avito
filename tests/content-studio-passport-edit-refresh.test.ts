@@ -413,15 +413,21 @@ test("passport generation presents one working draft first and keeps alternative
   assert.ok(renderer.includes("не нужно сравнивать"), "the manager is not instructed to compare variants");
 });
 
-test("developer page mapping is optional, scope-bound and does not repeat the seed facts", () => {
+test("developer intake presents unsafe page scope as read-only exceptions, not manual mapping work", () => {
   const workspace = source.slice(source.indexOf('id="passport-workspace"'), source.indexOf('id="passport-fact-registry"'));
   assert.match(workspace, /<details[^>]*id="passport-developer-collection-panel"[^>]*hidden[\s\S]*Собрать сведения с сайта застройщика/);
-  assert.ok(source.includes("function passportRenderDeveloperPageMappings"), "unassigned pages must be presented for explicit mapping");
-  assert.ok(source.includes("data-developer-page-assignment"), "each discovered page must have its own mapping control");
-  assert.ok(source.includes("pageAssignments,includeSeedPage:false,onlyAssignedPages:true,skipSeedPage:true"), "mapping-only collection must not reassign the seed page or duplicate its facts");
-  assert.ok(source.includes("latestPassportVersion.version + 1 !== Number(raw.versionNumber)"), "page mapping must reject stale passport versions");
+  const rendererStart = source.indexOf("function passportRenderDeveloperPageMappings(pages){");
+  const rendererEnd = source.indexOf('document.getElementById("passport-developer-collect").addEventListener', rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(rendererStart >= 0 && rendererEnd > rendererStart, "intake must retain a dedicated exception renderer");
+  assert.ok(renderer.includes("Исключения автоматического сбора"), "unsafe pages must be identified as exceptions");
+  assert.ok(renderer.includes("исключены из паспорта"), "facts without proven scope must remain outside the passport");
+  assert.ok(renderer.includes("Ручное сопоставление не требуется"), "the operator must not be asked to classify every discovered page");
+  assert.ok(!renderer.includes("data-developer-page-assignment"), "the primary intake UI must not render page-by-page assignment controls");
+  assert.ok(!renderer.includes("pageAssignments"), "the primary intake UI must not submit manual page assignments");
+  assert.ok(source.includes("latestPassportVersion.version + 1 !== Number(raw.versionNumber)"), "legacy collection endpoint must still reject stale passport versions");
   assert.ok(source.includes("Выбранный корпус или лот не принадлежит этому ЖК."), "server must reject subject IDs outside the current complex");
-  assert.ok(source.includes("new URL(normalizedUrl).origin !== new URL(source.url).origin"), "page mappings must stay on the registered developer website origin");
+  assert.ok(source.includes("new URL(normalizedUrl).origin !== new URL(source.url).origin"), "legacy page mappings must stay on the registered developer website origin");
 });
 
 

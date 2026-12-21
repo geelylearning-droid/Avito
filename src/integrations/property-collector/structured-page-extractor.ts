@@ -1,4 +1,6 @@
-export type PageExtractionStrategy = "JSON_LD" | "OPEN_GRAPH" | "META" | "HTML_TITLE";
+import { parseFragment } from "parse5";
+
+export type PageExtractionStrategy = "JSON_LD" | "MICRODATA" | "OPEN_GRAPH" | "META" | "HTML_TITLE" | "VISIBLE_TEXT";
 export type PropertySubjectHint = "COMPLEX" | "BUILDING" | "LOT" | "DEVELOPER" | "UNRESOLVED";
 
 export interface PageFieldCandidate {
@@ -10,10 +12,18 @@ export interface PageFieldCandidate {
   confidence: number;
 }
 
+export interface VisibleTextBlock {
+  kind: "H1" | "H2" | "PARAGRAPH" | "LIST_ITEM";
+  text: string;
+  locator: string;
+}
+
 export interface StructuredPageExtraction {
   pageTitle?: string;
   canonicalUrl?: string;
   candidates: PageFieldCandidate[];
+  /** Visible page context retained for research only; never mapped to passport facts automatically. */
+  visibleTextBlocks: VisibleTextBlock[];
   diagnostics: {
     jsonLdBlocks: number;
     malformedJsonLdBlocks: number;
@@ -93,11 +103,14 @@ function subjectHint(record: JsonRecord): PropertySubjectHint {
   const types = (Array.isArray(rawType) ? rawType : [rawType])
     .filter((item): item is string => typeof item === "string")
     .map((item) => item.toLowerCase());
-  if (types.some((type) => /apartmentcomplex|residentialcomplex|residentialdevelopment|place/.test(type))) return "COMPLEX";
-  if (types.some((type) => /apartment|residence|singlefamily|house/.test(type))) return "LOT";
-  if (types.some((type) => /organization|corporation|realestateagent/.test(type))) return "DEVELOPER";
-  if (types.some((type) => /building/.test(type))) return "BUILDING";
-  return "UNRESOLVED";
+  const classifications = new Set<PropertySubjectHint>();
+  for (const type of types) {
+    if (/apartmentcomplex|residentialcomplex|residentialdevelopment/.test(type)) classifications.add("COMPLEX");
+    else if (/apartment|residence|singlefamily|house/.test(type)) classifications.add("LOT");
+    else if (/building/.test(type)) classifications.add("BUILDING");
+    else if (/organization|corporation|realestateagent/.test(type)) classifications.add("DEVELOPER");
+  }
+  return classifications.size === 1 ? [...classifications][0]! : "UNRESOLVED";
 }
 
 const JSON_LD_FIELDS: Array<{ fieldKey: string; paths: string[]; confidence: number }> = [
@@ -116,6 +129,205 @@ const JSON_LD_FIELDS: Array<{ fieldKey: string; paths: string[]; confidence: num
   { fieldKey: "property.longitude", paths: ["geo.longitude"], confidence: 0.8 },
 ];
 
+interface VisibleHtmlNode {
+  nodeName: string;
+  tagName?: string;
+  value?: string;
+  attrs?: Array<{ name: string; value: string }>;
+  childNodes?: VisibleHtmlNode[];
+}
+
+const NON_CONTENT_TAGS = new Set([
+  "script", "style", "noscript", "svg", "nav", "header", "footer",
+  "aside", "form", "template", "iframe",
+]);
+
+function visibleNodeText(node: VisibleHtmlNode, skipNestedLists = false): string {
+  if (node.nodeName === "#text") return node.value ?? "";
+  if (node.tagName === "br") return " ";
+  if (skipNestedLists && (node.tagName === "ul" || node.tagName === "ol")) return "";
+  return (node.childNodes ?? []).map((child) => visibleNodeText(child, skipNestedLists)).join(" ");
+}
+
+function isHiddenHtmlNode(node: VisibleHtmlNode): boolean {
+  const attrs = node.attrs ?? [];
+  if (attrs.some((attr) => attr.name === "hidden")) return true;
+  if (attrs.some((attr) => attr.name === "aria-hidden" && attr.value.trim().toLowerCase() === "true")) return true;
+  const style = attrs.find((attr) => attr.name === "style")?.value ?? "";
+  return /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:;|$)/i.test(style);
+}
+
+function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
+  // parse5 builds a standards-aware inert tree; only allowlisted text blocks are projected.
+  // Leaf DIVs are included for common builder-based sites that do not use paragraphs for copy.
+  const root = parseFragment(html) as unknown as VisibleHtmlNode;
+  const blocks: VisibleTextBlock[] = [];
+  const counters: Record<VisibleTextBlock["kind"], number> = {
+    H1: 0, H2: 0, PARAGRAPH: 0, LIST_ITEM: 0,
+  };
+  let divCounter = 0;
+  const blockChildren = new Set(["div", "p", "h1", "h2", "h3", "ul", "ol", "li", "section", "article", "main", "table"]);
+  const excludedDivClass = /(?:menu|nav|header|footer|popup|modal|button|btn|form|input|icon|logo|social|cookie|cart|gallery|slider|image|breadcrumb|pagination|tab)/i;
+  const maxBlocks = 40;
+  const visit = (node: VisibleHtmlNode): void => {
+    for (const child of node.childNodes ?? []) {
+      const tag = child.tagName ?? "";
+      if (NON_CONTENT_TAGS.has(tag) || isHiddenHtmlNode(child)) continue;
+      const className = child.attrs?.find((attr) => attr.name === "class")?.value ?? "";
+      const hasNestedBlock = (child.childNodes ?? []).some((nested) => blockChildren.has(nested.tagName ?? ""));
+      const isLeafContentDiv = tag === "div" && !hasNestedBlock && !excludedDivClass.test(className);
+      const kind = tag === "h1" ? "H1"
+        : tag === "h2" ? "H2"
+          : tag === "p" || isLeafContentDiv ? "PARAGRAPH"
+            : tag === "li" ? "LIST_ITEM"
+              : undefined;
+      if (kind) {
+        const text = visibleNodeText(child, kind === "LIST_ITEM").replace(/\s+/g, " ").trim();
+        if (text.length >= 24 && text.length <= 700 &&
+            !/^(?:\$\(|(?:document|window)\.|function\s*\(|(?:var|let|const)\s+)/i.test(text)) {
+          const index = kind === "PARAGRAPH" && isLeafContentDiv ? divCounter++ : counters[kind]++;
+          blocks.push({ kind, text, locator: (isLeafContentDiv ? "div" : tag) + "[" + index + "]" });
+          if (blocks.length >= maxBlocks) return;
+        }
+        if (kind === "LIST_ITEM") {
+          for (const nested of child.childNodes ?? []) {
+            if (nested.tagName === "ul" || nested.tagName === "ol") visit(nested);
+            if (blocks.length >= maxBlocks) return;
+          }
+        }
+        continue;
+      }
+      visit(child);
+      if (blocks.length >= maxBlocks) return;
+    }
+  };
+  visit(root);
+  return blocks;
+}
+
+function htmlAttribute(node: VisibleHtmlNode, name: string): string | undefined {
+  return node.attrs?.find((attr) => attr.name === name)?.value;
+}
+
+function itemProperties(node: VisibleHtmlNode): string[] {
+  return (htmlAttribute(node, "itemprop") ?? "").split(/\s+/).map((value) => value.trim()).filter(Boolean);
+}
+
+function isMicrodataScope(node: VisibleHtmlNode): boolean {
+  return node.attrs?.some((attr) => attr.name === "itemscope") ?? false;
+}
+
+function microdataPropertyValue(node: VisibleHtmlNode): string | undefined {
+  const tag = node.tagName ?? "";
+  const attrName = tag === "meta" ? "content"
+    : tag === "a" || tag === "area" || tag === "link" ? "href"
+      : tag === "img" || tag === "source" || tag === "video" || tag === "audio" ? "src"
+        : tag === "data" || tag === "meter" ? "value"
+          : tag === "time" ? "datetime"
+            : undefined;
+  const attributeValue = attrName ? htmlAttribute(node, attrName) : undefined;
+  const value = attributeValue ?? visibleNodeText(node).replace(/\s+/g, " ").trim();
+  return value.trim() || undefined;
+}
+
+function appendMicrodataValue(record: JsonRecord, key: string, value: unknown): void {
+  if (record[key] === undefined) record[key] = value;
+  else if (Array.isArray(record[key])) (record[key] as unknown[]).push(value);
+  else record[key] = [record[key], value];
+}
+
+function readMicrodataItem(scope: VisibleHtmlNode): JsonRecord {
+  const itemType = htmlAttribute(scope, "itemtype") ?? "";
+  const record = Object.assign(Object.create(null) as JsonRecord, { "@type": itemType.split(/\s+/).filter(Boolean) });
+  const visit = (node: VisibleHtmlNode): void => {
+    for (const child of node.childNodes ?? []) {
+      if (NON_CONTENT_TAGS.has(child.tagName ?? "") || isHiddenHtmlNode(child)) continue;
+      if (isMicrodataScope(child)) {
+        const properties = itemProperties(child);
+        if (properties.length > 0) {
+          const nested = readMicrodataItem(child);
+          for (const property of properties) appendMicrodataValue(record, property, nested);
+        }
+        // A nested item without itemprop is an independent subject, never a parent field.
+        continue;
+      }
+      const properties = itemProperties(child);
+      if (properties.length > 0) {
+        const value = microdataPropertyValue(child);
+        if (value !== undefined) {
+          for (const property of properties) appendMicrodataValue(record, property, value);
+        }
+      }
+      visit(child);
+    }
+  };
+  visit(scope);
+
+  // Some publishers put PostalAddress itemprops directly on the parent item.
+  const directAddressFields = ["addressLocality", "addressRegion", "streetAddress", "postalCode"];
+  const address = record.address && typeof record.address === "object" && !Array.isArray(record.address)
+    ? record.address as JsonRecord
+    : Object.create(null) as JsonRecord;
+  for (const key of directAddressFields) {
+    if (record[key] !== undefined && address[key] === undefined) address[key] = record[key];
+  }
+  if (Object.keys(address).length > 0) record.address = address;
+  return record;
+}
+
+function microdataPathValues(record: JsonRecord, path: string): string[] {
+  let values: unknown[] = [record];
+  for (const segment of path.split(".")) {
+    values = values.flatMap((current) => Array.isArray(current) ? current : [current])
+      .map((current) => current && typeof current === "object"
+        ? (current as JsonRecord)[segment]
+        : undefined)
+      .filter((value) => value !== undefined && value !== null);
+  }
+  return values.flatMap((value) => Array.isArray(value) ? value : [value])
+    .map(textValue)
+    .filter((value): value is string => value !== undefined);
+}
+
+function extractMicrodataCandidates(html: string): PageFieldCandidate[] {
+  const root = parseFragment(html) as unknown as VisibleHtmlNode;
+  const scopes: VisibleHtmlNode[] = [];
+  const collectScopes = (node: VisibleHtmlNode): void => {
+    for (const child of node.childNodes ?? []) {
+      if (NON_CONTENT_TAGS.has(child.tagName ?? "") || isHiddenHtmlNode(child)) continue;
+      if (isMicrodataScope(child)) scopes.push(child);
+      collectScopes(child);
+    }
+  };
+  collectScopes(root);
+
+  const candidates: PageFieldCandidate[] = [];
+  const parsedScopes = scopes.map((scope, scopeIndex) => {
+    const record = readMicrodataItem(scope);
+    return { scopeIndex, record, hint: subjectHint(record) };
+  });
+  const complexScopeCount = parsedScopes.filter((item) => item.hint === "COMPLEX").length;
+  for (const { scopeIndex, record, hint: rawHint } of parsedScopes) {
+    // Repeated complex scopes can be recommendation cards or duplicate entities; fail closed.
+    const hint = rawHint === "COMPLEX" && complexScopeCount > 1 ? "UNRESOLVED" : rawHint;
+    for (const mapping of JSON_LD_FIELDS) {
+      const values = [...new Set(mapping.paths.flatMap((path) => microdataPathValues(record, path)))];
+      for (const value of values) {
+        const valuePath = mapping.paths.find((path) => microdataPathValues(record, path).includes(value)) ?? mapping.paths[0]!;
+        addCandidate(candidates, {
+          fieldKey: mapping.fieldKey,
+          value,
+          strategy: "MICRODATA",
+          locator: "microdata[item" + scopeIndex + "]/" + valuePath,
+          subjectHint: hint,
+          confidence: Math.max(0.5, mapping.confidence - 0.02),
+        });
+      }
+    }
+  }
+  return candidates;
+}
+
 function addCandidate(
   candidates: PageFieldCandidate[],
   candidate: PageFieldCandidate,
@@ -128,6 +340,88 @@ function addCandidate(
  * Extracts structured-data candidates from already-fetched HTML.
  * This function performs no network access and never marks facts as verified.
  */
+function explicitComplexName(value: string): string | undefined {
+  const quoted = value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс|клубный\s+дом|дом\s+на\s+набережной)\s*[«"“„]([^»"”]+)[»"”]/i);
+  const unquoted = quoted ? undefined : value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс)\s+([^,.;:()[\]–—-]+?)(?=\s+(?:на|в|по|от|рядом|расположен|расположена|расположено|находится|строится|строительство|предусмотрен|предусмотрены|включает|состоит|предлагает|предлагаются|квартиры|планировки)(?:\s|$)|[.,;]|$)/i);
+  const newBuild = quoted || unquoted ? undefined : value.match(/новостройке\s+[«"“„]?([А-ЯЁA-Z][^,.;|]+?)(?=\s+(?:без\s+посредников|на\s+сайте|от\s+застройщика|в\s+Воронеже)|[|,.;]|$)/i);
+  const name = quoted?.[1] ?? unquoted?.[1] ?? newBuild?.[1];
+  return name?.replace(/\s+/g, " ").trim() || undefined;
+}
+
+function explicitCityFromAddress(value: string): string | undefined {
+  const match = value.match(/(?:^|[\s[(])(?:г\.\s*)?([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2})\s*,\s*(?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная|наб\.)\s*/i);
+  return match?.[1]?.replace(/\s+/g, " ").trim();
+}
+
+function explicitStreetFromAddress(value: string): string | undefined {
+  const match = value.match(/(?:^|[\s[(])(?:г\.\s*)?[А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2}\s*,\s*((?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная|наб\.)[^)\]]{2,100})/i);
+  return match?.[1]?.replace(/\s+(?:Смотреть|Подробнее|На карте).*$/i, "").replace(/[.;,]+$/, "").trim();
+}
+
+/**
+ * A conservative metadata fallback for developer pages that publish no schema.org data.
+ * The page title and a separate meta description must independently name the same project.
+ * An explicit city/street address must also appear in title, description, or visible page text.
+ * The resulting identity and description are still low-confidence CANDIDATE facts.
+ */
+function addConsistentMetadataIdentityCandidates(
+  candidates: PageFieldCandidate[],
+  pageTitle: string | undefined,
+  visibleTextBlocks: VisibleTextBlock[],
+): void {
+  if (!pageTitle) return;
+  const titleName = explicitComplexName(pageTitle);
+  if (!titleName) return;
+
+  const descriptions = candidates.filter((candidate) => candidate.fieldKey === "page.description");
+  const matching = descriptions.filter((candidate) =>
+    explicitComplexName(candidate.value)?.toLocaleLowerCase("ru") === titleName.toLocaleLowerCase("ru"));
+  const conflicting = descriptions.some((candidate) => {
+    const name = explicitComplexName(candidate.value);
+    return name !== undefined && name.toLocaleLowerCase("ru") !== titleName.toLocaleLowerCase("ru");
+  });
+  const conflictingVisibleName = visibleTextBlocks.some((block) => {
+    const quoted = block.text.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс|клубный\s+дом|дом\s+на\s+набережной)\s*[«"“„]([^»"”]+)[»"”]/i);
+    return quoted?.[1] !== undefined &&
+      quoted[1].toLocaleLowerCase("ru") !== titleName.toLocaleLowerCase("ru");
+  });
+  if (matching.length === 0 || conflicting || conflictingVisibleName) return;
+
+  const addressSources = [
+    ...(explicitCityFromAddress(pageTitle) ? [{ city: explicitCityFromAddress(pageTitle)!, street: explicitStreetFromAddress(pageTitle), strategy: "HTML_TITLE" as const, locator: "title" }] : []),
+    ...matching.flatMap((candidate) => {
+      const city = explicitCityFromAddress(candidate.value);
+      return city ? [{ city, street: explicitStreetFromAddress(candidate.value), strategy: candidate.strategy, locator: candidate.locator }] : [];
+    }),
+    ...visibleTextBlocks.flatMap((block) => {
+      const city = explicitCityFromAddress(block.text);
+      return city ? [{ city, street: explicitStreetFromAddress(block.text), strategy: "VISIBLE_TEXT" as const, locator: block.locator }] : [];
+    }),
+  ];
+  const cities = [...new Set(addressSources.map((source) => source.city.toLocaleLowerCase("ru")))];
+  if (cities.length !== 1) return;
+  const addressSource = addressSources[0]!;
+  const description = matching.sort((left, right) => left.value.length - right.value.length)[0]!;
+
+  addCandidate(candidates, {
+    fieldKey: "property.name", value: "ЖК " + titleName, strategy: "HTML_TITLE",
+    locator: "title", subjectHint: "COMPLEX", confidence: 0.62,
+  });
+  addCandidate(candidates, {
+    fieldKey: "property.city", value: addressSource.city, strategy: addressSource.strategy,
+    locator: addressSource.locator, subjectHint: "COMPLEX", confidence: 0.6,
+  });
+  const streetSource = addressSources.find((source) => source.street);
+  if (streetSource?.street) addCandidate(candidates, {
+    fieldKey: "property.street", value: streetSource.street, strategy: streetSource.strategy,
+    locator: streetSource.locator, subjectHint: "COMPLEX", confidence: 0.58,
+  });
+  addCandidate(candidates, {
+    fieldKey: "property.description", value: description.value, strategy: description.strategy,
+    locator: description.locator, subjectHint: "COMPLEX", confidence: 0.55,
+  });
+}
+
 export function extractStructuredPropertyPage(
   html: string,
   sourceUrl: string,
@@ -173,6 +467,8 @@ export function extractStructuredPropertyPage(
     }
   }
 
+  candidates.push(...extractMicrodataCandidates(html));
+
   const metaPattern = /<meta\b([^>]+)>/gi;
   for (const match of html.matchAll(metaPattern)) {
     const attrs = match[1] ?? "";
@@ -203,6 +499,9 @@ export function extractStructuredPropertyPage(
     });
   }
 
+  const visibleTextBlocks = extractVisibleTextBlocks(html);
+  addConsistentMetadataIdentityCandidates(candidates, pageTitle, visibleTextBlocks);
+
   const seen = new Set<string>();
   const unique = candidates.filter((candidate) => {
     const key = [candidate.fieldKey, candidate.value.toLowerCase(), candidate.strategy].join("|");
@@ -215,6 +514,7 @@ export function extractStructuredPropertyPage(
     ...(pageTitle ? { pageTitle } : {}),
     ...(canonicalUrl ? { canonicalUrl } : {}),
     candidates: unique,
+    visibleTextBlocks,
     diagnostics: {
       jsonLdBlocks,
       malformedJsonLdBlocks,

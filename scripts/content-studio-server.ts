@@ -50,6 +50,7 @@ import { checkNewBuildClaimMedia } from "../src/application/content/newbuild-cla
 import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/newbuild-series-differentiation.js";
 import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
+import { resolveComplexSeedIdentity, isClearlyComplexScopedPage, isWithinComplexSeedPath } from "../src/application/property/resolve-complex-seed.js";
 import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
 import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
 import { addPassportFact } from "../src/application/property/add-passport-fact.js";
@@ -65,7 +66,10 @@ import { persistPassportApplicabilityDecision } from "../src/application/propert
 import type { DocxPassportMapping } from "../src/integrations/property-collector/docx-passport-candidate-adapter.js";
 import { validatePropertyPassportDraft, type PropertyPassportDraft, type PassportScope, type PassportMediaAsset } from "../src/domain/property-passport.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
+import { PostgresPropertyResearchStore } from "../src/infrastructure/db/postgres-property-research-store.js";
 import { HostRateLimiter } from "../src/integrations/property-collector/host-rate-limiter.js";
+import { fetchPublicHtml } from "../src/integrations/property-collector/safe-http-fetcher.js";
+import { extractStructuredPropertyPage } from "../src/integrations/property-collector/structured-page-extractor.js";
 import { buildListingDocx } from "../src/integrations/content-export/docx-listing-export.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
@@ -93,6 +97,7 @@ const vasPriceStore = pool ? new PostgresVasPriceSnapshotStore(pool) : undefined
 const cpxSnapshotStore = pool ? new PostgresCpxSnapshotStore(pool) : undefined;
 const economicSnapshotStore = pool ? new PostgresEconomicSnapshotStore(pool) : undefined;
 const learningStore = pool ? new PostgresLearningStore(pool) : undefined;
+const propertyResearchStore = pool ? new PostgresPropertyResearchStore(pool) : undefined;
 let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
 try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Optional until Avito credentials are configured. */ }
 
@@ -129,7 +134,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <section id="passport-workspace" style="margin:24px 0 0">
   <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
   <div class="panel" style="position:static;max-width:none">
-    <p class="hint" style="margin-top:0">Создайте паспорт и загрузите DOCX или RTF до 5 МБ. Система автоматически предлагает поля для однозначных подписей; остальные фрагменты можно сопоставить вручную. Все извлечённые значения остаются кандидатами до проверки.</p>
+    <p class="hint" style="margin-top:0">Основной сценарий — автоматический сбор по одной ссылке выше. Документы можно добавить позже для обогащения паспорта. Ручное создание оставлено только как резервный вариант.</p>
     <details class="result" style="margin-bottom:16px;padding:12px 16px">
       <summary style="cursor:pointer;font-size:12px;color:#66705f">Открыть паспорт по ID — ручной способ</summary>
       <div class="twocol" style="margin-top:12px">
@@ -140,7 +145,15 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div class="field"><label for="passport-recent-list">Открыть сохранённый паспорт</label><select id="passport-recent-list" class="field"><option value="">Загружаем список паспортов…</option></select></div>
       <div class="field" style="display:flex;align-items:end"><button class="copy" id="passport-refresh-list" type="button" style="width:100%">Обновить список</button></div>
     </div>
-    <div id="passport-create-fields">
+    <section class="result" id="passport-autointake" style="margin:0 0 16px;padding:16px">
+      <div class="result-top"><strong>Автоматический сбор паспорта</strong><span class="verdict">Один ввод</span></div>
+      <p class="hint" style="margin:0 0 12px">Вставьте публичную ссылку на страницу ЖК. Система попробует определить название и город по структурированным данным, создаст паспорт и соберёт безопасно доступные страницы. Если идентичность не подтверждается однозначно, паспорт не будет создан.</p>
+      <div class="field"><label for="passport-auto-seed-url">Название ЖК или ссылка на страницу проекта</label><input id="passport-auto-seed-url" type="text" maxlength="2000" placeholder="ЖК Речной парк или https://застройщик.рф/project/..." autocomplete="url"></div>
+      <button class="primary" id="passport-auto-intake-button" type="button">Найти данные и создать паспорт</button>
+      <p class="hint" id="passport-auto-intake-status" aria-live="polite"></p>
+    </section>
+    <details class="result" style="margin:0 0 16px;padding:14px 18px"><summary style="cursor:pointer;font-weight:700">Ручное создание паспорта — резервный вариант</summary>
+    <div id="passport-create-fields" style="margin-top:12px">
       <div class="twocol">
         <div class="field"><label>Название ЖК</label><input id="passport-complex-name" maxlength="200" placeholder="ЖК Северный парк" required></div>
         <div class="field"><label>Город</label><input id="passport-city" maxlength="120" placeholder="Воронеж" required></div>
@@ -156,10 +169,11 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
           </div>
         </div>
       </details>
-      <button class="primary" id="passport-create" type="button">Создать паспорт</button>
+      <button class="primary" id="passport-create" type="button">Создать паспорт вручную</button>
     </div>
+    </details>
     <div id="passport-upload-fields" hidden style="margin-top:20px">
-      <div class="field"><label>Материалы паспорта объекта (DOCX и RTF)</label><input id="passport-docx-file" type="file" multiple accept=".docx,.rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf"><p class="hint">Можно выбрать до 10 документов за раз. Каждый файл — до 5 МБ; оригиналы сохраняются в паспорте, а сопоставление доступно отдельно для каждого документа.</p></div>
+      <div class="field"><label>Материалы паспорта объекта (DOCX и RTF)</label><input id="passport-docx-file" type="file" multiple accept=".docx,.rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf"><p class="hint">Можно выбрать до 10 документов за раз. Каждый файл — до 5 МБ; оригиналы сохраняются в паспорте, а сопоставление доступно отдельно для каждого документа. Система автоматически предлагает поля для однозначных подписей; остальные фрагменты можно сопоставить вручную.</p></div>
       <button class="primary" id="passport-upload" type="button">Загрузить документы</button>
     </div>
     <p class="hint" id="passport-workspace-status" aria-live="polite">Сначала создайте паспорт ЖК.</p>
@@ -1605,6 +1619,26 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
  }catch(error){passportStatus.textContent=error.message;}
  finally{button.disabled=false;}
 });
+document.getElementById("passport-auto-intake-button").addEventListener("click",async()=>{
+ const input=document.getElementById("passport-auto-seed-url"),button=document.getElementById("passport-auto-intake-button"),status=document.getElementById("passport-auto-intake-status");
+ const seedUrl=input.value.trim();
+ if(!seedUrl){status.textContent="Введите название ЖК или публичную ссылку на страницу проекта.";input.focus();return;}
+ button.disabled=true;status.textContent="Проверяем страницу, определяем идентичность и собираем доступные сведения…";
+ try{
+  const response=await fetch("/api/property-passport/intake",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({seedUrl})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось автоматически создать паспорт");
+  passportWorkspaceState={passportId:data.passportId,sourceId:data.passport.sources?.[0]?.id,passport:data.passport,version:data.persistence.version,status:"DRAFT"};
+  document.getElementById("passport-copy-stage").value="";document.getElementById("passport-copy-results").innerHTML="";document.getElementById("passport-copy-status").textContent="";
+  passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;
+  passportUploadFields.hidden=false;passportReviewFields.hidden=false;
+  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderSubjectOptions();passportRenderManualFactOptions();passportRenderCopyLotOptions(true);passportRenderLeadMagnetChoices();
+  passportRenderDeveloperPageMappings(data.collection?.unassignedPages||[]);
+  await passportRefreshFactRegistry();await passportRefreshVersions();await passportRefreshSavedList();
+  status.textContent="Создан DRAFT-паспорт «"+data.identity.name+"», "+data.identity.city+". Кандидатов фактов: "+(data.collection?.factCandidates||[]).length+". Страниц без безопасной привязки: "+(data.collection?.unassignedPages||[]).length+". Источник пока SECONDARY.";
+  passportStatus.textContent="Автоматический сбор завершён. Проверьте паспорт и исключения.";
+ }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка автоматического сбора";}
+ finally{button.disabled=false;}
+});
 passportCreateButton.addEventListener("click",async()=>{
  const complexName=document.getElementById("passport-complex-name"),city=document.getElementById("passport-city"),sourceTitle=document.getElementById("passport-source-title");
  if(!complexName.value.trim()){passportStatus.textContent="Укажите название ЖК.";complexName.focus();return;}
@@ -1635,46 +1669,12 @@ passportCreateButton.addEventListener("click",async()=>{
  finally{passportCreateButton.disabled=false;}
 });
 function passportRenderDeveloperPageMappings(pages){
- const container=document.getElementById("passport-developer-page-mapping"),passport=passportWorkspaceState?.passport;
- if(!container||!passport||!Array.isArray(pages)||!pages.length){if(container){container.hidden=true;container.innerHTML="";}return;}
- const options=[
-  {value:"COMPLEX|"+passport.complex.id,label:"Весь ЖК · "+passport.complex.name},
-  ...(passport.buildings||[]).map(item=>({value:"BUILDING|"+item.id,label:"Корпус · "+item.name})),
-  ...(passport.lots||[]).map(item=>({value:"LOT|"+item.id,label:"Квартира · "+item.unitReference}))
- ];
+ const container=document.getElementById("passport-developer-page-mapping");
+ if(!container||!Array.isArray(pages)||!pages.length){if(container){container.hidden=true;container.innerHTML="";}return;}
  container.hidden=false;
- container.innerHTML='<h4>Страницы без привязки ('+pages.length+')</h4><p class="hint">Выберите, к какой части объекта относится каждая страница. Не уверены — оставьте без привязки. Привязка определяет, к какому объекту будут относиться извлечённые факты.</p>'+
- pages.map((page,index)=>'<article class="result" style="margin:10px 0;padding:12px"><strong>'+esc(page.title||("Страница "+(index+1)))+'</strong><p class="hint">'+esc(page.url)+'</p><p class="hint">Кандидатов на странице: '+esc(String(page.candidateCount??0))+'</p><div class="field"><label>Относится к</label><select class="field" data-developer-page-assignment data-url="'+esc(page.url)+'"><option value="">Не сопоставлять</option>'+options.map(option=>'<option value="'+esc(option.value)+'">'+esc(option.label)+'</option>').join("")+'</select></div></article>').join("")+
- '<button class="copy" type="button" data-apply-developer-mappings>Сохранить выбранные привязки</button>';
+ container.innerHTML='<h4>Исключения автоматического сбора ('+pages.length+')</h4><p class="hint">Эти страницы найдены, но система не смогла надёжно подтвердить, что они относятся именно к этому ЖК, корпусу или квартире. Они исключены из паспорта: факты не будут приписаны объекту наугад. Ручное сопоставление не требуется.</p>'+
+ pages.map((page,index)=>'<article class="result" style="margin:10px 0;padding:12px"><strong>'+esc(page.title||("Страница "+(index+1)))+'</strong><p class="hint">'+esc(page.url)+'</p><p class="hint">Кандидатов на странице: '+esc(String(page.candidateCount??0))+' · статус: исключено до подтверждения scope</p></article>').join("");
 }
-document.getElementById("passport-developer-page-mapping").addEventListener("click",async event=>{
- const button=event.target.closest("[data-apply-developer-mappings]");if(!button)return;
- const container=document.getElementById("passport-developer-page-mapping"),state=passportWorkspaceState,status=document.getElementById("passport-developer-collection-status");
- if(!state)return;
- const pageAssignments=[...container.querySelectorAll("[data-developer-page-assignment]")].flatMap(select=>{
-  if(!select.value)return [];
-  const [scope,subjectId]=select.value.split("|");
-  return scope&&subjectId?[{url:select.dataset.url,scope,subjectId}]:[];
- });
- if(!pageAssignments.length){status.textContent="Выберите хотя бы одну страницу для сопоставления.";return;}
- const source=(state.passport.sources||[]).find(item=>item.kind==="DEVELOPER_WEBSITE"&&item.authority==="OFFICIAL_DEVELOPER"&&item.accessStatus==="ALLOWED"&&item.url);
- if(!source){status.textContent="Официальный источник не найден в паспорте.";return;}
- const requestedPassportId=state.passportId,expectedVersion=state.version;
- button.disabled=true;status.textContent="Проверяем выбранные страницы и сохраняем новую версию…";
- try{
-  const response=await fetch("/api/property-passport/collect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passport:state.passport,seedUrl:source.url,sourceId:source.id,versionNumber:expectedVersion+1,pageAssignments,includeSeedPage:false,onlyAssignedPages:true,skipSeedPage:true})});
-  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить сопоставления");
-  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
-  passportWorkspaceState={...state,passport:data.passport,version:data.persistence.version,status:"DRAFT"};
-  
-  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderCopyLotOptions();passportRenderDocxArtifactOptions();passportRenderLeadMagnetChoices();
-  passportRenderDeveloperPageMappings(data.collection.unassignedPages||[]);
-  await passportRefreshVersions();await passportRefreshFactRegistry();
-  status.textContent="Привязки сохранены в v"+data.persistence.version+". Добавлено кандидатов: "+(data.collection.factCandidates||[]).length+". Осталось страниц без привязки: "+(data.collection.unassignedPages||[]).length+". Все новые факты имеют статус CANDIDATE.";
-  passportStatus.textContent="Сопоставление страниц сохранено. Проверьте новые кандидаты фактов.";
- }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка сопоставления страниц";}
- finally{button.disabled=false;}
-});
 document.getElementById("passport-developer-collect").addEventListener("click",async()=>{
  const state=passportWorkspaceState,button=document.getElementById("passport-developer-collect"),status=document.getElementById("passport-developer-collection-status");
  if(!state){status.textContent="Сначала откройте паспорт.";return;}
@@ -2704,6 +2704,335 @@ const server = createServer(async (req, res) => {
       sendJson(res, 200, { ...result, note: "Метрики просмотров и контактов не получены и не предполагаются." }); return;
     }
 
+    if (req.method === "POST" && req.url === "/api/property-passport/intake") {
+      if (!pool) { sendJson(res, 503, { error: "Для автоматического создания паспорта настройте DATABASE_URL и примените миграции." }); return; }
+      const raw = await readBody(req, 12_000);
+      if (!isObject(raw) || typeof raw.seedUrl !== "string" || !raw.seedUrl.trim() || raw.seedUrl.length > 2_000) {
+        sendJson(res, 400, { error: "Передайте одну публичную ссылку на страницу проекта.", code: "SEED_URL_REQUIRED" }); return;
+      }
+      const seedUrl = raw.seedUrl.trim();
+      let parsedSeedUrl: URL;
+      try {
+        parsedSeedUrl = new URL(seedUrl);
+      } catch {
+        sendJson(res, 422, {
+          code: "NEEDS_SOURCE_URL",
+          error: "Поиск ЖК только по названию пока не подключён: нет подтверждённого бесплатного источника с разрешённым коммерческим использованием. Вставьте публичную ссылку на страницу нужного ЖК.",
+          input: seedUrl,
+        });
+        return;
+      }
+      if (parsedSeedUrl.protocol !== "http:" && parsedSeedUrl.protocol !== "https:") {
+        sendJson(res, 400, { code: "INVALID_PUBLIC_URL", error: "Поддерживаются только публичные HTTP- и HTTPS-ссылки." });
+        return;
+      }
+      const started = propertyResearchStore
+        ? await propertyResearchStore.startOrClaimRun({
+            runId: randomUUID(),
+            inputKind: "PUBLIC_URL",
+            inputValue: seedUrl,
+            status: "RUNNING",
+            checkpoint: { phase: "STARTED", seedUrl },
+            sourceCount: 0,
+            fetchCount: 0,
+            cacheHitCount: 0,
+          }, new Date(Date.now() - 2 * 60 * 1000))
+        : null;
+      if (started?.disposition === "IN_PROGRESS") {
+        sendJson(res, 202, { runId: started.run.runId, status: "RUNNING", note: "Исследование этого URL уже выполняется." });
+        return;
+      }
+      const recoveredRun = started?.disposition === "RECOVERED" ? started.run : null;
+      const claimedCheckpoint = started?.run.checkpoint ?? {};
+      const previousCheckpoint = claimedCheckpoint.lastSafeCheckpoint &&
+        typeof claimedCheckpoint.lastSafeCheckpoint === "object" &&
+        !Array.isArray(claimedCheckpoint.lastSafeCheckpoint)
+          ? claimedCheckpoint.lastSafeCheckpoint as Record<string, unknown>
+          : claimedCheckpoint;
+      const runId = started?.run.runId ?? randomUUID();
+      let fetchCount = started?.run.fetchCount ?? 0;
+      let cacheHitCount = started?.run.cacheHitCount ?? 0;
+      let lastSafeCheckpoint: Record<string, unknown> = previousCheckpoint;
+      const fetchMetrics = {
+        onCacheHit: async () => {
+          cacheHitCount += 1;
+          if (propertyResearchStore) await propertyResearchStore.touchRun(runId, { fetchCount, cacheHitCount });
+        },
+        onNetworkFetch: async () => {
+          fetchCount += 1;
+          if (propertyResearchStore) await propertyResearchStore.touchRun(runId, { fetchCount, cacheHitCount });
+        },
+      };
+      const researchRun = {
+        runId,
+        inputKind: "PUBLIC_URL" as const,
+        inputValue: seedUrl,
+        status: "RUNNING" as const,
+        checkpoint: recoveredRun
+          ? { ...previousCheckpoint, phase: "RESUMING", resumedFrom: previousCheckpoint.phase ?? "UNKNOWN", seedUrl }
+          : { phase: "STARTED", seedUrl },
+        sourceCount: recoveredRun?.sourceCount ?? 0,
+        fetchCount,
+        cacheHitCount,
+        ...(recoveredRun?.passportId || typeof previousCheckpoint.passportId === "string"
+          ? { passportId: typeof previousCheckpoint.passportId === "string" ? previousCheckpoint.passportId : recoveredRun?.passportId }
+          : {}),
+        ...(recoveredRun?.resolvedComplexName ? { resolvedComplexName: recoveredRun.resolvedComplexName } :
+          typeof previousCheckpoint.resolvedComplexName === "string" ? { resolvedComplexName: previousCheckpoint.resolvedComplexName } : {}),
+        ...(recoveredRun?.resolvedCity ? { resolvedCity: recoveredRun.resolvedCity } :
+          typeof previousCheckpoint.resolvedCity === "string" ? { resolvedCity: previousCheckpoint.resolvedCity } : {}),
+      };
+      try {
+        const pendingVersionId = typeof previousCheckpoint.versionId === "string" ? previousCheckpoint.versionId : "";
+        if (recoveredRun && ["PERSISTENCE_PENDING", "PASSPORT_DRAFT_SAVED"].includes(String(previousCheckpoint.phase)) && pendingVersionId &&
+            propertyResearchStore && await propertyResearchStore.hasPassportVersion(pendingVersionId)) {
+          const recoveredPassportId = typeof previousCheckpoint.passportId === "string"
+            ? previousCheckpoint.passportId
+            : recoveredRun.passportId;
+          const recoveredVersion = recoveredPassportId
+            ? await new PostgresPropertyPassportStore(pool).getLatestVersion(recoveredPassportId)
+            : undefined;
+          if (recoveredVersion?.id === pendingVersionId) {
+            await propertyResearchStore.saveRun({
+              ...researchRun,
+              passportId: recoveredPassportId,
+              status: "COMPLETED",
+              checkpoint: { ...previousCheckpoint, phase: "RECOVERED_AFTER_COMMIT", recoveredAt: new Date().toISOString() },
+            });
+            sendJson(res, 200, {
+              runId,
+              passportId: recoveredPassportId,
+              passport: recoveredVersion.snapshot,
+              version: { id: recoveredVersion.id, version: recoveredVersion.version, status: recoveredVersion.status },
+              persistence: { versionId: recoveredVersion.id, passportId: recoveredPassportId, version: recoveredVersion.version },
+              identity: {
+                name: recoveredVersion.snapshot.complex.name,
+                city: recoveredVersion.snapshot.complex.city,
+              },
+              collection: { factCandidates: [], unassignedPages: [], pages: [], skipped: [] },
+              recovered: true,
+              note: "Паспорт уже был сохранён до остановки процесса. Рабочее пространство восстановлено без повторной записи.",
+            });
+            return;
+          }
+        }
+        const seed = await fetchPublicHtml(seedUrl, {
+          hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
+          maxBytes: 2 * 1024 * 1024,
+          maxRedirects: 4,
+          ...(propertyResearchStore ? { researchStore: propertyResearchStore, cacheTtlMs: 6 * 60 * 60 * 1000 } : {}),
+          ...fetchMetrics,
+        });
+        if (propertyResearchStore) {
+          lastSafeCheckpoint = { phase: "SEED_FETCHED", seedUrl, finalUrl: seed.finalUrl, contentType: seed.contentType };
+          await propertyResearchStore.saveRun({
+            ...researchRun,
+            checkpoint: lastSafeCheckpoint,
+            fetchCount,
+            cacheHitCount,
+          });
+        }
+        const extraction = extractStructuredPropertyPage(seed.body, seed.finalUrl);
+        const identity = resolveComplexSeedIdentity(extraction, seed.finalUrl);
+        if (identity.status !== "RESOLVED") {
+          if (propertyResearchStore) {
+            lastSafeCheckpoint = { phase: "IDENTITY_REVIEW_REQUIRED", seedUrl, finalUrl: seed.finalUrl, missing: identity.missing, diagnostics: extraction.diagnostics };
+            await propertyResearchStore.saveRun({
+              ...researchRun,
+              status: "PAUSED",
+              checkpoint: lastSafeCheckpoint,
+              fetchCount,
+              cacheHitCount,
+            });
+          }
+          sendJson(res, 422, {
+            code: "IDENTITY_NOT_RESOLVED",
+            runId,
+            error: identity.reason,
+            missing: identity.missing,
+            diagnostics: extraction.diagnostics,
+            nextStep: "Нужна страница проекта с однозначной структурированной сущностью ApartmentComplex / ResidentialComplex и городом. Паспорт не создан, чтобы не записать ошибочную идентичность.",
+          });
+          return;
+        }
+
+        const now = new Date().toISOString();
+        const complexId = typeof previousCheckpoint.complexId === "string" ? previousCheckpoint.complexId : randomUUID();
+        const sourceId = typeof previousCheckpoint.sourceId === "string" ? previousCheckpoint.sourceId : randomUUID();
+        const passportId = typeof previousCheckpoint.passportId === "string" ? previousCheckpoint.passportId : randomUUID();
+        const versionId = typeof previousCheckpoint.versionId === "string" ? previousCheckpoint.versionId : randomUUID();
+        const sourceUrl = seed.finalUrl;
+        const source: PropertyPassportDraft["sources"][number] = {
+          id: sourceId,
+          kind: "SECONDARY",
+          authority: "SECONDARY",
+          evidenceClass: "D",
+          title: "Публичный источник (официальность не подтверждена): " + new URL(sourceUrl).hostname,
+          url: sourceUrl,
+          accessStatus: "ALLOWED",
+          registeredAt: now,
+        };
+        const passport: PropertyPassportDraft = {
+          schemaVersion: "1.1",
+          passportId,
+          createdAt: now,
+          complex: { id: complexId, name: identity.identity.name, city: identity.identity.city },
+          buildings: [],
+          lots: [],
+          sources: [source],
+          artifacts: [],
+          evidence: [],
+          facts: [],
+          applicability: [],
+          media: [],
+        };
+        const result = await ingestDeveloperSiteIntoPassport({
+          seedUrl: sourceUrl,
+          passport,
+          source,
+          observedAt: now,
+          versionId,
+          versionNumber: 1,
+          createdBy: accessUsername,
+          createId: () => randomUUID(),
+          seedPageAssignment: { scope: "COMPLEX", subjectId: complexId },
+          assignPage: ({ url: pageUrl, extraction: pageExtraction }) => {
+            if (!pageExtraction) return undefined;
+            const pathScoped = isWithinComplexSeedPath(seed.finalUrl, pageUrl);
+            return isClearlyComplexScopedPage(
+              pageExtraction,
+              { name: identity.identity.name, city: identity.identity.city },
+              { seedUrl: seed.finalUrl, pageUrl },
+            )
+              ? { scope: "COMPLEX", subjectId: complexId, basis: pathScoped ? "PROJECT_PATH" : "IDENTITY_MATCH" }
+              : undefined;
+          },
+          strictSubjectHints: true,
+          allowSecondarySource: true,
+          maxHtmlPages: 8,
+          seedPageSnapshot: {
+            finalUrl: seed.finalUrl,
+            body: seed.body,
+            bodyBytes: seed.bodyBytes,
+            contentType: seed.contentType,
+          },
+          beforePersist: async ({ passportId: persistedPassportId, versionId: persistedVersionId, versionNumber }) => {
+            if (!propertyResearchStore) return;
+            lastSafeCheckpoint = {
+              phase: "PERSISTENCE_PENDING",
+              seedUrl,
+              finalUrl: seed.finalUrl,
+              passportId: persistedPassportId,
+              complexId,
+              sourceId,
+              versionId: persistedVersionId,
+              versionNumber,
+              resolvedComplexName: identity.identity.name,
+              resolvedCity: identity.identity.city,
+            };
+            await propertyResearchStore.saveRun({
+              ...researchRun,
+              passportId: persistedPassportId,
+              resolvedComplexName: identity.identity.name,
+              resolvedCity: identity.identity.city,
+              checkpoint: lastSafeCheckpoint,
+              fetchCount,
+              cacheHitCount,
+            });
+          },
+          fetchOptions: {
+            hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
+            maxBytes: 2 * 1024 * 1024,
+            maxRedirects: 4,
+            ...(propertyResearchStore ? { researchStore: propertyResearchStore, cacheTtlMs: 6 * 60 * 60 * 1000 } : {}),
+            ...fetchMetrics,
+          },
+        }, new PostgresPropertyPassportStore(pool));
+        if (propertyResearchStore) {
+          lastSafeCheckpoint = { phase: "PASSPORT_DRAFT_SAVED", seedUrl, finalUrl: seed.finalUrl, passportId: result.passport.passportId, versionId: result.persistence.versionId, version: result.persistence.version, factCandidateCount: result.collection.factCandidates.length, unassignedPageCount: result.collection.unassignedPages.length };
+          await propertyResearchStore.saveRun({
+            ...researchRun,
+            passportId: result.passport.passportId,
+            resolvedComplexName: identity.identity.name,
+            resolvedCity: identity.identity.city,
+            status: "COMPLETED",
+            checkpoint: lastSafeCheckpoint,
+            sourceCount: result.collection.pages.length,
+            fetchCount,
+            cacheHitCount,
+          });
+        }
+        sendJson(res, 201, {
+          runId,
+          passportId: result.passport.passportId,
+          passport: result.passport,
+          version: { id: result.persistence.versionId, version: result.persistence.version, status: "DRAFT" },
+          persistence: result.persistence,
+          identity: identity.identity,
+          collection: {
+            pages: result.collection.pages.map((page) => ({ url: page.url, title: page.title, diagnostics: page.extraction.diagnostics })),
+            factCandidates: result.collection.factCandidates,
+            discoveredDocuments: result.collection.discoveredDocuments,
+            unassignedPages: result.collection.unassignedPages,
+            skipped: result.collection.skipped,
+          },
+          note: "Паспорт создан автоматически. Источник пока классифицирован как SECONDARY: его официальность не подтверждена. Все извлечённые сведения остаются CANDIDATE; страницы без явного структурированного scope не привязаны.",
+        });
+      } catch (error) {
+        const possiblyCommittedVersionId = typeof lastSafeCheckpoint.versionId === "string" ? lastSafeCheckpoint.versionId : "";
+        if (propertyResearchStore && possiblyCommittedVersionId) {
+          try {
+            if (await propertyResearchStore.hasPassportVersion(possiblyCommittedVersionId)) {
+              const recoveredPassportId = typeof lastSafeCheckpoint.passportId === "string"
+                ? lastSafeCheckpoint.passportId
+                : "";
+              const recoveredVersion = recoveredPassportId
+                ? await new PostgresPropertyPassportStore(pool).getLatestVersion(recoveredPassportId)
+                : undefined;
+              if (recoveredVersion?.id === possiblyCommittedVersionId) {
+                await propertyResearchStore.saveRun({
+                  ...researchRun,
+                  passportId: recoveredPassportId,
+                  status: "COMPLETED",
+                  checkpoint: { ...lastSafeCheckpoint, phase: "RECOVERED_AFTER_COMMIT", recoveredAt: new Date().toISOString() },
+                  fetchCount,
+                  cacheHitCount,
+                });
+                sendJson(res, 200, {
+                  runId,
+                  passportId: recoveredPassportId,
+                  passport: recoveredVersion.snapshot,
+                  version: { id: recoveredVersion.id, version: recoveredVersion.version, status: recoveredVersion.status },
+                  persistence: { versionId: recoveredVersion.id, passportId: recoveredPassportId, version: recoveredVersion.version },
+                  identity: {
+                    name: recoveredVersion.snapshot.complex.name,
+                    city: recoveredVersion.snapshot.complex.city,
+                  },
+                  collection: { factCandidates: [], unassignedPages: [], pages: [], skipped: [] },
+                  recovered: true,
+                  note: "Версия паспорта уже сохранена. Рабочее пространство восстановлено без повторной записи.",
+                });
+                return;
+              }
+            }
+          } catch {
+            // Preserve the original intake failure; the durable run can be inspected later.
+          }
+        }
+        if (propertyResearchStore) {
+          await propertyResearchStore.saveRun({
+            ...researchRun,
+            status: "FAILED",
+            checkpoint: { phase: "FAILED", lastSafeCheckpoint, seedUrl, message: error instanceof Error ? error.message : "Unknown intake failure" },
+            fetchCount,
+            cacheHitCount,
+          }).catch(() => undefined);
+        }
+        sendJson(res, 422, { runId, error: error instanceof Error ? error.message : "Автоматический сбор паспорта не выполнен.", code: "INTAKE_FAILED" });
+      }
+      return;
+    }
+
     if (req.method === "POST" && req.url === "/api/property-passport") {
       if (!pool) { sendJson(res, 503, { error: "Для создания паспорта настройте DATABASE_URL и примените миграции." }); return; }
       const raw = await readBody(req);
@@ -3134,6 +3463,17 @@ const server = createServer(async (req, res) => {
     }
 
     const passportCollectionUrl = new URL(req.url ?? "/", "http://content-studio.local");
+    const researchRunMatch = req.method === "GET"
+      ? /^\/api\/property-research-runs\/([A-Za-z0-9_-]{1,160})$/.exec(passportCollectionUrl.pathname)
+      : null;
+    if (researchRunMatch) {
+      if (!propertyResearchStore) { sendJson(res, 503, { error: "Хранилище исследований недоступно: настройте DATABASE_URL и примените миграцию 0060." }); return; }
+      const run = await propertyResearchStore.loadRun(researchRunMatch[1]!);
+      if (!run) { sendJson(res, 404, { error: "Исследование не найдено." }); return; }
+      sendJson(res, 200, { run });
+      return;
+    }
+
     if (req.method === "GET" && passportCollectionUrl.pathname === "/api/property-passports") {
       if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
       const limit = Number(passportCollectionUrl.searchParams.get("limit") ?? 50);
@@ -3581,6 +3921,7 @@ const server = createServer(async (req, res) => {
           maxHtmlPages: raw.maxHtmlPages === undefined ? undefined : Number(raw.maxHtmlPages),
           fetchOptions: {
             hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
+            ...(propertyResearchStore ? { researchStore: propertyResearchStore, cacheTtlMs: 6 * 60 * 60 * 1000 } : {}),
           },
         }, passportStore);
         sendJson(res, 200, {

@@ -4,6 +4,7 @@ import {
   type DeveloperCollectorOptions,
 } from "../../integrations/property-collector/collect-developer-site.js";
 import { mergeDeveloperCollectionIntoPassport } from "../../integrations/property-collector/merge-collection-into-passport.js";
+import type { SafeHtmlFetchResponse } from "../../integrations/property-collector/safe-http-fetcher.js";
 export interface PropertyPassportVersionStore {
   saveVersion(input: {
     version: PropertyPassportVersion;
@@ -32,6 +33,10 @@ export interface IngestDeveloperSiteInput {
   createId: DeveloperCollectorOptions["createId"];
   maxHtmlPages?: number;
   fetchOptions?: DeveloperCollectorOptions["fetchOptions"];
+  seedPageSnapshot?: Pick<SafeHtmlFetchResponse, "finalUrl" | "body" | "bodyBytes" | "contentType">;
+  strictSubjectHints?: boolean;
+  allowSecondarySource?: boolean;
+  beforePersist?: (details: { passportId: string; versionId: string; versionNumber: number }) => Promise<void>;
 }
 
 export interface IngestDeveloperSiteResult {
@@ -55,15 +60,17 @@ export async function ingestDeveloperSiteIntoPassport(
     throw new Error("A version ID, positive version number and creator are required.");
   }
   const registeredSource = input.passport.sources.find((source) => source.id === input.source.id);
+  const officialDeveloperSource = registeredSource?.kind === "DEVELOPER_WEBSITE" && registeredSource.authority === "OFFICIAL_DEVELOPER";
+  const explicitlyAllowedSecondarySource = input.allowSecondarySource === true &&
+    registeredSource?.kind === "SECONDARY" && registeredSource.authority === "SECONDARY";
   if (!registeredSource ||
-      registeredSource.kind !== "DEVELOPER_WEBSITE" ||
-      registeredSource.authority !== "OFFICIAL_DEVELOPER" ||
+      (!officialDeveloperSource && !explicitlyAllowedSecondarySource) ||
       registeredSource.accessStatus !== "ALLOWED" ||
       !registeredSource.url ||
       new URL(registeredSource.url).origin !== new URL(input.source.url ?? "").origin ||
       input.source.accessStatus !== "ALLOWED" ||
-      input.source.kind !== "DEVELOPER_WEBSITE" ||
-      input.source.authority !== "OFFICIAL_DEVELOPER") {
+      input.source.kind !== registeredSource.kind ||
+      input.source.authority !== registeredSource.authority) {
     throw new Error("The collector source must exactly match an ALLOWED official developer source registered in this passport.");
   }
 
@@ -76,6 +83,9 @@ export async function ingestDeveloperSiteIntoPassport(
     ...(input.skipSeedPage ? { skipSeedPage: true } : {}),
     createId: input.createId,
     artifactUploadedBy: input.createdBy,
+    ...(input.seedPageSnapshot ? { seedPageSnapshot: input.seedPageSnapshot } : {}),
+    ...(input.strictSubjectHints ? { strictSubjectHints: true } : {}),
+    ...(input.allowSecondarySource ? { allowSecondarySource: true } : {}),
     ...(input.maxHtmlPages !== undefined ? { maxHtmlPages: input.maxHtmlPages } : {}),
     ...(input.fetchOptions ? { fetchOptions: input.fetchOptions } : {}),
   });
@@ -89,6 +99,11 @@ export async function ingestDeveloperSiteIntoPassport(
     createdAt: input.observedAt,
     createdBy: input.createdBy,
   };
+  await input.beforePersist?.({
+    passportId: version.passportId,
+    versionId: version.id,
+    versionNumber: version.version,
+  });
   const persistence = await store.saveVersion({
     version,
     rawArtifacts: collection.rawArtifacts,

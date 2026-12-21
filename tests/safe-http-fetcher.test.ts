@@ -1,4 +1,5 @@
 import { HostRateLimiter } from "../src/integrations/property-collector/host-rate-limiter.js";
+import type { CachedPublicResponse } from "../src/infrastructure/db/postgres-property-research-store.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -201,4 +202,139 @@ test("rejects an initial URL outside the configured allowed origins before DNS r
     request: async () => response(),
   }), /outside the configured allowed origins/i);
   assert.equal(dnsCalls, 0);
+});
+
+
+test("uses a fresh persistent cache entry without DNS or network access", async () => {
+  const cachedBody = Buffer.from("<html>cached page</html>");
+  let dnsCalls = 0;
+  let requestCalls = 0;
+  let cacheHits = 0;
+  const store = {
+    getFreshResponse: async (url: string) => {
+      assert.equal(url, "https://developer.example.org/project");
+      return {
+        url,
+        statusCode: 200,
+        contentType: "text/html",
+        body: cachedBody,
+        fetchedAt: "2026-12-21T09:00:00.000Z",
+        expiresAt: "2026-12-21T15:00:00.000Z",
+      };
+    },
+    putResponse: async () => { throw new Error("cache hit must not write"); },
+  };
+  const result = await fetchPublicHtml("https://developer.example.org/project#section", {
+    researchStore: store,
+    onCacheHit: () => { cacheHits += 1; },
+    onNetworkFetch: () => { requestCalls += 1; },
+    resolveHost: async () => { dnsCalls += 1; return publicV4; },
+    request: async () => { requestCalls += 1; return response(); },
+  });
+  assert.equal(result.body, "<html>cached page</html>");
+  assert.deepEqual(result.resolvedAddresses, []);
+  assert.equal(dnsCalls, 0);
+  assert.equal(requestCalls, 0);
+  assert.equal(cacheHits, 1);
+});
+
+test("stores a successful network response in the persistent cache", async () => {
+  let saved: Record<string, unknown> | undefined;
+  let networkFetches = 0;
+  const now = new Date("2026-12-21T10:00:00.000Z");
+  const store = {
+    getFreshResponse: async () => null,
+    putResponse: async (value: CachedPublicResponse) => { saved = value as unknown as Record<string, unknown>; },
+  };
+  const result = await fetchPublicHtml("https://developer.example.org/project", {
+    researchStore: store,
+    onNetworkFetch: () => { networkFetches += 1; },
+    cacheTtlMs: 60_000,
+    now: () => now,
+    resolveHost: async () => publicV4,
+    request: async () => response({
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        etag: '"release-1"',
+        "last-modified": "Sun, 20 Dec 2026 10:00:00 GMT",
+      },
+    }),
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(networkFetches, 1);
+  assert.equal(saved?.url, "https://developer.example.org/project");
+  assert.equal(saved?.statusCode, 200);
+  assert.equal(saved?.etag, '"release-1"');
+  assert.equal(saved?.fetchedAt, now.toISOString());
+  assert.equal(saved?.expiresAt, "2026-12-21T10:01:00.000Z");
+  assert.deepEqual(Buffer.from(saved?.body as Uint8Array), Buffer.from(result.bodyBytes));
+});
+
+test("does not cache when cache TTL is zero", async () => {
+  let writes = 0;
+  const store = {
+    getFreshResponse: async () => null,
+    putResponse: async () => { writes += 1; },
+  };
+  await fetchPublicHtml("https://developer.example.org/project", {
+    researchStore: store,
+    cacheTtlMs: 0,
+    resolveHost: async () => publicV4,
+    request: async () => response(),
+  });
+  assert.equal(writes, 0);
+});
+
+
+test("revalidates an expired cache entry with ETag and reuses the body on HTTP 304", async () => {
+  const cached: CachedPublicResponse = {
+    url: "https://developer.example.org/project",
+    statusCode: 200,
+    contentType: "text/html",
+    body: Buffer.from("<html>unchanged project</html>"),
+    etag: '"project-v1"',
+    lastModified: "Sun, 20 Dec 2026 10:00:00 GMT",
+    fetchedAt: "2026-12-20T10:00:00.000Z",
+    expiresAt: "2026-12-20T11:00:00.000Z",
+  };
+  let requestHeaders: Record<string, string> | undefined;
+  let dnsCalls = 0;
+  let networkFetches = 0;
+  let cacheHits = 0;
+  let saved: CachedPublicResponse | undefined;
+  const now = new Date("2026-12-21T10:00:00.000Z");
+  const result = await fetchPublicHtml(cached.url, {
+    researchStore: {
+      getFreshResponse: async () => null,
+      getCachedResponse: async () => cached,
+      putResponse: async (value) => { saved = value; },
+    },
+    now: () => now,
+    cacheTtlMs: 60_000,
+    onNetworkFetch: () => { networkFetches += 1; },
+    onCacheHit: () => { cacheHits += 1; },
+    resolveHost: async () => { dnsCalls += 1; return publicV4; },
+    request: async (_url, _addresses, options) => {
+      requestHeaders = options.headers;
+      return response({ statusCode: 304, headers: { etag: '"project-v1"' }, body: "" });
+    },
+  });
+  assert.equal(dnsCalls, 1, "expired entries must pass current public DNS validation");
+  assert.equal(networkFetches, 1);
+  assert.equal(cacheHits, 1);
+  assert.equal(requestHeaders?.["if-none-match"], '"project-v1"');
+  assert.equal(requestHeaders?.["if-modified-since"], "Sun, 20 Dec 2026 10:00:00 GMT");
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body, "<html>unchanged project</html>");
+  assert.equal(result.fromCache, true);
+  assert.equal(saved?.fetchedAt, now.toISOString());
+  assert.equal(saved?.expiresAt, "2026-12-21T10:01:00.000Z");
+  assert.deepEqual(Buffer.from(saved?.body ?? []), Buffer.from(cached.body));
+});
+
+test("rejects HTTP 304 when no matching cached representation exists", async () => {
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org/project", {
+    resolveHost: async () => publicV4,
+    request: async () => response({ statusCode: 304, body: "" }),
+  }), /without a matching cached representation/i);
 });
