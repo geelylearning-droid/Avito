@@ -119,6 +119,14 @@ function collectJsonLdNodes(value: unknown, output: JsonRecord[]): void {
   }
 }
 
+function resolveStructuredEntityId(rawId: string, sourceUrl: string): string | undefined {
+  try {
+    return new URL(rawId, sourceUrl).toString();
+  } catch {
+    return undefined;
+  }
+}
+
 function subjectHint(record: JsonRecord): PropertySubjectHint {
   const rawType = record["@type"];
   const types = (Array.isArray(rawType) ? rawType : [rawType])
@@ -138,6 +146,7 @@ function subjectHint(record: JsonRecord): PropertySubjectHint {
 function extractJsonLdSubjectGraph(
   value: unknown,
   scriptIndex: number,
+  sourceUrl: string,
 ): { entities: StructuredSubjectEntity[]; relations: StructuredSubjectRelation[] } {
   const entities = new Map<string, StructuredSubjectEntity>();
   const pending: Array<{
@@ -163,9 +172,10 @@ function extractJsonLdSubjectGraph(
     const scope = entityScope(subjectHint(record));
     const name = textValue(record.name);
     const rawId = typeof record["@id"] === "string" ? record["@id"].trim() : "";
+    const resolvedId = rawId ? resolveStructuredEntityId(rawId, sourceUrl) : undefined;
     const id = scope && name
-      ? (rawId || "jsonld:" + scriptIndex + ":" + path)
-      : rawId;
+      ? (resolvedId || "jsonld:" + sourceUrl + ":" + scriptIndex + ":" + path)
+      : resolvedId;
     if (scope && name && id) {
       const nameReference = name.match(/(?:квартира|апартамент|помещение)\s*(?:№|номер|#)?\s*([A-ZА-ЯЁ0-9][A-ZА-ЯЁ0-9/-]{0,20})/iu)?.[1];
       const reference = textValue(record.identifier) ?? textValue(record.unitReference) ??
@@ -523,6 +533,7 @@ function extractMicrodataCandidates(html: string): PageFieldCandidate[] {
 
 function extractMicrodataSubjectGraph(
   html: string,
+  sourceUrl: string,
 ): { entities: StructuredSubjectEntity[]; relations: StructuredSubjectRelation[] } {
   const root = parseFragment(html) as unknown as VisibleHtmlNode;
   const entities = new Map<string, StructuredSubjectEntity>();
@@ -537,7 +548,10 @@ function extractMicrodataSubjectGraph(
       const scope = hint === "COMPLEX" || hint === "BUILDING" || hint === "LOT" ? hint : undefined;
       const name = textValue(record.name);
       const rawId = htmlAttribute(node, "itemid")?.trim();
-      const id = scope && name ? (rawId || "microdata:" + currentIndex) : undefined;
+      const resolvedId = rawId ? resolveStructuredEntityId(rawId, sourceUrl) : undefined;
+      const id = scope && name
+        ? (resolvedId || "microdata:" + sourceUrl + ":" + currentIndex)
+        : undefined;
       if (id && scope && name) {
         const nameReference = name.match(/(?:квартира|апартамент|помещение)\s*(?:№|номер|#)?\s*([A-ZА-ЯЁ0-9][A-ZА-ЯЁ0-9/-]{0,20})/iu)?.[1];
         const reference = textValue(record.identifier) ?? textValue(record.unitReference) ??
@@ -813,7 +827,7 @@ export function extractStructuredPropertyPage(
       const parsed: unknown = JSON.parse((match[1] ?? "").trim());
       const nodes: JsonRecord[] = [];
       collectJsonLdNodes(parsed, nodes);
-      const subjectGraph = extractJsonLdSubjectGraph(parsed, jsonLdBlocks);
+      const subjectGraph = extractJsonLdSubjectGraph(parsed, jsonLdBlocks, sourceUrl);
       for (const entity of subjectGraph.entities) addSubjectEntity(entity);
       for (const relation of subjectGraph.relations) subjectRelations.set(relation.parentEntityId + "|" + relation.childEntityId, relation);
       for (const [nodeIndex, node] of nodes.entries()) {
@@ -840,7 +854,7 @@ export function extractStructuredPropertyPage(
   }
 
   candidates.push(...extractMicrodataCandidates(html));
-  const microdataGraph = extractMicrodataSubjectGraph(html);
+  const microdataGraph = extractMicrodataSubjectGraph(html, sourceUrl);
   for (const entity of microdataGraph.entities) addSubjectEntity(entity);
   for (const relation of microdataGraph.relations) subjectRelations.set(relation.parentEntityId + "|" + relation.childEntityId, relation);
 
