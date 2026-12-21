@@ -10,6 +10,9 @@ const SITES = [
   { id: "krona-park", name: "Крона Парк", url: "https://krona.instep.city/projects/enco-krona-park/" },
   { id: "dsk-yablonevye", name: "Яблоневые сады", url: "https://dsk.vrn.ru/proekty/zhk-yablonevye-sady/" },
   { id: "eclipse", name: "Эклипс", url: "https://rzv.ru/objects/v-realizatsii/eklips/" },
+  { id: "vysota", name: "Высота", url: "https://aksioma-vysota.ru/" },
+  { id: "classic", name: "Классик", url: "https://classic.tehstroy-2007.ru/" },
+  { id: "oasis", name: "ОазисДом", url: "https://oasisdom.com/" },
 ] as const;
 
 type RobotsRule = { allow: boolean; path: string };
