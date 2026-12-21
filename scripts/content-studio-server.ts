@@ -53,6 +53,7 @@ import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ing
 import { resolveComplexSeedIdentity, isClearlyComplexScopedPage, isWithinComplexSeedPath } from "../src/application/property/resolve-complex-seed.js";
 import { resolvePassportSubjectHierarchy } from "../src/application/property/resolve-passport-subject-hierarchy.js";
 import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
+import { HeiGITGeospatialClient } from "../src/integrations/geospatial/heigit-client.js";
 import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
 import { addPassportFact } from "../src/application/property/add-passport-fact.js";
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
@@ -84,6 +85,11 @@ if (requiresContentStudioAuth(host, process.env.NODE_ENV) && (!accessPassword ||
 }
 const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
+const heigitApiKey = process.env.HEIGIT_API_KEY?.trim();
+const heigitClient = heigitApiKey ? new HeiGITGeospatialClient({
+  apiKey: heigitApiKey,
+  ...(process.env.HEIGIT_TIMEOUT_MS ? { timeoutMs: Number(process.env.HEIGIT_TIMEOUT_MS) } : {}),
+}) : undefined;
 const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
@@ -2936,6 +2942,7 @@ const server = createServer(async (req, res) => {
             bodyBytes: seed.bodyBytes,
             contentType: seed.contentType,
           },
+          ...(heigitClient ? { discoverNearbyDestinations: (query: { complexName: string; city: string; countryCode?: string }) => heigitClient.discoverNearbyDestinations(query) } : {}),
           beforePersist: async ({ passportId: persistedPassportId, versionId: persistedVersionId, versionNumber }) => {
             if (!propertyResearchStore) return;
             lastSafeCheckpoint = {
@@ -2960,6 +2967,7 @@ const server = createServer(async (req, res) => {
               cacheHitCount,
             });
           },
+          ...(heigitClient ? { discoverNearbyDestinations: (query: { complexName: string; city: string; countryCode?: string }) => heigitClient.discoverNearbyDestinations(query) } : {}),
           fetchOptions: {
             hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
             maxBytes: 2 * 1024 * 1024,
@@ -2988,6 +2996,7 @@ const server = createServer(async (req, res) => {
           passport: result.passport,
           version: { id: result.persistence.versionId, version: result.persistence.version, status: "DRAFT" },
           persistence: result.persistence,
+          geospatial: result.geospatial,
           identity: identity.identity,
           collection: {
             pages: result.collection.pages.map((page) => ({ url: page.url, title: page.title, diagnostics: page.extraction.diagnostics })),
@@ -3948,6 +3957,7 @@ const server = createServer(async (req, res) => {
           passport: result.passport,
           passportValidation: result.passportValidation,
           persistence: result.persistence,
+          geospatial: result.geospatial,
           collection: {
             pages: result.collection.pages.map((page) => ({ url: page.url, title: page.title, diagnostics: page.extraction.diagnostics })),
             discoveredDocuments: result.collection.discoveredDocuments,

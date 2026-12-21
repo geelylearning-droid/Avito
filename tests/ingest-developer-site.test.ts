@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { PropertyPassportDraft, PassportSource } from "../src/domain/property-passport.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
+import { mergeNearbyDestinationsIntoPassport } from "../src/application/property/merge-nearby-destinations-into-passport.js";
 import type { PropertyPassportVersionStore } from "../src/application/property/ingest-developer-site.js";
 import type { RawHttpResponse } from "../src/integrations/property-collector/safe-http-fetcher.js";
 
@@ -100,6 +101,123 @@ test("application workflow collects, merges and persists an immutable draft with
   assert.equal(result.passport.artifacts.length, 3);
   assert.equal(result.persistence.versionId, "passport-version-1");
   assert.ok(result.collection.discoveredDocuments.some((item) => item.url.endsWith(".pdf")));
+});
+
+const mapDestination = {
+  id: "node:987", name: "Парк Победы", category: "PARK" as const,
+  latitude: 51.7, longitude: 39.2, walkingDistanceMeters: 650, walkingMinutes: 9,
+  routeBasis: "PEDESTRIAN_ROUTE" as const, provider: "HEIGIT_OPENROUTESERVICE" as const,
+  sourceUrl: "https://www.openstreetmap.org/node/987",
+  observedAt: "2026-12-18T12:00:00.000Z",
+  attribution: "© openrouteservice by HeiGIT | Data from OpenStreetMap",
+};
+
+test("automatically persists optional HeiGIT observations in the same passport version", async () => {
+  const fixtures = new Map([
+    ["/", fixture("index.html")],
+    ["/apartments", fixture("apartments.html")],
+    ["/building-1", fixture("building-1.html")],
+  ]);
+  let id = 0;
+  let saved: Parameters<PropertyPassportVersionStore["saveVersion"]>[0] | undefined;
+  let providerCalls = 0;
+  const store: PropertyPassportVersionStore = {
+    async saveVersion(input) {
+      saved = input;
+      return {
+        versionId: input.version.id, passportId: input.version.passportId, version: input.version.version,
+        artifactCount: input.rawArtifacts.length, validation: { status: "NEEDS_REVIEW", issues: [] },
+      };
+    },
+  };
+  const result = await ingestDeveloperSiteIntoPassport({
+    seedUrl: `${origin}/`, passport, source, observedAt: "2026-12-18T12:00:00.000Z",
+    versionId: "passport-version-geospatial", versionNumber: 3, createdBy: "manager-1",
+    createId: (kind) => `${kind}-geo-${++id}`,
+    discoverNearbyDestinations: async (query) => {
+      providerCalls += 1;
+      assert.equal(query.complexName, passport.complex.name);
+      assert.equal(query.city, passport.complex.city);
+      return [mapDestination];
+    },
+    assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-1" }),
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async url => ({
+        statusCode: fixtures.has(url.pathname) ? 200 : 404,
+        headers: { "content-type": "text/html; charset=utf-8" },
+        body: fixtures.get(url.pathname) ?? "",
+      }),
+    },
+  }, store);
+  assert.equal(providerCalls, 1);
+  assert.deepEqual(result.geospatial, { status: "ENRICHED", destinationCount: 1 });
+  assert.ok(saved);
+  assert.ok(saved.version.snapshot.sources.some(item => item.authority === "MAP_PROVIDER"));
+  assert.ok(saved.version.snapshot.facts.some(fact => fact.factKey === "location.poi.node_987.walking_minutes"));
+  assert.ok(saved.version.snapshot.facts.filter(fact => fact.factKey.startsWith("location.poi.")).every(fact => fact.status === "CANDIDATE"));
+});
+
+test("reuses fresh passport POI evidence instead of calling the provider again", async () => {
+  let mapId = 0;
+  const cachedPassport = mergeNearbyDestinationsIntoPassport({
+    passport,
+    destinations: [mapDestination],
+    createId: kind => `cached-${kind}-${++mapId}`,
+  }).passport;
+  const fixtures = new Map([["/", fixture("index.html")]]);
+  let providerCalls = 0;
+  const store: PropertyPassportVersionStore = {
+    async saveVersion(input) {
+      return {
+        versionId: input.version.id, passportId: input.version.passportId, version: input.version.version,
+        artifactCount: input.rawArtifacts.length, validation: { status: "NEEDS_REVIEW", issues: [] },
+      };
+    },
+  };
+  const result = await ingestDeveloperSiteIntoPassport({
+    seedUrl: `${origin}/`, passport: cachedPassport, source, observedAt: "2026-12-19T12:00:00.000Z",
+    versionId: "passport-version-cached", versionNumber: 4, createdBy: "manager-1",
+    createId: (() => { let index = 0; return kind => `${kind}-cached-${++index}`; })(),
+    discoverNearbyDestinations: async () => { providerCalls += 1; return []; },
+    assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-1" }),
+    maxHtmlPages: 1,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async url => ({
+        statusCode: fixtures.has(url.pathname) ? 200 : 404,
+        headers: { "content-type": "text/html; charset=utf-8" },
+        body: fixtures.get(url.pathname) ?? "",
+      }),
+    },
+  }, store);
+  assert.equal(providerCalls, 0);
+  assert.deepEqual(result.geospatial, { status: "CACHED", destinationCount: 1 });
+});
+
+test("keeps passport intake successful when the optional geospatial provider is unavailable", async () => {
+  const store: PropertyPassportVersionStore = {
+    async saveVersion(input) {
+      return {
+        versionId: input.version.id, passportId: input.version.passportId, version: input.version.version,
+        artifactCount: input.rawArtifacts.length, validation: { status: "NEEDS_REVIEW", issues: [] },
+      };
+    },
+  };
+  const result = await ingestDeveloperSiteIntoPassport({
+    seedUrl: `${origin}/`, passport, source, observedAt: "2026-12-18T12:00:00.000Z",
+    versionId: "passport-version-provider-down", versionNumber: 5, createdBy: "manager-1",
+    createId: (() => { let index = 0; return kind => `${kind}-down-${++index}`; })(),
+    discoverNearbyDestinations: async () => { throw new Error("provider unavailable"); },
+    assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-1" }),
+    maxHtmlPages: 1,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async () => ({ statusCode: 200, headers: { "content-type": "text/html; charset=utf-8" }, body: fixture("index.html") }),
+    },
+  }, store);
+  assert.deepEqual(result.geospatial, { status: "UNAVAILABLE", destinationCount: 0 });
+  assert.equal(result.passport.sources.some(item => item.authority === "MAP_PROVIDER"), false);
 });
 
 test("seed page assignment applies only to the root page while discovered pages remain unassigned", async () => {

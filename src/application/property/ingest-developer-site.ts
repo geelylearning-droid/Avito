@@ -1,4 +1,5 @@
-import type { PropertyPassportDraft, PropertyPassportVersion, PassportSource, PassportValidationReport } from "../../domain/property-passport.js";
+import { validatePropertyPassportDraft, type PropertyPassportDraft, type PropertyPassportVersion, type PassportSource, type PassportValidationReport } from "../../domain/property-passport.js";
+import { mergeNearbyDestinationsIntoPassport, type NearbyDestinationObservation } from "./merge-nearby-destinations-into-passport.js";
 import {
   collectDeveloperSiteCandidates,
   type DeveloperCollectorOptions,
@@ -37,6 +38,8 @@ export interface IngestDeveloperSiteInput {
   strictSubjectHints?: boolean;
   allowSecondarySource?: boolean;
   beforePersist?: (details: { passportId: string; versionId: string; versionNumber: number }) => Promise<void>;
+  /** Optional server-only provider. Omit when no authorized API key is configured. */
+  discoverNearbyDestinations?: (input: { complexName: string; city: string; countryCode?: string }) => Promise<readonly NearbyDestinationObservation[]>;
 }
 
 export interface IngestDeveloperSiteResult {
@@ -44,6 +47,7 @@ export interface IngestDeveloperSiteResult {
   collection: Awaited<ReturnType<typeof collectDeveloperSiteCandidates>>;
   passportValidation: ReturnType<typeof mergeDeveloperCollectionIntoPassport>["validation"];
   persistence: Awaited<ReturnType<PropertyPassportVersionStore["saveVersion"]>>;
+  geospatial: { status: "NOT_CONFIGURED" | "CACHED" | "ENRICHED" | "EMPTY" | "UNAVAILABLE"; destinationCount: number };
 }
 
 /**
@@ -90,12 +94,47 @@ export async function ingestDeveloperSiteIntoPassport(
     ...(input.fetchOptions ? { fetchOptions: input.fetchOptions } : {}),
   });
   const merged = mergeDeveloperCollectionIntoPassport(input.passport, collection);
+  let passport = merged.passport;
+  let geospatial: IngestDeveloperSiteResult["geospatial"] = { status: "NOT_CONFIGURED", destinationCount: 0 };
+  if (input.discoverNearbyDestinations) {
+    const freshMapFacts = passport.facts.filter((fact) =>
+      fact.sourceId === "source-heigit-geospatial" &&
+      fact.factKey.startsWith("location.poi.") &&
+      !["STALE", "REJECTED", "UNKNOWN", "CONFLICTED"].includes(fact.status) &&
+      Number.isFinite(Date.parse(fact.observedAt)) &&
+      Date.parse(fact.observedAt) <= Date.parse(input.observedAt) &&
+      Date.parse(input.observedAt) - Date.parse(fact.observedAt) <= 30 * 86_400_000);
+    const cachedDestinationIds = new Set(freshMapFacts.map((fact) =>
+      fact.factKey.match(/^location\.poi\.(node|way|relation)_\d+\./)?.[0]));
+    if (cachedDestinationIds.size > 0) {
+      geospatial = { status: "CACHED", destinationCount: cachedDestinationIds.size };
+    } else {
+      try {
+        const destinations = await input.discoverNearbyDestinations({
+          complexName: passport.complex.name,
+          city: passport.complex.city,
+          countryCode: "RU",
+        });
+        if (destinations.length > 0) {
+          const enriched = mergeNearbyDestinationsIntoPassport({ passport, destinations, createId: input.createId });
+          passport = enriched.passport;
+          geospatial = { status: "ENRICHED", destinationCount: enriched.addedDestinationIds.length };
+        } else {
+          geospatial = { status: "EMPTY", destinationCount: 0 };
+        }
+      } catch {
+        // Geospatial enrichment is optional; it must never block the core passport intake.
+        geospatial = { status: "UNAVAILABLE", destinationCount: 0 };
+      }
+    }
+  }
+  const passportValidation = validatePropertyPassportDraft(passport);
   const version: PropertyPassportVersion = {
     id: input.versionId,
-    passportId: merged.passport.passportId,
+    passportId: passport.passportId,
     version: input.versionNumber,
     status: "DRAFT",
-    snapshot: merged.passport,
+    snapshot: passport,
     createdAt: input.observedAt,
     createdBy: input.createdBy,
   };
@@ -110,9 +149,10 @@ export async function ingestDeveloperSiteIntoPassport(
   });
 
   return {
-    passport: merged.passport,
+    passport,
     collection,
-    passportValidation: merged.validation,
+    passportValidation,
     persistence,
+    geospatial,
   };
 }
