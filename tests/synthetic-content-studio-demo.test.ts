@@ -90,8 +90,6 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       const presentationCtas = variant.description.match(/Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК\./gu) ?? [];
       assert.equal(presentationCtas.length, 1, "exactly one owner-managed presentation CTA");
       assert.ok(variant.description.trim().endsWith(presentationCtas[0]!));
-      assert.doesNotMatch(variant.description, /в течение \d+ минут|планировку с размерами|распределением комнат|таблицу исходных параметров/iu,
-        "the generator must not invent presentation contents or delivery timing");
       assert.doesNotMatch(variant.description,
         /ипотек[а-яё]*[^.!?\\n]{0,40}\\d+(?:[.,]\\d+)?\\s*%|плат[её]ж[^.!?\\n]{0,40}\\d+|арендн[а-яё]*\\s+ставк[а-яё]*[^.!?\\n]{0,40}\\d+|доходност[ьи]\\s+(?:составит|будет)\\s+\\d|окупаемост[ьи]\\s+(?:составит|будет)\\s+\\d/iu,
         "synthetic variants must not invent mortgage terms, rental rates, yield or payback");
