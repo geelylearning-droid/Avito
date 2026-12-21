@@ -195,6 +195,50 @@ test("reuses fresh passport POI evidence instead of calling the provider again",
   assert.deepEqual(result.geospatial, { status: "CACHED", destinationCount: 1 });
 });
 
+test("refreshes a fresh POI cache when its walking metrics were rejected", async () => {
+  let mapId = 0;
+  const cachedPassport = mergeNearbyDestinationsIntoPassport({
+    passport,
+    destinations: [mapDestination],
+    createId: kind => `partial-${kind}-${++mapId}`,
+  }).passport;
+  const partialPassport = {
+    ...cachedPassport,
+    facts: cachedPassport.facts.map(fact =>
+      fact.factKey.endsWith(".walking_distance_meters") || fact.factKey.endsWith(".walking_minutes")
+        ? { ...fact, status: "REJECTED" as const }
+        : fact),
+  };
+  const fixtures = new Map([["/", fixture("index.html")]]);
+  let providerCalls = 0;
+  const store: PropertyPassportVersionStore = {
+    async saveVersion(input) {
+      return {
+        versionId: input.version.id, passportId: input.version.passportId, version: input.version.version,
+        artifactCount: input.rawArtifacts.length, validation: { status: "NEEDS_REVIEW", issues: [] },
+      };
+    },
+  };
+  const result = await ingestDeveloperSiteIntoPassport({
+    seedUrl: `${origin}/`, passport: partialPassport, source, observedAt: "2026-12-19T12:00:00.000Z",
+    versionId: "passport-version-partial-cache", versionNumber: 5, createdBy: "manager-1",
+    createId: (() => { let index = 0; return kind => `${kind}-partial-${++index}`; })(),
+    discoverNearbyDestinations: async () => { providerCalls += 1; return [mapDestination]; },
+    assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-1" }),
+    maxHtmlPages: 1,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async url => ({
+        statusCode: fixtures.has(url.pathname) ? 200 : 404,
+        headers: { "content-type": "text/html; charset=utf-8" },
+        body: fixtures.get(url.pathname) ?? "",
+      }),
+    },
+  }, store);
+  assert.equal(providerCalls, 1);
+  assert.deepEqual(result.geospatial, { status: "ENRICHED", destinationCount: 1 });
+});
+
 test("keeps passport intake successful when the optional geospatial provider is unavailable", async () => {
   const store: PropertyPassportVersionStore = {
     async saveVersion(input) {
