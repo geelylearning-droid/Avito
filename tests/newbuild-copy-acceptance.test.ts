@@ -569,6 +569,26 @@ test("payment calculation lead magnet is blocked without bank, rate, down paymen
 });
 
 
+test("unverified mortgage rates and rental prices cannot pass numeric fact integrity", () => {
+  const mortgageRate = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Ипотека — 6% годовых. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief,
+  });
+  assert.ok(mortgageRate.hardBlockers.includes("fact_integrity_not_pass"),
+    "a percentage must be backed by an exact trusted rate/financial fact, not an unrelated property number");
+
+  const rentalPrice = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Аренда — 45 000 ₽ в месяц. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief,
+  });
+  assert.ok(rentalPrice.hardBlockers.includes("fact_integrity_not_pass"),
+    "a rental amount must not be matched to the apartment's purchase price");
+});
+
 test("buyer-fit wording must explain a practical use, not merely attach a fact to podoydet", () => {
   const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре: цена — 8 950 000 ₽. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.";
   const report = evaluateNewBuildCopyAcceptance({
