@@ -220,7 +220,7 @@ const scenarios: Scenario[] = [
     variants: [
       {
         angle: "FACT_FIRST",
-        title: "Студия 26,8 м² на 14 этаже — ЖК «Маяк»",
+        title: "900 м до университета — студия 26,8 м²",
         description: "В ЖК «Маяк» — студия 26,8 м² на 14 этаже за 6 450 000 ₽; расстояние до университета — 900 м. Это исходные параметры для сопоставления предложения, а не доказательство арендного спроса. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "areaM2", "floor", "priceRubles", "universityDistanceM"],
         strategyMap: { buyerNeed: null, primaryArgument: "Студия 26,8 м² стоит 6 450 000 ₽; расстояние до университета 900 м — точный ориентир, но не доказательство арендного спроса.", supportingFactKeys: ["areaM2", "priceRubles", "universityDistanceM"], objectionAddressed: null, narrativeLogic: "Сначала сопоставить известные параметры лота и расположения, затем отделить их от неподтверждённого спроса." },
