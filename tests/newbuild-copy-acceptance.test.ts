@@ -414,6 +414,18 @@ test("a verified qualitative buyer distinction can lead the title when no buyer-
   assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, true);
   assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, true);
   assert.ok(report.score >= 9, "a verified qualitative distinction should not be penalized when no buyer-relevant numeric fact exists");
+
+  const withoutBuyerHypothesis = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content("ЖК Метрополь: 1-комнатная, 42,6 м², 12 этаж. Лоджия — подтверждённая особенность квартиры. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+      title: "Лоджия — ЖК Метрополь",
+    },
+    facts,
+    asOf: at,
+  });
+  assert.equal(withoutBuyerHypothesis.hardBlockers.includes("title_missing_buyer_relevant_distinction"), false,
+    "baseline room count, area and floor must not create a false numeric requirement for a qualitative buyer-led title");
+  assert.equal(withoutBuyerHypothesis.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed, true);
 });
 
 test("buyer-pain editorial score covers available passport evidence without penalizing unknown dimensions", () => {
