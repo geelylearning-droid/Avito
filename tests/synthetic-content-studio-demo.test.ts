@@ -1,15 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { reviewSyntheticContentStudioEdit, runSyntheticContentStudioDemo } from "../src/application/content/synthetic-content-studio-demo.js";
-function containsVerifiedPrice(text: string, priceRubles: number): boolean {
-  const digits = text.replace(/\D/gu, "");
-  if (digits.includes(String(priceRubles))) return true;
-  return [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*млн\s*(?:₽|руб(?:лей|ля)?)/giu)].some((match) =>
-    Math.round(Number(match[1]!.replace(",", ".")) * 1_000_000) === priceRubles,
-  );
-}
-
-
 test("Content Studio synthetic demo runs three buyer scenarios through the existing reviewed pipeline", async () => {
   const result = await runSyntheticContentStudioDemo();
 
@@ -34,9 +25,9 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     assert.deepEqual(scenario.withheldAngles.map((item) => item.angle), [expectedWithheldAngle]);
     assert.ok(scenario.withheldAngles[0]!.reason.length > 40);
     const titleProofPatterns: Record<string, RegExp> = {
-      "first-home": /10,4 м²|16,8 м²|5,14 млн ₽/u,
-      "family": /14,2 м²|11,8 м²|19,6 м²|12,4 млн ₽/u,
-      "investor-incomplete": /900 м|26,8 м²|6,45 млн ₽/u,
+      "first-home": /10,4 м²|16,8 м²/u,
+      "family": /14,2 м²|11,8 м²|19,6 м²/u,
+      "investor-incomplete": /900 м|26,8 м²/u,
     };
     const firstScreenProofPatterns: Record<string, Record<string, RegExp>> = {
       "first-home": {
@@ -50,7 +41,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         INVESTMENT: /Две спальни — 14,2 и 11,8 м²/u,
       },
       "investor-incomplete": {
-        FACT_FIRST: /за 6 450 000 ₽/u,
+        FACT_FIRST: /студия 26,8 м² на 14 этаже/u,
         LIFESTYLE: /Площадь лота — 26,8 м²/u,
         INVESTMENT: /университет находится на расстоянии 900 м/iu,
       },
@@ -84,12 +75,10 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         null,
         "a concern must not be marked addressed unless the copy explicitly answers it with relevant trusted evidence",
       );
-      const priceInTitle = containsVerifiedPrice(variant.title, scenario.fixture.property.priceRub);
-      const priceInDescription = containsVerifiedPrice(variant.description, scenario.fixture.property.priceRub);
-      assert.equal(priceInTitle && priceInDescription, false,
-        `${scenario.id}/${variant.angle}: do not repeat the verified price in both title and description`);
-      assert.equal(priceInTitle || priceInDescription, true,
-        `${scenario.id}/${variant.angle}: show the verified price in at least one public copy field`);
+      assert.doesNotMatch(variant.title, /\\d[\\d\\s,.]*\\s*(?:₽|руб(?:лей|ля)?|млн\\s*₽)/iu,
+        `${scenario.id}/${variant.angle}: price belongs to Avito structured characteristics, not the title`);
+      assert.doesNotMatch(variant.description, /\\d[\\d\\s,.]*\\s*(?:₽|руб(?:лей|ля)?|млн\\s*₽)/iu,
+        `${scenario.id}/${variant.angle}: price belongs to Avito structured characteristics, not the description`);
       assert.ok(variant.usedFacts.length > 0);
       if (scenario.id !== "investor-incomplete") {
         const delivery = scenario.id === "first-home" ? "I квартал 2028 года" : "IV квартал 2027 года";
