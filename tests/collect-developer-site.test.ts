@@ -351,7 +351,7 @@ test("deduplicates the same discovered page across trailing-slash URL variants",
     strictSubjectHints: true,
     fetchOptions: {
       resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
-      request: async (url: string) => ({
+      request: async (url: URL) => ({
         statusCode: 200,
         headers: { "content-type": "text/html" },
         body: new URL(url).pathname.endsWith("/project") ? seedHtml : childHtml,
