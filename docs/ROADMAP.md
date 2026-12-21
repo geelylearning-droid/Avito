@@ -404,3 +404,8 @@ PR #353 remains open and unmerged. No merge, production migration, or deployment
 ### P1.74 — explicit label/value rows in developer-page tables
 
 The existing visible-text extractor now reads only two-cell HTML table rows as a labelled candidate context (label: value). Existing strict field recognizers then decide whether the label and value are sufficiently explicit; building facts remain BUILDING-scoped, CANDIDATE and evidence-linked. Rows with three or more cells are deliberately skipped because units and source-status columns require separate interpretation; no generic table NLP or guessed mapping was added. Regression coverage verifies floor-count and key-handover extraction, exact normalized row excerpt and row locator, plus rejection of an unsupported three-column apartment-area row.
+
+
+### P1.75 — explicitly paired definition-list facts in developer pages
+
+The existing visible-text extractor now recognizes unambiguous HTML definition-list pairs (dt followed by exactly one dd) as labelled context for the same strict field recognizers used by paragraphs and two-cell tables. Candidate facts retain the exact normalized label/value excerpt and a dl term/definition locator. Multiple definitions for one term are skipped rather than choosing an alternative; generic ambiguous labels remain unclassified. Building facts continue to be BUILDING-scoped and unverified. Regression tests cover floor count, key handover, generic Срок сдачи rejection and multi-definition ambiguity.
