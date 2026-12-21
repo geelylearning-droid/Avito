@@ -48,6 +48,14 @@ export interface BuyerPositioning {
   supportingAdvantageIds: readonly string[];
   limitations: readonly string[];
 }
+export interface MarketingHook {
+  id: string;
+  audience: BuyerUseCase;
+  statement: string;
+  supportingAdvantageIds: readonly string[];
+  supportingFactIds: readonly string[];
+  qualification: string;
+}
 export interface BuyerInsightHypothesis {
   id: string;
   audience: BuyerUseCase;
@@ -74,6 +82,7 @@ export interface ComplexMarketingProfile {
   nearbyDestinations: readonly NearbyDestinationInput[];
   positioning: readonly BuyerPositioning[];
   buyerInsights: readonly BuyerInsightHypothesis[];
+  marketingHooks: readonly MarketingHook[];
   uspHypotheses: readonly {
     id: string;
     audience: BuyerUseCase;
@@ -393,7 +402,23 @@ export function buildComplexMarketingProfile(
   });
   const buyerInsights = positioning
     .filter((item) => item.supportingAdvantageIds.length > 0)
-    .map((item) => buyerInsightFor(item.audience, advantages));
+    .map((item) => buyerInsightFor(item.audience, advantages))
+    .sort((left, right) => right.supportingFactIds.length - left.supportingFactIds.length)
+    .slice(0, 4);
+  const marketingHooks: MarketingHook[] = buyerInsights.flatMap((insight) =>
+    insight.supportingAdvantageIds.map((advantageId) => {
+      const advantage = advantages.find((item) => item.id === advantageId);
+      if (!advantage) return undefined;
+      return {
+        id: `hook-${insight.audience.toLowerCase()}-${advantage.id}`,
+        audience: insight.audience,
+        statement: `${advantage.title}: ${advantage.buyerRelevance}`,
+        supportingAdvantageIds: [advantage.id],
+        supportingFactIds: [...(advantage.supportingFactIds ?? [])],
+        qualification: "Редакционный угол на основе паспорта; не является доказанным преимуществом над конкурентами или результатом A/B-теста.",
+      };
+    }).filter((item): item is MarketingHook => item !== undefined)
+  ).slice(0, 5);
   const uspHypotheses = positioning.filter((item) => item.supportingAdvantageIds.length > 0).map((item) => ({
     id: `usp-${item.audience.toLowerCase()}`, audience: item.audience,
     statement: `${item.title}: ${item.valueProposition}.`,
@@ -413,6 +438,6 @@ export function buildComplexMarketingProfile(
     passportId: passport.passportId, passportVersion: options.passportVersion ?? 1,
     complexId: passport.complex.id, complexName: passport.complex.name, city: passport.complex.city,
     productSummary: summaryParts.join(" · "), characteristics, advantages, nearbyDestinations,
-    positioning, buyerInsights, uspHypotheses, diagnostics,
+    positioning, buyerInsights, marketingHooks, uspHypotheses, diagnostics,
   };
 }
