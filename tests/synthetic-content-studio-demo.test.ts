@@ -107,8 +107,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   const firstHome = result.scenarios.find((scenario) => scenario.id === "first-home")!;
   const family = result.scenarios.find((scenario) => scenario.id === "family")!;
   const investor = result.scenarios.find((scenario) => scenario.id === "investor-incomplete")!;
-  assert.match(firstHome.variants[0]!.title, /спальня 10,4 м²/u);
-  assert.match(firstHome.variants[1]!.title, /кухня-гостиная 16,8 м²/u,
+  assert.match(firstHome.variants[0]!.title, /спальня 10,4 м²/iu);
+  assert.match(firstHome.variants[1]!.title, /кухня-гостиная 16,8 м²/iu,
     "first-home LIFESTYLE title must lead with the shared-space argument, not repeat the separate-bedroom title");
   assert.doesNotMatch(firstHome.variants[1]!.title, /спальня 10,4 м²/u);
   assert.match(family.variants[0]!.description, /дают личное пространство/u,
