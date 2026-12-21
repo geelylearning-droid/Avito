@@ -678,6 +678,60 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(completedIntakeRun?.fetchCount, 0, "a fresh cached response must avoid network fetches");
         assert.equal(completedIntakeRun?.cacheHitCount, 1, "the cache hit must be recorded in the durable research run");
 
+        // Simulate a process crash after the immutable passport version committed
+        // but before the client received the successful HTTP response. Reclaim the
+        // durable run and verify the retry restores the exact UI response contract.
+        const committedCheckpoint = {
+          phase: "PERSISTENCE_PENDING",
+          seedUrl: intakeSeedUrl,
+          finalUrl: intakeSeedUrl,
+          passportId: intakeBody.passportId,
+          complexId: intakeBody.passport.complex.id,
+          sourceId: intakeBody.passport.sources[0]?.id,
+          versionId: intakeBody.version.id,
+          versionNumber: intakeBody.version.version,
+          resolvedComplexName: intakeBody.identity.name,
+          resolvedCity: intakeBody.identity.city,
+        };
+        await pool.query(
+          "UPDATE property_research_runs SET status='FAILED', checkpoint=$2::jsonb, completed_at=NULL WHERE run_id=$1",
+          [intakeBody.runId, JSON.stringify(committedCheckpoint)],
+        );
+        const recoveredIntakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seedUrl: intakeSeedUrl }),
+        });
+        assert.equal(recoveredIntakeResponse.status, 200,
+          "a retry after a committed-but-unacknowledged write must restore the passport workspace");
+        const recoveredIntake = await recoveredIntakeResponse.json() as {
+          runId: string;
+          passportId: string;
+          passport: { complex: { name: string; city: string }; facts: Array<{ status: string }> };
+          version: { id: string; version: number; status: string };
+          persistence: { versionId: string; version: number };
+          identity: { name: string; city: string };
+          recovered: boolean;
+        };
+        assert.equal(recoveredIntake.recovered, true);
+        assert.equal(recoveredIntake.runId, intakeBody.runId);
+        assert.equal(recoveredIntake.passportId, intakeBody.passportId);
+        assert.equal(recoveredIntake.passport.complex.name, "ЖК Речной парк");
+        assert.equal(recoveredIntake.passport.complex.city, "Воронеж");
+        assert.equal(recoveredIntake.version.id, intakeBody.version.id);
+        assert.equal(recoveredIntake.version.version, 1);
+        assert.equal(recoveredIntake.version.status, "DRAFT");
+        assert.equal(recoveredIntake.persistence.versionId, intakeBody.version.id);
+        assert.equal(recoveredIntake.persistence.version, 1);
+        assert.deepEqual(recoveredIntake.identity, { name: "ЖК Речной парк", city: "Воронеж" });
+        assert.ok(recoveredIntake.passport.facts.length > 0);
+        const versionsAfterRecovery = await passportStore.listVersions(intakeBody.passportId);
+        assert.equal(versionsAfterRecovery.length, 1,
+          "recovery must restore the existing immutable version without creating a duplicate");
+        const recoveredRun = await researchStore.loadRun(intakeBody.runId);
+        assert.equal(recoveredRun?.status, "COMPLETED");
+        assert.equal(recoveredRun?.checkpoint.phase, "RECOVERED_AFTER_COMMIT");
+
         const ambiguousSeedUrl = "https://developer.example.org/ambiguous";
         await researchStore.putResponse({
           url: ambiguousSeedUrl,
