@@ -5,15 +5,10 @@ import { collectDeveloperSiteCandidates } from "../src/integrations/property-col
 import { isClearlyComplexScopedPage, isWithinComplexSeedPath, resolveComplexSeedIdentity } from "../src/application/property/resolve-complex-seed.js";
 
 const SITES = [
+  // Three project landing pages that passed robots preflight; two are separate projects on one developer portal.
   { id: "clouds", name: "Облака", url: "https://semya.group/oblaka" },
   { id: "dom-48", name: "Дом 48", url: "https://semya.group/dom-48" },
-  { id: "vmu-inspiration", name: "Вдохновение", url: "https://vmu-2.ru/residential-complexes/complex/vdokhnovenie/" },
-  { id: "krona-park", name: "Крона Парк", url: "https://krona.instep.city/projects/enco-krona-park/" },
-  { id: "dsk-yablonevye", name: "Яблоневые сады", url: "https://dsk.vrn.ru/proekty/zhk-yablonevye-sady/" },
   { id: "eclipse", name: "Эклипс", url: "https://rzv.ru/objects/v-realizatsii/eklips/" },
-  { id: "vysota", name: "Высота", url: "https://aksioma-vysota.ru/" },
-  { id: "classic", name: "Классик", url: "https://classic.tehstroy-2007.ru/" },
-  { id: "oasis", name: "ОазисДом", url: "https://oasisdom.com/" },
 ] as const;
 
 type RobotsRule = { allow: boolean; path: string };
@@ -170,6 +165,7 @@ for (const site of SITES) {
     );
     if (invalidFacts.length) throw new Error(`Scope/provenance invariant failed for ${invalidFacts.length} fact candidates.`);
 
+    if (collection.factCandidates.length === 0) throw new Error(`Identity resolved but no sourced CANDIDATE facts were produced for ${site.name}.`);
     resolvedCollections += 1;
     totalCandidateFacts += collection.factCandidates.length;
     const assignedPageUrls = [...new Set(collection.artifacts.map(artifact => artifact.url).filter((url): url is string => !!url))];
