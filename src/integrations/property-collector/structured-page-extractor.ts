@@ -342,19 +342,19 @@ function addCandidate(
  */
 function explicitComplexName(value: string): string | undefined {
   const quoted = value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс|клубный\s+дом|дом\s+на\s+набережной)\s*[«"“„]([^»"”]+)[»"”]/i);
-  const unquoted = quoted ? undefined : value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс)\s+([^,.;:()[\]–—-]+)/i);
+  const unquoted = quoted ? undefined : value.match(/(?:^|[\s([{])(?:ЖК|жилой\s+комплекс)\s+([^,.;:()[\]–—-]+?)(?=\s+(?:на|в|по|от|рядом)\b|[.,;]|$)/i);
   const newBuild = quoted || unquoted ? undefined : value.match(/новостройке\s+[«"“„]?([А-ЯЁA-Z][^,.;|]+?)(?=\s+(?:без\s+посредников|на\s+сайте|от\s+застройщика|в\s+Воронеже)|[|,.;]|$)/i);
   const name = quoted?.[1] ?? unquoted?.[1] ?? newBuild?.[1];
   return name?.replace(/\s+/g, " ").trim() || undefined;
 }
 
 function explicitCityFromAddress(value: string): string | undefined {
-  const match = value.match(/(?:^|[\s[(])г\.\s*([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2})\s*,\s*(?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная|наб\.)\s*/i);
+  const match = value.match(/(?:^|[\s[(])(?:г\.\s*)?([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2})\s*,\s*(?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная|наб\.)\s*/i);
   return match?.[1]?.replace(/\s+/g, " ").trim();
 }
 
 function explicitStreetFromAddress(value: string): string | undefined {
-  const match = value.match(/(?:^|[\s[(])г\.\s*[А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2}\s*,\s*((?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная|наб\.)[^)\]]{2,100})/i);
+  const match = value.match(/(?:^|[\s[(])(?:г\.\s*)?[А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2}\s*,\s*((?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная|наб\.)[^)\]]{2,100})/i);
   return match?.[1]?.replace(/\s+(?:Смотреть|Подробнее|На карте).*$/i, "").replace(/[.;,]+$/, "").trim();
 }
 
