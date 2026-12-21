@@ -50,7 +50,7 @@ Migration `0060_property_research_cache_and_runs.sql` defines:
 | Official-source verification | NOT_IMPLEMENTED | A user-provided URL is not proof of domain ownership or developer authority |
 | Wider field extraction | PARTIAL | JSON-LD + schema.org Microdata candidates and bounded visible context are supported; unstructured free-text facts still need source-specific extraction rules and remain non-facts |
 | Source cache / content fingerprints | CONDITIONAL_REVALIDATION_TESTED_PENDING_MIGRATION | Safe fetcher and intake/collection routes use PostgreSQL cache; expired entries support ETag / Last-Modified conditional requests and 304 reuse; CI passes, migration remains unapplied |
-| Ambiguous passport commit detection | STORE_LEVEL + DIRECT HTTP COMMIT-ACK FAULT INJECTION CI PASS | Store-level test simulates a lost COMMIT acknowledgement; HTTP + PostgreSQL fixture verifies retry recovery from a durable PERSISTENCE_PENDING checkpoint without a duplicate version. Direct in-route COMMIT-acknowledgement fault injection remains open. |
+| Ambiguous passport commit detection | STORE_LEVEL + DIRECT HTTP COMMIT-ACK FAULT INJECTION CI PASS | Store-level and HTTP-route tests simulate a successful PostgreSQL COMMIT followed by a lost acknowledgement; the route recovers the existing immutable version without a duplicate insert. The fault injector is test-only and is not loaded by production. |
 | Durable research checkpoints / resume | STALE_RUN_RECOVERY_CI_PASS_PENDING_MIGRATION | Stale RUNNING URL intakes are atomically reclaimed; stable version IDs plus a pre-persist checkpoint prevent duplicate immutable versions after an interrupted commit. PAUSED identity-review recovery remains manual; FAILED runs are retried only when a durable checkpoint exists. |
 | Incremental diff refresh | NOT_IMPLEMENTED | No persisted source-to-fact dependency graph yet |
 | Buyer Intelligence collection | NOT_IMPLEMENTED | No CRM/review research connector is active in the runtime slice |
@@ -86,13 +86,12 @@ The isolated live collector smoke completed successfully against three public pr
 ## Remaining limitations and gates
 
 1. **Name-only discovery remains NOT_IMPLEMENTED.** The one-input field accepts a public URL. A name-only request returns `NEEDS_SOURCE_URL` because no free, current, commercially permitted discovery API has been verified. No paid API or search-engine scraping is introduced.
-2. **Direct HTTP COMMIT-acknowledgement loss injection remains deferred.** Store-level ambiguous-commit recovery is tested, and the HTTP route fixture tests retry from a durable `PERSISTENCE_PENDING`/failed checkpoint after the immutable version already exists, proving no duplicate version is created. The exact HTTP-route COMMIT-acknowledgement loss is now directly injected in CI; the test-only shim lives under `tests/support/` and is not loaded by production.
+2. **Commit-acknowledgement recovery is covered.** CI injects a fault after PostgreSQL has committed the passport version but before the client receives the acknowledgement. The real HTTP intake route recovers the existing version, returns the DRAFT workspace and creates no duplicate. The shim is isolated under `tests/support/` and is not loaded by production.
 3. **Source authority remains conservative.** Production intake records user-supplied URLs as SECONDARY until official authority is independently established; all extracted facts remain CANDIDATE.
 4. **No production migration or deployment** until the remaining review gates are explicitly accepted.
 
 ## Next implementation order
 
 1. Keep the Draft PR isolated; review the final diff and current-main compatibility.
-2. Decide whether the deferred direct COMMIT-ack injection adds enough risk coverage to justify a test-only fault hook; do not add production hooks merely to satisfy a test label.
-3. Continue the no-cost name-discovery research only if a compliant source becomes available; otherwise preserve the explicit `NEEDS_SOURCE_URL` behavior.
-4. Continue to the next roadmap slice only after this intake slice is reviewed; do not start parallel generator, publishing or analytics work in this PR.
+2. Continue no-cost name-discovery research only if a compliant source becomes available; otherwise preserve the explicit `NEEDS_SOURCE_URL` behavior.
+3. Continue to the next roadmap slice only after this intake slice is reviewed; do not start parallel generator, publishing or analytics work in this PR.
