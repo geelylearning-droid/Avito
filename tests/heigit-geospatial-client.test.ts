@@ -35,7 +35,7 @@ test("geocodes in the requested city, discovers categorized POIs and batches ped
         poi(3, 999, "Неизвестная категория", [39.203, 51.703]),
       ],
     });
-    return jsonResponse({ distances: [[0, 620.4, null]], durations: [[0, 481, null]] });
+    return jsonResponse({ distances: [[620.4, null]], durations: [[481, null]] });
   }, () => new Date("2026-12-22T00:00:00.000Z"));
 
   const result = await client.discoverNearbyDestinations({ complexName: "ЖК Сосновый", city: "Воронеж" });
