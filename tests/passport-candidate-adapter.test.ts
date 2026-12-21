@@ -117,6 +117,8 @@ test("does not allow a developer identity field to be attached to a lot", () => 
 test("treats microdata as structured data rather than generic field mapping", () => {
   const microdataCandidate: PageFieldCandidate = {
     ...candidate,
+    fieldKey: "property.city",
+    value: "Воронеж",
     strategy: "MICRODATA",
     locator: "microdata[item0]/address.addressLocality",
   };
