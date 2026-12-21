@@ -2771,20 +2771,35 @@ const server = createServer(async (req, res) => {
         const pendingVersionId = typeof previousCheckpoint.versionId === "string" ? previousCheckpoint.versionId : "";
         if (recoveredRun && ["PERSISTENCE_PENDING", "PASSPORT_DRAFT_SAVED"].includes(String(previousCheckpoint.phase)) && pendingVersionId &&
             propertyResearchStore && await propertyResearchStore.hasPassportVersion(pendingVersionId)) {
-          await propertyResearchStore.saveRun({
-            ...researchRun,
-            passportId: typeof previousCheckpoint.passportId === "string" ? previousCheckpoint.passportId : recoveredRun.passportId,
-            status: "COMPLETED",
-            checkpoint: { ...previousCheckpoint, phase: "RECOVERED_AFTER_COMMIT", recoveredAt: new Date().toISOString() },
-          });
-          sendJson(res, 200, {
-            runId,
-            passportId: previousCheckpoint.passportId ?? recoveredRun.passportId,
-            versionId: pendingVersionId,
-            recovered: true,
-            note: "Паспорт уже был сохранён до остановки процесса. Повторное создание не выполнялось.",
-          });
-          return;
+          const recoveredPassportId = typeof previousCheckpoint.passportId === "string"
+            ? previousCheckpoint.passportId
+            : recoveredRun.passportId;
+          const recoveredVersion = recoveredPassportId
+            ? await new PostgresPropertyPassportStore(pool).getLatestVersion(recoveredPassportId)
+            : undefined;
+          if (recoveredVersion?.id === pendingVersionId) {
+            await propertyResearchStore.saveRun({
+              ...researchRun,
+              passportId: recoveredPassportId,
+              status: "COMPLETED",
+              checkpoint: { ...previousCheckpoint, phase: "RECOVERED_AFTER_COMMIT", recoveredAt: new Date().toISOString() },
+            });
+            sendJson(res, 200, {
+              runId,
+              passportId: recoveredPassportId,
+              passport: recoveredVersion.snapshot,
+              version: { id: recoveredVersion.id, version: recoveredVersion.version, status: recoveredVersion.status },
+              persistence: { versionId: recoveredVersion.id, passportId: recoveredPassportId, version: recoveredVersion.version },
+              identity: {
+                name: recoveredVersion.snapshot.complex.name,
+                city: recoveredVersion.snapshot.complex.city,
+              },
+              collection: { factCandidates: [], unassignedPages: [], pages: [], skipped: [] },
+              recovered: true,
+              note: "Паспорт уже был сохранён до остановки процесса. Рабочее пространство восстановлено без повторной записи.",
+            });
+            return;
+          }
         }
         const seed = await fetchPublicHtml(seedUrl, {
           hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
@@ -2946,22 +2961,37 @@ const server = createServer(async (req, res) => {
         if (propertyResearchStore && possiblyCommittedVersionId) {
           try {
             if (await propertyResearchStore.hasPassportVersion(possiblyCommittedVersionId)) {
-              await propertyResearchStore.saveRun({
-                ...researchRun,
-                ...(typeof lastSafeCheckpoint.passportId === "string" ? { passportId: lastSafeCheckpoint.passportId } : {}),
-                status: "COMPLETED",
-                checkpoint: { ...lastSafeCheckpoint, phase: "RECOVERED_AFTER_COMMIT", recoveredAt: new Date().toISOString() },
-                fetchCount,
-                cacheHitCount,
-              });
-              sendJson(res, 200, {
-                runId,
-                passportId: lastSafeCheckpoint.passportId,
-                versionId: possiblyCommittedVersionId,
-                recovered: true,
-                note: "Версия паспорта уже сохранена. Повторная запись не выполнялась.",
-              });
-              return;
+              const recoveredPassportId = typeof lastSafeCheckpoint.passportId === "string"
+                ? lastSafeCheckpoint.passportId
+                : "";
+              const recoveredVersion = recoveredPassportId
+                ? await new PostgresPropertyPassportStore(pool).getLatestVersion(recoveredPassportId)
+                : undefined;
+              if (recoveredVersion?.id === possiblyCommittedVersionId) {
+                await propertyResearchStore.saveRun({
+                  ...researchRun,
+                  passportId: recoveredPassportId,
+                  status: "COMPLETED",
+                  checkpoint: { ...lastSafeCheckpoint, phase: "RECOVERED_AFTER_COMMIT", recoveredAt: new Date().toISOString() },
+                  fetchCount,
+                  cacheHitCount,
+                });
+                sendJson(res, 200, {
+                  runId,
+                  passportId: recoveredPassportId,
+                  passport: recoveredVersion.snapshot,
+                  version: { id: recoveredVersion.id, version: recoveredVersion.version, status: recoveredVersion.status },
+                  persistence: { versionId: recoveredVersion.id, passportId: recoveredPassportId, version: recoveredVersion.version },
+                  identity: {
+                    name: recoveredVersion.snapshot.complex.name,
+                    city: recoveredVersion.snapshot.complex.city,
+                  },
+                  collection: { factCandidates: [], unassignedPages: [], pages: [], skipped: [] },
+                  recovered: true,
+                  note: "Версия паспорта уже сохранена. Рабочее пространство восстановлено без повторной записи.",
+                });
+                return;
+              }
             }
           } catch {
             // Preserve the original intake failure; the durable run can be inspected later.
