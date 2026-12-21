@@ -143,7 +143,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /first description sentence must add a distinct supported reason/i);
     assert.match(request.instructions, /the first 200 characters do the first-screen work together: identify the exact residential complex; include at least two available core unit parameters/i);
     assert.match(request.instructions, /the first 200 characters do the first-screen work together/i);
-    assert.match(request.instructions, /express a verified feature that directly supports one supplied Buyer Brief priority/i);
+    assert.match(request.instructions, /when a Buyer Brief supplies a relevant priority, express a verified feature that directly supports it; otherwise use the strongest fact-linked provisional buyer hypothesis when available/i);
     assert.match(request.instructions, /title must quantify one such buyer-relevant differentiator with its exact supplied value/i);
     assert.match(request.instructions, /Prefer a second buyer-relevant supporting fact in the opening when available/i);
     assert.match(request.instructions, /not a rhetorical question/i);
