@@ -49,7 +49,9 @@ export function readyLeadMagnetsFromPassportVersion(
     const asset: ReadyLeadMagnet = {
       kind: media.kind === "DOCUMENT" && /расч[её]т[^.!?\n]{0,40}платеж/i.test((media.displayLabel ?? "") + " " + summary)
         ? "PAYMENT_CALCULATION"
-        : kindByMediaKind[media.kind],
+        : media.kind === "OTHER" && /гид[^.!?\n]{0,30}район|инфраструктурн[^.!?\n]{0,20}гайд/i.test((media.displayLabel ?? "") + " " + summary)
+          ? "NEIGHBORHOOD_GUIDE"
+          : kindByMediaKind[media.kind],
       title: media.displayLabel?.trim() || "Подробная презентация ЖК",
       ready: true,
       approved: true,
