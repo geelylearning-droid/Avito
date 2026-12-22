@@ -548,3 +548,12 @@ The new mocked-transport test verifies that:
 - the runtime prompt contains the reference-selection and anti-transfer rules.
 
 **This is a contract/fixture test, not a live-model quality test.** The mocked transport returns authored fixture responses; it does not demonstrate that a live model will independently choose the correct pattern or produce persuasive copy. No paid API request was made. Live-model review and conversion lift remain unverified.
+
+
+## P1.46 — Gender-neutral broker responsibility phrasing (2026-12-22)
+
+A code review of the synthetic broker path found that the deterministic passport walkthrough hardcoded the pronoun `она` when interpolating a supplied persona. The three-scenario fixture included a male fictional broker, so the template's grammatical assumption was unsafe.
+
+The persona contract now treats `responsibility` as a concise noun phrase and uses a gender-neutral construction: `За [responsibility] отвечает [fullName], [role].` The runtime prompt instructs the model not to guess grammatical gender or add services beyond that responsibility. The offline regression runs the passport-backed flow with both Анна Соколова and Илья Воронов and checks the male case contains no guessed `он/она` construction while retaining the final presentation CTA.
+
+This corrects a deterministic copy defect; it does not establish that a live model will follow the prompt or that the resulting paragraph is persuasive. CI for this latest change is not yet available; do not treat the earlier green run at head `35de3f0b0f1d272777afeb2f96b5d9d0fae38cb1` as verification of this follow-up.
