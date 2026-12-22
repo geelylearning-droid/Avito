@@ -8,6 +8,16 @@ export interface RobotsPolicyDecision {
   reason: string;
 }
 
+function normalizeRobotsOctets(value: string): string {
+  return value
+    .replace(/%([0-9a-f]{2})/gi, (_match, hex: string) => {
+      const octet = Number.parseInt(hex, 16);
+      const character = String.fromCharCode(octet);
+      return /^[A-Za-z0-9._~-]$/.test(character) ? character : "%" + hex.toUpperCase();
+    })
+    .replace(/[^\x00-\x7F]/g, character => encodeURIComponent(character).toUpperCase());
+}
+
 interface RobotsGroup {
   agents: string[];
   rules: RobotsRule[];
@@ -63,10 +73,10 @@ export function evaluateRobotsPolicy(
     : groups.filter(group => group.agents.includes("*"));
   if (!selected.length) return { allowed: true, reason: "robots.txt contains no rules for this user-agent." };
 
-  const requestTarget = target.pathname + target.search;
+  const requestTarget = normalizeRobotsOctets(target.pathname + target.search);
   const matching = selected.flatMap(group => group.rules).flatMap(rule => {
     const terminal = rule.path.endsWith("$");
-    const rawPattern = terminal ? rule.path.slice(0, -1) : rule.path;
+    const rawPattern = normalizeRobotsOctets(terminal ? rule.path.slice(0, -1) : rule.path);
     const expression = rawPattern
       .split("*")
       .map(part => part.replace(/[|\\{}()[\]^$+?.]/g, "\\$&"))
