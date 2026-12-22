@@ -83,3 +83,30 @@ If the account exposes the category user-docs endpoints, capture their sanitized
 7. Only then proceed to stable HTTPS hosting and the separate, explicitly authorized Autoload upload/reconciliation flow.
 
 **Current status:** research has established the official entry points and the exact missing evidence. No XML builder, schema, field mapper, live validator request, account call or publication action has been implemented.
+
+## 7. Additional secondary evidence — new-build identity and feed readiness (2026-12-22)
+
+A current MACRO integrator guide provides useful operational evidence for Russian new-build apartments, but it is **not an Avito-published schema** and must not be used as the serializer contract:
+
+- Its Avito feed workflow supports selecting primary vs secondary inventory, operation type, object categories and houses; it also requires a usable address, price, apartment characteristics, non-empty contact name, valid contact phone and images where applicable.
+- For Russian apartments in new-builds, the guide says a category/directory association is required before a normal feed export. The XML field is `NewDevelopmentId`; the value is the Avito directory ID for the selected building/section, or the complex if no building/section is selected. The guide says these IDs are obtained from an Avito manager. A generic developer building name or a developer's external inventory key is not a substitute.
+- It lists common feed fields such as `Id`, `Category`, `OperationType`, `Description`, `Address`, `Price`, `ManagerName`, `ContactPhone`, `PropertyRights`, `Images` and optional characteristics. These names are a readiness checklist only; exact requiredness, types, enums, nesting and validation must come from the official selected-category template.
+- It warns that XML presence does not mean Avito will accept the item. Missing contact details or a missing new-build directory association can cause the item to be skipped before or during feed processing.
+- It documents that feed selection and account/company settings can exclude new-builds, and that "only own inventory" or exclusivity filters change which lots are emitted. This reinforces the need to keep developer-supplied inventory separate from proof of agency ownership/mandate.
+
+Source: MACRO guide, “Авито”, especially sections on feed preparation, new-build directory mapping and common fields: https://docs.macrodigital.ru/docs/964/avito (accessed 2026-12-22). This is secondary integrator documentation; treat all details as hypotheses to verify against the exact current official Avito template and account configuration.
+
+The Domoplaner guide links template 67066 for its generic “Авито XML” feed and 67067 for its “Авито XML – Вторичка” feed: https://domoplaner.ru/lib/feed-avito/ (accessed 2026-12-22). This does **not** prove template 67066 is the current new-build apartment-sale template. Keep the category/template selection unresolved until the downloaded official template itself establishes the exact category path and purpose.
+
+### Consequence for our implementation
+
+Do not emit a production feed merely because CSV/XLSX inventory contains building and apartment labels. Before serializer implementation, the accepted input/readiness contract must resolve at least:
+1. Avito's own new-build directory ID (`NewDevelopmentId`) for each complex/building scope, from an authoritative Avito source or owner-provided account mapping;
+2. full address and address components required by the selected category;
+3. stable feed `Id` lifecycle across updates, removals and re-listings;
+4. seller/property-rights classification and authorized right to advertise each lot;
+5. valid contact identity/phone and image URLs reachable by Avito;
+6. exact price, room/studio, area, floor and category-specific enum/conditional rules;
+7. official validator acceptance for a synthetic one-item feed and then a representative multi-item feed.
+
+The existing inventory importer intentionally does not invent these values or promote developer stock to proof of agency rights. A future feed-readiness report should distinguish **missing data**, **missing Avito directory mapping**, and **missing authority/permission evidence** rather than silently filling defaults.
