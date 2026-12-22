@@ -42,7 +42,9 @@ test("passport-backed synthetic walkthrough prepares, reviews, and exports one s
   assert.deepEqual(result.listing.variants.map((variant) => variant.angle), ["FACT_FIRST", "LIFESTYLE"]);
   assert.match(result.listing.description, /подробную презентацию ЖК/iu);
   assert.match(result.listing.description, /Анна Соколова, брокер по новостройкам/u);
-  assert.match(result.listing.description, /отвечает.*разбор планировки и сопровождение выбора/u);
+  assert.match(result.listing.description, /С выбором помогает Анна Соколова, брокер по новостройкам: она разбирает планировки/u);
+  assert.match(result.listing.description, /Запросите подробную презентацию ЖК в чате Авито\\.$/u,
+    "the presentation CTA must remain the single final action after the broker paragraph");
   assert.doesNotMatch(result.listing.title + result.listing.description, /54[,.]6\s*м²|7 этаж|2-комнатн|\d[\d\s,.]*\s*(?:₽|руб)/iu,
     "structured characteristics such as area, floor, room count and price must not be duplicated in public copy");
   assert.equal(result.export.filename, "synthetic-first-listing.docx");
