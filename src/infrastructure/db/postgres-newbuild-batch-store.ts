@@ -180,7 +180,9 @@ export class PostgresNewBuildBatchStore {
     const checkpoints = await this.loadCheckpoints(batchId);
     return checkpoints
       .filter((item) => item.status === "GENERATED" || item.status === "BLOCKED" || item.status === "FAILED")
-      .map(({ lotId, idempotencyKey, status }) => ({ lotId, idempotencyKey, status }));
+      .map(({ lotId, idempotencyKey, status }) => ({
+        lotId, idempotencyKey, status: status as NewBuildBatchCheckpoint["status"],
+      }));
   }
 
   async claimLot(batchId: string, lotId: string): Promise<boolean> {
