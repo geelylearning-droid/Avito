@@ -2,7 +2,7 @@
 
 ## Active checkpoint — 2026-12-22
 
-- **main HEAD:** 71c8fa482b2f11d26ae790804b29b145150795e1.
+- **Last verified code-bearing main baseline (before documentation-only checkpoint commits):** 71c8fa482b2f11d26ae790804b29b145150795e1.
 - **main CI:** [50798753037](https://github.com/geelylearning-droid/Avito/actions/runs/50798753037) passed on this exact SHA.
 - **main Security:** [50798752983](https://github.com/geelylearning-droid/Avito/actions/runs/50798752983) passed on this exact SHA.
 - **Current feature candidate:** [PR #369](https://github.com/geelylearning-droid/Avito/pull/369), head 44c8a9091a70364df6de0eaf25d948b8a88638ac, draft/open/not merged. Its CI [51081189017](https://github.com/geelylearning-droid/Avito/actions/runs/51081189017) and Security [51081189133](https://github.com/geelylearning-droid/Avito/actions/runs/51081189133) passed on that exact head (1,381 tests passed, 1 skipped). It contains integrated durable 1–500-lot generation route/UI, PostgreSQL checkpoints, restart recovery, lease fencing and atomic persistence. No Avito publication call; no merge or deployment.
