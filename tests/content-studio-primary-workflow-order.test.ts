@@ -35,7 +35,7 @@ test("the owner workflow does not expose a manager passport-approval step", () =
   const leadMagnetStart = source.indexOf('id="passport-lead-magnet-panel"');
   const leadMagnetEnd = source.indexOf("</details>", leadMagnetStart);
   const leadMagnet = source.slice(leadMagnetStart, leadMagnetEnd);
-  assert.ok(leadMagnet.includes("отсутствие вложения не мешает создать, сохранить или экспортировать черновик"), "an absent presentation file must not block drafting or export");
+  assert.ok(leadMagnet.includes("Без выбранного материала черновик можно создавать, редактировать и экспортировать, но он не будет READY"), "an absent presentation file must not block drafting or export");
 });
 
 
