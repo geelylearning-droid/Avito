@@ -366,7 +366,7 @@ async function reviewScenario(scenario: Scenario) {
 }
 
 /**
- * Runs three deterministic, fictional buyer scenarios through the existing pipeline.
+ * Runs four deterministic, fictional buyer scenarios through the existing pipeline.
  * It never calls a network model, persists content, or approves publication.
  */
 export async function runSyntheticContentStudioDemo() {
