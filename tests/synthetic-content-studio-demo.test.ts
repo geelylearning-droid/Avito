@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { reviewSyntheticContentStudioEdit, runSyntheticContentStudioDemo } from "../src/application/content/synthetic-content-studio-demo.js";
 
-test("Content Studio synthetic demo runs three buyer scenarios through the existing reviewed pipeline", async () => {
+test("Content Studio synthetic demo runs four buyer scenarios through the existing reviewed pipeline", async () => {
   const result = await runSyntheticContentStudioDemo();
 
   assert.equal(result.model, "deterministic-synthetic-demo");
