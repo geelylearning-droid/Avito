@@ -116,7 +116,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /SHAGAL — MULTI-LEVEL TOWNHOUSE WITH PRIVATE OUTDOOR SPACE/i);
     assert.match(request.instructions, /PRIME_PARK — FINISHED PREMIUM APARTMENT WITH ENGINEERING AND EQUIPMENT/i);
     assert.match(request.instructions, /CIAN_EXPERT — NAMED ADVISER AND TRUSTED NEXT STEP/i);
-    assert.match(request.instructions, /referencePattern \(one primary mechanism selected from SADOVYE_KVARTALY, SHAGAL, PRIME_PARK, CIAN_EXPERT, CONCISE_FACTUAL/i);
+    assert.match(request.instructions, /referencePattern \(one property narrative mechanism selected from SADOVYE_KVARTALY, SHAGAL, PRIME_PARK, CONCISE_FACTUAL/i);
     assert.match(request.instructions, /select narrative depth from evidence density/i);
     assert.match(request.instructions, /reference facts are NEVER property facts/i);
     assert.match(request.instructions, /do not import any reference address, brand, dimension, amenity or claim/i);
@@ -667,7 +667,7 @@ test("fictional broker persona reaches the actual OpenAI request with anti-fabri
   assert.match(request!.instructions, /If brokerPersona is absent, do not invent a name/i);
   assert.match(request!.instructions, /mandatory detailed ЖК presentation CTA remains the single final action/i);
   assert.match(request!.instructions, /trustPattern \\(CIAN_EXPERT only when a supplied brokerPersona is naturally integrated/i);
-  assert.match(request!.instructions, /referencePattern \(one primary mechanism selected from SADOVYE_KVARTALY, SHAGAL, PRIME_PARK, CIAN_EXPERT, CONCISE_FACTUAL/i);
+  assert.match(request!.instructions, /referencePattern \(one property narrative mechanism selected from SADOVYE_KVARTALY, SHAGAL, PRIME_PARK, CONCISE_FACTUAL/i);
 });
 
 
