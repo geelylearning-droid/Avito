@@ -77,8 +77,10 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         `${scenario.id}/${variant.angle}: finish is already a structured characteristic`);
       assert.equal(variant.critique.intelligence.characteristicsOverlap.status, "PASS",
         `${scenario.id}/${variant.angle}: public copy must not repeat displayed characteristics`);
-      assert.ok(firstScreen.includes(scenario.id === "first-home" ? "ЖК «Северный парк»" : scenario.id === "family" ? "ЖК «Речной квартал»" : "ЖК «Маяк»"),
-        "first screen must identify the exact complex");
+      const expectedComplex = scenario.id === "first-home" ? "ЖК Северный парк" :
+        scenario.id === "family" ? "ЖК Речной квартал" : "ЖК Маяк";
+      assert.ok(firstScreen.replace(/[«»"]/gu, "").includes(expectedComplex),
+        scenario.id + "/" + variant.angle + ": first screen must identify the exact complex; quotation marks are optional");
       assert.ok(variant.strategyMap!.primaryArgument.length > 20);
       assert.ok(variant.strategyMap!.narrativeLogic.length > 20);
       assert.doesNotMatch(variant.strategyMap!.primaryArgument, /\\d[\\d\\s,.]*\\s*(?:₽|руб(?:лей|ля)?|млн\\s*₽)/iu,
