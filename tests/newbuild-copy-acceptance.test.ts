@@ -645,7 +645,7 @@ test("headline number must quantify the buyer-relevant differentiator itself", (
   const report = evaluateNewBuildCopyAcceptance({
     content: {
       ...content("ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки."),
-      title: "1-комнатная квартира 42,6 м² за 8 950 000 ₽ с отдельной спальней",
+      title: "1-комнатная квартира 42,6 м² за 8 950 000 ₽",
     },
     facts: [...completeFacts, fact("separateBedroom", "отдельная спальня")],
     asOf: at,
@@ -660,6 +660,25 @@ test("headline number must quantify the buyer-relevant differentiator itself", (
   assert.ok(report.hardBlockers.includes("title_missing_buyer_relevant_distinction"));
 });
 
+
+test("new-build headline accepts a qualitative buyer-relevant fact without forcing a number", () => {
+  const description = "Квартира с отдельной спальней 13,1 м² и кухней-гостиной 18,2 м². Воронеж, Центральный район. Сдача — IV квартал 2027. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. Двор без автомобилей. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт покупателю, которому важно разделить место для сна и общую зону. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content(description),
+      title: "Двор без автомобилей",
+    },
+    facts: [...completeFacts, fact("courtyard", "Двор без автомобилей")],
+    asOf: at,
+    leadMagnetAssets,
+    passportVersion,
+  });
+  assert.equal(
+    report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed,
+    true,
+    "a verified qualitative differentiator can be a strong headline without an unrelated number",
+  );
+});
 
 test("acceptance rejects multiple valid owner-selected lead magnets instead of choosing by array order", () => {
   const description = "Квартира с отдельной спальней 13,1 м² и кухней-гостиной 18,2 м². Воронеж, Центральный район. Сдача — IV квартал 2027. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат — отправлю «Подробная презентация ЖК»: планировки и условия покупки.";
