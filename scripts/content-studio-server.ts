@@ -152,8 +152,8 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     </div>
     <section class="result" id="passport-autointake" style="margin:0 0 16px;padding:16px">
       <div class="result-top"><strong>Автоматический сбор паспорта</strong><span class="verdict">Один ввод</span></div>
-      <p class="hint" style="margin:0 0 12px">Вставьте публичную ссылку на страницу ЖК. Система попробует определить название и город по структурированным данным, создаст паспорт и соберёт безопасно доступные страницы. Если идентичность не подтверждается однозначно, паспорт не будет создан.</p>
-      <div class="field"><label for="passport-auto-seed-url">Название ЖК или ссылка на страницу проекта</label><input id="passport-auto-seed-url" type="text" maxlength="2000" placeholder="ЖК Речной парк или https://застройщик.рф/project/..." autocomplete="url"></div>
+      <p class="hint" style="margin:0 0 12px">Пока работает сбор по публичной ссылке. Поиск только по названию ЖК не подключён: мы не нашли бесплатный источник с подтверждённым правом коммерческого использования. Вставьте страницу проекта или ЖК; система сама определит идентичность, создаст паспорт и соберёт безопасно доступные страницы.</p>
+      <div class="field"><label for="passport-auto-seed-url">Публичная ссылка на страницу ЖК или проекта</label><input id="passport-auto-seed-url" type="text" maxlength="2000" placeholder="https://застройщик.рф/project/..." autocomplete="url"></div>
       <button class="primary" id="passport-auto-intake-button" type="button">Найти данные и создать паспорт</button>
       <p class="hint" id="passport-auto-intake-status" aria-live="polite"></p>
     </section>
