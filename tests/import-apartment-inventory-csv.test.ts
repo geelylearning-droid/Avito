@@ -98,5 +98,5 @@ test("accepts 500 apartment rows and rejects the 501st", () => {
   const rows = Array.from({ length: 500 }, (_, index) => `Block A,${index + 1}`);
   const result = run([header, ...rows].join("\n"));
   assert.equal(result.importedRows, 500);
-  assert.throws(() => run([header, ...rows, "Block A,501"].join("\\n")), /более 500 квартир/);
+  assert.throws(() => run([header, ...rows, "Block A,501"].join("\n")), /более 500 квартир/);
 });
