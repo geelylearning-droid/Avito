@@ -512,3 +512,39 @@ Each withheld angle is returned with a reason rather than silently fabricated. T
 **Offline regressions:** `tests/synthetic-content-studio-demo.test.ts` checks the selected and withheld angle sets, reasons, distinct first-screen proof, exact complex/area/floor, claim lineage, one final presentation CTA, continued `NEEDS_DATA` publication status and PASS conformance for every selected angle. `tests/description-intelligence.test.ts` verifies Russian decimal-comma areas (for example, `33,2 м²`) remain linked to decimal passport values (`33.2`). The HTTP smoke test confirms the demo endpoint exposes only the applicable first-home angles.
 
 **Evidence boundary:** these remain deterministic fictional fixtures, not live-model generations. The change demonstrates correct angle selection and stable copy structure only; it does not prove persuasion, live OpenAI quality, conversion lift or publication readiness. No live API request or spend was made.
+
+
+## P1.45 — Property narrative references are separate from adviser trust (2026-12-22)
+
+### Defect corrected
+
+The first synthetic broker fixture marked every variant as `CIAN_EXPERT`. That conflated two different editorial decisions:
+- the **property narrative archetype** explains which verified property value should lead the description;
+- the **adviser trust layer** explains how a supplied named broker and their bounded responsibility are introduced.
+
+The strategy contract now stores these independently:
+- `referencePattern`: `SADOVYE_KVARTALY`, `SHAGAL`, `PRIME_PARK`, or `CONCISE_FACTUAL`;
+- `trustPattern`: `CIAN_EXPERT` only when a supplied broker persona is naturally integrated.
+
+CIAN brand claims, the Expert badge, safe-deal language, legal guarantees and other CIAN services remain prohibited unless independently supplied for the current listing.
+
+### Three synthetic reference-contract scenarios
+
+| Scenario | Buyer task | Supplied property evidence | Expected property pattern | Separate trust layer |
+|---|---|---|---|---|
+| Finished interior | Assess the exact finish and included fit-out before viewing | Engineering board, natural stone, built-in furniture, multi-zone layout | `SADOVYE_KVARTALY` | `CIAN_EXPERT` |
+| White-box multi-level home | Compare vertical zoning, private outdoor space and completion boundary | Two levels, first-floor shared zone, upper-floor bedrooms, private terrace, white-box status | `SHAGAL` | `CIAN_EXPERT` |
+| Engineering-led apartment | Compare installed systems and equipment against the specification | Supply-and-exhaust ventilation, multi-zone climate control, listed built-in equipment | `PRIME_PARK` | `CIAN_EXPERT` |
+
+Each fixture has its own fictional buyer brief, named fictional broker, buyer-facing broker responsibility, original title/description and one final detailed-presentation CTA. The examples are deliberately synthetic and are not publishable listings.
+
+### Verification boundary
+
+The new mocked-transport test verifies that:
+- each scenario's exact `allowedFacts`, Buyer Brief and fictional broker persona reach the model request;
+- the model response contract can return the three distinct property patterns while retaining `CIAN_EXPERT` as a separate trust layer;
+- the selected metadata survives parsing;
+- each fixture's copy contains its supplied broker and ends with the mandatory presentation CTA;
+- the runtime prompt contains the reference-selection and anti-transfer rules.
+
+**This is a contract/fixture test, not a live-model quality test.** The mocked transport returns authored fixture responses; it does not demonstrate that a live model will independently choose the correct pattern or produce persuasive copy. No paid API request was made. Live-model review and conversion lift remain unverified.
