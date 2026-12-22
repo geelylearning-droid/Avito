@@ -41,8 +41,12 @@ export function readyLeadMagnetsFromPassportVersion(
       : media.subjectScope === "BUILDING"
         ? media.subjectId === selectedLot.buildingId
         : media.subjectId === selectedLotId;
-    const summary = media.leadMagnet?.deliverableSummary?.trim();
-    if (!appliesToSelectedLot || !summary || !media.artifactId) continue;
+    if (!appliesToSelectedLot || !media.leadMagnet) continue;
+    // Record the owner's explicit selection before readiness checks. If that
+    // exact selected asset is unavailable, never fall back to another offer.
+    if (media.leadMagnet.primary === true) explicitlyPrimaryMediaIds.add(media.id);
+    const summary = media.leadMagnet.deliverableSummary?.trim();
+    if (!summary || !media.artifactId) continue;
     const artifact = artifacts.get(media.artifactId);
     if (!artifact) continue;
     const assetLocator = artifact.storageRef ?? artifact.url ?? "artifact:" + artifact.id;
@@ -70,7 +74,6 @@ export function readyLeadMagnetsFromPassportVersion(
     if (isOperationallyReadyLeadMagnet(asset, asOf) &&
         isLeadMagnetBoundToPassportVersion(asset, version)) {
       result.push(asset);
-      if (media.leadMagnet?.primary === true) explicitlyPrimaryMediaIds.add(media.id);
     }
   }
   // An explicit owner selection wins. Legacy snapshots without a primary flag
@@ -80,17 +83,25 @@ export function readyLeadMagnetsFromPassportVersion(
     const media = version.snapshot.media.find((item) => item.id === mediaId);
     return media?.subjectScope === "LOT" ? 3 : media?.subjectScope === "BUILDING" ? 2 : 1;
   };
-  const explicitlySelected = result.filter((asset) =>
-    explicitlyPrimaryMediaIds.has(asset.operationalEvidence?.passportMediaId ?? ""),
-  );
-  const candidates = explicitlySelected.length
-    ? explicitlySelected
-    : result.filter((asset) => {
-        const media = version.snapshot.media.find((item) =>
-          item.id === asset.operationalEvidence?.passportMediaId,
-        );
-        return media?.leadMagnet?.primary !== false;
-      });
+  const explicitSelectedMediaId = [...explicitlyPrimaryMediaIds].sort((leftId, rightId) => {
+    const priority = (mediaId: string): number => {
+      const media = version.snapshot.media.find((item) => item.id === mediaId);
+      return media?.subjectScope === "LOT" ? 3 : media?.subjectScope === "BUILDING" ? 2 : 1;
+    };
+    return priority(rightId) - priority(leftId) || leftId.localeCompare(rightId);
+  })[0];
+  if (explicitSelectedMediaId) {
+    const selected = result.find((asset) =>
+      asset.operationalEvidence?.passportMediaId === explicitSelectedMediaId,
+    );
+    return selected ? [selected] : [];
+  }
+  const candidates = result.filter((asset) => {
+    const media = version.snapshot.media.find((item) =>
+      item.id === asset.operationalEvidence?.passportMediaId,
+    );
+    return media?.leadMagnet?.primary !== false;
+  });
   const selected = candidates.sort((left, right) =>
     scopePriority(right) - scopePriority(left) ||
     left.title.localeCompare(right.title, "ru") ||
