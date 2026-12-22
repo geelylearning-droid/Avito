@@ -42,7 +42,12 @@ test("imports semicolon-delimited Russian inventory and retains per-cell evidenc
   assert.equal(result.createdLots, 2);
   assert.equal(result.errors.length, 0);
   assert.equal(result.passport.facts.length, 8);
-  assert.ok(result.passport.facts.every((fact) => fact.status === "CANDIDATE"));
+  assert.ok(result.passport.facts.every((fact) => fact.status === "OPERATOR_CONFIRMED"));
+  assert.ok(result.passport.facts.every((fact) => fact.reviewedBy === "operator" && fact.reviewedAt === "2026-12-22T10:00:00.000Z"));
+  const importedPrice = result.passport.facts.find((fact) => fact.factKey === "lot.price");
+  assert.equal(importedPrice?.checkedBy, "operator");
+  assert.equal(importedPrice?.checkedAt, "2026-12-22T10:00:00.000Z");
+  assert.equal(importedPrice?.checkEvidenceId, importedPrice?.evidenceId);
   assert.ok(result.passport.facts.every((fact) => result.passport.evidence.some((evidence) => evidence.id === fact.evidenceId && evidence.artifactId === result.artifactId)));
   assert.equal(result.passport.lots[0]?.unitReference, "101");
 });
@@ -68,7 +73,7 @@ test("requires explicit building and unit columns and rejects malformed CSV quot
   assert.throws(() => run('building,unit\nA,1\nB,"2'), /незакрытую кавычку/);
 });
 
-test("re-import resolves existing lots by stable external key and updates candidate facts", () => {
+test("re-import resolves existing lots by stable external key and updates owner-confirmed facts", () => {
   const first = run("building,unit,external_id,area\nA,101,developer-1,45");
   const second = run("building,unit,external_id,area\nA,101,developer-1,47", first.passport);
   assert.equal(second.createdLots, 0);
@@ -76,7 +81,7 @@ test("re-import resolves existing lots by stable external key and updates candid
   assert.equal(second.passport.lots.length, 1);
   assert.equal(second.passport.lots[0]?.externalPropertyKey, "developer-1");
   const areaFacts = second.passport.facts.filter((fact) => fact.factKey === "lot.total_area");
-  assert.equal(areaFacts.filter((fact) => fact.status === "CANDIDATE").length, 1);
+  assert.equal(areaFacts.filter((fact) => fact.status === "OPERATOR_CONFIRMED").length, 1);
   assert.equal(areaFacts.filter((fact) => fact.status === "STALE").length, 1);
   assert.equal(areaFacts.find((fact) => fact.status === "CANDIDATE")?.normalizedValue, 47);
   assert.equal(areaFacts.find((fact) => fact.status === "STALE")?.normalizedValue, 45);
@@ -90,10 +95,13 @@ test("identical file hash is idempotent and does not append another artifact", (
   assert.equal(second.importedRows, 0);
 });
 
-test("developer inventory facts stay candidates and do not assert agency ownership", () => {
+test("owner-uploaded inventory facts are operator-confirmed without asserting agency ownership", () => {
   const result = run("building,unit,price\nA,1,10000000");
   assert.equal(result.passport.sources[0]?.authority, "OPERATOR_CONFIRMATION");
-  assert.equal(result.passport.facts[0]?.status, "CANDIDATE");
+  assert.equal(result.passport.facts[0]?.status, "OPERATOR_CONFIRMED");
+  assert.equal(result.passport.facts[0]?.reviewedBy, "operator");
+  assert.equal(result.passport.facts[0]?.checkedBy, "operator");
+  assert.equal(result.passport.facts[0]?.checkEvidenceId, result.passport.facts[0]?.evidenceId);
   assert.equal(result.passport.sources[0]?.title.includes("inventory.csv"), true);
 });
 
@@ -105,7 +113,7 @@ test("accepts 500 apartment rows and rejects the 501st", () => {
   assert.throws(() => run([header, ...rows, "Block A,501"].join("\n")), /более 500 квартир/);
 });
 
-test("imports XLSX cached formula values as candidates with workbook cell provenance", async () => {
+test("imports XLSX cached formula values as owner-confirmed with workbook cell provenance", async () => {
   const bytes = makeXlsxFixture();
   let sequence = 0;
   const result = await importApartmentInventoryXlsx({
