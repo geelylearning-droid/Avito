@@ -180,6 +180,9 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <div id="passport-upload-fields" hidden style="margin-top:20px">
       <div class="field"><label>Материалы паспорта объекта (DOCX и RTF)</label><input id="passport-docx-file" type="file" multiple accept=".docx,.rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf"><p class="hint">Можно выбрать до 10 документов за раз. Каждый файл — до 5 МБ; оригиналы сохраняются в паспорте, а сопоставление доступно отдельно для каждого документа. Система автоматически предлагает поля для однозначных подписей; остальные фрагменты можно сопоставить вручную.</p></div>
       <button class="primary" id="passport-upload" type="button">Загрузить документы</button>
+      <div class="field" style="margin-top:16px"><label for="passport-inventory-csv-file">Квартирный реестр застройщика (CSV)</label><input id="passport-inventory-csv-file" type="file" accept=".csv,text/csv"><p class="hint">Один файл до 5 МБ и 5000 строк. Нужны колонки «Корпус» и «Квартира»; цена, площадь, комнаты, этаж и другие поля распознаются по заголовкам. Импортированные сведения сохраняются как кандидаты и не подтверждают право агентства на продажу.</p></div>
+      <button class="copy" id="passport-inventory-csv-import" type="button">Импортировать квартиры</button>
+      <div class="hint" id="passport-inventory-csv-report" aria-live="polite"></div>
     </div>
     <p class="hint" id="passport-workspace-status" aria-live="polite">Сначала создайте паспорт ЖК.</p>
     <details class="result" id="passport-developer-collection-panel" style="margin-top:14px;padding:14px 18px" hidden>
@@ -1896,6 +1899,33 @@ passportUploadButton.addEventListener("click",async()=>{
    passportStatus.textContent=(serverCommitted?"Сохранено документов: "+serverCommitted+" из "+files.length+". Состояние паспорта обновлено; выберите только оставшиеся документы для повторной загрузки. ":"")+ (error instanceof Error?error.message:"Не удалось загрузить документы");
   }
  }finally{passportUploadButton.disabled=false;}
+});
+document.getElementById("passport-inventory-csv-import").addEventListener("click",async()=>{
+ const button=document.getElementById("passport-inventory-csv-import"),fileInput=document.getElementById("passport-inventory-csv-file"),report=document.getElementById("passport-inventory-csv-report");
+ if(!passportWorkspaceState){report.textContent="Сначала откройте паспорт ЖК.";return;}
+ const file=fileInput.files?.[0];if(!file){report.textContent="Выберите CSV-файл.";return;}
+ if(!file.name.toLowerCase().endsWith(".csv")||file.size<1||file.size>5*1024*1024){report.textContent="Нужен CSV размером от 1 байта до 5 МБ.";return;}
+ const passportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
+ button.disabled=true;report.textContent="Проверяем строки и импортируем квартиры…";
+ try{
+  const bytes=new Uint8Array(await file.arrayBuffer());let binary="";
+  for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId)+"/inventory-csv",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:file.name,contentBase64:btoa(binary),expectedVersion})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось импортировать квартирный реестр.");
+  if(data.duplicateFile){report.textContent="Этот файл уже импортирован в паспорт. Новая версия не создавалась.";return;}
+  if(passportWorkspaceState?.passportId!==passportId||passportWorkspaceState?.version!==expectedVersion)throw new Error("Паспорт изменился во время импорта. Обновите рабочее пространство.");
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";
+  passportRenderSubjectOptions();passportRenderApplicability();passportRenderManualFactOptions();passportRenderCopyLotOptions();
+  await passportRefreshFactRegistry();await passportRefreshVersions();
+  fileInput.value="";
+  const errorHtml=(data.errors||[]).map(item=>"<li>Строка "+esc(item.row)+": "+esc(item.message)+"</li>").join("");
+  const warningHtml=(data.warnings||[]).map(item=>"<li>"+esc(item)+"</li>").join("");
+  report.innerHTML="<strong>Импорт завершён.</strong> Добавлено/обновлено квартир: "+esc(data.importedRows)+"; новых корпусов: "+esc(data.createdBuildings)+"; новых квартир: "+esc(data.createdLots)+"; обновлено: "+esc(data.updatedLots)+"; пропущено строк: "+esc(data.skippedRows)+
+   (errorHtml?"<ul class='issues'>"+errorHtml+"</ul>":"")+(warningHtml?"<ul class='issues'>"+warningHtml+"</ul>":"")+
+   "<p>Все импортированные факты имеют статус «кандидат» и требуют проверки. Право агентства на продажу не выводится из файла.</p>";
+  passportStatus.textContent="Квартирный реестр сохранён в новой версии паспорта v"+data.version.version+".";
+ }catch(error){report.textContent=error instanceof Error?error.message:"Ошибка импорта квартир.";}
+ finally{button.disabled=false;}
 });
 passportMapButton.addEventListener("click",async()=>{
  if(!passportWorkspaceState||!passportArtifactId)return;
