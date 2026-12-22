@@ -41,6 +41,8 @@ test("passport-backed synthetic walkthrough prepares, reviews, and exports one s
   assert.equal(result.listing.variants.length, 2);
   assert.deepEqual(result.listing.variants.map((variant) => variant.angle), ["FACT_FIRST", "LIFESTYLE"]);
   assert.match(result.listing.description, /подробную презентацию ЖК/iu);
+  assert.match(result.listing.description, /Анна Соколова, брокер по новостройкам/u);
+  assert.match(result.listing.description, /отвечает.*разбор планировки и сопровождение выбора/u);
   assert.doesNotMatch(result.listing.title + result.listing.description, /54[,.]6\s*м²|7 этаж|2-комнатн|\d[\d\s,.]*\s*(?:₽|руб)/iu,
     "structured characteristics such as area, floor, room count and price must not be duplicated in public copy");
   assert.equal(result.export.filename, "synthetic-first-listing.docx");
@@ -49,6 +51,7 @@ test("passport-backed synthetic walkthrough prepares, reviews, and exports one s
   const extracted = await mammoth.extractRawText({ buffer: result.export.bytes });
   assert.match(extracted.value, /ЖК «Северный сад»/u);
   assert.match(extracted.value, /подробную презентацию ЖК/iu);
+  assert.match(extracted.value, /Анна Соколова/u);
   assert.match(extracted.value, /54,6 м²/u);
   assert.match(extracted.value, /7 этаж/u);
   assert.doesNotMatch(extracted.value, /I квартал 2028/u, "handover timing is not duplicated in the copy or export fixture");
