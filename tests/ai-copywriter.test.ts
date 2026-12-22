@@ -4,6 +4,7 @@ import { createReviewedVariants, rankReviewedVariants, type ReviewedContent } fr
 import { analyzeDescriptionIntelligence } from "../src/application/content/description-intelligence.js";
 import { critiqueCopy, requiredNewBuildCopyAngles } from "../src/application/content/copy-critic.js";
 import { generateCopyVariants, type CopywriterModel } from "../src/application/content/ai-copywriter.js";
+import type { ComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
 
 const property = {
   id: "p1", propertyType: "apartment", status: "AVAILABLE",
@@ -1697,3 +1698,108 @@ test("shared pipeline accepts a context-only Buyer Brief without inventing a buy
   assert.notEqual(reviewed?.content.complianceStatus, "BLOCKED");
 });
 
+
+
+test("copy critic flags omitted verified complex and nearby-location narrative layers without blocking the draft", async () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const facts = [
+    { key: "areaM2", value: 42.6, provenance },
+    { key: "complex.courtyard", value: "Двор без машин", provenance },
+    { key: "complex.park", value: "Парк Победы — 8 минут пешком", provenance },
+  ];
+  const marketingProfile: ComplexMarketingProfile = {
+    passportId: "passport-layer-test",
+    passportVersion: 3,
+    complexId: "complex-1",
+    complexName: "ЖК Пример",
+    city: "Воронеж",
+    productSummary: "ЖК Пример · Воронеж",
+    characteristics: [
+      {
+        id: "courtyard-characteristic",
+        factKey: "complex.courtyard",
+        value: "Двор без машин",
+        category: "COURTYARD",
+        scope: "COMPLEX",
+        subjectId: "complex-1",
+        sourceFactId: "fact-courtyard",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        sourceTitle: "Материалы владельца",
+      },
+      {
+        id: "park-characteristic",
+        factKey: "complex.park",
+        value: "Парк Победы — 8 минут пешком",
+        category: "GREEN_SPACE",
+        scope: "COMPLEX",
+        subjectId: "complex-1",
+        sourceFactId: "fact-park",
+        sourceId: "source-1",
+        evidenceId: "evidence-2",
+        sourceTitle: "Материалы владельца",
+      },
+    ],
+    advantages: [],
+    nearbyDestinations: [{
+      id: "park-nearby",
+      name: "Парк Победы",
+      category: "PARK",
+      walkingMinutes: 8,
+      routeBasis: "OWNER_SUPPLIED",
+      sourceFactIds: ["fact-park"],
+    }],
+    positioning: [],
+    uspHypotheses: [],
+    diagnostics: [],
+  };
+
+  const makeModel = (description: string): CopywriterModel => ({
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира 42,6 м²",
+        description,
+        usedFactKeys: ["areaM2"],
+        strategyMap: {
+          buyerNeed: null,
+          primaryArgument: "Подтверждённая характеристика квартиры",
+          supportingFactKeys: ["areaM2"],
+          objectionAddressed: null,
+          narrativeLogic: "Начать с факта о квартире и продолжить только подтверждёнными слоями",
+        },
+      }];
+    },
+  });
+
+  const omitted = await createReviewedVariants(makeModel(
+    "Квартира площадью 42,6 м². В описании раскрыта планировка и основные параметры объекта. Материал можно запросить в чате для дальнейшего сравнения вариантов.",
+  ), {
+    property,
+    facts,
+    marketingProfile,
+    requiredAngles: ["FACT_FIRST"],
+    newBuild: false,
+  });
+  const omittedCodes = omitted[0]!.critique.issues.map((issue) => issue.code);
+  assert.ok(omittedCodes.includes("narrative_complex_layer_missing"));
+  assert.ok(omittedCodes.includes("narrative_location_layer_missing"));
+  assert.equal(omitted[0]!.content.complianceStatus, "REVIEW", "layer omissions are editorial review signals, not generation blockers");
+
+  const covered = await createReviewedVariants(makeModel(
+    "Квартира площадью 42,6 м². Двор без машин. Парк Победы — 8 минут пешком. Эти факты помогают оценить не только планировку, но и окружение проекта.",
+  ), {
+    property,
+    facts,
+    marketingProfile,
+    requiredAngles: ["FACT_FIRST"],
+    newBuild: false,
+  });
+  const coveredCodes = covered[0]!.critique.issues.map((issue) => issue.code);
+  assert.equal(coveredCodes.includes("narrative_complex_layer_missing"), false);
+  assert.equal(coveredCodes.includes("narrative_location_layer_missing"), false);
+});
