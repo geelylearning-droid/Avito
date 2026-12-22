@@ -2318,6 +2318,8 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
   const generationContext = run.generationContext;
   const buyerBrief = isObject(generationContext.buyerBrief)
     ? generationContext.buyerBrief as BuyerBriefInput : undefined;
+  const brokerPersona = isObject(generationContext.brokerPersona)
+    ? generationContext.brokerPersona as import("../src/application/content/ai-copywriter.js").BrokerPersona : undefined;
   let performanceObservations: Awaited<ReturnType<PostgresListingConversionIntelligenceStore["loadRecent"]>> = [];
   try {
     performanceObservations = listingConversionIntelligenceStore
@@ -2361,12 +2363,16 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
           constructionStage: run.constructionStage,
           ...(typeof generationContext.audience === "string" && generationContext.audience.trim() ? { audience: generationContext.audience.trim() } : {}),
           ...(buyerBrief ? { buyerBrief } : {}),
+          ...(brokerPersona ? { brokerPersona } : {}),
         }, performanceObservations);
+        if (!brokerPersona) result.issues.push({ code: "agent_profile_missing", severity: "REVIEW", message: "Профиль ответственного агента не настроен. Объявление сохранено как черновик, но не готово к публикации." });
         if (result.status === "BLOCKED") return { result, contentVersionIds: [] as string[], property: undefined, versions: undefined };
         const versions = result.variants.map(({ angle, content, newBuildAcceptance }, batchVariantRank) => ({
           ...content,
           generator: {
             ...content.generator,
+            agentProfileConfigured: !!brokerPersona,
+            ...(brokerPersona ? { brokerPersona } : {}),
             provider: fixtureMode ? "test" : "openai",
             model: fixtureMode ? "fixture" : modelName,
             angle,
@@ -4543,9 +4549,11 @@ const server = createServer(async (req, res) => {
       }
       try {
         const buyerBrief = parseBuyerBriefInput(raw);
+        const brokerPersona = agentProfileStore ? await agentProfileStore.get() : undefined;
         const generationContext = {
           audience: typeof raw.audience === "string" ? raw.audience.trim() : "",
           buyerBrief: buyerBrief ?? null,
+          brokerPersona: brokerPersona ?? null,
         };
         const generationContextHash = createHash("sha256").update(JSON.stringify(generationContext), "utf8").digest("hex");
         const passportStore = new PostgresPropertyPassportStore(pool);
