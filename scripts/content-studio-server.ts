@@ -1,14 +1,14 @@
 import { buildProfitabilityRanking } from "../src/application/analytics/profitability-ranking.js";
 import { createServer } from "node:http";
 import pg from "pg";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { analyzeDescriptionIntelligence, type BuyerBriefInput } from "../src/application/content/description-intelligence.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
 import { runSyntheticContentStudioDemo, reviewSyntheticContentStudioEdit } from "../src/application/content/synthetic-content-studio-demo.js";
 import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
-import { generateNewBuildBatch } from "../src/application/content/newbuild-batch-generation.js";
+import { generateNewBuildBatch, newBuildBatchIdempotencyKey } from "../src/application/content/newbuild-batch-generation.js";
 import { PostgresNewBuildBatchStore } from "../src/infrastructure/db/postgres-newbuild-batch-store.js";
 import type { CopyVariant, CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
@@ -2206,10 +2206,14 @@ async function executeNewBuildBatch(batchId: string, raw: Record<string, unknown
       passportVersion: run.passportVersion,
       selectedLotIds: run.selectedLotIds,
       constructionStage: run.constructionStage,
+      generationContextHash: run.generationContextHash,
       concurrency: 4,
       previousResults: await batchStore.loadResumeCheckpoints(batchId),
       claimLot: ({ lotId }) => batchStore.claimLot(batchId, lotId),
       generateLot: async (lotId) => {
+        const batchLotIdempotencyKey = newBuildBatchIdempotencyKey(
+          run.passportId, run.passportVersion, lotId, run.constructionStage, run.generationContextHash,
+        );
         const result = await generateNewBuildVariantsFromLatestPassport(pinnedPassportStore, model, {
           passportId: run.passportId,
           selectedLotId: lotId,
@@ -2225,6 +2229,7 @@ async function executeNewBuildBatch(batchId: string, raw: Record<string, unknown
             provider: fixtureMode ? "test" : "openai",
             model: fixtureMode ? "fixture" : modelName,
             angle,
+            batchLotIdempotencyKey,
             passportId: result.passportId,
             passportVersion: result.passportVersion,
             selectedLotId: result.selectedLotId,
@@ -2237,7 +2242,11 @@ async function executeNewBuildBatch(batchId: string, raw: Record<string, unknown
           },
         })));
         if (!saved) throw new Error("Generated content was not persisted; the lot cannot be marked complete.");
-        return { result, contentVersionIds: result.variants.map((variant) => variant.content.id) };
+        const contentVersionIds = await contentStore.listBatchLotContentVersionIds(batchLotIdempotencyKey);
+        if (contentVersionIds.length < result.variants.length) {
+          throw new Error("Not all idempotent content versions could be recovered after persistence.");
+        }
+        return { result, contentVersionIds };
       },
       isBlocked: (value) => value.result.status === "BLOCKED",
       persistLot: ({ lotId, idempotencyKey, status, result }) => batchStore.persistLotResult({
@@ -4144,7 +4153,11 @@ const server = createServer(async (req, res) => {
         sendJson(res, 400, { error: "Передайте паспорт, его версию, 1–500 корректных ID квартир и стадию строительства." }); return;
       }
       try {
-        parseBuyerBriefInput(raw);
+        const buyerBrief = parseBuyerBriefInput(raw);
+        const generationContextHash = createHash("sha256").update(JSON.stringify({
+          audience: typeof raw.audience === "string" ? raw.audience.trim() : "",
+          buyerBrief: buyerBrief ?? null,
+        }), "utf8").digest("hex");
         const passportStore = new PostgresPropertyPassportStore(pool);
         const latestPassport = await passportStore.getLatestVersion(raw.passportId);
         if (!latestPassport || latestPassport.version !== Number(raw.expectedPassportVersion)) {
@@ -4155,6 +4168,7 @@ const server = createServer(async (req, res) => {
           passportId: raw.passportId,
           passportVersion: Number(raw.expectedPassportVersion),
           constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
+          generationContextHash,
           selectedLotIds: raw.selectedLotIds as string[],
         });
         if (!activeNewBuildBatches.has(run.batchId)) {
