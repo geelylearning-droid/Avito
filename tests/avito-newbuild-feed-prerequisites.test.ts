@@ -13,7 +13,7 @@ const passport: PropertyPassportDraft = {
   createdAt: "2026-12-20T10:00:00.000Z",
   complex: { id: "complex-1", name: "ЖК Пример", city: "Воронеж" },
   buildings: [{ id: "building-1", complexId: "complex-1", name: "Корпус 1" }],
-  lots: [{ id: "lot-1", buildingId: "building-1", unitReference: "Кв. 101", externalPropertyKey: "dev-lot-101" }],
+  lots: [{ id: "lot-1", buildingId: "building-1", unitReference: "Кв. 101" }],
   sources: [], artifacts: [], evidence: [], facts: [], applicability: [], media: [],
 };
 
