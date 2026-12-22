@@ -687,7 +687,7 @@ test("three mocked synthetic listing scenarios preserve distinct property refere
         furnishing: "встроенная мебель",
         layout: "кухня-гостиная, мастер-спальня и отдельная детская",
       },
-      supportingKey: "finishMaterials",
+      supportingKeys: ["complex", "finishMaterials", "furnishing"],
       buyerBrief: {
         audienceContext: "Пара, которая выбирает готовую квартиру и не хочет самостоятельно комплектовать интерьер",
         primaryGoal: "Оценить состав готовой отделки и комплектации до просмотра",
@@ -696,7 +696,7 @@ test("three mocked synthetic listing scenarios preserve distinct property refere
         concerns: ["Что именно входит в комплектацию?"],
       },
       persona: { fullName: "Анна Соколова", role: "брокер по новостройкам", responsibility: "сверку состава отделки и комплектации с требованиями покупателя" },
-      title: "Отделка: инженерная доска и натуральный камень", 
+      title: "Отделка: инженерная доска и натуральный камень",
       description: "В ЖК «Лесная резиденция» в отделке заявлены инженерная доска и натуральный камень, а в комплектацию включена встроенная мебель. Если вы не хотите собирать интерьер с нуля, важно заранее отделить уже предусмотренные материалы и мебель от того, что останется докупить. За сверку состава отделки и комплектации с требованиями покупателя отвечает Анна Соколова, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито.",
       argument: "Подтверждённые материалы и комплектация позволяют оценить объём уже выполненных работ",
       narrative: "Сначала назвать конкретные материалы, затем раскрыть состав комплектации и предложить проверку по презентации",
@@ -713,7 +713,7 @@ test("three mocked synthetic listing scenarios preserve distinct property refere
         terrace: "частная терраса 18 м²",
         layout: "общая зона на первом уровне, спальни на втором",
       },
-      supportingKey: "levels",
+      supportingKeys: ["complex", "levels", "layout", "terrace", "finishStatus"],
       buyerBrief: {
         audienceContext: "Семья, которой важно разделить общую и приватную части дома",
         primaryGoal: "Сопоставить вертикальное зонирование и частное открытое пространство с планом жизни семьи",
@@ -722,7 +722,7 @@ test("three mocked synthetic listing scenarios preserve distinct property refere
         concerns: ["В каком состоянии объект передаётся?"],
       },
       persona: { fullName: "Илья Воронов", role: "брокер по новостройкам", responsibility: "разбор связи уровней и границ текущей отделки по плану объекта" },
-      title: "Общая зона внизу, спальни — на втором уровне", 
+      title: "Общая зона внизу, спальни — на втором уровне",
       description: "В таунхаусе ЖК «Речной берег» первый уровень отведён общей зоне, спальни расположены на втором. Так планировка разделяет общие и приватные помещения; частная терраса добавляет отдельное открытое пространство. В описании указано white-box — перед выбором стоит сверить, какие именно работы входят в эту комплектацию. За разбор связи уровней и границ текущей отделки по плану объекта отвечает Илья Воронов, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито.",
       argument: "Вертикальное зонирование отделяет общую часть дома от приватных комнат",
       narrative: "Провести покупателя от первого уровня ко второму, затем обозначить террасу и честную границу готовности",
@@ -738,7 +738,7 @@ test("three mocked synthetic listing scenarios preserve distinct property refere
         climate: "мультизональная система климат-контроля",
         equipment: "встроенная техника перечислена в спецификации",
       },
-      supportingKey: "ventilation",
+      supportingKeys: ["complex", "ventilation", "climate", "equipment"],
       buyerBrief: {
         audienceContext: "Покупатель сравнивает квартиры по инженерному оснащению и составу установленного оборудования",
         primaryGoal: "Сравнить инженерные системы и установленное оборудование до выбора квартиры",
@@ -747,7 +747,7 @@ test("three mocked synthetic listing scenarios preserve distinct property refere
         concerns: ["Какие системы и приборы входят в состав объекта?"],
       },
       persona: { fullName: "Мария Белова", role: "брокер по новостройкам", responsibility: "сверку инженерных систем и состава оборудования со спецификацией квартиры" },
-      title: "Приточно-вытяжная вентиляция и климат-контроль", 
+      title: "Приточно-вытяжная вентиляция и климат-контроль",
       description: "В ЖК «Городской квартал» спецификация квартиры включает приточно-вытяжную вентиляцию и мультизональную систему климат-контроля. Встроенная техника вынесена в отдельный перечень: можно сверить не только наличие систем, но и точный состав оборудования. Для покупателя, который сравнивает инженерное оснащение, это предметная основа вместо общих заявлений об уровне проекта. За сверку инженерных систем и состава оборудования со спецификацией квартиры отвечает Мария Белова, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито.",
       argument: "Инженерные системы и перечень оборудования дают предметную основу для сравнения",
       narrative: "Сначала раскрыть инженерные системы, затем уточнить состав оборудования и предложить сверку спецификации",
@@ -763,11 +763,11 @@ test("three mocked synthetic listing scenarios preserve distinct property refere
           angle: "FACT_FIRST",
           title: scenario.title,
           description: scenario.description,
-          usedFactKeys: [scenario.supportingKey],
+          usedFactKeys: [...scenario.supportingKeys],
           strategyMap: {
             buyerNeed: scenario.buyerBrief.primaryGoal,
             primaryArgument: scenario.argument,
-            supportingFactKeys: [scenario.supportingKey],
+            supportingFactKeys: [...scenario.supportingKeys],
             objectionAddressed: null,
             narrativeLogic: scenario.narrative,
             referencePattern: scenario.pattern,
@@ -791,7 +791,8 @@ test("three mocked synthetic listing scenarios preserve distinct property refere
       assert.equal(variants[0]?.strategyMap?.referencePattern, scenario.pattern, scenario.name);
       assert.equal(variants[0]?.strategyMap?.trustPattern, "CIAN_EXPERT", scenario.name);
       assert.equal(variants[0]?.strategyMap?.buyerNeed, scenario.buyerBrief.primaryGoal, scenario.name);
-      assert.ok(variants[0]?.usedFactKeys.includes(scenario.supportingKey), scenario.name);
+      assert.deepEqual(variants[0]?.usedFactKeys, scenario.supportingKeys, scenario.name);
+      assert.deepEqual(variants[0]?.strategyMap?.supportingFactKeys, scenario.supportingKeys, scenario.name);
       assert.ok(variants[0]?.description.endsWith("Запросите подробную презентацию ЖК в чате Авито."), scenario.name);
       assert.ok(variants[0]?.description.includes(scenario.persona.fullName), scenario.name);
     }
