@@ -14,14 +14,14 @@
 | PR | Purpose | Current disposition |
 |---|---|---|
 | [#369](https://github.com/geelylearning-droid/Avito/pull/369) | Consolidated durable batch generation route/UI and PostgreSQL recovery | Primary implementation; review/resolve before merge |
-| [#364](https://github.com/geelylearning-droid/Avito/pull/364) | Earlier bounded batch orchestrator | Superseded candidate; compare against #369, do not develop in parallel |
-| [#368](https://github.com/geelylearning-droid/Avito/pull/368) | Earlier durable checkpoint store, stacked on #364 | Superseded candidate; compare against #369, do not develop in parallel |
-| [#366](https://github.com/geelylearning-droid/Avito/pull/366) | Earlier bulk-publication roadmap addendum | Documentation is being consolidated into this canonical roadmap; its status claims are stale |
+| [#364](https://github.com/geelylearning-droid/Avito/pull/364) | Earlier bounded batch orchestrator | Closed unmerged after its implementation was verified in #369 |
+| [#368](https://github.com/geelylearning-droid/Avito/pull/368) | Earlier durable checkpoint store, stacked on #364 | Closed unmerged; store/migrations/tests are represented and extended in #369 |
+| [#366](https://github.com/geelylearning-droid/Avito/pull/366) | Earlier bulk-publication roadmap addendum | Closed unmerged; owner decision and staged pipeline are now in this canonical roadmap |
 | [#365](https://github.com/geelylearning-droid/Avito/pull/365) | Fail-closed Autoload v4 read/status adapter | Separate, non-executable; account/OAuth contract not accepted |
 | [#353](https://github.com/geelylearning-droid/Avito/pull/353) and [#352](https://github.com/geelylearning-droid/Avito/pull/352) | Evidence-linked buyer intelligence/profile synthesis | Overlapping profile work; not the current bulk workflow blocker |
 | [#361](https://github.com/geelylearning-droid/Avito/pull/361) | Reference patterns and broker persona | Stacked on #353; not mergeable yet; defer until dependency resolved |
 
-PR #369's CI is verified at its exact current head. Its branch is still separate from main. Do not describe it as shipped. Before merging, review its full diff against main and verify whether #364/#368 are fully subsumed; close or retain those PRs only after that comparison. Do not merge or deploy without explicit owner approval.
+PR #369's CI is verified at its exact current head. Its branch is still separate from main. Do not describe it as shipped. The full changed-file comparison confirmed that #369 includes the #364 orchestrator and the #368 PostgreSQL store, migrations and integration tests; the branch-only CI trigger from #368 was not needed because #369's own CI ran. #364 and #368 are closed unmerged. Do not merge or deploy without explicit owner approval.
 
 ### Product delivery gates
 
@@ -33,7 +33,7 @@ PR #369's CI is verified at its exact current head. Its branch is still separate
 6. **Reconciliation:** persist item-level accepted/rejected/updated/deleted outcomes and source Avito IDs. PR #365 is read-only and fail-closed, not live-authorized.
 7. **Performance optimization:** analytics, qualified-lead/CPQL measurement and controlled creative experiments only after reliable item and funnel data exist.
 
-**Immediate next action:** complete one review of PR #369 against main; verify it fully subsumes #364/#368 and inspect the actual UI→API→worker→PostgreSQL recovery path. Fix only material defects in one coherent package. Then proceed to inventory intake and the verified Avito XML contract. Do not reopen broad repository research or work on Autoload mutations while access is absent.
+**Immediate next action:** finish review of PR #369's UI→API→worker→PostgreSQL recovery path, including the credential-unavailable startup behavior. Then proceed to inventory intake and the verified Avito XML contract. Fix only material defects in one coherent package. Then proceed to inventory intake and the verified Avito XML contract. Do not reopen broad repository research or work on Autoload mutations while access is absent.
 
 **Hard boundaries:** no Avito authentication/API bypass, borrowed credentials, unofficial browser automation as a publication API, paid services/model calls, production migration, merge, or deployment without the required owner authorization. XML validity is not proof of Avito acceptance or publication. Green CI is not proof of browser usability, live model quality, moderation success or commercial impact.
 
