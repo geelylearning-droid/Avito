@@ -2,9 +2,15 @@
 
 > **Historical/evidence document, not the live project brief or task queue.** It contains chronological implementation notes and CI references. Do not read it end-to-end at the start of each cycle. Current product state and priorities are in [Project context](PROJECT_CONTEXT.md) and [Roadmap](ROADMAP.md). Some early entries may describe intermediate UI states later superseded; use current code and authoritative product decisions when they conflict.
 
-Updated: 2026-12-20
+Updated: 2026-12-22
 
 This document separates implemented functionality from a completed manager acceptance run. It does not claim that Content Studio is production-ready.
+
+## Current lead-magnet rule — 2026-12-22
+
+Every NEW_BUILD selling description must end with exactly one Avito-chat CTA offering the detailed presentation of the advertised ЖК. This is the mandatory primary lead magnet. The owner prepares and delivers the presentation; an attached file or asset metadata is optional and does not block generation, editing, saving or export. If an asset is attached, use only its supplied title and buyer-benefit summary; never invent contents or delivery timing. Mortgage calculation, developer catalogue, video, floor-plan material and viewing are secondary and may not replace the presentation CTA or create a competing primary action.
+
+This current rule supersedes the historical 2026-12-20 notes below that describe arbitrary per-lot owner-selected assets as the primary offer, require an attached deliverable for READY, or permit an ordinary CTA / omission of the presentation CTA. Those entries remain in the log only as historical implementation states, not current product policy.
 
 ## Implemented
 
