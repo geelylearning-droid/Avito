@@ -83,7 +83,7 @@ test("Content Studio synthetic demo runs four buyer scenarios through the existi
   assert.match(firstHome.variants[1]!.description, /разделение общей зоны и места для сна|разные пространства для сна/iu);
   assert.match(family.variants[1]!.description, /родителям и ребёнку организовать разные места для сна|разделить места для сна/iu);
   assert.match(investor.variants[1]!.title, /900 м/);
-  assert.match(finished.variants[0]!.description, /инженерная доска.*окрашенные стены.*керамогранит/iu);
+  assert.match(finished.variants[0]!.description, /инженерную доску.*окрашенные стены.*керамогранит/iu);
   assert.match(finished.variants[0]!.description, /входная группа с консьержем.*озеленение/iu);
   assert.match(finished.variants[0]!.description, /8 минут пешком.*11 минут пешком/iu);
   assert.match(finished.variants[1]!.description, /общей зоны.*две спальни/iu);
