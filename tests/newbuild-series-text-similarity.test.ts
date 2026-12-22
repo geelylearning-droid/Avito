@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reviewNewBuildSeriesTextSimilarity } from "../src/application/content/newbuild-series-text-similarity.js";
+import { reviewNewBuildBatchTextSimilarity, reviewNewBuildSeriesTextSimilarity } from "../src/application/content/newbuild-series-text-similarity.js";
 
 const draftOne = {
   lotId: "lot-1",
@@ -80,4 +80,44 @@ test("compares all 50 prior drafts plus the three newly generated variants", () 
     (pair.firstLotId === "lot-2" && pair.secondLotId === "lot-1") ||
     (pair.firstLotId === "lot-1" && pair.secondLotId === "lot-2"),
   ));
+});
+
+
+test("batch review compares a focused lot against primary drafts from all 500 lots", () => {
+  const drafts = Array.from({ length: 500 }, (_, index) => ({
+    lotId: "lot-" + String(index + 1).padStart(3, "0"),
+    title: "Квартира " + (index + 1),
+    description: "Уникальный текст покупателя для квартиры номер " + (index + 1) + " с отдельными условиями и параметрами планировки.",
+  }));
+  drafts[499] = {
+    ...drafts[499]!,
+    title: "Повторённый заголовок",
+    description: draftOne.description,
+  };
+  drafts[0] = {
+    ...drafts[0]!,
+    title: "Повторённый заголовок",
+    description: draftOne.description,
+  };
+
+  const result = reviewNewBuildBatchTextSimilarity(drafts, ["lot-001"]);
+  assert.equal(result.comparedDraftCount, 500);
+  assert.equal(result.comparedLotCount, 500);
+  assert.equal(result.status, "POSSIBLE_TEXT_DUPLICATE");
+  assert.equal(result.possibleDuplicatePairs.length, 1);
+  assert.equal(result.possibleDuplicatePairs[0]?.firstLotId, "lot-001");
+  assert.equal(result.possibleDuplicatePairs[0]?.secondLotId, "lot-500");
+  assert.equal(result.humanReviewRequired, true);
+});
+
+test("batch review returns only flagged pairs and does not compare the same lot to itself", () => {
+  const result = reviewNewBuildBatchTextSimilarity([
+    draftOne,
+    { ...draftOne, title: "Другой вариант", description: "Совершенно другой текст для этой же квартиры." },
+    draftTwo,
+  ], ["lot-1"]);
+  assert.equal(result.comparedDraftCount, 2);
+  assert.equal(result.comparedLotCount, 2);
+  assert.equal(result.possibleDuplicatePairs.length, 1);
+  assert.equal(result.pairs.length, 1);
 });
