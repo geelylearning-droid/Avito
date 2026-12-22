@@ -122,15 +122,17 @@ export class PostgresNewBuildBatchStore {
           JSON.stringify(run.selectedLotIds) !== JSON.stringify(input.selectedLotIds.map((id) => id.trim()))) {
         throw new Error("Batch idempotency key collision or immutable input mismatch.");
       }
-      for (const lotId of uniqueIds) {
-        const idempotencyKey = [run.passportId, run.passportVersion, lotId, run.constructionStage, run.generationContextHash]
-          .map((part) => encodeURIComponent(String(part).trim())).join(":");
-        await client.query(
-          `INSERT INTO newbuild_batch_lot_checkpoints(batch_id,lot_id,idempotency_key,status)
-           VALUES($1,$2,$3,'PENDING') ON CONFLICT(batch_id,lot_id) DO NOTHING`,
-          [run.batchId, lotId, idempotencyKey],
-        );
-      }
+      const lotIdempotencyKeys = uniqueIds.map((lotId) =>
+        [run.passportId, run.passportVersion, lotId, run.constructionStage, run.generationContextHash]
+          .map((part) => encodeURIComponent(String(part).trim())).join(":"),
+      );
+      await client.query(
+        `INSERT INTO newbuild_batch_lot_checkpoints(batch_id,lot_id,idempotency_key,status)
+         SELECT $1, item.lot_id, item.idempotency_key, 'PENDING'
+         FROM unnest($2::text[], $3::text[]) AS item(lot_id,idempotency_key)
+         ON CONFLICT(batch_id,lot_id) DO NOTHING`,
+        [run.batchId, uniqueIds, lotIdempotencyKeys],
+      );
       await client.query("COMMIT");
       return run;
     } catch (error) {
