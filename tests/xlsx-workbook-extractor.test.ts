@@ -47,3 +47,13 @@ test("rejects ZIP data descriptors and deeply nested XML before projection", asy
   await assert.rejects(() => extractXlsxWorkbook(makeXlsxFixture({ dataDescriptor: true })), /data-descriptor/i);
   await assert.rejects(() => extractXlsxWorkbook(makeXlsxFixture({ deeplyNestedWorksheet: true })), /nesting exceeds 64 levels/i);
 });
+
+
+test("rejects encrypted entries and duplicate OOXML part names", async () => {
+  await assert.rejects(() => extractXlsxWorkbook(makeXlsxFixture({
+    extraEntries: [{ name: "xl/theme/theme1.xml", content: "<theme/>", encrypted: true }],
+  })), /encrypted|unsupported ZIP flags/i);
+  await assert.rejects(() => extractXlsxWorkbook(makeXlsxFixture({
+    extraEntries: [{ name: "[Content_Types].xml", content: "<Types/>" }],
+  })), /duplicate ZIP entry name/i);
+});
