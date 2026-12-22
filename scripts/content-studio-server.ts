@@ -4682,7 +4682,7 @@ const server = createServer(async (req, res) => {
             title: content.title,
             description: content.description,
             complianceStatus: content.complianceStatus,
-            publicationReady: !!brokerPersona && newBuildAcceptance.status === "READY",
+            publicationReady: !!brokerPersona && newBuildAcceptance?.status === "READY",
             strategyMap: content.generator?.strategyMap,
             critique,
             newBuildAcceptance,
