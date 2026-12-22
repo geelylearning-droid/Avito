@@ -21,8 +21,8 @@ function uniqueValues(candidates: readonly PageFieldCandidate[], fieldKey: strin
 }
 
 /**
- * Resolves identity from explicit complex-typed structured data or from a conservative
- * cross-check of page title, independent meta description and explicit city/address evidence.
+ * Resolves identity from explicit complex-typed structured data, or from a conservative
+ * cross-check of page metadata, explicit visible H1 identity and labelled city/address evidence.
  * Hostnames, URL slugs, anchor text and a title alone are never identity proof.
  */
 export function resolveComplexSeedIdentity(

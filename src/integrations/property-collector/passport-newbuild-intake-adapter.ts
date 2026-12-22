@@ -39,6 +39,8 @@ function toNewBuildFact(
   applicability?: PassportFactApplicability,
   applicabilityTargetId?: string,
 ): { key: string; value: string | number; scope: "LOT" | "BUILDING" | "COMPLEX"; verified: boolean; passportFactId: string; observedAt: string; reviewedAt?: string; confidence: number; sourceKind?: PassportSource["kind"]; subjectId: string; sourceReference?: string; evidenceReference?: string; checkedAt?: string; checkedBy?: string; checkEvidenceReference?: string; buildingId?: string; appliesTo?: { relationId: string; targetScope: "LOT"; targetSubjectId: string; rationale: string; evidenceReference: string; reviewedBy: string; reviewedAt: string } } | undefined {
+  // Nearby POI observations are consumed by the marketing profile, not listing facts.
+  if (fact.factKey.startsWith("location.poi.")) return undefined;
   if (typeof fact.normalizedValue !== "string" && typeof fact.normalizedValue !== "number") return undefined;
   const source = sources.get(fact.sourceId);
   const locator = evidenceLocators.get(fact.evidenceId);
@@ -168,7 +170,7 @@ export function toNewBuildIntakeProfile(
         }
             return [mapped];
           });
-        const inheritedFacts = (passport.applicability ?? [])
+        const inheritedCandidates = (passport.applicability ?? [])
           .filter((relation) => relation.targetScope === "LOT" &&
             relation.targetSubjectIds.includes(lot.id) &&
             isPassportFactApplicabilityCurrent(relation) &&
@@ -179,22 +181,42 @@ export function toNewBuildIntakeProfile(
             const fact = passport.facts.find((item) => item.id === relation.factId);
             if (!fact) return [];
             const mapped = toNewBuildFact(fact, sources, evidenceLocators, policyBlockedFactIds, relation, lot.id);
-            if (!mapped) return [];
-            const direct = directFacts.find((item) => item.key === mapped.key);
-            if (direct) {
-              if (direct.value !== mapped.value) {
-                adapterIssues.push({
-                  code: "applicable_fact_value_collision",
-                  severity: "BLOCK",
-                  message: `Факт «${mapped.key}» для лота «${lot.id}» расходится с прямым фактом лота; требуется разрешить конфликт.`,
-                  recordId: relation.id,
-                });
-              }
-              return [];
-            }
-            return [mapped];
+            return mapped ? [{ mapped, relation }] : [];
           });
-        return [...directFacts, ...inheritedFacts];
+        const inheritedByKey = new Map<string, typeof inheritedCandidates>();
+        for (const candidate of inheritedCandidates) {
+          const group = inheritedByKey.get(candidate.mapped.key) ?? [];
+          group.push(candidate);
+          inheritedByKey.set(candidate.mapped.key, group);
+        }
+        const inheritedFacts = [...inheritedByKey.entries()].flatMap(([key, candidates]) => {
+          const direct = directFacts.find((item) => item.key === key && item.verified);
+          const distinctValues = new Set(candidates.map(({ mapped }) => JSON.stringify(mapped.value)));
+          if (distinctValues.size > 1 || (direct && candidates.some(({ mapped }) => mapped.value !== direct.value))) {
+            adapterIssues.push({
+              code: "applicable_fact_value_collision",
+              severity: "BLOCK",
+              message: `Для факта «${key}» лота «${lot.id}» найдены противоречащие прямые или унаследованные значения; требуется разрешить конфликт.`,
+              recordId: candidates[0]!.relation.id,
+            });
+            return [];
+          }
+          if (direct) return [];
+          // Equal inherited values may be repeated at complex/building scope.
+          // Prefer the nearest explicit scope; break same-scope ties by stable fact ID.
+          const selected = [...candidates].sort((a, b) => {
+            const rank = (scope: string) => scope === "BUILDING" ? 2 : scope === "COMPLEX" ? 1 : 0;
+            return rank(b.mapped.scope) - rank(a.mapped.scope) ||
+              a.mapped.passportFactId.localeCompare(b.mapped.passportFactId);
+          })[0];
+          return selected ? [selected.mapped] : [];
+        });
+        // An unverified direct candidate must not shadow a verified fact explicitly applicable to this lot.
+        // Keep only the verified inherited value in the generation adapter; the candidate remains in the passport.
+        const directFactsForOutput = directFacts.filter((fact) =>
+          !(inheritedFacts.some((inherited) => inherited.key === fact.key && inherited.verified) && !fact.verified),
+        );
+        return [...directFactsForOutput, ...inheritedFacts];
       })(),
     }));
 

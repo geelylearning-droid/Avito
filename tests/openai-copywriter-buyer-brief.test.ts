@@ -25,7 +25,13 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     });
   }) as typeof fetch;
 
+  const brokerProfile = {
+    name: "Анна Соколова",
+    role: "брокер по новостройкам",
+    responsibility: "лично разберу планировку под ваш запрос",
+  };
   const common = {
+    brokerProfile,
     allowedFacts: { complex: "ЖК Пример", areaM2: 42.6, availability: "AVAILABLE" },
     maxTitleLength: 50,
     requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as ("FACT_FIRST" | "LIFESTYLE" | "INVESTMENT")[],
@@ -82,13 +88,15 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
   }
 
   assert.equal(requests.length, 2);
-  const firstInput = JSON.parse(requests[0]!.input) as { allowedFacts: Record<string, string | number>; buyerBrief: typeof firstBrief };
-  const secondInput = JSON.parse(requests[1]!.input) as { allowedFacts: Record<string, string | number>; buyerBrief: typeof secondBrief };
+  const firstInput = JSON.parse(requests[0]!.input) as { allowedFacts: Record<string, string | number>; buyerBrief: typeof firstBrief; brokerProfile: typeof brokerProfile };
+  const secondInput = JSON.parse(requests[1]!.input) as { allowedFacts: Record<string, string | number>; buyerBrief: typeof secondBrief; brokerProfile: typeof brokerProfile };
 
   assert.deepEqual(firstInput.allowedFacts, common.allowedFacts);
   assert.deepEqual(secondInput.allowedFacts, common.allowedFacts);
   assert.deepEqual(firstInput.buyerBrief, firstBrief);
+  assert.deepEqual(firstInput.brokerProfile, brokerProfile);
   assert.deepEqual(secondInput.buyerBrief, secondBrief);
+  assert.deepEqual(secondInput.brokerProfile, brokerProfile);
   assert.notEqual(requests[0]!.input, requests[1]!.input);
 
   for (const request of requests) {
@@ -127,7 +135,8 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /The complex layer describes the environment belonging to the project; the location layer describes the wider district/i);
     assert.match(request.instructions, /EDITORIAL_REFERENCES, not performance winners/i);
     assert.match(request.instructions, /sequence of buyer decisions, not a pile of property facts/i);
-    assert.match(request.instructions, /named person accepts responsibility for this exact lot/i);
+    assert.match(request.instructions, /when brokerProfile is supplied, use its exact name and role/i);
+    assert.match(request.instructions, /brokerProfile is service\/person context, not property evidence/i);
     assert.match(request.instructions, /tangible intermediate information product/i);
     assert.match(request.instructions, /Do not condition this CTA on an attached asset, passport version, approval flag or delivery SLA/i);
     assert.match(request.instructions, /When input.newBuild is false, do not apply new-build-only CTA rules/i);
@@ -137,13 +146,15 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /must differ in the buyer argument and information order/i);
     assert.match(request.instructions, /different opening argument/i);
     assert.match(request.instructions, /FIELD SEPARATION/i);
+    assert.match(request.instructions, /PRICE FIELD RULE: the lot price is always a separate Avito structured characteristic/i);
+    assert.match(request.instructions, /NEVER put the lot purchase price in the generated title or description/i);
     assert.match(request.instructions, /Buyer Brief outranks the requested creative angle/i);
     assert.match(request.instructions, /must not turn the offer into an investment thesis/i);
     assert.match(request.instructions, /avoid empty CTAs such as/i);
     assert.match(request.instructions, /first description sentence must add a distinct supported reason/i);
     assert.match(request.instructions, /the first 200 characters do the first-screen work together: identify the exact residential complex; include at least two available core unit parameters/i);
     assert.match(request.instructions, /the first 200 characters do the first-screen work together/i);
-    assert.match(request.instructions, /express a verified feature that directly supports one supplied Buyer Brief priority/i);
+    assert.match(request.instructions, /when a Buyer Brief supplies a relevant priority, express a verified feature that directly supports it; otherwise use the strongest fact-linked provisional buyer hypothesis when available/i);
     assert.match(request.instructions, /title must quantify one such buyer-relevant differentiator with its exact supplied value/i);
     assert.match(request.instructions, /Prefer a second buyer-relevant supporting fact in the opening when available/i);
     assert.match(request.instructions, /not a rhetorical question/i);
@@ -199,7 +210,8 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.match(request!.instructions, /CTA POLICY \(Avito-first\)/i);
   assert.match(request!.instructions, /The detailed ЖК presentation is always the primary lead magnet/i);
   assert.match(request!.instructions, /owner is responsible for preparing and delivering/i);
-  assert.match(request!.instructions, /Do not claim specific presentation contents or delivery timing unless supplied/i);
+  assert.doesNotMatch(request!.instructions, /Do not claim specific presentation contents or delivery timing/i,
+    "presentation fulfilment is outside the copy generator's responsibility");
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
   assert.match(request!.instructions, /Missing presentation file setup never blocks drafting, editing, saving or export/i);
   assert.match(request!.instructions, /never guarantee bank approval/i);
@@ -520,3 +532,90 @@ test("OpenAI copywriter rejects a null buyer need when Buyer Brief contains expl
   }
 });
 
+
+
+test("evidence-linked buyer insights and marketing hooks reach the copywriter as hypotheses, not facts", async () => {
+  const originalFetch = globalThis.fetch;
+  let request: { instructions: string; input: string } | undefined;
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [{
+          angle: "FACT_FIRST",
+          title: "Квартира 42 м²",
+          description: "Квартира площадью 42 м². Напишите в чат, чтобы получить подробности.",
+          usedFactKeys: ["areaM2"],
+          strategyMap: {
+            buyerNeed: null,
+            primaryArgument: "Подтверждённая площадь как параметр сравнения",
+            supportingFactKeys: ["areaM2"],
+            objectionAddressed: null,
+            narrativeLogic: "Сначала показать точный параметр, затем оставить его для сравнения",
+          },
+        }],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  const marketingProfile = {
+    passportId: "passport-1",
+    passportVersion: 3,
+    complexId: "complex-1",
+    complexName: "ЖК Пример",
+    city: "Воронеж",
+    productSummary: "ЖК Пример",
+    characteristics: [],
+    advantages: [{
+      id: "advantage-courtyard",
+      title: "Двор без машин",
+      explanation: "В характеристиках проекта указан двор без машин.",
+      buyerRelevance: "Может быть важно тем, кто гуляет во дворе.",
+      useCases: ["FAMILY_WITH_CHILDREN"],
+      supportingCharacteristicIds: ["characteristic-courtyard"],
+      supportingFactIds: ["fact-courtyard"],
+      strength: "DIRECT",
+    }],
+    nearbyDestinations: [],
+    positioning: [],
+    buyerInsights: [{
+      id: "buyer-insight-family",
+      audience: "FAMILY_WITH_CHILDREN",
+      icpHypothesis: "Гипотеза ICP: покупатель выбирает жильё для семейной жизни.",
+      jtbdHypothesis: "Когда выбираю жильё для семьи, хочу оценить повседневные сценарии.",
+      painHypotheses: ["Сложно оценить семейный быт по площади."],
+      objectionHypotheses: ["Подходит ли двор для прогулок?"],
+      marketingHooks: ["Двор без машин как возможный аргумент."],
+      supportingAdvantageIds: ["advantage-courtyard"],
+      supportingFactIds: ["fact-courtyard"],
+      qualification: "Гипотеза, не результат интервью.",
+    }],
+    marketingHooks: [{
+      id: "hook-family-courtyard",
+      audience: "FAMILY_WITH_CHILDREN",
+      statement: "Двор без машин: возможный сценарий прогулок.",
+      supportingAdvantageIds: ["advantage-courtyard"],
+      supportingFactIds: ["fact-courtyard"],
+      qualification: "Редакционный угол на основе паспорта.",
+    }],
+    uspHypotheses: [],
+    diagnostics: [],
+  } as const;
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    await model.generate({
+      allowedFacts: { areaM2: 42, courtyard: "Двор без машин" },
+      requiredAngles: ["FACT_FIRST"],
+      marketingProfile,
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.ok(request);
+  const payload = JSON.parse(request!.input) as { marketingProfile: typeof marketingProfile };
+  assert.deepEqual(payload.marketingProfile, marketingProfile);
+  assert.match(request!.instructions, /buyerInsights and marketingHooks/i);
+  assert.match(request!.instructions, /Use buyerInsights as provisional reasoning cues only/i);
+  assert.match(request!.instructions, /never describe their generic pain or objection templates as something real buyers said/i);
+  assert.match(request!.instructions, /supportingFactIds and supportingAdvantageIds are provenance references, not substitutes for allowedFacts keys/i);
+  assert.match(request!.instructions, /Use marketingHooks to prioritize possible copy angles only when the corresponding claim is independently present in allowedFacts/i);
+});

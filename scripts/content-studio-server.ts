@@ -7,6 +7,7 @@ import type { VerifiedPropertyFact } from "../src/application/content/content-en
 import { analyzeDescriptionIntelligence, type BuyerBriefInput } from "../src/application/content/description-intelligence.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
 import { runSyntheticContentStudioDemo, reviewSyntheticContentStudioEdit } from "../src/application/content/synthetic-content-studio-demo.js";
+import { runPassportBackedSyntheticFirstListing } from "../src/application/content/passport-backed-synthetic-first-listing.js";
 import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
 import type { CopyVariant, CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
@@ -51,7 +52,9 @@ import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/
 import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
 import { resolveComplexSeedIdentity, isClearlyComplexScopedPage, isWithinComplexSeedPath } from "../src/application/property/resolve-complex-seed.js";
+import { resolvePassportSubjectHierarchy } from "../src/application/property/resolve-passport-subject-hierarchy.js";
 import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
+import { HeiGITGeospatialClient } from "../src/integrations/geospatial/heigit-client.js";
 import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
 import { addPassportFact } from "../src/application/property/add-passport-fact.js";
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
@@ -83,6 +86,11 @@ if (requiresContentStudioAuth(host, process.env.NODE_ENV) && (!accessPassword ||
 }
 const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
+const heigitApiKey = process.env.HEIGIT_API_KEY?.trim();
+const heigitClient = heigitApiKey ? new HeiGITGeospatialClient({
+  apiKey: heigitApiKey,
+  ...(process.env.HEIGIT_TIMEOUT_MS ? { timeoutMs: Number(process.env.HEIGIT_TIMEOUT_MS) } : {}),
+}) : undefined;
 const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
@@ -132,6 +140,14 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
   </nav>
 </section>
 <section id="passport-workspace" style="margin:24px 0 0">
+   <section class="result" id="passport-synthetic-first-listing" style="margin:0 0 18px;padding:16px">
+     <div class="result-top"><strong>Быстрый просмотр полного процесса</strong><span class="verdict">Без API и базы данных</span></div>
+     <p class="hint">Показывает путь от паспорта ЖК и выбранной квартиры до проверенного объявления и DOCX. Используются только вымышленные данные. Это проверка работы системы, а не объявление реального объекта.</p>
+     <div class="result-actions"><button class="copy" id="passport-synthetic-run" type="button">Сформировать пример объявления</button><button class="copy" id="passport-synthetic-download" type="button" disabled>Скачать пример DOCX</button></div>
+     <p class="hint" id="passport-synthetic-status" aria-live="polite">Результат не сохраняется и не публикуется.</p>
+     <div id="passport-synthetic-result" hidden></div>
+   </section>
+
   <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
   <div class="panel" style="position:static;max-width:none">
     <p class="hint" style="margin-top:0">Основной сценарий — автоматический сбор по одной ссылке выше. Документы можно добавить позже для обогащения паспорта. Ручное создание оставлено только как резервный вариант.</p>
@@ -148,7 +164,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <section class="result" id="passport-autointake" style="margin:0 0 16px;padding:16px">
       <div class="result-top"><strong>Автоматический сбор паспорта</strong><span class="verdict">Один ввод</span></div>
       <p class="hint" style="margin:0 0 12px">Вставьте публичную ссылку на страницу ЖК. Система попробует определить название и город по структурированным данным, создаст паспорт и соберёт безопасно доступные страницы. Если идентичность не подтверждается однозначно, паспорт не будет создан.</p>
-      <div class="field"><label for="passport-auto-seed-url">Название ЖК или ссылка на страницу проекта</label><input id="passport-auto-seed-url" type="text" maxlength="2000" placeholder="ЖК Речной парк или https://застройщик.рф/project/..." autocomplete="url"></div>
+      <div class="field"><label for="passport-auto-seed-url">Публичная ссылка на страницу ЖК или проекта</label><input id="passport-auto-seed-url" type="url" maxlength="2000" placeholder="https://застройщик.рф/project/..." autocomplete="url"></div>
       <button class="primary" id="passport-auto-intake-button" type="button">Найти данные и создать паспорт</button>
       <p class="hint" id="passport-auto-intake-status" aria-live="polite"></p>
     </section>
@@ -483,6 +499,39 @@ const financialCenterRefresh=document.getElementById("refresh-financial-center")
 let activeHistory=[];
 const labels={FACT_FIRST:"ФАКТЫ НА ПЕРВОМ МЕСТЕ",LIFESTYLE:"ОБРАЗ ЖИЗНИ",INVESTMENT:"ИНВЕСТИЦИОННЫЙ УГОЛ"};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+
+const passportSyntheticRun=document.getElementById("passport-synthetic-run");
+const passportSyntheticDownload=document.getElementById("passport-synthetic-download");
+const passportSyntheticStatus=document.getElementById("passport-synthetic-status");
+const passportSyntheticResult=document.getElementById("passport-synthetic-result");
+let passportSyntheticReady=false;
+passportSyntheticRun.addEventListener("click",async()=>{
+  passportSyntheticRun.disabled=true;passportSyntheticDownload.disabled=true;passportSyntheticReady=false;
+  passportSyntheticStatus.textContent="Формируем паспорт, выбираем квартиру, проверяем текст и готовим экспорт…";
+  passportSyntheticResult.hidden=true;passportSyntheticResult.innerHTML="";
+  try{
+    const response=await fetch("/api/passport-synthetic-first-listing",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+    const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось сформировать пример");
+    const variants=result.listing.variants||[];
+    passportSyntheticResult.innerHTML='<div class="photo-card" style="margin-top:12px"><strong>'+esc(result.label)+'</strong><p class="hint">Паспорт: '+esc(result.passport.id)+' · версия '+esc(String(result.passport.version))+' · статус '+esc(result.passport.status)+'</p><p class="hint">Выбранный лот: '+esc(result.selectedLotId)+' · фактов с происхождением: '+esc(String(result.factLineage.length))+'</p></div>'+
+      '<article class="result" style="margin-top:12px"><div class="results-head"><strong>Готовый черновик</strong><span class="status">'+esc(result.listing.complianceStatus)+'</span></div><h3>'+esc(result.listing.title)+'</h3><p style="white-space:pre-line">'+esc(result.listing.description)+'</p><p class="hint">Редакционный угол: '+esc(result.listing.angle)+' · проверено Copy Critic и New Build Acceptance.</p></article>'+
+      '<details class="result" style="margin-top:12px;padding:12px"><summary style="cursor:pointer;font-weight:700">Другие проверенные варианты ('+variants.length+')</summary>'+variants.map(v=>'<article style="padding:12px 0;border-bottom:1px solid #e7e9e3"><strong>'+esc(v.angle)+' · '+esc(v.complianceStatus)+'</strong><h3>'+esc(v.title)+'</h3><p style="white-space:pre-line">'+esc(v.description)+'</p></article>').join("")+'</details><p class="hint">'+esc(result.note)+'</p>';
+    passportSyntheticResult.hidden=false;passportSyntheticStatus.textContent="Пример сформирован. Он не сохранён и не опубликован.";passportSyntheticReady=true;passportSyntheticDownload.disabled=false;
+  }catch(error){passportSyntheticStatus.textContent=error instanceof Error?error.message:"Ошибка демонстрации";}
+  finally{passportSyntheticRun.disabled=false;}
+});
+passportSyntheticDownload.addEventListener("click",async()=>{
+  if(!passportSyntheticReady)return;passportSyntheticDownload.disabled=true;passportSyntheticStatus.textContent="Готовим DOCX…";
+  try{
+    const response=await fetch("/api/passport-synthetic-first-listing.docx",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+    if(!response.ok){const result=await response.json();throw new Error(result.error||"Не удалось скачать DOCX");}
+    const blob=await response.blob();const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download="synthetic-first-listing.docx";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    passportSyntheticStatus.textContent="DOCX сформирован. Не используйте синтетический файл для публикации.";
+  }catch(error){passportSyntheticStatus.textContent=error instanceof Error?error.message:"Ошибка экспорта";}
+  finally{passportSyntheticDownload.disabled=false;}
+});
 
 const syntheticDemoButton=document.getElementById("run-synthetic-demo");
 const syntheticDemoStatus=document.getElementById("synthetic-demo-status");
@@ -1622,7 +1671,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
 document.getElementById("passport-auto-intake-button").addEventListener("click",async()=>{
  const input=document.getElementById("passport-auto-seed-url"),button=document.getElementById("passport-auto-intake-button"),status=document.getElementById("passport-auto-intake-status");
  const seedUrl=input.value.trim();
- if(!seedUrl){status.textContent="Введите название ЖК или публичную ссылку на страницу проекта.";input.focus();return;}
+ if(!seedUrl){status.textContent="Вставьте публичную HTTP- или HTTPS-ссылку на страницу нужного ЖК. Поиск только по названию пока недоступен.";input.focus();return;}
  button.disabled=true;status.textContent="Проверяем страницу, определяем идентичность и собираем доступные сведения…";
  try{
   const response=await fetch("/api/property-passport/intake",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({seedUrl})});
@@ -2102,7 +2151,11 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "GET" && req.url === "/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      res.end(html);
+      res.end(isLoopbackHost ? html : html
+        .replace('id="passport-synthetic-run"', 'id="passport-synthetic-run" disabled')
+        .replace('Сформировать пример объявления', 'Доступно только при локальном запуске')
+        .replace('Быстрый просмотр полного процесса', 'Локальная демонстрация полного процесса')
+        .replace('Результат не сохраняется и не публикуется.', 'На удалённом сервере демонстрация отключена. Запустите Content Studio локально, чтобы использовать синтетические данные.'));
       return;
     }
     if (req.method === "GET" && req.url === "/api/financial-center/latest") {
@@ -2862,6 +2915,11 @@ const server = createServer(async (req, res) => {
         const passportId = typeof previousCheckpoint.passportId === "string" ? previousCheckpoint.passportId : randomUUID();
         const versionId = typeof previousCheckpoint.versionId === "string" ? previousCheckpoint.versionId : randomUUID();
         const sourceUrl = seed.finalUrl;
+        const subjectHierarchy = resolvePassportSubjectHierarchy(
+          extraction,
+          { id: complexId, name: identity.identity.name },
+          () => randomUUID(),
+        );
         const source: PropertyPassportDraft["sources"][number] = {
           id: sourceId,
           kind: "SECONDARY",
@@ -2877,8 +2935,8 @@ const server = createServer(async (req, res) => {
           passportId,
           createdAt: now,
           complex: { id: complexId, name: identity.identity.name, city: identity.identity.city },
-          buildings: [],
-          lots: [],
+          buildings: subjectHierarchy.buildings,
+          lots: subjectHierarchy.lots,
           sources: [source],
           artifacts: [],
           evidence: [],
@@ -2898,6 +2956,20 @@ const server = createServer(async (req, res) => {
           seedPageAssignment: { scope: "COMPLEX", subjectId: complexId },
           assignPage: ({ url: pageUrl, extraction: pageExtraction }) => {
             if (!pageExtraction) return undefined;
+            const matchedSubjects = pageExtraction.subjectEntities
+              .map((entity) => subjectHierarchy.sourceEntitySubjects.get(entity.id))
+              .filter((subject): subject is { scope: "BUILDING" | "LOT"; subjectId: string } => subject !== undefined);
+            const subjectsByScope = new Map<"BUILDING" | "LOT", Set<string>>();
+            for (const subject of matchedSubjects) {
+              const ids = subjectsByScope.get(subject.scope) ?? new Set<string>();
+              ids.add(subject.subjectId);
+              subjectsByScope.set(subject.scope, ids);
+            }
+            const unambiguousAssignments = [...subjectsByScope.entries()]
+              .filter(([, ids]) => ids.size === 1)
+              .map(([scope, ids]) => ({ scope, subjectId: [...ids][0]!, basis: "IDENTITY_MATCH" as const }));
+            if (unambiguousAssignments.length > 0) return unambiguousAssignments;
+            if (matchedSubjects.length > 0) return undefined;
             const pathScoped = isWithinComplexSeedPath(seed.finalUrl, pageUrl);
             return isClearlyComplexScopedPage(
               pageExtraction,
@@ -2916,6 +2988,7 @@ const server = createServer(async (req, res) => {
             bodyBytes: seed.bodyBytes,
             contentType: seed.contentType,
           },
+          ...(heigitClient ? { discoverNearbyDestinations: (query: { complexName: string; city: string; countryCode?: string }) => heigitClient.discoverNearbyDestinations(query) } : {}),
           beforePersist: async ({ passportId: persistedPassportId, versionId: persistedVersionId, versionNumber }) => {
             if (!propertyResearchStore) return;
             lastSafeCheckpoint = {
@@ -2940,6 +3013,7 @@ const server = createServer(async (req, res) => {
               cacheHitCount,
             });
           },
+          ...(heigitClient ? { discoverNearbyDestinations: (query: { complexName: string; city: string; countryCode?: string }) => heigitClient.discoverNearbyDestinations(query) } : {}),
           fetchOptions: {
             hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
             maxBytes: 2 * 1024 * 1024,
@@ -2968,6 +3042,7 @@ const server = createServer(async (req, res) => {
           passport: result.passport,
           version: { id: result.persistence.versionId, version: result.persistence.version, status: "DRAFT" },
           persistence: result.persistence,
+          geospatial: result.geospatial,
           identity: identity.identity,
           collection: {
             pages: result.collection.pages.map((page) => ({ url: page.url, title: page.title, diagnostics: page.extraction.diagnostics })),
@@ -2976,7 +3051,7 @@ const server = createServer(async (req, res) => {
             unassignedPages: result.collection.unassignedPages,
             skipped: result.collection.skipped,
           },
-          note: "Паспорт создан автоматически. Источник пока классифицирован как SECONDARY: его официальность не подтверждена. Все извлечённые сведения остаются CANDIDATE; страницы без явного структурированного scope не привязаны.",
+          note: "Паспорт создан автоматически. Корпуса и квартиры добавляются только при явной и однозначной JSON-LD связи с ЖК/корпусом и наличии номера квартиры. Источник пока классифицирован как SECONDARY: его официальность не подтверждена. Все извлечённые сведения остаются CANDIDATE; неоднозначные страницы не привязаны.",
         });
       } catch (error) {
         const possiblyCommittedVersionId = typeof lastSafeCheckpoint.versionId === "string" ? lastSafeCheckpoint.versionId : "";
@@ -3928,6 +4003,7 @@ const server = createServer(async (req, res) => {
           passport: result.passport,
           passportValidation: result.passportValidation,
           persistence: result.persistence,
+          geospatial: result.geospatial,
           collection: {
             pages: result.collection.pages.map((page) => ({ url: page.url, title: page.title, diagnostics: page.extraction.diagnostics })),
             discoveredDocuments: result.collection.discoveredDocuments,
@@ -4132,6 +4208,29 @@ const server = createServer(async (req, res) => {
         res.end(document);
       } catch (error) {
         sendJson(res, 400, { error: error instanceof Error ? error.message : "Не удалось сформировать DOCX." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && (req.url === "/api/passport-synthetic-first-listing" || req.url === "/api/passport-synthetic-first-listing.docx")) {
+      if (!isLoopbackHost) { sendJson(res, 403, { error: "Синтетический сценарий доступен только на локальном loopback-сервере." }); return; }
+      await readBody(req, 1_000);
+      try {
+        const result = await runPassportBackedSyntheticFirstListing();
+        if (req.url.endsWith(".docx")) {
+          res.writeHead(200, {
+            "content-type": result.export.mimeType,
+            "content-disposition": 'attachment; filename="synthetic-first-listing.docx"',
+            "content-length": String(result.export.bytes.length),
+            "cache-control": "no-store",
+          });
+          res.end(result.export.bytes);
+        } else {
+          const { bytes: _bytes, ...exportMetadata } = result.export;
+          sendJson(res, 200, { ...result, export: exportMetadata });
+        }
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось выполнить синтетический сценарий." });
       }
       return;
     }

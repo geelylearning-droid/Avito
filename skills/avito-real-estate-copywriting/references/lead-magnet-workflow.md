@@ -21,7 +21,7 @@ A generic brochure or presentation is not automatically a strong magnet. The sys
 
 ### Current MVP selection rule — owner decision
 
-For every selling NEW_BUILD listing, the primary and mandatory lead magnet is the detailed presentation of the advertised ЖК. The final copy must contain exactly one Avito-chat CTA offering that presentation, regardless of whether a file, approval, owner assignment or delivery SLA is attached. The owner is responsible for preparing and delivering it; the generator must not decide whether it exists, inspect readiness metadata, invent its contents or promise a delivery time. Mortgage calculation/approval and viewing are secondary offers only when their real data, process and availability are supplied; they never replace the presentation CTA. This is a copy requirement, not a generation/export gate.
+For every selling NEW_BUILD listing, the primary and mandatory lead magnet is the detailed presentation of the advertised ЖК. The final copy must contain exactly one Avito-chat CTA offering that presentation, regardless of whether a file, approval, owner assignment or delivery SLA is attached. The owner is responsible for preparing and delivering it; the generator's responsibility is to include the required offer in the listing. Mortgage calculation/approval and viewing are secondary offers only when their real data, process and availability are supplied; they never replace the presentation CTA. This is a copy requirement, not a generation/export gate.
 
 
 
@@ -62,7 +62,7 @@ Use this owner-defined hierarchy. The primary offer is not selected by the gener
 2. Mortgage comparison/calculation or approval — secondary, only when current data and a real fulfilment process exist.
 3. Viewing appointment — secondary, only when property access and an actual slot/process are confirmed.
 
-The manager does not choose offers or run A/B tests. The final listing contains exactly one CTA: offer the detailed ЖК presentation through Avito chat. Do not add competing actions. The owner prepares and delivers the presentation; do not invent its contents or timing. Optional secondary offers never replace the presentation. This is a copy requirement, not a generation, editing, saving or export gate.
+The manager does not choose offers or run A/B tests. The final listing contains exactly one CTA: offer the detailed ЖК presentation through Avito chat. Do not add competing actions. The owner selects and fulfils the presentation offer. Optional secondary offers never replace the presentation. This is a copy requirement, not a generation, editing, saving or export gate.
 
 ## 4. Lead-magnet library by buyer outcome
 
@@ -242,7 +242,7 @@ For optional secondary magnets, READY means:
 - channel, delivery process and realistic SLA are confirmed;
 - material caveats and exclusions are visible.
 
-The readiness checklist above applies only to optional secondary magnets. For every selling NEW_BUILD listing, the detailed ЖК presentation CTA is mandatory even when no asset metadata is attached; its preparation and delivery belong to the owner. The generator must not inspect presentation readiness, invent its contents or promise timing. For all other optional magnets, omit unsupported deliverables and use only a truthful available next step. Missing optional assets never mark a draft NOT_READY or block generation, editing, saving or export.
+The readiness checklist above applies only to optional secondary magnets. For every selling NEW_BUILD listing, the detailed ЖК presentation CTA is mandatory even when no asset metadata is attached; its preparation and delivery belong to the owner. The generator includes the owner-selected offer; presentation fulfilment remains outside the generator's scope. For all other optional magnets, omit unsupported deliverables and use only a truthful available next step. Missing optional assets never mark a draft NOT_READY or block generation, editing, saving or export.
 
 ## 7. Avito delivery profile
 

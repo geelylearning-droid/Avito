@@ -805,6 +805,200 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         const microdataVersions = await passportStore.listVersions(microdataIntake.passportId);
         assert.equal(microdataVersions.length, 1, "lost acknowledgement recovery must not duplicate the immutable passport version");
 
+        // Explicit JSON-LD parent-child links create versioned BUILDING/LOT subjects,
+        // and matching structured IDs on discovered pages scope facts to those subjects.
+        const hierarchySeedUrl = "https://developer.example.org/hierarchy-river";
+        const hierarchyBuildingUrl = hierarchySeedUrl + "/corpus-2";
+        const hierarchyLotUrl = hierarchySeedUrl + "/apartments/42";
+        const hierarchySeedGraph = {
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@id": hierarchySeedUrl + "#complex",
+              "@type": "ApartmentComplex",
+              name: "ЖК Иерархия",
+              address: { "@type": "PostalAddress", addressLocality: "Воронеж" },
+              containsPlace: { "@id": hierarchySeedUrl + "#building-2" },
+            },
+            {
+              "@id": hierarchySeedUrl + "#building-2",
+              "@type": "ApartmentBuilding",
+              name: "Корпус 2",
+              containsPlace: { "@id": hierarchySeedUrl + "#lot-42" },
+            },
+            {
+              "@id": hierarchySeedUrl + "#lot-42",
+              "@type": "Apartment",
+              name: "Квартира 42",
+              identifier: "42",
+              numberOfRooms: 2,
+              floorSize: { "@type": "QuantitativeValue", value: 54.2 },
+            },
+            { "@id": hierarchySeedUrl + "#unlinked-building", "@type": "ApartmentBuilding", name: "Корпус 9" },
+          ],
+        };
+        const hierarchySeedHtml = '<html><body>' +
+          '<a href="/hierarchy-river/corpus-2">Квартиры корпуса 2</a>' +
+          '<a href="/hierarchy-river/apartments/42">Квартира 42</a>' +
+          '<script type="application/ld+json">' + JSON.stringify(hierarchySeedGraph) + '</script>' +
+          '</body></html>';
+        const hierarchyBuildingHtml = '<html><body>' +
+          '<script type="application/ld+json">' + JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "ApartmentBuilding",
+            "@id": hierarchySeedUrl + "#building-2",
+            name: "Корпус 2",
+          }) + '</script>' +
+          '<main><p>Этажность корпуса: 25 этажей</p></main></body></html>';
+        const hierarchyLotHtml = '<html><body>' +
+          '<script type="application/ld+json">' + JSON.stringify({
+            "@context": "https://schema.org",
+            "@graph": [
+              { "@type": "ApartmentBuilding", "@id": hierarchySeedUrl + "#building-2", name: "Корпус 2" },
+              {
+                "@type": "Apartment",
+                "@id": hierarchySeedUrl + "#lot-42",
+                name: "Квартира 42",
+                identifier: "42",
+                numberOfRooms: 2,
+                floorSize: { "@type": "QuantitativeValue", value: 54.2 },
+              },
+            ],
+          }) + '</script><main><p>Этажность корпуса: 25 этажей</p></main></body></html>';
+        for (const [url, html] of [
+          [hierarchySeedUrl, hierarchySeedHtml],
+          [hierarchyBuildingUrl, hierarchyBuildingHtml],
+          [hierarchyLotUrl, hierarchyLotHtml],
+        ] as const) {
+          await researchStore.putResponse({
+            url,
+            statusCode: 200,
+            contentType: "text/html",
+            body: Buffer.from(html, "utf8"),
+            fetchedAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+          });
+        }
+        const hierarchyResponse = await fetch(studioUrl + "/api/property-passport/intake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seedUrl: hierarchySeedUrl }),
+        });
+        assert.equal(hierarchyResponse.status, 201, "explicit subject hierarchy must persist as a passport DRAFT");
+        const hierarchyBody = await hierarchyResponse.json() as {
+          passportId: string;
+          passport: {
+            complex: { id: string };
+            buildings: Array<{ id: string; complexId: string; name: string }>;
+            lots: Array<{ id: string; buildingId: string; unitReference: string }>;
+            facts: Array<{ factKey: string; scope: string; subjectId: string; status: string }>;
+          };
+          collection: { pages: Array<{ url: string }> };
+        };
+        assert.equal(hierarchyBody.passport.buildings.length, 1, "unlinked building entities must not become passport subjects");
+        assert.equal(hierarchyBody.passport.buildings[0]?.name, "Корпус 2");
+        assert.equal(hierarchyBody.passport.buildings[0]?.complexId, hierarchyBody.passport.complex.id);
+        assert.equal(hierarchyBody.passport.lots.length, 1);
+        assert.equal(hierarchyBody.passport.lots[0]?.unitReference, "42");
+        assert.equal(hierarchyBody.passport.lots[0]?.buildingId, hierarchyBody.passport.buildings[0]?.id);
+        assert.equal(hierarchyBody.collection.pages.length, 3);
+        const buildingId = hierarchyBody.passport.buildings[0]!.id;
+        const lotId = hierarchyBody.passport.lots[0]!.id;
+        assert.ok(hierarchyBody.passport.facts.some(fact =>
+          fact.scope === "BUILDING" && fact.subjectId === buildingId &&
+          fact.factKey === "building.floors_total" && fact.status === "CANDIDATE"));
+        assert.ok(hierarchyBody.passport.facts.some(fact =>
+          fact.scope === "LOT" && fact.subjectId === lotId &&
+          fact.factKey === "lot.total_area" && fact.status === "CANDIDATE"));
+        assert.ok(hierarchyBody.passport.facts.some(fact =>
+          fact.scope === "LOT" && fact.subjectId === lotId &&
+          fact.factKey === "lot.room_count" && fact.status === "CANDIDATE"));
+        const persistedHierarchy = await passportStore.getLatestVersion(hierarchyBody.passportId);
+        assert.equal(persistedHierarchy?.snapshot.buildings.length, 1);
+        assert.equal(persistedHierarchy?.snapshot.lots.length, 1);
+        assert.ok(persistedHierarchy?.snapshot.facts.some(fact =>
+          fact.scope === "LOT" && fact.subjectId === lotId && fact.factKey === "lot.total_area"));
+
+        // Microdata uses the same explicit itemprop relationship contract. Stable absolute
+        // itemid values allow separately discovered pages to attach to the seed subjects.
+        const microHierarchySeedUrl = "https://developer.example.org/microdata-hierarchy";
+        const microHierarchyBuildingUrl = microHierarchySeedUrl + "/corpus-1";
+        const microHierarchyLotUrl = microHierarchySeedUrl + "/apartments/7";
+        const microHierarchySeedHtml = '<html><body>' +
+          '<a href="/microdata-hierarchy/corpus-1">Квартиры корпуса 1</a>' +
+          '<a href="/microdata-hierarchy/apartments/7">Квартира 7</a>' +
+          '<main itemscope itemtype="https://schema.org/ApartmentComplex" itemid="' + microHierarchySeedUrl + '#complex">' +
+          '<h1 itemprop="name">ЖК Микро Иерархия</h1>' +
+          '<div itemprop="address" itemscope itemtype="https://schema.org/PostalAddress"><span itemprop="addressLocality">Воронеж</span></div>' +
+          '<div itemprop="containsPlace" itemscope itemtype="https://schema.org/ApartmentBuilding" itemid="' + microHierarchySeedUrl + '#building-1">' +
+          '<h2 itemprop="name">Корпус 1</h2>' +
+          '<div itemprop="containsPlace" itemscope itemtype="https://schema.org/Apartment" itemid="' + microHierarchySeedUrl + '#lot-7">' +
+          '<span itemprop="name">Квартира 7</span><meta itemprop="identifier" content="7">' +
+          '<meta itemprop="numberOfRooms" content="1"><meta itemprop="floorSize" content="39.1">' +
+          '</div></div></main></body></html>';
+        const microHierarchyBuildingHtml = '<html><body>' +
+          '<div itemscope itemtype="https://schema.org/ApartmentBuilding" itemid="' + microHierarchySeedUrl + '#building-1">' +
+          '<h1 itemprop="name">Корпус 1</h1></div>' +
+          '<main><p>Этажность корпуса: 18 этажей</p></main></body></html>';
+        const microHierarchyLotHtml = '<html><body>' +
+          '<div itemscope itemtype="https://schema.org/ApartmentBuilding" itemid="' + microHierarchySeedUrl + '#building-1">' +
+          '<h2 itemprop="name">Корпус 1</h2>' +
+          '<div itemprop="containsPlace" itemscope itemtype="https://schema.org/Apartment" itemid="' + microHierarchySeedUrl + '#lot-7">' +
+          '<span itemprop="name">Квартира 7</span><meta itemprop="identifier" content="7">' +
+          '<meta itemprop="numberOfRooms" content="1"><meta itemprop="floorSize" content="39.1">' +
+          '</div></div><main><p>Этажность корпуса: 18 этажей</p></main></body></html>';
+        for (const [url, html] of [
+          [microHierarchySeedUrl, microHierarchySeedHtml],
+          [microHierarchyBuildingUrl, microHierarchyBuildingHtml],
+          [microHierarchyLotUrl, microHierarchyLotHtml],
+        ] as const) {
+          await researchStore.putResponse({
+            url,
+            statusCode: 200,
+            contentType: "text/html",
+            body: Buffer.from(html, "utf8"),
+            fetchedAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+          });
+        }
+        const microHierarchyResponse = await fetch(studioUrl + "/api/property-passport/intake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seedUrl: microHierarchySeedUrl }),
+        });
+        assert.equal(microHierarchyResponse.status, 201, "explicit Microdata subject hierarchy must persist as a passport DRAFT");
+        const microHierarchyBody = await microHierarchyResponse.json() as {
+          passportId: string;
+          passport: {
+            complex: { id: string };
+            buildings: Array<{ id: string; complexId: string; name: string }>;
+            lots: Array<{ id: string; buildingId: string; unitReference: string }>;
+            facts: Array<{ factKey: string; scope: string; subjectId: string; status: string }>;
+          };
+          collection: { pages: Array<{ url: string }> };
+        };
+        assert.equal(microHierarchyBody.passport.buildings.length, 1);
+        assert.equal(microHierarchyBody.passport.buildings[0]?.name, "Корпус 1");
+        assert.equal(microHierarchyBody.passport.buildings[0]?.complexId, microHierarchyBody.passport.complex.id);
+        assert.equal(microHierarchyBody.passport.lots.length, 1);
+        assert.equal(microHierarchyBody.passport.lots[0]?.unitReference, "7");
+        assert.equal(microHierarchyBody.passport.lots[0]?.buildingId, microHierarchyBody.passport.buildings[0]?.id);
+        assert.equal(microHierarchyBody.collection.pages.length, 3);
+        const microBuildingId = microHierarchyBody.passport.buildings[0]!.id;
+        const microLotId = microHierarchyBody.passport.lots[0]!.id;
+        assert.ok(microHierarchyBody.passport.facts.some(fact =>
+          fact.scope === "BUILDING" && fact.subjectId === microBuildingId &&
+          fact.factKey === "building.floors_total" && fact.status === "CANDIDATE"));
+        assert.ok(microHierarchyBody.passport.facts.some(fact =>
+          fact.scope === "LOT" && fact.subjectId === microLotId &&
+          fact.factKey === "lot.total_area" && fact.status === "CANDIDATE"));
+        assert.ok(microHierarchyBody.passport.facts.some(fact =>
+          fact.scope === "LOT" && fact.subjectId === microLotId &&
+          fact.factKey === "lot.room_count" && fact.status === "CANDIDATE"));
+        const persistedMicroHierarchy = await passportStore.getLatestVersion(microHierarchyBody.passportId);
+        assert.equal(persistedMicroHierarchy?.snapshot.buildings.length, 1);
+        assert.equal(persistedMicroHierarchy?.snapshot.lots.length, 1);
+
         const nameOnlyIntakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

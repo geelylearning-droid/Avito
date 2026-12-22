@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
 import { toNewBuildIntakeProfile } from "../src/integrations/property-collector/passport-newbuild-intake-adapter.js";
+import { mergeNearbyDestinationsIntoPassport } from "../src/application/property/merge-nearby-destinations-into-passport.js";
 import { buildDisplayedCharacteristics, generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
-import type { CopywriterModel } from "../src/application/content/ai-copywriter.js";
+import { generateCopyVariants, type CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import type { ReadyLeadMagnet } from "../src/application/content/description-intelligence.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
@@ -373,6 +374,148 @@ test("does not silently choose between a direct lot fact and a different inherit
     selectedLotIds: ["lot-1"],
   });
   assert.ok(result.adapterIssues.some((issue) => issue.code === "applicable_fact_value_collision" && issue.severity === "BLOCK"));
+});
+
+test("blocks conflicting complex- and building-level facts both inherited by the same lot", () => {
+  const input = passport();
+  const inheritedFacts = [
+    {
+      id: "fact-complex-courtyard", factKey: "complex.courtyard", scope: "COMPLEX" as const,
+      subjectId: "complex-1", rawValue: "Двор без машин", normalizedValue: "Двор без машин",
+      sourceId: "source-1", evidenceId: "evidence-1", status: "VERIFIED" as const,
+      extractionMethod: "DOCUMENT_PARSE" as const, confidence: 0.99, observedAt: timestamp,
+      reviewedBy: "manager-1", reviewedAt: timestamp,
+    },
+    {
+      id: "fact-building-courtyard", factKey: "complex.courtyard", scope: "BUILDING" as const,
+      subjectId: "building-1", rawValue: "Двор с парковкой", normalizedValue: "Двор с парковкой",
+      sourceId: "source-1", evidenceId: "evidence-1", status: "VERIFIED" as const,
+      extractionMethod: "DOCUMENT_PARSE" as const, confidence: 0.99, observedAt: timestamp,
+      reviewedBy: "manager-1", reviewedAt: timestamp,
+    },
+  ];
+  const result = toNewBuildIntakeProfile({
+    ...input,
+    facts: [...input.facts, ...inheritedFacts],
+    applicability: inheritedFacts.map((fact, index) => ({
+      id: "applicability-" + index,
+      factId: fact.id,
+      targetScope: "LOT" as const,
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Подтверждена применимость к выбранному лоту.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    })),
+  }, {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1"],
+  });
+
+  assert.ok(result.adapterIssues.some((issue) =>
+    issue.code === "applicable_fact_value_collision" && issue.severity === "BLOCK"));
+  assert.equal(result.profile.lots[0]?.facts.some((fact) => fact.key === "complex.courtyard"), false,
+    "neither contradictory inherited value may reach the copywriter");
+});
+
+test("deduplicates equal inherited facts and prefers the more specific building scope", () => {
+  const input = passport();
+  const inheritedFacts = [
+    {
+      id: "fact-complex-courtyard", factKey: "complex.courtyard", scope: "COMPLEX" as const,
+      subjectId: "complex-1", rawValue: "Двор без машин", normalizedValue: "Двор без машин",
+      sourceId: "source-1", evidenceId: "evidence-1", status: "VERIFIED" as const,
+      extractionMethod: "DOCUMENT_PARSE" as const, confidence: 0.99, observedAt: timestamp,
+      reviewedBy: "manager-1", reviewedAt: timestamp,
+    },
+    {
+      id: "fact-building-courtyard", factKey: "complex.courtyard", scope: "BUILDING" as const,
+      subjectId: "building-1", rawValue: "Двор без машин", normalizedValue: "Двор без машин",
+      sourceId: "source-1", evidenceId: "evidence-1", status: "VERIFIED" as const,
+      extractionMethod: "DOCUMENT_PARSE" as const, confidence: 0.99, observedAt: timestamp,
+      reviewedBy: "manager-1", reviewedAt: timestamp,
+    },
+  ];
+  const result = toNewBuildIntakeProfile({
+    ...input,
+    facts: [...input.facts, ...inheritedFacts],
+    applicability: inheritedFacts.map((fact, index) => ({
+      id: "applicability-" + index,
+      factId: fact.id,
+      targetScope: "LOT" as const,
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Подтверждена применимость к выбранному лоту.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    })),
+  }, {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1"],
+  });
+
+  const matching = result.profile.lots[0]?.facts.filter((fact) => fact.key === "complex.courtyard") ?? [];
+  assert.equal(matching.length, 1);
+  assert.equal(matching[0]?.passportFactId, "fact-building-courtyard");
+  assert.equal(matching[0]?.scope, "BUILDING");
+  assert.equal(result.adapterIssues.some((issue) => issue.code === "applicable_fact_value_collision"), false);
+});
+
+test("an unverified direct lot candidate does not shadow a verified applicable complex fact", () => {
+  const input = passport();
+  const inherited = {
+    id: "fact-complex-courtyard",
+    factKey: "complex.courtyard",
+    scope: "COMPLEX" as const,
+    subjectId: "complex-1",
+    rawValue: "Двор без машин",
+    normalizedValue: "Двор без машин",
+    sourceId: "source-1",
+    evidenceId: "evidence-1",
+    status: "VERIFIED" as const,
+    extractionMethod: "DOCUMENT_PARSE" as const,
+    confidence: 0.99,
+    observedAt: timestamp,
+    reviewedBy: "manager-1",
+    reviewedAt: timestamp,
+  };
+  const { reviewedBy: _reviewedBy, reviewedAt: _reviewedAt, ...candidateBase } = inherited;
+  const directCandidate = {
+    ...candidateBase,
+    id: "fact-lot-courtyard-candidate",
+    scope: "LOT" as const,
+    subjectId: "lot-1",
+    rawValue: "Двор без машин",
+    status: "CANDIDATE" as const,
+    extractionMethod: "STRUCTURED_DATA" as const,
+  };
+  const result = toNewBuildIntakeProfile({
+    ...input,
+    facts: [...input.facts, inherited, directCandidate],
+    applicability: [{
+      id: "applicability-courtyard-lot-1",
+      factId: inherited.id,
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Факт комплекса явно применим к выбранному лоту.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  }, {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1"],
+  });
+
+  const matching = result.profile.lots[0]?.facts.filter((fact) => fact.key === "complex.courtyard") ?? [];
+  assert.equal(matching.length, 1);
+  assert.equal(matching[0]?.verified, true);
+  assert.equal(matching[0]?.scope, "COMPLEX");
+  assert.equal(matching[0]?.passportFactId, inherited.id);
+  assert.equal(result.adapterIssues.some((issue) => issue.code === "applicable_fact_value_collision"), false);
 });
 
 test("maps only the explicitly selected lot and keeps candidate facts unverified", () => {
@@ -1676,4 +1819,62 @@ test("passport copywriter passes a version-bound marketing profile scoped to the
   assert.equal(result.input?.marketingProfile?.passportVersion, version.version);
   assert.ok(result.input?.marketingProfile?.characteristics.some((item) => item.sourceFactId === "fact-complex-courtyard"));
   assert.equal(result.input?.marketingProfile?.characteristics.some((item) => item.sourceFactId === "fact-other-lot-layout"), false);
+});
+
+test("keeps verified map-provider POIs in marketing context, not apartment listing facts", () => {
+  const merged = mergeNearbyDestinationsIntoPassport({
+    passport: passport(),
+    destinations: [{
+      id: "node:444", name: "Парк", category: "PARK", latitude: 51.7, longitude: 39.2,
+      walkingDistanceMeters: 500, walkingMinutes: 7,
+      routeBasis: "PEDESTRIAN_ROUTE", provider: "HEIGIT_OPENROUTESERVICE",
+      sourceUrl: "https://www.openstreetmap.org/node/444",
+      observedAt: timestamp, attribution: "© openrouteservice by HeiGIT | Data from OpenStreetMap",
+    }],
+    createId: (() => { let index = 0; return (kind: "fact" | "evidence") => `map-${kind}-${++index}`; })(),
+  });
+  const result = toNewBuildIntakeProfile(merged.passport, {
+    listingScope: "LOT", constructionStage: "UNKNOWN", selectedLotIds: ["lot-1"],
+  });
+  assert.equal(result.profile.lots[0]?.facts.some((fact) => fact.key.startsWith("location.poi.")), false);
+  assert.ok(result.profile.lots[0]?.facts.some((fact) => fact.key === "lot.total_area"));
+});
+
+
+test("passes fresh verified project POIs to copywriter as complex-scoped facts, not structured lot fields", async () => {
+  const merged = mergeNearbyDestinationsIntoPassport({
+    passport: passport(),
+    destinations: [{
+      id: "node:444", name: "Парк Победы", category: "PARK", latitude: 51.7, longitude: 39.2,
+      walkingDistanceMeters: 500, walkingMinutes: 7,
+      routeBasis: "PEDESTRIAN_ROUTE", provider: "HEIGIT_OPENROUTESERVICE",
+      sourceUrl: "https://www.openstreetmap.org/node/444",
+      observedAt: timestamp, attribution: "© openrouteservice by HeiGIT | Data from OpenStreetMap",
+    }],
+    createId: (() => { let index = 0; return (kind: "fact" | "evidence") => `map-copy-${kind}-${++index}`; })(),
+  });
+  const result = preparePassportNewBuildCopywriterInput({
+    version: versionFromPassport(merged.passport),
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+  assert.equal(result.status, "READY_TO_GENERATE");
+  if (!result.input) throw new Error("Expected copywriter input");
+  assert.ok(result.input.facts.some(fact =>
+    fact.key === "complex.location.poi.node_444.name" &&
+    fact.value === "Парк Победы" &&
+    fact.provenance.passportScope === "COMPLEX" &&
+    fact.provenance.passportSubjectId === "complex-1"));
+  assert.ok(result.input.facts.some(fact =>
+    fact.key === "complex.location.poi.node_444.walking_minutes" && fact.value === 7));
+  assert.equal((result.input.displayedCharacteristics ?? []).some(value => value.includes("Парк Победы")), false);
+
+  let modelInput: Parameters<CopywriterModel["generate"]>[0] | undefined;
+  const model: CopywriterModel = {
+    async generate(input) { modelInput = input; return []; },
+  };
+  await generateCopyVariants(model, result.input);
+  assert.equal(modelInput?.allowedFacts["complex.location.poi.node_444.name"], "Парк Победы");
+  assert.equal(modelInput?.allowedFacts["complex.location.poi.node_444.walking_distance_meters"], 500);
+  assert.equal(modelInput?.allowedFacts["complex.location.poi.node_444.walking_minutes"], 7);
 });

@@ -68,13 +68,18 @@ function excerptForIssue(code: string, message: string, description: string): st
 function repairForIssue(code: string, route: CritiqueRoute): string {
   if (/unsupported_declared_fact|unverified_descriptor_claim|unsupported_semantic_terms/.test(code)) return "Удалите утверждение либо подтвердите его фактом нужного объекта и scope; не заменяйте его догадкой.";
   if (/unmatched_numeric_claim|contradictory_verified_fact/.test(code)) return "Сверьте значение с подтверждённым фактом того же типа; исправьте текст или отправьте исходный факт на перепроверку.";
-  if (/buyer_goal_supports_investment|angle_/.test(code)) return "Верните аргументацию к задаче из Buyer Brief; не меняйте цель покупателя ради выбранного творческого угла.";
+  if (/angle_no_unsupported_return_promise/.test(code)) return "Удалите неподтверждённое обещание аренды, доходности или окупаемости; если финансовых данных нет, прямо обозначьте, что вывод требует отдельного расчёта.";
+  if (/angle_known_entry_parameter/.test(code)) return "Покажите точный подтверждённый параметр входа — например, стоимость квартиры или цену за м² — без вывода о доходности.";
+  if (/angle_financial_context/.test(code)) return "Назовите подтверждённый финансовый параметр либо прямо укажите, каких данных не хватает для оценки; не подменяйте расчёт одной ценой.";
+  if (/angle_grounded_feature/.test(code)) return "Выберите функциональную особенность, которая подтверждена фактом объекта, и объясните её практическое использование без новых обещаний.";
+  if (/buyer_goal_supports_investment|angle_buyer_goal/.test(code)) return "Верните аргументацию к задаче из Buyer Brief; не меняйте цель покупателя ради выбранного творческого угла.";
+  if (/angle_/.test(code)) return "Исправьте именно отмеченный элемент выбранного угла, сохранив факты и не добавляя неподтверждённых характеристик.";
   if (/characteristics_description_overlap/.test(code)) return "Уберите механический повтор характеристики; оставьте только дополнительное практическое объяснение, подтверждённое паспортом.";
   if (/hook_/.test(code)) return "Начните с конкретного подтверждённого отличия, которое добавляет смысл к заголовку и характеристикам.";
   if (/cta_missing|cta_generic/.test(code)) return "Сформулируйте одно конкретное действие в чате Авито, связанное с задачей покупателя; не обещайте отсутствующий материал.";
   if (/multiple_cta/.test(code)) return "Оставьте один основной следующий шаг и уберите конкурирующие просьбы.";
   if (/cta_not_final/.test(code)) return "Перенесите единственный основной призыв в конец описания.";
-  if (/lead_magnet/.test(code)) return "Не обещайте недоступный материал; используйте только реально подготовленный и разрешённый к выдаче актив.";
+  if (/lead_magnet/.test(code)) return "Уберите только предложение о дополнительном материале без готового файла. Обязательный финальный CTA с запросом подробной презентации ЖК сохраните; не добавляйте обещаний срока или автоматической отправки.";
   if (/semantic_stuffing/.test(code)) return "Оставьте поисковые формулировки только там, где они естественно помогают понять объект.";
   if (route === "EXPRESSION") return "Перепишите только отмеченный фрагмент простым естественным русским языком, сохранив факты и смысл.";
   if (route === "STRUCTURE") return "Перестройте порядок или разбивку текста, не добавляя новых характеристик.";
@@ -153,8 +158,8 @@ function evaluateAngleConformance(
   facts: readonly VerifiedPropertyFact[],
   buyerBrief?: BuyerBriefInput,
 ): AngleConformanceReport {
-  const text = content.description;
-  const opening = text.slice(0, 200);
+  const text = content.title + "\n" + content.description;
+  const opening = content.description.slice(0, 200);
   const expressed = (fact: VerifiedPropertyFact | undefined, source: string): boolean =>
     !!fact && isTrustedAngleFact(fact) && isVerifiedFactExpressedInText(fact, source);
   const findFact = (keys: readonly string[]): VerifiedPropertyFact | undefined => {
@@ -165,17 +170,30 @@ function evaluateAngleConformance(
   let hasAngleEvidence = false;
   if (angle === "FACT_FIRST") {
     const complex = findFact(["complex", "complexName"]);
-    const rooms = findFact(["rooms", "roomCount"]);
-    const area = findFact(["areaM2"]);
-    const floor = findFact(["floor"]);
     const complexInOpening = expressed(complex, opening);
-    const areaInOpening = expressed(area, opening);
-    const floorInOpening = expressed(floor, opening);
-    const roomsInOpening = expressed(rooms, opening);
-    hasAngleEvidence = complexInOpening || areaInOpening || floorInOpening || roomsInOpening;
+    // Avito already renders room count, total area, floor and sale price as
+    // structured characteristics. FACT_FIRST must lead with the ЖК and a
+    // distinct verified property fact, not duplicate those dedicated fields.
+    const structuredCharacteristicKeys = new Set([
+      "rooms", "roomCount", "areaM2", "floor", "floorsTotal",
+      "price", "priceRubles", "pricePerM2", "purchaseCost",
+      "lot.price", "lot.price_per_m2", "lot.purchase_cost",
+    ]);
+    const buyerRelevantOpeningFacts = facts.filter((fact) =>
+      !structuredCharacteristicKeys.has(fact.key) &&
+      !["complex", "complexName"].includes(fact.key) &&
+      isTrustedAngleFact(fact) &&
+      isVerifiedFactExpressedInText(fact, opening),
+    );
+    hasAngleEvidence = complexInOpening || buyerRelevantOpeningFacts.length > 0;
     checks = [
       { id: "COMPLEX_IN_OPENING", passed: complexInOpening, evidence: complexInOpening ? ["complex fact appears in first 200 characters"] : [], failure: "Вариант FACT_FIRST должен назвать ЖК в первом экране." },
-      { id: "CORE_FACTS_IN_OPENING", passed: areaInOpening && floorInOpening, evidence: [areaInOpening ? "fact:areaM2" : "", floorInOpening ? "fact:floor" : "", roomsInOpening ? "fact:rooms" : ""].filter(Boolean), failure: "В первом экране обязательно должны быть площадь и этаж квартиры. Комнатность усиливает подачу, но не заменяет эти параметры." },
+      {
+        id: "BUYER_RELEVANT_FACT_IN_OPENING",
+        passed: buyerRelevantOpeningFacts.length > 0,
+        evidence: buyerRelevantOpeningFacts.map((fact) => "fact:" + fact.key),
+        failure: "В первом экране нужен конкретный подтверждённый аргумент помимо структурированных характеристик Авито.",
+      },
     ];
   } else if (angle === "LIFESTYLE") {
     // Total apartment area alone is not a lifestyle feature. Require a
@@ -189,10 +207,18 @@ function evaluateAngleConformance(
       ) &&
       isVerifiedFactExpressedInText(fact, text),
     );
-    const practicalPattern = /(?:разделить|разместить|организовать|использовать|зона\s+для|место\s+для|предусмотрен[аоы]?\s+для|можно\s+выделить)/i;
+    const practicalPattern = /(?:разделить|разместить|организовать|использовать|зон[а-яё]*\s+для|место\s+для|предусмотрен[аоы]?\s+для|можно\s+выделить)/i;
     const sentences = text.split(/(?<=[.!?])\s+/u);
     const practicalSentences = featureFacts.flatMap((fact) =>
-      sentences.filter((sentence) => isVerifiedFactExpressedInText(fact, sentence) && practicalPattern.test(sentence)),
+      sentences.filter((sentence) => {
+        const exactFactInSentence = isVerifiedFactExpressedInText(fact, sentence);
+        // A feature may be named and quantified in the headline, then referred to
+        // naturally in the description without mechanically repeating its area.
+        const sameFeatureReference =
+          /^(?:kitchen(?:Living)?AreaM2)$/i.test(fact.key) && /кухн[а-яё-]*гостин[а-яё]*/iu.test(sentence) ||
+          /^bedroom(?:One|Two)?AreaM2$/i.test(fact.key) && /спальн[а-яё]*/iu.test(sentence);
+        return (exactFactInSentence || sameFeatureReference) && practicalPattern.test(sentence);
+      }),
     );
     const practicalExplanation = practicalSentences.length > 0;
     hasAngleEvidence = featureFacts.length > 0;
@@ -205,6 +231,11 @@ function evaluateAngleConformance(
       if (!isTrustedAngleFact(fact) ||
         !/^(?:priceRubles|price|pricePerM2|purchaseCost|downPayment|equityContribution)$/i.test(fact.key) &&
         !/^lot\.(?:price|price_per_m2|purchase_cost|down_payment|equity_contribution)$/i.test(fact.key)) return false;
+      // Total lot sale price is already rendered in Avito’s dedicated price field.
+      // Its verified presence is enough for the investment entry-parameter check;
+      // never require the copywriter to repeat it in title or description.
+      if (/^(?:priceRubles|price|purchaseCost)$/i.test(fact.key) ||
+        /^lot\.(?:price|purchase_cost)$/i.test(fact.key)) return true;
       if (isVerifiedFactExpressedInText(fact, text)) return true;
       // Prices are commonly formatted with spaces or non-breaking spaces
       // (e.g. 5 140 000 ₽), while passport values are stored as integers.
@@ -213,12 +244,47 @@ function evaluateAngleConformance(
       if (!Number.isFinite(numericValue) || numericValue <= 0) return false;
       const digits = String(Math.round(numericValue));
       const textDigits = text.replace(/\D/g, "");
-      return textDigits.includes(digits);
+      if (textDigits.includes(digits)) return true;
+      // Buyer-facing headlines often abbreviate prices in millions (e.g. 6,45 млн ₽).
+      // Match the normalized amount to the verified passport value, not arbitrary digits.
+      // Require an explicit currency unit so unrelated "million" quantities cannot prove a price.
+      const millionAmounts = [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*млн\s*(?:₽|руб(?:лей|ля)?)/giu)];
+      return millionAmounts.some((match) =>
+        Math.round(Number(match[1]!.replace(",", ".")) * 1_000_000) === Math.round(numericValue),
+      );
     });
     const explicitFinancialGap = /(?:нет\s+(?:данных|информации)|данн[а-яё]*.{0,100}\s+нет|не\s+(?:указан[аоы]?|известн[аоы]?)|требу[ею]т\s+(?:отдельного\s+)?расч[её]та|нужно\s+(?:уточнить|рассчитать)|остальн[а-яё]*\s+(?:расход[а-яё]*|услови[а-яё]*).{0,80}(?:уточнить|рассчитать|сопоставить|требу[ею]т)|без\s+(?:данных|расч[её]та))/i.test(text);
-    const unsupportedReturnLanguage = !explicitFinancialGap &&
-      /(?:доходност[ьи]|окупаемост[ьи]|гарантированн[а-яё]*\s+(?:доход|доходност|прибыл)|пассивн[а-яё]*\s+доход|рост\s+стоимост[ьи]|арендн[а-яё]*\s+доход)/i.test(text) &&
-      !facts.some((fact) => isTrustedAngleFact(fact) && /(?:rent|rental|yield|roi|return|income|priceGrowth)/i.test(fact.key) && isVerifiedFactExpressedInText(fact, text));
+    const hasVerifiedYieldFact = facts.some((fact) =>
+      isTrustedAngleFact(fact) &&
+      /(?:yield|roi|return|payback|profitability|priceGrowth)/i.test(fact.key) &&
+      isVerifiedFactExpressedInText(fact, text),
+    );
+    const hasVerifiedRentalFact = facts.some((fact) =>
+      isTrustedAngleFact(fact) &&
+      /(?:rent|rental)/i.test(fact.key) &&
+      isVerifiedFactExpressedInText(fact, text),
+    );
+    // A disclaimer about missing inputs must not cancel a positive claim elsewhere
+    // in the same description. Keep yield/payback and rental-rate evidence separate:
+    // a verified rent amount does not prove a yield, and a yield fact does not prove rent.
+    const quantifiedYieldClaim =
+      /(?:доходност[ьи]|окупаемост[ьи])[^.!?\n]{0,40}\d/i.test(text);
+    const quantifiedRentClaim =
+      /арендн[а-яё]*\s+(?:ставк[а-яё]*|плат[а-яё]*|доход[а-яё]*)[^.!?\n]{0,40}\d|ставк[а-яё]*\s+аренд[а-яё]*[^.!?\n]{0,40}\d|аренд[а-яё]*\s+(?:—|:|от)\s*\d|сда[её]тся\s+за\s+\d/i.test(text);
+    const unqualifiedReturnPromise =
+      /(?:гарантированн[а-яё]*\s+(?:доход|доходност|прибыл)|пассивн[а-яё]*\s+доход|рост\s+стоимост[ьи]|арендн[а-яё]*\s+доход)/i.test(text);
+    const positiveRentalIncomePromise =
+      /(?:квартир[а-яё]*|объект|инвестиц[а-яё]*|аренд[а-яё]*)[^.!?\n]{0,60}(?:будет\s+)?(?:приносить|приносит|обеспечит|даст)\s+(?:стабильн[а-яё]*\s+|регулярн[а-яё]*\s+)?(?:арендн[а-яё]*\s+)?доход|(?:доход|прибыл[ьи])\s+от\s+аренд[а-яё]*[^.!?\n]{0,50}(?:гарантирован|обеспечен|стабилен|ожидает)/i.test(text);
+    const positiveFinancialOutcomePromise =
+      /(?:окупаемост[ьи]|доходност[ьи])[^.!?\n]{0,40}(?:гарантирован[а-яё]*|обеспечен[а-яё]*|подтвержден[а-яё]*|достижим[а-яё]*)|(?:гарантирован[а-яё]*|обеспечен[а-яё]*|подтвержден[а-яё]*|достижим[а-яё]*)[^.!?\n]{0,40}(?:окупаемост[ьи]|доходност[ьи])/i.test(text);
+    const unsupportedReturnLanguage =
+      (quantifiedYieldClaim && !hasVerifiedYieldFact) ||
+      (positiveFinancialOutcomePromise && !hasVerifiedYieldFact) ||
+      (quantifiedRentClaim && !hasVerifiedRentalFact) ||
+      (positiveRentalIncomePromise && !hasVerifiedRentalFact) ||
+      (!explicitFinancialGap && /(?:доходност[ьи]|окупаемост[ьи])/i.test(text) && !hasVerifiedYieldFact) ||
+      (!explicitFinancialGap && unqualifiedReturnPromise &&
+        (/(?:арендн[а-яё]*\s+доход|пассивн[а-яё]*\s+доход)/i.test(text) ? !hasVerifiedRentalFact : !hasVerifiedYieldFact));
     const verifiedFinancialContext = facts.some((fact) =>
       isTrustedAngleFact(fact) &&
       /(?:rent|rental|yield|roi|return|income|priceGrowth|maintenance|utilities|mortgage|downPayment|payment|commission|tax|operatingCost)/i.test(fact.key) &&
@@ -285,7 +351,8 @@ export function critiqueCopy(
   }
   // Publication acceptance is reported separately and must not distort the
   // generation critique: synthetic/incomplete inputs are valid for copy QA.
-  // The content pipeline still applies this report as a hard publication gate.
+  // The report remains an editorial diagnostic; it does not block draft creation,
+  // saving or export. The pipeline may use it to rank otherwise reviewed drafts.
   if (content.description.trim().length < 80) {
     issues.push({
       code: "description_thin",

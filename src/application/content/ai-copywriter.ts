@@ -6,6 +6,15 @@ import type { CompetitorEditorialGuidanceItem } from "./competitor-editorial-gui
 import type { BuyerBriefInput, ReadyLeadMagnet } from "./description-intelligence.js";
 import type { ComplexMarketingProfile } from "../property/build-complex-marketing-profile.js";
 import type { PassportSourceAuthority, PassportSourceKind, EvidenceClass } from "../../domain/property-passport.js";
+import { isVerifiedFactExpressedInText } from "./semantic-intelligence.js";
+
+export interface BrokerProfile {
+  /** Fictional or owner-supplied person responsible for this exact listing request. */
+  name: string;
+  role: string;
+  /** Concrete buyer-facing work the named broker personally takes responsibility for. */
+  responsibility: string;
+}
 
 export interface OwnerContextMaterial {
   artifactId: string; sourceId: string; sourceTitle: string;
@@ -73,6 +82,8 @@ export interface CopywriterInput {
   requiredAngles?: CopyVariant["angle"][];
   /** Owner-supplied research and prior material; context only, never admissible property evidence. */
   ownerContext?: readonly OwnerContextMaterial[];
+  /** Named responsible broker; service context only, never property evidence. */
+  brokerProfile?: BrokerProfile;
   /** Segment-matched historical conversion hypotheses; observational only, never property evidence. */
   performanceContext?: CopywriterPerformanceContext;
 }
@@ -93,6 +104,7 @@ export interface CopywriterModel {
     /** Exact values shown in structured listing characteristics for overlap review. */
     displayedCharacteristics?: readonly string[];
     ownerContext?: readonly OwnerContextMaterial[];
+    brokerProfile?: BrokerProfile;
     performanceContext?: CopywriterPerformanceContext;
   }): Promise<CopyVariant[]>;
 }
@@ -104,6 +116,67 @@ function isTrustedFact(fact: VerifiedPropertyFact): boolean {
 
 function allowedFacts(facts: readonly VerifiedPropertyFact[]): Record<string, string | number> {
   return Object.fromEntries(facts.filter(isTrustedFact).map((fact) => [fact.key, fact.value]));
+}
+
+function objectionEvidenceIsGrounded(
+  concern: string,
+  variant: CopyVariant,
+  facts: readonly VerifiedPropertyFact[],
+): boolean {
+  const normalized = concern.toLocaleLowerCase("ru");
+  const rules: Array<{ concern: RegExp; factKey: RegExp }> = [
+    { concern: /(?:ипотек|ежемесячн.{0,12}плат[её]ж|плат[её]ж)/u, factKey: /^(?:monthlyPaymentRubles|monthlyPayment|paymentAmount|mortgagePayment)$/i },
+    { concern: /(?:ставк|процентн.{0,12}ставк)/u, factKey: /^(?:interestRate|mortgageRate|rate)$/i },
+    { concern: /(?:первоначальн.{0,12}взнос|собственн.{0,12}средств)/u, factKey: /^(?:downPayment|downPaymentPercent|equityContribution)$/i },
+    { concern: /(?:отделк|ремонт|white[ -]?box|чернов)/u, factKey: /^(?:finishComposition|finishDetails|finishPackage|finishItems|renovationMaterials)$/i },
+    { concern: /(?:маршрут|школ|детск.{0,8}сад|останов|пешком)/u, factKey: /^(?:schoolRoute|schoolWalkRoute|schoolWalkTime|schoolTravelTime|kindergartenRoute|kindergartenWalkTime|stopWalkTime|routeToSchool)$/i },
+    { concern: /(?:спальн|место для сна|пространств.{0,8}для сна|личн.{0,8}зон|отдельн.{0,12}комнат)/u, factKey: /^(?:bedroom(?:One|Two)?AreaM2|bedroomCount|layout)$/i },
+    { concern: /(?:арендн.{0,12}ставк|аренд.{0,8}плат|доход.{0,8}аренд)/u, factKey: /^(?:rent|rentalRate|monthlyRent|rentRubles)$/i },
+    { concern: /(?:вакант|простоя)/u, factKey: /^(?:vacancy|vacancyRate|occupancy|occupancyRate)$/i },
+    { concern: /(?:налог)/u, factKey: /^(?:tax|taxes|taxRate)$/i },
+    { concern: /(?:управлен|эксплуатационн.{0,8}расход|коммунальн)/u, factKey: /^(?:managementCost|operatingCost|maintenanceCost|utilitiesCost)$/i },
+    { concern: /(?:окупаем|доходност|рентабельност|прибыл)/u, factKey: /^(?:yield|roi|paybackPeriod|netIncome|netReturn)$/i },
+    { concern: /(?:цен|бюджет|стоимост)/u, factKey: /^(?:priceRubles|price|purchaseCost|budget)$/i },
+  ];
+  const matchingRules = rules.filter((item) => item.concern.test(normalized));
+  if (matchingRules.length === 0) return false;
+  const usedKeys = new Set(variant.usedFactKeys);
+  const supportedKeys = new Set(variant.strategyMap?.supportingFactKeys ?? []);
+  const sentences = variant.description.split(/(?<=[.!?])\s+/u);
+  return matchingRules.every((rule) => facts.some((fact) => {
+    if (!isTrustedFact(fact) || !usedKeys.has(fact.key) || !supportedKeys.has(fact.key) || !rule.factKey.test(fact.key)) return false;
+    return sentences.some((sentence) => isVerifiedFactExpressedInText(fact, sentence));
+  }));
+}
+
+function validatedStrategyMap(
+  variant: CopyVariant,
+  input: CopywriterInput,
+): CopyVariantStrategyMap | undefined {
+  const strategy = variant.strategyMap;
+  if (!strategy) return undefined;
+  const buyerBrief = input.buyerBrief;
+  const allowedBuyerNeeds = [
+    buyerBrief?.primaryGoal,
+    ...(buyerBrief?.hardRequirements ?? []),
+    ...(buyerBrief?.preferences ?? []),
+    ...(buyerBrief?.concerns ?? []),
+  ].filter((value): value is string => !!value?.trim());
+  const exactBuyerNeed = allowedBuyerNeeds.find((value) => value.trim() === strategy.buyerNeed?.trim());
+  const suppliedConcerns = buyerBrief?.concerns ?? [];
+  const exactConcern = suppliedConcerns.find((concern) =>
+    concern.trim() === strategy.objectionAddressed?.trim(),
+  );
+  return {
+    ...strategy,
+    buyerNeed: exactBuyerNeed ?? null,
+    supportingFactKeys: strategy.supportingFactKeys.filter((key) =>
+      variant.usedFactKeys.includes(key) && input.facts.some((fact) => fact.key === key && isTrustedFact(fact)),
+    ),
+    objectionAddressed: exactConcern && objectionEvidenceIsGrounded(exactConcern, variant, input.facts)
+      ? exactConcern
+      : null,
+  };
 }
 
 export async function generateCopyVariants(
@@ -126,6 +199,7 @@ export async function generateCopyVariants(
     ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets.map(({ kind, title, ready, approved, deliverable, deliverySla, deliverableSummary }) => ({ kind, title, ready, approved, deliverable, ...(deliverySla ? { deliverySla } : {}), ...(deliverableSummary ? { deliverableSummary } : {}) })) } : {}),
     ...(input.displayedCharacteristics?.length ? { displayedCharacteristics: input.displayedCharacteristics } : {}),
     ...(input.ownerContext?.length ? { ownerContext: input.ownerContext } : {}),
+    ...(input.brokerProfile ? { brokerProfile: input.brokerProfile } : {}),
     ...(input.performanceContext ? { performanceContext: input.performanceContext } : {}),
   });
   return generated.filter((variant) => requiredAngles.includes(variant.angle));
@@ -171,7 +245,7 @@ export function variantToContentVersion(
         ...(input.buyerBrief.inferences ? { inferences: [...input.buyerBrief.inferences] } : {}),
         ...(input.buyerBrief.hypotheses ? { hypotheses: [...input.buyerBrief.hypotheses] } : {}),
       } } : {}),
-      ...(variant.strategyMap ? { strategyMap: variant.strategyMap } : {}),
+      ...(validatedStrategyMap(variant, input) ? { strategyMap: validatedStrategyMap(variant, input)! } : {}),
       ...(input.leadMagnetAssets?.length ? {
         leadMagnetAttestations: input.leadMagnetAssets.map((asset) => ({
           kind: asset.kind,

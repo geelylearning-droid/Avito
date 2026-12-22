@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
+import { mergeNearbyDestinationsIntoPassport } from "../src/application/property/merge-nearby-destinations-into-passport.js";
 import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
 
 const timestamp = "2026-12-20T09:00:00.000Z";
@@ -71,6 +72,45 @@ test("builds a marketing profile from supplied passport facts without re-auditin
   assert.ok(profile.uspHypotheses.length > 0);
 });
 
+test("hydrates nearby destinations and evidence-bound advantages from saved passport facts", () => {
+  const base = passport();
+  const merged = mergeNearbyDestinationsIntoPassport({
+    passport: base,
+    destinations: [{
+      id: "way:123", name: "Парк Победы", category: "PARK",
+      latitude: 51.7, longitude: 39.2, walkingDistanceMeters: 650, walkingMinutes: 9,
+      routeBasis: "PEDESTRIAN_ROUTE", provider: "HEIGIT_OPENROUTESERVICE",
+      sourceUrl: "https://www.openstreetmap.org/way/123",
+      observedAt: timestamp, attribution: "© openrouteservice by HeiGIT | Data from OpenStreetMap",
+    }],
+    createId: (() => { let index = 0; return (kind: "fact" | "evidence") => `${kind}-map-${++index}`; })(),
+  });
+  const profile = buildComplexMarketingProfile(merged.passport);
+  assert.equal(profile.nearbyDestinations.length, 1);
+  assert.equal(profile.nearbyDestinations[0]?.walkingMinutes, 9);
+  assert.equal(profile.nearbyDestinations[0]?.routeBasis, "PEDESTRIAN_ROUTE");
+  assert.ok(profile.advantages.some((item) =>
+    item.title === "Зелёная зона в пешей доступности" &&
+    item.supportingFactIds?.some((id) => merged.addedFactIds.includes(id))));
+  assert.equal(profile.characteristics.some((item) => item.factKey.startsWith("location.poi.")), false);
+});
+
+test("does not surface map-provider destinations older than the 30-day freshness policy", () => {
+  const base = passport();
+  const merged = mergeNearbyDestinationsIntoPassport({
+    passport: base,
+    destinations: [{
+      id: "node:321", name: "Парк", category: "PARK", latitude: 51.7, longitude: 39.2,
+      walkingMinutes: 7, routeBasis: "PEDESTRIAN_ROUTE", provider: "HEIGIT_OPENROUTESERVICE",
+      sourceUrl: "https://www.openstreetmap.org/node/321",
+      observedAt: "2026-11-01T09:00:00.000Z", attribution: "© openrouteservice by HeiGIT | Data from OpenStreetMap",
+    }],
+    createId: (() => { let index = 0; return (kind: "fact" | "evidence") => `${kind}-old-${++index}`; })(),
+  });
+  const profile = buildComplexMarketingProfile(merged.passport, { asOf: timestamp });
+  assert.deepEqual(profile.nearbyDestinations, []);
+});
+
 test("does not merge identical advantages across complex and building scopes", () => {
   const input = passport();
   const buildingCourtyard = {
@@ -105,6 +145,28 @@ test("does not invent walking time for destinations without route metrics", () =
   assert.equal(profile.nearbyDestinations[0]?.walkingMinutes, undefined);
   assert.equal(profile.advantages.some((item) => item.explanation.includes("Школа № 1")), false);
   assert.ok(profile.diagnostics.some((item) => item.code === "nearby_destination_missing_walk_metric"));
+});
+
+test("ignores non-positive and non-finite pedestrian metrics but falls back to a valid distance", () => {
+  const profile = buildComplexMarketingProfile(passport(), {
+    nearbyDestinations: [
+      { id: "negative-minutes", name: "Отрицательный маршрут", category: "PARK", walkingMinutes: -5, routeBasis: "OWNER_SUPPLIED" },
+      { id: "zero-distance", name: "Нулевая дистанция", category: "SCHOOL", walkingDistanceMeters: 0, routeBasis: "OWNER_SUPPLIED" },
+      { id: "non-finite-minutes", name: "Неизвестное время", category: "HEALTHCARE", walkingMinutes: Number.NaN, routeBasis: "PEDESTRIAN_ROUTE" },
+      { id: "distance-fallback", name: "Парк с известной дистанцией", category: "PARK", walkingMinutes: Number.POSITIVE_INFINITY, walkingDistanceMeters: 420, routeBasis: "PEDESTRIAN_ROUTE" },
+    ],
+  });
+
+  for (const id of ["negative-minutes", "zero-distance", "non-finite-minutes"]) {
+    assert.equal(profile.advantages.some((item) => item.id === "destination-" + id), false,
+      id + ": invalid walking metrics must not become buyer-facing advantages");
+  }
+  const fallback = profile.advantages.find((item) => item.id === "destination-distance-fallback");
+  assert.ok(fallback);
+  assert.match(fallback.explanation, /420 м пешком/u,
+    "a valid pedestrian distance remains usable when the optional time value is invalid");
+  assert.ok(profile.diagnostics.some((item) => item.code === "nearby_destination_missing_walk_metric"),
+    "invalid metrics must be surfaced as missing rather than silently accepted");
 });
 
 test("does not derive amenity advantages from explicit negative values", () => {
@@ -213,4 +275,67 @@ test("does not infer apartment benefits from absent or non-positive features", (
   assert.equal(profile.advantages.length, 0);
   assert.equal(profile.positioning.length, 0);
   assert.equal(profile.uspHypotheses.length, 0);
+});
+
+
+test("builds buyer ICP, JTBD, pain, objection and hook hypotheses with exact passport evidence links", () => {
+  const input = passport();
+  const profile = buildComplexMarketingProfile(input);
+
+  const family = profile.buyerInsights.find((item) => item.audience === "FAMILY_WITH_CHILDREN");
+  assert.ok(family);
+  assert.ok(family.icpHypothesis.startsWith("Гипотеза ICP:"));
+  assert.ok(family.jtbdHypothesis.includes("Когда выбираю"));
+  assert.ok(family.painHypotheses.length > 0);
+  assert.ok(family.objectionHypotheses.length > 0);
+  assert.ok(family.marketingHooks.length > 0);
+  assert.ok(family.supportingAdvantageIds.length > 0);
+  assert.ok(profile.buyerInsights.length <= 4);
+  assert.ok(profile.marketingHooks.length <= 5);
+  assert.ok(profile.marketingHooks.length > 0);
+  assert.ok(
+    new Set(profile.marketingHooks.map((hook) => hook.audience)).size > 1,
+    "the first five editorial hooks should represent multiple supported buyer audiences when the passport supports them",
+  );
+  assert.equal(
+    new Set(profile.marketingHooks.flatMap((hook) => hook.supportingAdvantageIds)).size,
+    profile.marketingHooks.length,
+    "the same property advantage must not be repeated as multiple hooks for different audiences",
+  );
+  for (const hook of profile.marketingHooks) {
+    assert.ok(hook.supportingAdvantageIds.every((id) =>
+      profile.advantages.some((advantage) => advantage.id === id)));
+    assert.ok(hook.supportingFactIds.length > 0);
+  }
+  assert.ok(family.supportingFactIds.includes("fact-courtyard"));
+  assert.ok(family.qualification.includes("не результат интервью"));
+  for (const insight of profile.buyerInsights) {
+    assert.ok(insight.supportingAdvantageIds.every((id) =>
+      profile.advantages.some((advantage) => advantage.id === id)));
+    assert.ok(insight.supportingFactIds.every((id) =>
+      profile.characteristics.some((characteristic) => characteristic.sourceFactId === id) ||
+      profile.nearbyDestinations.some((destination) => destination.sourceFactIds?.includes(id))));
+  }
+});
+
+test("does not create buyer insights or hooks from unlinked destination evidence", () => {
+  const input = passport();
+  const profile = buildComplexMarketingProfile({
+    ...input,
+    facts: [{
+      ...input.facts[0]!,
+      id: "fact-unmapped",
+      factKey: "complex.unmapped_detail",
+      rawValue: "Неинтерпретируемая характеристика",
+      normalizedValue: "Неинтерпретируемая характеристика",
+    }],
+  }, {
+    nearbyDestinations: [{
+      id: "unlinked-park", name: "Парк без подтверждённой связи", category: "PARK",
+      walkingMinutes: 8, routeBasis: "OWNER_SUPPLIED", sourceFactIds: ["missing-fact-id"],
+    }],
+  });
+  assert.ok(profile.advantages.some((advantage) => advantage.id === "destination-unlinked-park"));
+  assert.deepEqual(profile.buyerInsights, []);
+  assert.deepEqual(profile.marketingHooks, []);
 });

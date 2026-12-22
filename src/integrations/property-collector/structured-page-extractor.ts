@@ -3,6 +3,22 @@ import { parseFragment } from "parse5";
 export type PageExtractionStrategy = "JSON_LD" | "MICRODATA" | "OPEN_GRAPH" | "META" | "HTML_TITLE" | "VISIBLE_TEXT";
 export type PropertySubjectHint = "COMPLEX" | "BUILDING" | "LOT" | "DEVELOPER" | "UNRESOLVED";
 
+export interface StructuredSubjectEntity {
+  id: string;
+  scope: "COMPLEX" | "BUILDING" | "LOT";
+  name: string;
+  /** Explicit unit identifier from structured data or a clearly numbered apartment label. */
+  reference?: string;
+  locator: string;
+}
+
+export interface StructuredSubjectRelation {
+  parentEntityId: string;
+  childEntityId: string;
+  relation: "HAS_PART" | "CONTAINS_PLACE" | "CONTAINED_IN_PLACE" | "IS_PART_OF";
+  locator: string;
+}
+
 export interface PageFieldCandidate {
   fieldKey: string;
   value: string;
@@ -10,6 +26,8 @@ export interface PageFieldCandidate {
   locator: string;
   subjectHint: PropertySubjectHint;
   confidence: number;
+  /** Exact visible source block when a normalized field value was extracted from it. */
+  sourceExcerpt?: string;
 }
 
 export interface VisibleTextBlock {
@@ -22,7 +40,10 @@ export interface StructuredPageExtraction {
   pageTitle?: string;
   canonicalUrl?: string;
   candidates: PageFieldCandidate[];
-  /** Visible page context retained for research only; never mapped to passport facts automatically. */
+  /** Explicit JSON-LD subject identities and parent-child links; never inferred from page layout or URL. */
+  subjectEntities: StructuredSubjectEntity[];
+  subjectRelations: StructuredSubjectRelation[];
+  /** Full visible page context for research; only explicitly labelled fields become separate CANDIDATEs. */
   visibleTextBlocks: VisibleTextBlock[];
   diagnostics: {
     jsonLdBlocks: number;
@@ -98,6 +119,14 @@ function collectJsonLdNodes(value: unknown, output: JsonRecord[]): void {
   }
 }
 
+function resolveStructuredEntityId(rawId: string, sourceUrl: string): string | undefined {
+  try {
+    return new URL(rawId, sourceUrl).toString();
+  } catch {
+    return undefined;
+  }
+}
+
 function subjectHint(record: JsonRecord): PropertySubjectHint {
   const rawType = record["@type"];
   const types = (Array.isArray(rawType) ? rawType : [rawType])
@@ -106,11 +135,129 @@ function subjectHint(record: JsonRecord): PropertySubjectHint {
   const classifications = new Set<PropertySubjectHint>();
   for (const type of types) {
     if (/apartmentcomplex|residentialcomplex|residentialdevelopment/.test(type)) classifications.add("COMPLEX");
+    else if (/apartmentbuilding|residentialbuilding|building/.test(type)) classifications.add("BUILDING");
     else if (/apartment|residence|singlefamily|house/.test(type)) classifications.add("LOT");
-    else if (/building/.test(type)) classifications.add("BUILDING");
     else if (/organization|corporation|realestateagent/.test(type)) classifications.add("DEVELOPER");
   }
   return classifications.size === 1 ? [...classifications][0]! : "UNRESOLVED";
+}
+
+
+function extractJsonLdSubjectGraph(
+  value: unknown,
+  scriptIndex: number,
+  sourceUrl: string,
+): { entities: StructuredSubjectEntity[]; relations: StructuredSubjectRelation[] } {
+  const entities = new Map<string, StructuredSubjectEntity>();
+  const conflictedIds = new Set<string>();
+  const pending: Array<{
+    fromId: string;
+    toId: string;
+    relation: StructuredSubjectRelation["relation"];
+    locator: string;
+  }> = [];
+  const entityScope = (hint: PropertySubjectHint): StructuredSubjectEntity["scope"] | undefined =>
+    hint === "COMPLEX" || hint === "BUILDING" || hint === "LOT" ? hint : undefined;
+  const walk = (current: unknown, path: string, parent?: {
+    id: string;
+    scope: StructuredSubjectEntity["scope"];
+    relation: StructuredSubjectRelation["relation"];
+    reverse: boolean;
+  }): void => {
+    if (Array.isArray(current)) {
+      current.forEach((item, index) => walk(item, path + "[" + index + "]", parent));
+      return;
+    }
+    if (!current || typeof current !== "object") return;
+    const record = current as JsonRecord;
+    const scope = entityScope(subjectHint(record));
+    const name = textValue(record.name);
+    const rawId = typeof record["@id"] === "string" ? record["@id"].trim() : "";
+    const resolvedId = rawId ? resolveStructuredEntityId(rawId, sourceUrl) : undefined;
+    const id = scope && name
+      ? (resolvedId || "jsonld:" + sourceUrl + ":" + scriptIndex + ":" + path)
+      : resolvedId;
+    if (scope && name && id) {
+      const nameReference = name.match(/(?:квартира|апартамент|помещение)\s*(?:№|номер|#)?\s*([A-ZА-ЯЁ0-9][A-ZА-ЯЁ0-9/-]{0,20})/iu)?.[1];
+      const reference = textValue(record.identifier) ?? textValue(record.unitReference) ??
+        textValue(record.sku) ?? textValue(record.productID) ?? nameReference;
+      const candidate: StructuredSubjectEntity = {
+        id,
+        scope,
+        name,
+        ...(reference ? { reference: reference.trim().slice(0, 80) } : {}),
+        locator: "script[type=application/ld+json]#" + scriptIndex + "/" + path,
+      };
+      const previous = entities.get(id);
+      if (previous && (previous.scope !== candidate.scope || previous.name !== candidate.name ||
+          previous.reference !== candidate.reference)) {
+        entities.delete(id);
+        conflictedIds.add(id);
+      } else if (!previous && !conflictedIds.has(id)) {
+        entities.set(id, candidate);
+      }
+    }
+    if (parent && id) {
+      const parentEntity = entities.get(parent.id);
+      const childEntity = entities.get(id);
+      if (parentEntity && childEntity) {
+        pending.push({
+          fromId: parent.reverse ? id : parent.id,
+          toId: parent.reverse ? parent.id : id,
+          relation: parent.relation,
+          locator: "script[type=application/ld+json]#" + scriptIndex + "/" + path,
+        });
+      } else {
+        pending.push({
+          fromId: parent.reverse ? id : parent.id,
+          toId: parent.reverse ? parent.id : id,
+          relation: parent.relation,
+          locator: "script[type=application/ld+json]#" + scriptIndex + "/" + path,
+        });
+      }
+    }
+    if (!id || !scope) {
+      // @id-only reference nodes are retained as relation endpoints and resolved after the graph walk.
+    }
+    const forwardKeys = ["hasPart", "containsPlace"] as const;
+    const reverseKeys = ["containedInPlace", "isPartOf"] as const;
+    for (const key of forwardKeys) {
+      if (record[key] !== undefined && id && scope) {
+        walk(record[key], path + "/" + key, { id, scope, relation: key === "hasPart" ? "HAS_PART" : "CONTAINS_PLACE", reverse: false });
+      } else if (record[key] !== undefined) {
+        walk(record[key], path + "/" + key);
+      }
+    }
+    for (const key of reverseKeys) {
+      if (record[key] !== undefined && id && scope) {
+        walk(record[key], path + "/" + key, { id, scope, relation: key === "isPartOf" ? "IS_PART_OF" : "CONTAINED_IN_PLACE", reverse: true });
+      } else if (record[key] !== undefined) {
+        walk(record[key], path + "/" + key);
+      }
+    }
+    for (const key of ["@graph", "@included", "mainEntity", "mainEntityOfPage"]) {
+      if (record[key] !== undefined) walk(record[key], path + "/" + key);
+    }
+  };
+  walk(value, "root");
+  const validPair = (parent: StructuredSubjectEntity, child: StructuredSubjectEntity): boolean =>
+    (parent.scope === "COMPLEX" && child.scope === "BUILDING") ||
+    (parent.scope === "BUILDING" && child.scope === "LOT");
+  const relations = [...new Map(pending
+    .map((item) => {
+      const parent = entities.get(item.fromId);
+      const child = entities.get(item.toId);
+      return parent && child && validPair(parent, child)
+        ? [parent.id + "|" + child.id, {
+            parentEntityId: parent.id,
+            childEntityId: child.id,
+            relation: item.relation,
+            locator: item.locator,
+          } satisfies StructuredSubjectRelation] as const
+        : undefined;
+    })
+    .filter((item): item is readonly [string, StructuredSubjectRelation] => item !== undefined)).values()];
+  return { entities: [...entities.values()], relations };
 }
 
 const JSON_LD_FIELDS: Array<{ fieldKey: string; paths: string[]; confidence: number }> = [
@@ -166,9 +313,11 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
     H1: 0, H2: 0, PARAGRAPH: 0, LIST_ITEM: 0,
   };
   let divCounter = 0;
-  const blockChildren = new Set(["div", "p", "h1", "h2", "h3", "ul", "ol", "li", "section", "article", "main", "table"]);
+  const blockChildren = new Set(["div", "p", "h1", "h2", "h3", "ul", "ol", "li", "section", "article", "main", "table", "tr", "dl"]);
   const excludedDivClass = /(?:menu|nav|header|footer|popup|modal|button|btn|form|input|icon|logo|social|cookie|cart|gallery|slider|image|breadcrumb|pagination|tab)/i;
   const maxBlocks = 40;
+  let tableRowCounter = 0;
+  let definitionListCounter = 0;
   const visit = (node: VisibleHtmlNode): void => {
     for (const child of node.childNodes ?? []) {
       const tag = child.tagName ?? "";
@@ -176,6 +325,68 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
       const className = child.attrs?.find((attr) => attr.name === "class")?.value ?? "";
       const hasNestedBlock = (child.childNodes ?? []).some((nested) => blockChildren.has(nested.tagName ?? ""));
       const isLeafContentDiv = tag === "div" && !hasNestedBlock && !excludedDivClass.test(className);
+      if (tag === "dl") {
+        const listIndex = definitionListCounter++;
+        const entries: VisibleHtmlNode[] = [];
+        const collectDefinitionEntries = (nodes: VisibleHtmlNode[]): void => {
+          for (const entry of nodes) {
+            if (NON_CONTENT_TAGS.has(entry.tagName ?? "") || isHiddenHtmlNode(entry)) continue;
+            if (entry.tagName === "dt" || entry.tagName === "dd") {
+              entries.push(entry);
+            } else if (entry.tagName === "div") {
+              // HTML permits div wrappers around dt/dd groups; do not descend into
+              // definitions or nested lists, where term/value ownership is ambiguous.
+              collectDefinitionEntries(entry.childNodes ?? []);
+            }
+          }
+        };
+        collectDefinitionEntries(child.childNodes ?? []);
+        let entryIndex = 0;
+        while (entryIndex < entries.length) {
+          const term = entries[entryIndex];
+          if (term?.tagName !== "dt") {
+            entryIndex += 1;
+            continue;
+          }
+          const definition = entries[entryIndex + 1];
+          const hasAdditionalDefinition = entries[entryIndex + 2]?.tagName === "dd";
+          const label = visibleNodeText(term).replace(/\\s+/g, " ").trim();
+          const value = definition?.tagName === "dd"
+            ? visibleNodeText(definition).replace(/\\s+/g, " ").trim()
+            : "";
+          // Multiple definitions for one term are ambiguous and are not mapped.
+          if (definition?.tagName === "dd" && !hasAdditionalDefinition && label && value) {
+            const text = label + ": " + value;
+            if (text.length >= 4 && text.length <= 700) {
+              blocks.push({
+                kind: "PARAGRAPH",
+                text,
+                locator: "dl[" + listIndex + "]/dt[" + entryIndex + "]+dd[" + (entryIndex + 1) + "]",
+              });
+              if (blocks.length >= maxBlocks) return;
+            }
+          }
+          entryIndex += definition?.tagName === "dd" ? 2 : 1;
+        }
+        continue;
+      }
+      if (tag === "tr") {
+        const rowIndex = tableRowCounter++;
+        const cells = (child.childNodes ?? [])
+          .filter((cell) => cell.tagName === "td" || cell.tagName === "th")
+          .map((cell) => visibleNodeText(cell).replace(/\s+/g, " ").trim())
+          .filter(Boolean);
+        // Only a two-cell label/value row is unambiguous. Three-column rows need
+        // unit/status interpretation and are intentionally left for document mapping.
+        if (cells.length === 2) {
+          const text = cells[0] + ": " + cells[1];
+          if (text.length >= 4 && text.length <= 700) {
+            blocks.push({ kind: "PARAGRAPH", text, locator: "tr[" + rowIndex + "]" });
+            if (blocks.length >= maxBlocks) return;
+          }
+        }
+        continue;
+      }
       const kind = tag === "h1" ? "H1"
         : tag === "h2" ? "H2"
           : tag === "p" || isLeafContentDiv ? "PARAGRAPH"
@@ -183,7 +394,8 @@ function extractVisibleTextBlocks(html: string): VisibleTextBlock[] {
               : undefined;
       if (kind) {
         const text = visibleNodeText(child, kind === "LIST_ITEM").replace(/\s+/g, " ").trim();
-        if (text.length >= 24 && text.length <= 700 &&
+        const minimumLength = kind === "H1" || kind === "LIST_ITEM" ? 4 : 24;
+        if (text.length >= minimumLength && text.length <= 700 &&
             !/^(?:\$\(|(?:document|window)\.|function\s*\(|(?:var|let|const)\s+)/i.test(text)) {
           const index = kind === "PARAGRAPH" && isLeafContentDiv ? divCounter++ : counters[kind]++;
           blocks.push({ kind, text, locator: (isLeafContentDiv ? "div" : tag) + "[" + index + "]" });
@@ -328,6 +540,85 @@ function extractMicrodataCandidates(html: string): PageFieldCandidate[] {
   return candidates;
 }
 
+function extractMicrodataSubjectGraph(
+  html: string,
+  sourceUrl: string,
+): { entities: StructuredSubjectEntity[]; relations: StructuredSubjectRelation[] } {
+  const root = parseFragment(html) as unknown as VisibleHtmlNode;
+  const entities = new Map<string, StructuredSubjectEntity>();
+  const conflictedIds = new Set<string>();
+  const pending: StructuredSubjectRelation[] = [];
+  let scopeIndex = 0;
+  const visit = (node: VisibleHtmlNode, parent?: { id: string; scope: StructuredSubjectEntity["scope"] }): void => {
+    let nextParent = parent;
+    if (isMicrodataScope(node)) {
+      const currentIndex = scopeIndex++;
+      const record = readMicrodataItem(node);
+      const hint = subjectHint(record);
+      const scope = hint === "COMPLEX" || hint === "BUILDING" || hint === "LOT" ? hint : undefined;
+      const name = textValue(record.name);
+      const rawId = htmlAttribute(node, "itemid")?.trim();
+      const resolvedId = rawId ? resolveStructuredEntityId(rawId, sourceUrl) : undefined;
+      const id = scope && name
+        ? (resolvedId || "microdata:" + sourceUrl + ":" + currentIndex)
+        : undefined;
+      if (id && scope && name) {
+        const nameReference = name.match(/(?:квартира|апартамент|помещение)\s*(?:№|номер|#)?\s*([A-ZА-ЯЁ0-9][A-ZА-ЯЁ0-9/-]{0,20})/iu)?.[1];
+        const reference = textValue(record.identifier) ?? textValue(record.unitReference) ??
+          textValue(record.sku) ?? textValue(record.productID) ?? nameReference;
+        const candidate: StructuredSubjectEntity = {
+          id,
+          scope,
+          name,
+          ...(reference ? { reference: reference.trim().slice(0, 80) } : {}),
+          locator: "microdata[item" + currentIndex + "]",
+        };
+        const previous = entities.get(id);
+        if (previous && (previous.scope !== candidate.scope || previous.name !== candidate.name ||
+            previous.reference !== candidate.reference)) {
+          entities.delete(id);
+          conflictedIds.add(id);
+        } else if (!previous && !conflictedIds.has(id)) {
+          entities.set(id, candidate);
+        }
+        if (parent) {
+          const relationshipProps = itemProperties(node).filter((property) =>
+            ["hasPart", "containsPlace", "containedInPlace", "isPartOf"].includes(property));
+          if (relationshipProps.length === 1) {
+            const property = relationshipProps[0]!;
+            const reverse = property === "containedInPlace" || property === "isPartOf";
+            const parentEntityId = reverse ? id : parent.id;
+            const childEntityId = reverse ? parent.id : id;
+            const parentScope = reverse ? scope : parent.scope;
+            const childScope = reverse ? parent.scope : scope;
+            const validPair = (parentScope === "COMPLEX" && childScope === "BUILDING") ||
+              (parentScope === "BUILDING" && childScope === "LOT");
+            if (validPair) {
+              pending.push({
+                parentEntityId,
+                childEntityId,
+                relation: property as StructuredSubjectRelation["relation"],
+                locator: "microdata[item" + currentIndex + "]",
+              });
+            }
+          }
+        }
+        nextParent = { id, scope };
+      }
+    }
+    for (const child of node.childNodes ?? []) {
+      if (NON_CONTENT_TAGS.has(child.tagName ?? "") || isHiddenHtmlNode(child)) continue;
+      visit(child, nextParent);
+    }
+  };
+  visit(root);
+  const relations = [...new Map(pending.map((relation) => [
+    relation.parentEntityId + "|" + relation.childEntityId,
+    relation,
+  ])).values()];
+  return { entities: [...entities.values()], relations };
+}
+
 function addCandidate(
   candidates: PageFieldCandidate[],
   candidate: PageFieldCandidate,
@@ -356,6 +647,102 @@ function explicitCityFromAddress(value: string): string | undefined {
 function explicitStreetFromAddress(value: string): string | undefined {
   const match = value.match(/(?:^|[\s[(])(?:г\.\s*)?[А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2}\s*,\s*((?:ул\.|улица|проспект|пр-т|пер\.|переулок|бульвар|шоссе|набережная|наб\.)[^)\]]{2,100})/i);
   return match?.[1]?.replace(/\s+(?:Смотреть|Подробнее|На карте).*$/i, "").replace(/[.;,]+$/, "").trim();
+}
+
+function extractExplicitVisibleTextCandidates(
+  candidates: PageFieldCandidate[],
+  blocks: readonly VisibleTextBlock[],
+): void {
+  for (const block of blocks) {
+    if (block.kind === "H1") {
+      const name = explicitComplexName(block.text);
+      if (name) addCandidate(candidates, {
+        fieldKey: "property.name",
+        value: "ЖК " + name,
+        strategy: "VISIBLE_TEXT",
+        locator: block.locator,
+        sourceExcerpt: block.text,
+        subjectHint: "COMPLEX",
+        confidence: 0.58,
+      });
+    }
+
+    const address = block.text.match(/^\s*(?:адрес(?:\s+(?:жк|жилого\s+комплекса|комплекса|объекта))?|местоположение)\s*[:—-]\s*(.+?)\s*$/iu)?.[1];
+    if (address) {
+      const city = explicitCityFromAddress(address);
+      const street = explicitStreetFromAddress(address);
+      if (city) addCandidate(candidates, {
+        fieldKey: "property.city",
+        value: city,
+        strategy: "VISIBLE_TEXT",
+        locator: block.locator,
+        sourceExcerpt: block.text,
+        subjectHint: "COMPLEX",
+        confidence: 0.56,
+      });
+      if (street) addCandidate(candidates, {
+        fieldKey: "property.street",
+        value: street,
+        strategy: "VISIBLE_TEXT",
+        locator: block.locator,
+        sourceExcerpt: block.text,
+        subjectHint: "COMPLEX",
+        confidence: 0.56,
+      });
+    }
+
+    const commissioning = block.text.match(/^\s*ввод\s+(?:корпуса\s+)?в\s+эксплуатацию\s*[:—-]\s*((?:[IVX]+\s*квартал\s+)?20\d{2}(?:\s*г(?:ода)?\.?)?|\d{1,2}\.\d{1,2}\.20\d{2})\s*$/iu)?.[1];
+    if (commissioning) addCandidate(candidates, {
+      fieldKey: "property.commissioning",
+      value: commissioning.replace(/\s+/g, " ").trim(),
+      strategy: "VISIBLE_TEXT",
+      locator: block.locator,
+      sourceExcerpt: block.text,
+      subjectHint: "BUILDING",
+      confidence: 0.56,
+    });
+
+    const handover = block.text.match(/^\s*передача\s+ключей(?:\s+по\s+корпусу)?\s*[:—-]\s*((?:[IVX]+\s*квартал\s+)?20\d{2}(?:\s*г(?:ода)?\.?)?|\d{1,2}\.\d{1,2}\.20\d{2})\s*$/iu)?.[1];
+    if (handover) addCandidate(candidates, {
+      fieldKey: "property.handover",
+      value: handover.replace(/\s+/g, " ").trim(),
+      strategy: "VISIBLE_TEXT",
+      locator: block.locator,
+      sourceExcerpt: block.text,
+      subjectHint: "BUILDING",
+      confidence: 0.56,
+    });
+
+    const floorsTotal = block.text.match(/^\s*(?:этажность(?:\s+(?:корпуса|дома|здания))?|количество\s+этажей)\s*[:—-]\s*(\d{1,2})\s*(?:этаж(?:а|ей)?)?\s*$/iu)?.[1];
+    if (floorsTotal && Number(floorsTotal) >= 1 && Number(floorsTotal) <= 100) {
+      addCandidate(candidates, {
+        fieldKey: "property.floors_total",
+        value: String(Number(floorsTotal)),
+        strategy: "VISIBLE_TEXT",
+        locator: block.locator,
+        sourceExcerpt: block.text,
+        subjectHint: "BUILDING",
+        confidence: 0.56,
+      });
+    }
+
+    const developer = block.text.match(/^\s*(?:застройщик|девелопер)\s*[:—-]\s*(.+?)\s*$/iu)?.[1]
+      ?.split(/[;,|]/, 1)[0]
+      ?.replace(/[.!]+$/, "")
+      .trim();
+    if (developer && developer.length >= 3 && developer.length <= 120 &&
+        !/^(?:не указан|неизвестен|уточняется)$/iu.test(developer)) {
+      addCandidate(candidates, {
+        fieldKey: "property.developer",
+        value: developer,
+        strategy: "VISIBLE_TEXT",
+        locator: block.locator,
+        sourceExcerpt: block.text,
+        subjectHint: "COMPLEX",
+        confidence: 0.55,
+      });
+    }
+  }
 }
 
 /**
@@ -430,6 +817,20 @@ export function extractStructuredPropertyPage(
   let jsonLdBlocks = 0;
   let malformedJsonLdBlocks = 0;
   let metaTagsRead = 0;
+  const subjectEntities = new Map<string, StructuredSubjectEntity>();
+  const subjectRelations = new Map<string, StructuredSubjectRelation>();
+  const conflictedSubjectEntityIds = new Set<string>();
+  const addSubjectEntity = (entity: StructuredSubjectEntity): void => {
+    if (conflictedSubjectEntityIds.has(entity.id)) return;
+    const previous = subjectEntities.get(entity.id);
+    if (previous && (previous.scope !== entity.scope || previous.name !== entity.name ||
+        previous.reference !== entity.reference)) {
+      subjectEntities.delete(entity.id);
+      conflictedSubjectEntityIds.add(entity.id);
+      return;
+    }
+    if (!previous) subjectEntities.set(entity.id, entity);
+  };
 
   const canonicalMatch = html.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["'][^>]*>/i)
     ?? html.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*rel=["']canonical["'][^>]*>/i);
@@ -444,6 +845,9 @@ export function extractStructuredPropertyPage(
       const parsed: unknown = JSON.parse((match[1] ?? "").trim());
       const nodes: JsonRecord[] = [];
       collectJsonLdNodes(parsed, nodes);
+      const subjectGraph = extractJsonLdSubjectGraph(parsed, jsonLdBlocks, sourceUrl);
+      for (const entity of subjectGraph.entities) addSubjectEntity(entity);
+      for (const relation of subjectGraph.relations) subjectRelations.set(relation.parentEntityId + "|" + relation.childEntityId, relation);
       for (const [nodeIndex, node] of nodes.entries()) {
         const hint = subjectHint(node);
         for (const mapping of JSON_LD_FIELDS) {
@@ -468,6 +872,9 @@ export function extractStructuredPropertyPage(
   }
 
   candidates.push(...extractMicrodataCandidates(html));
+  const microdataGraph = extractMicrodataSubjectGraph(html, sourceUrl);
+  for (const entity of microdataGraph.entities) addSubjectEntity(entity);
+  for (const relation of microdataGraph.relations) subjectRelations.set(relation.parentEntityId + "|" + relation.childEntityId, relation);
 
   const metaPattern = /<meta\b([^>]+)>/gi;
   for (const match of html.matchAll(metaPattern)) {
@@ -500,6 +907,7 @@ export function extractStructuredPropertyPage(
   }
 
   const visibleTextBlocks = extractVisibleTextBlocks(html);
+  extractExplicitVisibleTextCandidates(candidates, visibleTextBlocks);
   addConsistentMetadataIdentityCandidates(candidates, pageTitle, visibleTextBlocks);
 
   const seen = new Set<string>();
@@ -514,6 +922,10 @@ export function extractStructuredPropertyPage(
     ...(pageTitle ? { pageTitle } : {}),
     ...(canonicalUrl ? { canonicalUrl } : {}),
     candidates: unique,
+    subjectEntities: [...subjectEntities.values()],
+    subjectRelations: [...subjectRelations.values()].filter((relation) =>
+      subjectEntities.has(relation.parentEntityId) && subjectEntities.has(relation.childEntityId) &&
+      !conflictedSubjectEntityIds.has(relation.parentEntityId) && !conflictedSubjectEntityIds.has(relation.childEntityId)),
     visibleTextBlocks,
     diagnostics: {
       jsonLdBlocks,

@@ -87,15 +87,39 @@ const passportVersion: PropertyPassportVersion = {
 };
 function content(description: string, audience = "Покупатель первой квартиры"): ContentVersion {
   return {
-    id: "c1", propertyId: "p1", title: "1-комнатная квартира 42,6 м² с отдельной спальней 13,1 м² — ЖК Метрополь",
+    id: "c1", propertyId: "p1", title: "Отдельная спальня 13,1 м² — ЖК Метрополь",
     description, audience, sellingPoints: [], claims: [],
     complianceStatus: "PENDING", createdAt: at,
   };
 }
 
 
+test("structured lot price is not required in the title or description", () => {
+  const draft = content(
+    "ЖК Метрополь от Развития, Воронеж. Кухня-гостиная — 18,2 м². Отдельная спальня — 13,1 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
+    "Пара, которой нужна отдельная спальня",
+  );
+  draft.title = "Отдельная спальня 13,1 м² — ЖК Метрополь";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: draft,
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
+      concerns: ["Нужна отдельная спальня", "Важен размер общей зоны", "Нужно понимать маршруты"],
+    },
+  });
+  assert.equal(report.hardBlockers.includes("price_missing_from_copy"), false);
+  assert.ok(report.checks.find((check) => check.id === "C2_AVAILABLE_FIELDS_AND_CTA")?.passed);
+  assert.ok(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed,
+    "the first screen uses the ЖК and distinct buyer-relevant sub-area facts without repeating total area, room count or floor");
+  assert.doesNotMatch(draft.title, /8[,.]?950[,.]?000|8[,.]?95\s*млн/iu);
+  assert.doesNotMatch(draft.description, /8[,.]?950[,.]?000|8[,.]?95\s*млн/iu);
+});
+
 test("complete evidence-backed new-build draft can pass the 9-of-10 publication gate", () => {
-  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.";
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.";
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
     facts: completeFacts,
@@ -119,8 +143,25 @@ test("complete evidence-backed new-build draft can pass the 9-of-10 publication 
   assert.equal(report.hardBlockers.length, 0);
 });
 
+test("presentation CTA requests an owner-managed presentation instead of promising automatic delivery", () => {
+  const requestBased = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
+    facts: completeFacts,
+    leadMagnetAssets: [],
+  });
+  assert.equal(requestBased.hardBlockers.includes("primary_lead_magnet_missing"), false);
+
+  const automaticPromise = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Получите подробную презентацию ЖК."),
+    facts: completeFacts,
+    leadMagnetAssets: [],
+  });
+  assert.ok(automaticPromise.hardBlockers.includes("primary_lead_magnet_missing"),
+    "an automatic delivery promise is not the owner's request-based Avito chat CTA");
+});
+
 test("new-build acceptance rejects a generic CTA even when no presentation asset is attached", () => {
-  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат, чтобы уточнить, подходит ли IV квартал 2027 для вашего плана переезда.";
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат, чтобы уточнить, подходит ли IV квартал 2027 для вашего плана переезда.";
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
     facts: completeFacts,
@@ -139,8 +180,18 @@ test("new-build acceptance rejects a generic CTA even when no presentation asset
 });
 
 
+test("new-build CTA cannot route the buyer to an external messenger", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат Telegram, чтобы запросить подробную презентацию ЖК."),
+    facts: completeFacts,
+    leadMagnetAssets: [],
+  });
+  assert.ok(report.hardBlockers.includes("external_messenger_solicitation"));
+  assert.notEqual(report.status, "READY");
+});
+
 test("a missing presentation CTA is always a copy-quality blocker", () => {
-  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м².";
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м².";
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
     facts: completeFacts,
@@ -158,7 +209,7 @@ test("a missing presentation CTA is always a copy-quality blocker", () => {
 });
 
 test("new-build acceptance blocks a generic CTA even when the approved asset and SLA are present", () => {
-  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «Презентация», чтобы узнать подробнее: отправим планировку с размерами и условия сделки в течение 15 минут.";
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «Презентация», чтобы узнать подробнее: отправим планировку с размерами и условия сделки в течение 15 минут.";
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
     facts: completeFacts,
@@ -172,7 +223,7 @@ test("new-build acceptance blocks a generic CTA even when the approved asset and
 });
 
 test("lead magnet must resolve to the exact passport version, attached media, artifact and checksum", () => {
-  const description = "ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.";
+  const description = "ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.";
   const withoutSnapshot = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets });
   assert.ok(!withoutSnapshot.hardBlockers.includes("primary_lead_magnet_missing"));
   const wrongHashVersion = { ...passportVersion, snapshot: { ...passportVersion.snapshot, artifacts: passportVersion.snapshot.artifacts.map((item) => ({ ...item, sha256: "b".repeat(64) })) } };
@@ -183,7 +234,7 @@ test("lead magnet must resolve to the exact passport version, attached media, ar
   assert.ok(!unapproved.hardBlockers.includes("primary_lead_magnet_missing"));
 });
 test("new-build acceptance counts only CTA actions, not ordinary body wording", () => {
-  const description = "ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня и кухня-гостиная. Получить ключи можно после подписания акта. Напишите в чат, чтобы договориться о просмотре.";
+  const description = "ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня и кухня-гостиная. Получить ключи можно после подписания акта. Напишите в чат, чтобы договориться о просмотре.";
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
     facts: completeFacts,
@@ -195,7 +246,7 @@ test("new-build acceptance counts only CTA actions, not ordinary body wording", 
 });
 
 test("new-build first screen and title carry a buyer-relevant verified distinction", () => {
-  const description = "ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.";
+  const description = "ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.";
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
     facts: completeFacts,
@@ -218,7 +269,7 @@ test("new-build first screen and title carry a buyer-relevant verified distincti
 
 test("new-build acceptance rejects a numeric but non-distinctive title", () => {
   const report = evaluateNewBuildCopyAcceptance({
-    content: { ...content("ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."), title: "1-комнатная квартира, 42,6 м²" },
+    content: { ...content("ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."), title: "1-комнатная квартира, 42,6 м²" },
     facts: completeFacts,
     asOf: at,
     buyerBrief: {
@@ -232,7 +283,7 @@ test("new-build acceptance rejects a numeric but non-distinctive title", () => {
 
 test("new-build acceptance rejects a generic title that lacks a buyer-relevant verified distinction", () => {
   const report = evaluateNewBuildCopyAcceptance({
-    content: { ...content("ЖК Метрополь, 1-комнатная квартира 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."), title: "Квартира в хорошем ЖК" },
+    content: { ...content("ЖК Метрополь, 1-комнатная квартира 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."), title: "Квартира в хорошем ЖК" },
     facts: completeFacts,
     asOf: at,
     buyerBrief: {
@@ -270,6 +321,31 @@ test("new-build acceptance blocks availability without reviewer and evidence pro
     leadMagnetAssets,
   });
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:availability"));
+});
+
+test("conflicting trusted aliases for a required price are explicit data conflicts, not an arbitrary price choice", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
+    facts: [...completeFacts, fact("price", 9100000)],
+    asOf: at,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+
+  assert.ok(report.hardBlockers.includes("conflicting_fact_values:price"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:price"));
+  assert.ok(report.managerQuestions.some((question) => question.includes("противоречащие значения") && question.includes("цена")));
+  assert.equal(report.status, "NEEDS_DATA");
+
+  const samePriceDifferentFormatting = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
+    facts: [...completeFacts, fact("price", "8 950 000 ₽")],
+    asOf: at,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+  assert.equal(samePriceDifferentFormatting.hardBlockers.includes("conflicting_fact_values:price"), false,
+    "equivalent prices with different separators/currency formatting are not contradictory");
 });
 
 test("new-build acceptance blocks missing, stale or unavailable lot inventory", () => {
@@ -310,7 +386,7 @@ test("new-build acceptance requires delivery, transaction, finish and named walk
     !["delivery", "dealScheme", "finishComposition", "schoolWalkTime", "kindergartenWalkTime", "stopWalkTime"].includes(item.key),
   );
   const report = evaluateNewBuildCopyAcceptance({
-    content: content("ЖК Метрополь, 12 этаж, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    content: content("ЖК Метрополь, 12 этаж, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
     facts: incomplete,
     buyerBrief,
     leadMagnetAssets,
@@ -333,7 +409,7 @@ test("editorial score does not penalize unavailable mandatory passport facts", (
     fact("bedroomAreaM2", 13.1),
   ];
   const report = evaluateNewBuildCopyAcceptance({
-    content: content("ЖК Метрополь: 1-комнатная квартира, 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    content: content("ЖК Метрополь: 1-комнатная квартира, 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
     facts: availableFacts,
     buyerBrief: {
       audienceContext: "Покупатель ищет квартиру с отдельной спальней",
@@ -356,9 +432,84 @@ test("editorial score does not penalize unavailable mandatory passport facts", (
   assert.ok(!report.hardBlockers.includes("walking_location_fact_missing_from_copy"));
 });
 
+test("a verified qualitative buyer distinction can lead the title when no buyer-relevant number exists", () => {
+  const facts = [
+    fact("complex", "ЖК Метрополь"),
+    fact("rooms", 1),
+    fact("areaM2", 42.6),
+    fact("floor", 12),
+    fact("balcony", "лоджия"),
+  ];
+  const draft = {
+    ...content("ЖК Метрополь: 1-комнатная, 42,6 м², 12 этаж. Лоджия — подтверждённая особенность квартиры. Подойдёт покупателю, которому важно использовать лоджию. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
+    title: "Лоджия — ЖК Метрополь",
+    generator: {
+      strategyMap: {
+        buyerNeed: null,
+        primaryArgument: "Лоджия как дополнительное пространство",
+        supportingFactKeys: ["balcony"],
+        objectionAddressed: null,
+        narrativeLogic: "Показать подтверждённую особенность и её практическое использование.",
+        buyerHypothesis: {
+          statement: "Покупатель может оценивать наличие дополнительного пространства.",
+          evidenceReferences: ["balcony"],
+          confidence: "LOW" as const,
+        },
+      },
+    },
+  };
+  const report = evaluateNewBuildCopyAcceptance({ content: draft, facts, asOf: at });
+
+  assert.equal(report.hardBlockers.includes("title_missing_buyer_relevant_distinction"), false);
+  assert.equal(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, true);
+  assert.ok(report.score >= 9, "a verified qualitative distinction should not be penalized when no buyer-relevant numeric fact exists");
+
+  const withoutBuyerHypothesis = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content("ЖК Метрополь: 1-комнатная, 42,6 м², 12 этаж. Лоджия — подтверждённая особенность квартиры. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
+      title: "Лоджия — ЖК Метрополь",
+    },
+    facts,
+    asOf: at,
+  });
+  assert.equal(withoutBuyerHypothesis.hardBlockers.includes("title_missing_buyer_relevant_distinction"), false,
+    "baseline room count, area and floor must not create a false numeric requirement for a qualitative buyer-led title");
+  assert.equal(withoutBuyerHypothesis.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed, true);
+});
+
+test("buyer-pain editorial score covers available passport evidence without penalizing unknown dimensions", () => {
+  const availableFacts = [
+    fact("complex", "ЖК Метрополь"),
+    fact("rooms", 1),
+    fact("areaM2", 42.6),
+    fact("floor", 12),
+    fact("priceRubles", 8950000),
+    fact("delivery", "IV квартал 2027"),
+    fact("bedroomAreaM2", 13.1),
+  ];
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь: 1-комнатная квартира, 42,6 м², 12 этаж. Сдача — IV квартал 2027. Отдельная спальня — 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
+    facts: availableFacts,
+    asOf: at,
+    buyerBrief,
+  });
+
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:deal"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:finish"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:school"));
+  assert.equal(report.checks.find((check) => check.id === "P1_PAIN_MAP")?.passed, true,
+    "the buyer-pain score should require coverage of available dimensions, not facts absent from the passport");
+  assert.ok(report.checks.find((check) => check.id === "P1_PAIN_MAP")?.evidence
+    .some((item) => item.includes("buyer_questions_covered:2/2_available")));
+  assert.equal(report.status, "NEEDS_DATA",
+    "editorial quality must not turn missing deal, finish and location evidence into publication readiness");
+});
+
 test("new-build acceptance flags distance in metres without a walking-time equivalent", () => {
   const report = evaluateNewBuildCopyAcceptance({
-    content: content("ЖК Метрополь, 12 этаж, 42,6 м². До школы 400 метров. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    content: content("ЖК Метрополь, 12 этаж, 42,6 м². До школы 400 метров. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
     facts: completeFacts,
     asOf: at,
     buyerBrief,
@@ -367,22 +518,23 @@ test("new-build acceptance flags distance in metres without a walking-time equiv
   assert.ok(report.hardBlockers.includes("distance_without_walking_time"));
 });
 
-test("new-build acceptance requires the ЖК and at least two core parameters in the first screen", () => {
+test("new-build acceptance requires the ЖК and a buyer-relevant first screen, not duplicated structured parameters", () => {
   const report = evaluateNewBuildCopyAcceptance({
-    content: content("Ищете квартиру, в которой будет комфортно жить? Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    content: content("Ищете квартиру, в которой будет комфортно жить? Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
     facts: completeFacts,
     asOf: at,
     buyerBrief,
     leadMagnetAssets,
   });
   assert.ok(report.hardBlockers.includes("rhetorical_question_in_hook"));
-  assert.ok(report.hardBlockers.includes("fewer_than_two_core_parameters_in_first_200_chars"));
+  assert.equal(report.hardBlockers.includes("fewer_than_two_core_parameters_in_first_200_chars"), false);
+  assert.equal(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed, false);
   assert.ok(report.hardBlockers.includes("complex_missing_from_first_screen"));
 });
 
 test("new-build acceptance does not treat an unconfigured offer as attached", () => {
   const report = evaluateNewBuildCopyAcceptance({
-    content: content("ЖК Метрополь, 12 этаж, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    content: content("ЖК Метрополь, 12 этаж, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
     facts: completeFacts,
     asOf: at,
     buyerBrief,
@@ -407,7 +559,7 @@ test("Metropol reference case stays non-publishable when core passport evidence 
     fact("kitchenAreaM2", 18.2),
   ];
   const report = evaluateNewBuildCopyAcceptance({
-    content: content("ЖК Метрополь, 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
     facts: knownFacts,
     buyerBrief: {
       audienceContext: "Пара, которой нужна отдельная спальня",
@@ -417,7 +569,7 @@ test("Metropol reference case stays non-publishable when core passport evidence 
     leadMagnetAssets: [],
   });
   assert.equal(report.status, "NEEDS_DATA");
-  assert.ok(report.score < 9);
+  assert.ok(report.score >= 9, "editorial quality can meet its target while publication readiness remains blocked by missing passport evidence");
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:developer"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:roomFormat"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:priceDate"));
@@ -452,8 +604,28 @@ test("payment calculation lead magnet is blocked without bank, rate, down paymen
 });
 
 
+test("unverified mortgage rates and rental prices cannot pass numeric fact integrity", () => {
+  const mortgageRate = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Ипотека — 6% годовых. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief,
+  });
+  assert.ok(mortgageRate.hardBlockers.includes("fact_integrity_not_pass"),
+    "a percentage must be backed by an exact trusted rate/financial fact, not an unrelated property number");
+
+  const rentalPrice = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Аренда — 45 000 ₽ в месяц. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief,
+  });
+  assert.ok(rentalPrice.hardBlockers.includes("fact_integrity_not_pass"),
+    "a rental amount must not be matched to the apartment's purchase price");
+});
+
 test("buyer-fit wording must explain a practical use, not merely attach a fact to podoydet", () => {
-  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре: цена — 8 950 000 ₽. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.";
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре: цена — 8 950 000 ₽. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.";
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
     facts: completeFacts,
@@ -471,14 +643,16 @@ test("buyer-fit wording must explain a practical use, not merely attach a fact t
     false,
     "a grounded price alone must not count as an explanation of buyer value",
   );
+  assert.ok(report.hardBlockers.includes("structured_price_repeated_in_copy"),
+    "sale price repeated in the description must be flagged even when it is a verified fact");
 });
 
 
 test("headline number must quantify the buyer-relevant differentiator itself", () => {
   const report = evaluateNewBuildCopyAcceptance({
     content: {
-      ...content("ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
-      title: "1-комнатная квартира 42,6 м² за 8 950 000 ₽ с отдельной спальней",
+      ...content("ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
+      title: "1-комнатная квартира 42,6 м² с отдельной спальней",
     },
     facts: [...completeFacts, fact("separateBedroom", "отдельная спальня")],
     asOf: at,
@@ -491,4 +665,184 @@ test("headline number must quantify the buyer-relevant differentiator itself", (
     "generic area and price cannot numerically substantiate an unquantified differentiator",
   );
   assert.ok(report.hardBlockers.includes("title_missing_buyer_relevant_distinction"));
+});
+
+
+test("new-build editorial acceptance uses a traceable buyer-task hypothesis when no Buyer Brief is supplied", () => {
+  const description = "ЖК Метрополь: 1-комнатная квартира 42,6 м², 12 этаж. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Планировка подойдёт покупателю, которому важно разделить зону сна и общую кухню-гостиную: отдельная спальня 13,1 м² позволяет отделить место для отдыха от общей зоны. Сдача — IV квартал 2027. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.";
+  const draft = {
+    ...content(description),
+    audience: undefined,
+    title: "Отдельная спальня 13,1 м² — ЖК Метрополь",
+    generator: {
+      strategyMap: {
+        buyerNeed: null,
+        primaryArgument: "Отдельная спальня помогает разделить приватную и общую зоны",
+        supportingFactKeys: ["bedroomAreaM2", "kitchenAreaM2"],
+        objectionAddressed: null,
+        narrativeLogic: "Сначала показать отдельную спальню, затем объяснить разделение зон",
+        buyerHypothesis: {
+          statement: "Покупателю может быть важно разделить место для сна и общую зону",
+          evidenceReferences: ["bedroomAreaM2", "kitchenAreaM2"],
+          confidence: "LOW" as const,
+        },
+      },
+    },
+  };
+  const report = evaluateNewBuildCopyAcceptance({
+    content: draft,
+    facts: completeFacts,
+    asOf: at,
+    leadMagnetAssets: [],
+  });
+
+  assert.equal(report.status, "READY", JSON.stringify({
+    score: report.score,
+    checks: report.checks,
+    hardBlockers: report.hardBlockers,
+  }));
+  assert.equal(report.score, 9);
+  assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "P1_PAIN_MAP")?.passed, false,
+    "a single provisional hypothesis must not be presented as a three-item observed pain map");
+});
+
+test("unlinked buyer hypotheses cannot validate buyer-specific hook or JTBD quality", () => {
+  const draft = {
+    ...content("ЖК Метрополь: 1-комнатная квартира 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
+    title: "Отдельная спальня 13,1 м² — ЖК Метрополь",
+    generator: {
+      strategyMap: {
+        buyerNeed: null,
+        primaryArgument: "Планировка может быть полезна покупателю",
+        supportingFactKeys: ["bedroomAreaM2"],
+        objectionAddressed: null,
+        narrativeLogic: "Показать планировку",
+        buyerHypothesis: {
+          statement: "Покупателю может быть важно отдельное пространство",
+          evidenceReferences: ["not-a-passport-fact"],
+          confidence: "LOW" as const,
+        },
+      },
+    },
+  };
+  const report = evaluateNewBuildCopyAcceptance({
+    content: draft,
+    facts: completeFacts,
+    asOf: at,
+  });
+  assert.equal(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed, false);
+  assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, false);
+  assert.equal(report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.passed, false);
+  assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, false);
+});
+
+
+test("a provisional buyer hypothesis cannot override an explicit but unsupported Buyer Brief", () => {
+  const draft = {
+    ...content("ЖК Метрополь: 1-комнатная квартира 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Планировка подойдёт покупателю, которому важно разделить зону сна и общую кухню-гостиную. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
+    title: "Отдельная спальня 13,1 м² — ЖК Метрополь",
+    generator: {
+      strategyMap: {
+        buyerNeed: buyerBrief.primaryGoal,
+        primaryArgument: "Отдельная спальня помогает разделить приватную и общую зоны",
+        supportingFactKeys: ["bedroomAreaM2", "kitchenAreaM2"],
+        objectionAddressed: null,
+        narrativeLogic: "Сначала показать отдельную спальню, затем объяснить разделение зон",
+        buyerHypothesis: {
+          statement: "Покупателю может быть важно разделить место для сна и общую зону",
+          evidenceReferences: ["bedroomAreaM2", "kitchenAreaM2"],
+          confidence: "LOW" as const,
+        },
+      },
+    },
+  };
+  const report = evaluateNewBuildCopyAcceptance({
+    content: draft,
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief,
+  });
+  assert.equal(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed, false);
+  assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, false);
+  assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, false);
+});
+
+
+test("first screen must add a second buyer-relevant fact when one is available beyond the title", () => {
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня — 13,1 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Кухня-гостиная — 18,2 м². Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content(description),
+      audience: undefined,
+      title: "Отдельная спальня 13,1 м² — ЖК Метрополь",
+      generator: {
+        strategyMap: {
+          buyerNeed: null,
+          primaryArgument: "Отдельная спальня помогает разделить приватную и общую зоны",
+          supportingFactKeys: ["bedroomAreaM2", "kitchenAreaM2"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать отдельную спальню, затем раскрыть общую зону",
+          buyerHypothesis: {
+            statement: "Покупателю может быть важно разделить место для сна и общую зону",
+            evidenceReferences: ["bedroomAreaM2", "kitchenAreaM2"],
+            confidence: "LOW" as const,
+          },
+        },
+      },
+    },
+    facts: completeFacts,
+    asOf: at,
+    leadMagnetAssets,
+    passportVersion,
+  });
+  const firstScreen = report.checks.find((check) => check.id === "H1_FIRST_SCREEN");
+  assert.equal(firstScreen?.passed, false, JSON.stringify(firstScreen));
+  assert.ok(firstScreen?.evidence.includes("title_buyer_fact_keys:bedroomAreaM2"));
+  assert.ok(!firstScreen?.evidence.some((item) => item.startsWith("opening_extends_title_fact:")));
+  assert.notEqual(report.status, "READY");
+});
+
+test("a 9-of-10 score cannot be READY when a commercial criterion is incomplete", () => {
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content(description, "Пара, которой нужна отдельная спальня"),
+      title: "1-комнатная квартира 42,6 м²",
+    },
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
+      concerns: ["Нужна отдельная спальня", "Размер общей зоны", "Ежедневные маршруты"],
+    },
+    leadMagnetAssets,
+    passportVersion,
+  });
+  assert.ok(report.score >= 9);
+  assert.equal(report.criteria.find((criterion) => criterion.key === "HOOK")?.score, 1);
+  assert.notEqual(report.status, "READY");
+});
+
+
+test("buyer-fit explanation cannot use an unrelated grounded fact to stand in for the buyer's need", () => {
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content(description, "Пара, которой нужна отдельная спальня"),
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
+      concerns: ["Нужна отдельная спальня", "Размер общей зоны"],
+    },
+    leadMagnetAssets,
+    passportVersion,
+  });
+  assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, false,
+    "the buyer-fit sentence must explain the buyer-relevant feature, not merely contain an unrelated trusted price");
 });

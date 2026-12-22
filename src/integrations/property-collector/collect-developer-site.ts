@@ -17,11 +17,13 @@ export interface DeveloperPageAssignment {
   basis?: "IDENTITY_MATCH" | "PROJECT_PATH";
 }
 
+export type DeveloperPageAssignments = DeveloperPageAssignment | readonly DeveloperPageAssignment[];
+
 export interface DeveloperCollectorOptions {
   source: PassportSource;
   observedAt: string;
   /** Caller-controlled identity mapping. HTML hints and anchor labels never assign passport scope. */
-  assignPage: (page: { url: string; title?: string; discovery?: DiscoveredPageCandidate; extraction?: StructuredPageExtraction }) => DeveloperPageAssignment | undefined;
+  assignPage: (page: { url: string; title?: string; discovery?: DiscoveredPageCandidate; extraction?: StructuredPageExtraction }) => DeveloperPageAssignments | undefined;
   /** Explicit scope for the seed page only; discovered pages still require their own mapping. */
   seedPageAssignment?: DeveloperPageAssignment;
   onlyAssignedPages?: boolean;
@@ -66,6 +68,24 @@ function normalizedDiscoveredPageUrl(value: string): string {
   url.pathname = url.pathname.replace(/\/+$/, "") || "/";
   url.searchParams.sort();
   return url.toString();
+}
+
+/**
+ * Use an in-origin canonical link only as a deduplication identity.
+ * The fetched URL remains the evidence/source URL and the base for relative structured IDs.
+ */
+function normalizedCanonicalPageIdentity(canonicalUrl: string | undefined, pageUrl: string): string {
+  try {
+    const page = new URL(pageUrl);
+    const canonical = new URL(canonicalUrl || pageUrl, page);
+    if ((canonical.protocol !== "http:" && canonical.protocol !== "https:") ||
+        canonical.origin !== page.origin || canonical.username || canonical.password) {
+      return normalizedDiscoveredPageUrl(pageUrl);
+    }
+    return normalizedDiscoveredPageUrl(canonical.toString());
+  } catch {
+    return normalizedDiscoveredPageUrl(pageUrl);
+  }
 }
 
 export async function collectDeveloperSiteCandidates(
@@ -186,17 +206,18 @@ export async function collectDeveloperSiteCandidates(
   const processedPageUrls = new Set<string>();
   const assignedPageUrls = new Set<string>();
   for (const page of fetched) {
-    const pageKey = normalizedDiscoveredPageUrl(page.url);
+    const sourcePageKey = normalizedDiscoveredPageUrl(page.url);
+    const extraction = extractStructuredPropertyPage(page.body, page.url);
+    const pageKey = normalizedCanonicalPageIdentity(extraction.canonicalUrl, page.url);
     if (processedPageUrls.has(pageKey)) {
       skipped.push({ url: page.url, reason: "Duplicate canonical page URL; duplicate response ignored." });
       continue;
     }
     processedPageUrls.add(pageKey);
-    const extraction = extractStructuredPropertyPage(page.body, page.url);
     pages.push({ url: page.url, ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}), extraction });
     if (page.discovery === undefined && options.skipSeedPage) continue;
 
-    const assignment = page.discovery === undefined && options.seedPageAssignment
+    const assignmentResult = page.discovery === undefined && options.seedPageAssignment
       ? options.seedPageAssignment
       : options.assignPage({
           url: page.url,
@@ -204,8 +225,15 @@ export async function collectDeveloperSiteCandidates(
           ...(page.discovery ? { discovery: page.discovery } : {}),
           extraction,
         });
-    if (assignment) assignedPageUrls.add(pageKey);
-    if (!assignment) {
+    const requestedAssignments: readonly DeveloperPageAssignment[] = assignmentResult === undefined
+      ? []
+      : Array.isArray(assignmentResult) ? assignmentResult : [assignmentResult as DeveloperPageAssignment];
+    const assignments = [...new Map(requestedAssignments.map((assignment) => [
+      assignment.scope + "::" + assignment.subjectId,
+      assignment,
+    ])).values()];
+    if (assignments.length > 0) assignedPageUrls.add(sourcePageKey);
+    if (assignments.length === 0) {
       skipped.push({ url: page.url, reason: "No explicit passport subject/scope assignment was provided." });
       unassignedPages.push({ url: page.url, ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}), candidateCount: extraction.candidates.length });
       if (options.onlyAssignedPages) continue;
@@ -222,9 +250,9 @@ export async function collectDeveloperSiteCandidates(
       capturedAt: options.observedAt,
     });
     rawArtifacts.push({ artifactId, content: page.bodyBytes });
-    if (!assignment) continue;
+    if (assignments.length === 0) continue;
 
-    // Preserve visible copy as source context, separate from fact candidates and identity/scope decisions.
+    // Preserve all visible copy as context; only explicit labels are separately mapped as CANDIDATE facts.
     for (const block of extraction.visibleTextBlocks) {
       evidence.push({
         id: options.createId("evidence"),
@@ -236,34 +264,36 @@ export async function collectDeveloperSiteCandidates(
       });
     }
 
-    const scopedCandidates = options.strictSubjectHints
-      ? extraction.candidates.filter((candidate) => candidate.subjectHint === assignment.scope)
-      : extraction.candidates;
-    for (const candidate of scopedCandidates) {
-      try {
-        const evidenceId = options.createId("evidence");
-        const locatorKind = candidate.strategy === "JSON_LD" ? "JSON_PATH" : candidate.strategy === "MICRODATA" ? "TEXT_EXCERPT" : "CSS_SELECTOR";
-        evidence.push({
-          id: evidenceId,
-          sourceId: options.source.id,
-          artifactId,
-          locatorKind,
-          locator: candidate.locator,
-          excerpt: candidate.value.slice(0, 500),
-        });
-        factCandidates.push(toPassportFactCandidate(candidate, {
-          id: options.createId("fact"),
-          scope: assignment.scope,
-          subjectId: assignment.subjectId,
-          sourceId: options.source.id,
-          evidenceId,
-          observedAt: options.observedAt,
-        }));
-      } catch (error) {
-        skipped.push({
-          url: page.url,
-          reason: error instanceof Error ? error.message : "Candidate mapping failed.",
-        });
+    for (const assignment of assignments) {
+      const scopedCandidates = options.strictSubjectHints
+        ? extraction.candidates.filter((candidate) => candidate.subjectHint === assignment.scope)
+        : extraction.candidates;
+      for (const candidate of scopedCandidates) {
+        try {
+          const evidenceId = options.createId("evidence");
+          const locatorKind = candidate.strategy === "JSON_LD" ? "JSON_PATH" : candidate.strategy === "MICRODATA" || candidate.strategy === "VISIBLE_TEXT" ? "TEXT_EXCERPT" : "CSS_SELECTOR";
+          evidence.push({
+            id: evidenceId,
+            sourceId: options.source.id,
+            artifactId,
+            locatorKind,
+            locator: candidate.locator,
+            excerpt: (candidate.sourceExcerpt ?? candidate.value).slice(0, 500),
+          });
+          factCandidates.push(toPassportFactCandidate(candidate, {
+            id: options.createId("fact"),
+            scope: assignment.scope,
+            subjectId: assignment.subjectId,
+            sourceId: options.source.id,
+            evidenceId,
+            observedAt: options.observedAt,
+          }));
+        } catch (error) {
+          skipped.push({
+            url: page.url,
+            reason: error instanceof Error ? error.message : "Candidate mapping failed.",
+          });
+        }
       }
     }
   }

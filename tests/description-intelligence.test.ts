@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { analyzeDescriptionIntelligence, countPrimaryCtaActions, extractCtaSentences, isOperationallyReadyLeadMagnet } from "../src/application/content/description-intelligence.js";
-import { analyzeSemanticCoverage } from "../src/application/content/semantic-intelligence.js";
+import { analyzeSemanticCoverage, isVerifiedFactExpressedInText } from "../src/application/content/semantic-intelligence.js";
 import type { ContentVersion } from "../src/domain/model.js";
 
 const at = "2026-11-09T10:00:00.000Z";
@@ -20,6 +20,13 @@ test("CTA detection does not mistake the noun арендный спрос for a 
 function content(description: string, claims: ContentVersion["claims"] = []): ContentVersion {
   return { id: "c1", propertyId: "p1", title: "2-комнатная квартира, 56 м²", description, sellingPoints: [], claims, complianceStatus: "PENDING", createdAt: at };
 }
+
+test("Russian decimal commas in apartment area copy remain linked to trusted facts", () => {
+  const area = { key: "areaM2", value: 33.2, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } };
+  const kitchen = { key: "kitchenAreaM2", value: 16.8, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } };
+  assert.equal(isVerifiedFactExpressedInText(area, "Квартира площадью 33,2 м²."), true);
+  assert.equal(isVerifiedFactExpressedInText(kitchen, "Кухня-гостиная — 16,8 м²."), true);
+});
 
 test("Buyer Brief preserves operator priorities and only maps trusted, unambiguous property evidence", () => {
   const result = analyzeDescriptionIntelligence({
@@ -158,6 +165,47 @@ test("buyer-specific kitchen and bedroom areas become concrete arguments without
   assert.ok(result.buyerFit.relevantFactKeys.includes("bedroomAreaM2"));
   assert.match(result.buyerFit.argumentHypotheses.find((item) => item.factKey === "kitchenAreaM2")?.suggestedCopy ?? "", /Площадь кухни — 14,2 м²/);
   assert.match(result.buyerFit.argumentHypotheses.find((item) => item.factKey === "bedroomAreaM2")?.suggestedCopy ?? "", /Площадь спальни — 12,6 м²/);
+});
+
+test("family Buyer Brief links canonical kitchen-living and separate-bedroom facts", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("ЖК Пример. Спальни 14,2 м² и 11,8 м². Кухня-гостиная 19,6 м²."),
+    facts: [
+      { key: "rooms", value: 2, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+      { key: "areaM2", value: 61.4, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+      { key: "kitchenLivingAreaM2", value: 19.6, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+      { key: "bedroomOneAreaM2", value: 14.2, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+      { key: "bedroomTwoAreaM2", value: 11.8, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+    ],
+    buyerBrief: {
+      primaryGoal: "Получить отдельные спальни и общее семейное пространство",
+      hardRequirements: ["Две отдельные спальни", "Кухня-гостиная"],
+    },
+  });
+
+  const primaryGoal = result.buyerBrief.items[0]!;
+  assert.equal(primaryGoal.evidenceStatus, "GROUNDED");
+  assert.ok(primaryGoal.evidenceFactKeys.includes("kitchenLivingAreaM2"));
+  assert.ok(primaryGoal.evidenceFactKeys.includes("bedroomOneAreaM2"));
+  assert.ok(primaryGoal.evidenceFactKeys.includes("bedroomTwoAreaM2"));
+
+  const kitchenRequirement = result.buyerBrief.items.find((item) => item.statement === "Кухня-гостиная")!;
+  assert.deepEqual(kitchenRequirement.evidenceFactKeys, ["kitchenLivingAreaM2"]);
+});
+
+test("Buyer Brief university proximity maps to the exact university-distance fact", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("ЖК Пример. До университета — 900 м."),
+    facts: [
+      { key: "universityDistanceM", value: 900, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+    ],
+    buyerBrief: {
+      preferences: ["Близость к университету"],
+    },
+  });
+
+  assert.equal(result.buyerBrief.items[0]?.evidenceStatus, "GROUNDED");
+  assert.deepEqual(result.buyerBrief.items[0]?.evidenceFactKeys, ["universityDistanceM"]);
 });
 
 test("missing Buyer Brief keeps the conservative existing BuyerFit behavior", () => {
@@ -319,6 +367,18 @@ test("description avoids repeating facts already shown in structured characteris
     displayedCharacteristics: ["33,2   м²"],
   });
   assert.equal(normalizedWhitespace.characteristicsOverlap.status, "REVIEW");
+
+  const titleRepeat = analyzeDescriptionIntelligence({
+    content: {
+      ...content("Подойдёт для спокойной повседневной жизни. Напишите в чат."),
+      title: "Квартира 56 м² на 7 этаже",
+    },
+    facts,
+    displayedCharacteristics: ["56 м²", "7 этаж"],
+  });
+  assert.equal(titleRepeat.characteristicsOverlap.status, "REVIEW");
+  assert.deepEqual(titleRepeat.characteristicsOverlap.repeatedCharacteristics, ["56 м²", "7 этаж"]);
+  assert.ok(titleRepeat.quality.issues.some((issue) => issue.code === "characteristics_description_overlap"));
 });
 
 test("characteristics overlap is explicitly not checked when the structured section is absent", () => {
@@ -343,6 +403,18 @@ test("ready lead magnet is optional, and a promised unavailable asset is only an
   assert.equal(available.verdict, "REVIEW", "Description Intelligence is diagnostic; boolean flags do not establish production readiness");
   const noOffer = analyzeDescriptionIntelligence({ content: content("Кухня-гостиная 18 м². Напишите, чтобы договориться о просмотре."), facts });
   assert.equal(noOffer.quality.leadMagnet.proposed, false);
+});
+
+test("separately keyed bedroom and kitchen-living areas substantiate their own numeric claims", () => {
+  const bedroomOne = { key: "bedroomOneAreaM2", value: 14.2, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } };
+  const bedroomTwo = { key: "bedroomTwoAreaM2", value: 11.8, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } };
+  const kitchenLiving = { key: "kitchenLivingAreaM2", value: 19.6, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } };
+  const result = analyzeDescriptionIntelligence({
+    content: { ...content("Спальни 14,2 м² и 11,8 м² дают личное пространство. Кухня-гостиная 19,6 м² остаётся общей зоной."), title: "ЖК «Речной квартал»" },
+    facts: [bedroomOne, bedroomTwo, kitchenLiving],
+  });
+  assert.deepEqual(result.factIntegrity.suspiciousNumericClaims, []);
+  assert.equal(result.factIntegrity.status, "PASS");
 });
 
 test("unmatched numeric claims require review; unsupported declared claims block", () => {
