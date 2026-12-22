@@ -46,6 +46,16 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
       contentVersionIds: ["content-version-1", "content-version-2"],
     });
     await firstStore.markLotStarted(run.batchId, "lot-2");
+    // Simulate a process crash: the lease timestamp is older than the bounded
+    // recovery window. A replacement worker may reclaim it exactly once.
+    await scoped.query(
+      "UPDATE newbuild_batch_lot_checkpoints SET updated_at=now() - interval '16 minutes' WHERE batch_id=$1 AND lot_id=$2",
+      [run.batchId, "lot-2"],
+    );
+    const reclaimed = await new PostgresNewBuildBatchStore(scoped).claimLot(run.batchId, "lot-2");
+    assert.equal(reclaimed, true);
+    const duplicateReclaim = await firstStore.claimLot(run.batchId, "lot-2");
+    assert.equal(duplicateReclaim, false);
     await firstStore.recordLotFailure(run.batchId, "lot-2", "synthetic failure");
 
     // A new store instance represents a process restart. The run identity and
