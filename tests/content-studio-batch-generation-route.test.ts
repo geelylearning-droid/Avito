@@ -31,7 +31,7 @@ test("batch content persistence is idempotent and checkpoints are written only a
 });
 
 test("batch input is persisted and interrupted jobs are recovered without the browser", () => {
-  assert.ok(source.includes("generationContext: {"));
+  assert.ok(source.includes("const generationContext = {"));
   assert.ok(source.includes("generationContext = run.generationContext"));
   assert.ok(source.includes("executeNewBuildBatch(batchId: string)"));
   assert.ok(source.includes("listRecoverableRuns(200)"));
