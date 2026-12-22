@@ -126,6 +126,11 @@ export class PostgresNewBuildBatchStore {
     }
   }
 
+  async getRun(batchId: string): Promise<NewBuildBatchRun | undefined> {
+    const result = await this.pool.query("SELECT * FROM newbuild_batch_runs WHERE batch_id=$1", [batchId]);
+    return result.rows[0] ? rowToRun(result.rows[0]) : undefined;
+  }
+
   async loadCheckpoints(batchId: string): Promise<NewBuildBatchLotCheckpoint[]> {
     const result = await this.pool.query(
       `SELECT item.lot_id,item.idempotency_key,item.status,item.error_message,item.content_version_ids,item.attempt_count
@@ -157,7 +162,9 @@ export class PostgresNewBuildBatchStore {
       `UPDATE newbuild_batch_lot_checkpoints
        SET status='RUNNING',attempt_count=attempt_count+1,started_at=now(),completed_at=NULL,
            error_message=NULL,updated_at=now()
-       WHERE batch_id=$1 AND lot_id=$2 AND status IN ('PENDING','FAILED')
+       WHERE batch_id=$1 AND lot_id=$2
+         AND (status IN ('PENDING','FAILED') OR
+              (status='RUNNING' AND started_at < now() - interval '30 minutes'))
        RETURNING lot_id`,
       [batchId, lotId],
     );
@@ -199,8 +206,9 @@ export class PostgresNewBuildBatchStore {
     const result = await this.pool.query(
       `UPDATE newbuild_batch_runs run SET
          status=CASE
-           WHEN NOT EXISTS (SELECT 1 FROM newbuild_batch_lot_checkpoints item WHERE item.batch_id=run.batch_id AND item.status IN ('PENDING','RUNNING'))
-             AND NOT EXISTS (SELECT 1 FROM newbuild_batch_lot_checkpoints item WHERE item.batch_id=run.batch_id AND item.status='FAILED')
+           WHEN EXISTS (SELECT 1 FROM newbuild_batch_lot_checkpoints item WHERE item.batch_id=run.batch_id AND item.status IN ('PENDING','RUNNING'))
+             THEN 'RUNNING'
+           WHEN NOT EXISTS (SELECT 1 FROM newbuild_batch_lot_checkpoints item WHERE item.batch_id=run.batch_id AND item.status='FAILED')
              THEN 'COMPLETED'
            WHEN EXISTS (SELECT 1 FROM newbuild_batch_lot_checkpoints item WHERE item.batch_id=run.batch_id AND item.status IN ('GENERATED','BLOCKED'))
              THEN 'PARTIAL'
