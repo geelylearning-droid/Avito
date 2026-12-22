@@ -215,6 +215,30 @@ test("batch orchestration passes the claimed lease token to generation and persi
   assert.equal(result.summary.GENERATED, 1);
 });
 
+test("lease heartbeat resources are released only after success or failure checkpointing", async () => {
+  const events: string[] = [];
+  await generateNewBuildBatch({
+    passportId: "passport-release",
+    passportVersion: 1,
+    constructionStage: "PLANNED",
+    selectedLotIds: ["lot-success", "lot-failure"],
+    concurrency: 1,
+    claimLot: async ({ lotId }) => "lease-" + lotId,
+    generateLot: async (lotId) => {
+      events.push("generate:" + lotId);
+      if (lotId === "lot-failure") throw new Error("model failed");
+      return { lotId };
+    },
+    persistLot: async ({ lotId }) => { events.push("persist:" + lotId); },
+    recordFailure: async ({ lotId }) => { events.push("failure:" + lotId); },
+    releaseLot: ({ lotId }) => { events.push("release:" + lotId); },
+  });
+  assert.deepEqual(events, [
+    "generate:lot-success", "persist:lot-success", "release:lot-success",
+    "generate:lot-failure", "failure:lot-failure", "release:lot-failure",
+  ]);
+});
+
 test("lot idempotency key includes buyer generation context", () => {
   const base = newBuildBatchIdempotencyKey("passport", 1, "lot-1", "PLANNED", "context-a");
   assert.notEqual(base, newBuildBatchIdempotencyKey("passport", 1, "lot-1", "PLANNED", "context-b"));
