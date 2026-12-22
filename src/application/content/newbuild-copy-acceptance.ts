@@ -271,17 +271,18 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const buyerQuestionCount = [
     deliveryExpressed, dealExpressed, moneyCovered, finishExpressed, locationExpressed,
   ].filter(Boolean).length;
-  const fitSentence = description.split(/[.!?]+/u).find((sentence) =>
-    /(?:подойд[её]т|для\s+(?:пары|тех|семьи|покупателя))/iu.test(sentence),
+  const descriptionSentences = description.split(/[.!?]+/u).map((sentence) => sentence.trim()).filter(Boolean);
+  const practicalUseIndex = descriptionSentences.findIndex((sentence) =>
+    /(?:могут\s+(?:спать|готовить|работать|учиться|отдыхать|хранить|проводить)|(?:можно|позволяет|помогает)\s+(?:разделить|организовать|разместить|хранить|готовить|работать|учиться|отдыхать|проводить)|оста[её]тся\s+(?:общей|семейной|рабочей|личной|отдельной)\s+(?:зоной|комнатой|пространством)|для\s+(?:приготовления|работы|уч[её]бы|отдыха|хранения|совместного времени)|(?:спать|готовить|работать|учиться|отдыхать)\s+(?:в|по|на))/iu.test(sentence),
   );
-  // A buyer-fit sentence must explain a practical relationship between the
-  // verified feature and the buyer's task; merely attaching a fact to "подойдёт"
-  // is not a value proposition.
-  const fitSentenceHasPracticalBridge = !!fitSentence &&
-    /(?:котор(?:ому|ой|ым)|важно|нужн[аоы]?|позволя|помога|чтобы|для\s+(?:оцен|сравн|раздел|хран|организ|переезд|план))/iu.test(fitSentence) &&
-    /(?:раздел|отдел|объедин|организ|размест|хран|сравн|оцен|планир|сопостав|провер|рассчит|переезд|использ|готов|отдых|работ|учеб)/iu.test(fitSentence);
-  const fitSentenceGrounded = !!fitSentence && fitSentenceHasPracticalBridge &&
-    facts.some((fact) => trusted(fact) && factExpressed(fact, fitSentence));
+  // The practical-use sentence may naturally follow the fact it explains.
+  // Evaluate it together with the immediately preceding sentence; do not
+  // require a boilerplate "подойдёт такой-то аудитории" construction.
+  const practicalUseContext = practicalUseIndex >= 0
+    ? descriptionSentences.slice(Math.max(0, practicalUseIndex - 1), practicalUseIndex + 1).join(". ")
+    : "";
+  const fitSentenceGrounded = !!practicalUseContext &&
+    facts.some((fact) => trusted(fact) && factExpressed(fact, practicalUseContext));
   const factIntegrityPass = intelligence.factIntegrity.status === "PASS";
 
   const checks: NewBuildCopyCheck[] = [
