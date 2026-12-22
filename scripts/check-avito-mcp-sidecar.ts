@@ -42,13 +42,47 @@ const sidecar = new AvitoMcpSidecar({
 try {
   await sidecar.start();
   const tools = await sidecar.listTools();
-  const names = new Set(tools.map((tool) => tool.name));
-  const missing = AVITO_MCP_READ_ONLY_TOOLS.filter((name) => !names.has(name));
+  const byName = new Map(tools.map((tool) => [tool.name, tool]));
+  const missing = AVITO_MCP_READ_ONLY_TOOLS.filter((name) => !byName.has(name));
   if (missing.length) {
     throw new Error(`Pinned avito-mcp package is missing expected read-only tools: ${missing.join(", ")}`);
   }
+
+  // Verify the exact JSON Schemas exported by the pinned package, not just
+  // tool names. This is an offline contract check: initialize/tools/list only.
+  const requireSchema = (
+    name: string,
+    required: readonly string[],
+    properties: readonly string[],
+  ): void => {
+    const schema = byName.get(name)?.inputSchema as {
+      required?: unknown;
+      properties?: Record<string, unknown>;
+    } | undefined;
+    if (!schema || !Array.isArray(schema.required) || !schema.properties) {
+      throw new Error(`Pinned avito-mcp tool has no usable input schema: ${name}`);
+    }
+    const actualRequired = new Set(schema.required.filter((value): value is string => typeof value === "string"));
+    const actualProperties = new Set(Object.keys(schema.properties));
+    const missingRequired = required.filter((key) => !actualRequired.has(key));
+    const missingProperties = properties.filter((key) => !actualProperties.has(key));
+    if (missingRequired.length || missingProperties.length) {
+      throw new Error(
+        `Pinned avito-mcp schema drift for ${name}: missing required=[${missingRequired.join(",")}], properties=[${missingProperties.join(",")}]`,
+      );
+    }
+  };
+
+  requireSchema("items_get_items_info", [], ["page", "per_page", "status", "category", "updatedAtFrom"]);
+  requireSchema("items_post_item_analytics", ["dateFrom", "dateTo", "metrics", "grouping", "limit", "offset"], ["filter", "sort", "user_id"]);
+  requireSchema("items_post_vas_prices", ["itemIds"], ["itemIds", "userId"]);
+  requireSchema("messenger_get_chats_v2", [], ["item_ids", "limit", "offset", "unread_only", "chat_types", "user_id"]);
+  requireSchema("messenger_get_messages_v3", ["chat_id"], ["chat_id", "limit", "offset", "user_id"]);
+  requireSchema("autoload_user_docs_tree", [], []);
+  requireSchema("autoload_user_docs_node_fields", ["node_slug"], ["node_slug"]);
+
   process.stdout.write(
-    `avito-mcp ${String(snapshot.version)} passed health + real stdio MCP initialize/tools/list. ${tools.length} read-only tools are exposed; no Avito credentials or API requests were used.\n`,
+    `avito-mcp ${String(snapshot.version)} passed offline health, stdio initialize/tools/list and key tool-schema contracts. ${tools.length} read-only tools are exposed; no Avito credentials or API requests were used.\n`,
   );
 } finally {
   await sidecar.close();
