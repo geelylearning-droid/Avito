@@ -1761,3 +1761,49 @@ test("passport copywriter turns applicable named walking destinations into buyer
   ));
   assert.equal(result.issues.some((issue) => issue.code === "passport_fact_key_not_mapped"), false);
 });
+
+
+test("passport copywriter does not reinterpret an unspecified travel time as walking time", () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    schemaVersion: "1.1",
+    facts: [...snapshot.facts, {
+      id: "fact-complex-park-no-route",
+      factKey: "complex.park",
+      scope: "COMPLEX",
+      subjectId: "complex-1",
+      rawValue: "Парк Победы — 8 минут",
+      normalizedValue: "Парк Победы — 8 минут",
+      sourceId: "source-1",
+      evidenceId: "evidence-1",
+      status: "VERIFIED",
+      extractionMethod: "MANUAL",
+      confidence: 1,
+      observedAt: timestamp,
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+    applicability: [{
+      id: "applicability-park-no-route-lot-1",
+      factId: "fact-complex-park-no-route",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Факт относится к локации выбранного жилого комплекса.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  });
+
+  const result = preparePassportNewBuildCopywriterInput({
+    version,
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+
+  const destination = result.input?.marketingProfile?.nearbyDestinations.find((item) => item.id === "passport-destination-fact-complex-park-no-route");
+  assert.equal(destination?.walkingMinutes, undefined);
+  assert.equal(result.input?.marketingProfile?.advantages.some((item) => item.id === "destination-passport-destination-fact-complex-park-no-route"), false);
+  assert.ok(result.input?.marketingProfile?.diagnostics.some((item) => item.code === "nearby_destination_missing_or_invalid_walk_metric"));
+});
