@@ -234,6 +234,51 @@ test("new-build first screen accepts a buyer-relevant layout fact without forcin
   assert.ok(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, JSON.stringify(report.checks));
 });
 
+
+test("River Quarter family copy leads with the buyer's room-separation task, not total area", () => {
+  const riverFacts: VerifiedPropertyFact[] = [
+    fact("complexName", "ЖК Речной квартал"),
+    fact("rooms", 2),
+    fact("areaM2", 61.4),
+    fact("floor", 5),
+    fact("floorsTotal", 17),
+    fact("bedroomOneAreaM2", 14.2),
+    fact("bedroomTwoAreaM2", 11.8),
+    fact("kitchenLivingAreaM2", 19.6),
+    fact("storage", "Кладовая предусмотрена"),
+    fact("courtyard", "Двор без автомобилей"),
+    fact("finishType", "White-box"),
+    fact("priceRubles", 12400000),
+    fact("delivery", "IV квартал 2027"),
+  ];
+  const description = "В ЖК «Речной квартал» — две отдельные спальни: 14,2 и 11,8 м², и кухня-гостиная 19,6 м². При переезде из однокомнатной квартиры родители и ребёнок могут спать в разных комнатах, а кухня-гостиная остаётся общей зоной для приготовления еды и времени вместе. Так разделяются два ежедневных сценария: сон — по отдельным комнатам, готовка и совместное время — в общей зоне. В квартире предусмотрена кладовая. Двор — без автомобилей. Отделка — White-box; состав работ стоит сверить по спецификации застройщика. Цена — 12 400 000 ₽. Планируемая сдача — IV квартал 2027 года. Напишите в чат Авито «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК «Речной квартал».";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content(description, "Пара с ребёнком, переезжающая из однокомнатной квартиры"),
+      title: "Две спальни отдельно, кухня-гостиная 19,6 м²",
+    },
+    facts: riverFacts,
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара с одним ребёнком, переезжающая из однокомнатной квартиры",
+      primaryGoal: "Разделить спальные места и получить общую семейную зону",
+      hardRequirements: ["Две отдельные спальни", "Кухня-гостиная"],
+      preferences: ["Кладовая", "Двор без автомобилей"],
+      concerns: ["Какой фактический пеший маршрут до школы", "Что входит в отделку White-box"],
+    },
+  });
+  const check = (id: string) => report.checks.find((item) => item.id === id)?.passed;
+  assert.equal(check("H1_FIRST_SCREEN"), true, JSON.stringify(report.checks));
+  assert.equal(check("H2_SEGMENT_HOOK"), true, JSON.stringify(report.checks));
+  assert.equal(check("J2_COPY_ALIGNS_WITH_JOB"), true, JSON.stringify(report.checks));
+  assert.equal(check("L1_READY_LEAD_MAGNET"), true, JSON.stringify(report.checks));
+  assert.equal(check("L2_VALUE_AND_SLA"), true, JSON.stringify(report.checks));
+  assert.equal(check("C1_CLAIMS_AND_LANGUAGE"), true, JSON.stringify(report.checks));
+  assert.notEqual(report.status, "READY", "Missing mandatory passport facts must remain visible; copy quality must not fabricate them.");
+  assert.ok(report.managerQuestions.some((question) => /школ/i.test(question)));
+  assert.ok(report.managerQuestions.some((question) => /отделк/i.test(question)));
+});
+
 test("new-build acceptance rejects a numeric but non-distinctive title", () => {
   const report = evaluateNewBuildCopyAcceptance({
     content: { ...content("ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."), title: "1-комнатная квартира, 42,6 м²" },
