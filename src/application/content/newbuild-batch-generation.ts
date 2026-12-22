@@ -158,9 +158,18 @@ export async function generateNewBuildBatch<TResult>(
   for (const item of results) summary[item.status] += 1;
 
   // Restore deterministic inventory order for stable reports and resumable UI.
-  const inputOrder = new Map(input.selectedLotIds.map((id, index) => [id.trim(), index]));
-  results.sort((a, b) => (inputOrder.get(a.lotId) ?? Number.MAX_SAFE_INTEGER) -
-    (inputOrder.get(b.lotId) ?? Number.MAX_SAFE_INTEGER));
+  const inputOrder = new Map<string, number>();
+  input.selectedLotIds.forEach((id, index) => {
+    if (!inputOrder.has(id.trim())) inputOrder.set(id.trim(), index);
+  });
+  results.sort((a, b) => {
+    const byFirstOccurrence = (inputOrder.get(a.lotId) ?? Number.MAX_SAFE_INTEGER) -
+      (inputOrder.get(b.lotId) ?? Number.MAX_SAFE_INTEGER);
+    if (byFirstOccurrence) return byFirstOccurrence;
+    // Keep the actual lot result before its duplicate-input diagnostics.
+    return Number(a.status === "SKIPPED_DUPLICATE_INPUT") -
+      Number(b.status === "SKIPPED_DUPLICATE_INPUT");
+  });
 
   return {
     passportId: input.passportId,
