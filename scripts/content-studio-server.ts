@@ -1234,6 +1234,46 @@ async function passportGenerateFromSelectedLot(){
  finally{if(requestSequence===passportGenerationRequestSequence)passportUpdateGenerateAvailability();}
 }
 
+async function passportLoadBatchResults(batchId,offset=0){
+ const status=document.getElementById("passport-copy-status"),results=document.getElementById("passport-copy-results");
+ try{
+  const response=await fetch("/api/property-passport/batch-draft/"+encodeURIComponent(batchId)+"/results?offset="+offset+"&limit=20",{cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить готовые объявления.");
+  const lots=passportWorkspaceState?.passport?.lots||[];
+  const buildings=new Map((passportWorkspaceState?.passport?.buildings||[]).map(item=>[item.id,item]));
+  const pages=Math.max(1,Math.ceil(data.totalCount/data.limit));
+  const currentPage=Math.floor(data.offset/data.limit);
+  const cards=(data.results||[]).map(item=>{
+   const lot=lots.find(value=>value.id===item.lotId);
+   const building=lot?buildings.get(lot.buildingId):null;
+   const label=[building?.name,lot?.unitReference||item.lotId].filter(Boolean).join(" · ");
+   const variants=item.variants||[];
+   const context={passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:item.lotId,constructionStage:document.getElementById("passport-copy-stage").value,displayedCharacteristics:variants[0]?.displayedCharacteristics||[]};
+   const mapVariant=variant=>({
+    id:variant.id,title:variant.title,description:variant.description,angle:variant.angle,
+    strategyMap:variant.strategyMap,usedFacts:variant.claims||[],
+    newBuildAcceptance:variant.newBuildAcceptance
+   });
+   const structured=context.displayedCharacteristics;
+   const structuredCard=structured.length
+    ?'<article class="result" data-structured-characteristics data-selected-lot-id="'+esc(item.lotId)+'"><h3>Характеристики для Avito</h3><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>'
+    :"";
+   const primary=variants.slice(0,1).map(variant=>passportRenderCopyVariant(mapVariant(variant),true,context)).join("");
+   const additional=variants.slice(1).map(variant=>passportRenderCopyVariant(mapVariant(variant),true,context)).join("");
+   const issue=item.error?'<p class="hint">'+esc(item.error)+'</p>':"";
+   const resultContent=variants.length
+    ?structuredCard+'<h4>Основной черновик</h4>'+primary+(additional?'<details class="result"><summary>Дополнительные редакционные варианты ('+(variants.length-1)+')</summary>'+additional+'</details>':"")
+    :'<p class="hint">'+esc(item.status==="BLOCKED"?"Генерация остановлена: требуется устранить замечания к исходным данным.":item.status==="FAILED"?"Не удалось подготовить объявление.":"Результат пока не сохранён.")+'</p>';
+   return '<section class="result" style="margin:14px 0"><div class="result-top"><strong>'+esc(label)+'</strong><span class="verdict">'+esc(item.status)+'</span></div>'+issue+resultContent+'</section>';
+  }).join("");
+  const pager='<div class="result-actions" style="display:flex;align-items:center;justify-content:space-between;margin:16px 0"><button class="copy" type="button" data-batch-page="'+Math.max(0,data.offset-data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage===0?"disabled":"")+'>Назад</button><span class="hint">Страница '+(currentPage+1)+' из '+pages+' · квартир: '+data.totalCount+'</span><button class="copy" type="button" data-batch-page="'+(data.offset+data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage+1>=pages?"disabled":"")+'>Далее</button></div>';
+  results.innerHTML=cards||'<p class="hint">На этой странице пока нет результатов.</p>';
+  if(data.totalCount>data.limit)results.insertAdjacentHTML("beforeend",pager);
+  wireCriticFeedback(results);
+ }catch(error){
+  status.textContent=error instanceof Error?error.message:"Не удалось загрузить результаты партии.";
+ }
+}
 async function passportGenerateBatch(){
  const status=document.getElementById("passport-copy-status"),results=document.getElementById("passport-copy-results");
  if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
@@ -1288,16 +1328,13 @@ async function passportGenerateBatch(){
     // an application restart once any abandoned worker lease has expired.
     await fetch("/api/property-passport/batch-draft",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
    }
-   const exceptions=(data.checkpoints||[]).filter(item=>item.status==="FAILED"||item.status==="BLOCKED");
-   if(exceptions.length){
-    results.innerHTML='<details class="result" open><summary>Квартиры, требующие внимания ('+exceptions.length+')</summary>'+exceptions.map(item=>'<article class="result"><strong>'+esc(item.lotId)+' · '+(item.status==="BLOCKED"?"заблокировано":"ошибка")+'</strong><p>'+esc(item.error||"Генерация не завершена")+'</p></article>').join("")+'</details>';
-   }
    if(["COMPLETED","PARTIAL","FAILED"].includes(data.status)){terminal=data;break;}
    await new Promise(resolve=>setTimeout(resolve,2000));
   }
   if(terminal&&requestSequence===passportGenerationRequestSequence){
    const counts=terminal.counts||{};
    status.textContent="Партия завершена: готово "+(counts.GENERATED||0)+", заблокировано "+(counts.BLOCKED||0)+", ошибок "+(counts.FAILED||0)+". Статус: "+terminal.status+".";
+   await passportLoadBatchResults(terminal.batchId,0);
   }
  }catch(error){
   if(requestSequence===passportGenerationRequestSequence)status.textContent=error instanceof Error?error.message:"Ошибка массовой генерации.";
@@ -1437,6 +1474,12 @@ async function passportWriteClipboardText(value){
  return copied;
 }
 const passportCopyResults=document.getElementById("passport-copy-results");
+passportCopyResults.addEventListener("click",event=>{
+ const target=event.target instanceof Element?event.target:null;
+ const button=target?.closest("button[data-batch-page]");
+ if(!button||button.disabled)return;
+ void passportLoadBatchResults(button.getAttribute("data-batch-id"),Number(button.getAttribute("data-batch-page")));
+});
 passportCopyResults.addEventListener("click",async(event)=>{
  const target=event.target instanceof Element?event.target:null;
  const exportDocxButton=target?.closest("button[data-export-docx]");
