@@ -35,3 +35,14 @@ test("Messenger endpoints remain non-executable until real-estate account entitl
   assert.equal(AVITO_OPERATIONS.messengerSendText.mutation, true);
   assert.equal(AVITO_OPERATIONS.messengerWebhookSubscribe.mutation, true);
 });
+
+test("Avito Autoload category documentation endpoints are read-only and executable", () => {
+  for (const operation of [AVITO_OPERATIONS.autoloadCategoryTree, AVITO_OPERATIONS.autoloadCategoryFields]) {
+    requireExecutableOperation(operation);
+    assert.equal(operation.method, "GET");
+    assert.equal(operation.mutation, false);
+    assert.equal(operation.financial, false);
+  }
+  assert.equal(AVITO_OPERATIONS.autoloadCategoryTree.path, "/autoload/v1/user-docs/tree");
+  assert.equal(AVITO_OPERATIONS.autoloadCategoryFields.path, "/autoload/v1/user-docs/node/{node_slug}/fields");
+});
