@@ -8,7 +8,7 @@ Produce a decision-useful, fact-grounded real-estate listing that helps the righ
 
 ## Authority and precedence
 1. Verified facts for the exact lot, building, complex and location, with their provenance and scope.
-2. Explicit operator-supplied Buyer Brief; for NEW_BUILD, the mandatory owner-managed detailed ЖК presentation CTA.
+2. Explicit operator-supplied Buyer Brief and the exact owner-selected lead magnet for the selected NEW_BUILD lot.
 3. Platform field contract and structured attributes already visible to the buyer.
 4. This specification and the selected specialist skills.
 5. Editorial references as craft examples only; never as property evidence.
