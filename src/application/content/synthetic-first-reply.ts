@@ -26,7 +26,7 @@ function factValue(facts: readonly Fact[], key: string): string {
  * The package demonstrates fulfilment-before-qualification; it is not a real asset.
  */
 export function buildSyntheticFirstReply(input: {
-  scenarioId: "first-home" | "family" | "investor-incomplete";
+  scenarioId: "first-home" | "family" | "investor-incomplete" | "finished-ready";
   leadMagnetTitle: string;
   facts: readonly Fact[];
 }): SyntheticFirstReply {
@@ -57,6 +57,18 @@ export function buildSyntheticFirstReply(input: {
     ];
     limitations = ["Фактические размеры мебели и возможность её размещения этим примером не подтверждаются."];
     qualificationQuestionAfterDelivery = "Какую зону хотите проверить по расстановке мебели в первую очередь?";
+  } else if (input.scenarioId === "finished-ready") {
+    triggerCodeword = "ПЛАН";
+    acknowledgement = "Понял: сначала покажу подтверждённые элементы отделки и комплектации.";
+    contents = [
+      { label: "Отделка", value: factValue(input.facts, "finish") },
+      { label: "Пол", value: factValue(input.facts, "floorFinish") },
+      { label: "Стены", value: factValue(input.facts, "wallFinish") },
+      { label: "Кухня", value: factValue(input.facts, "kitchen") },
+      { label: "Бытовая техника", value: factValue(input.facts, "appliances") },
+    ];
+    limitations = ["Бытовая техника не включена; остальные элементы комплектации перечислены только в пределах переданных фактов."];
+    qualificationQuestionAfterDelivery = "Какой элемент отделки или комплектации важно проверить подробнее?";
   } else {
     triggerCodeword = "СРАВНЕНИЕ";
     acknowledgement = "Понял: сначала покажу, какие исходные данные уже есть и чего не хватает для расчёта.";
