@@ -63,7 +63,7 @@ import { importApartmentInventoryCsv, importApartmentInventoryXlsx } from "../sr
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
 import { extractRtfDocument } from "../src/integrations/property-collector/rtf-document-extractor.js";
-import { buildDocxPassportMappingItems, buildDocxPassportSuggestedMappings } from "../src/integrations/property-collector/docx-passport-mapping.js";
+import { buildDocxPassportMappingItems, buildDocxPassportSuggestedMappings, buildDocxPassportComplexAutoMappings } from "../src/integrations/property-collector/docx-passport-mapping.js";
 import { reviewPassportFact, type PassportFactDecision } from "../src/application/property/review-passport-fact.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import { updatePassportFactApplicability, type ApplicabilityDecision } from "../src/application/property/update-passport-fact-applicability.js";
@@ -1047,6 +1047,29 @@ function passportRenderMappingRows(blocks){
   return '<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div>'+suggestionNote+'<p style="white-space:pre-wrap">'+esc(item.text)+'</p>'+mappingControl+'</article>';
  }).join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
  passportMapButton.disabled=items.length===0||choices.length===0;
+ const complexId=passportWorkspaceState?.passport?.complex?.id;
+ if(complexId&&items.some(item=>item.suggestion?.scope==="COMPLEX")){
+  const target=document.getElementById("passport-docx-target-subject");
+  target.value="COMPLEX|"+complexId;
+  passportApplyDocxTarget("COMPLEX",complexId);
+ }
+}
+function passportApplyDocxTarget(scope,subjectId){
+ if(!["COMPLEX","BUILDING","LOT"].includes(scope)||!subjectId)return;
+ const mappings=scope==="COMPLEX"
+  ?buildDocxPassportComplexAutoMappings(passportDocumentBlocks,subjectId)
+  :buildDocxPassportSuggestedMappings(passportDocumentBlocks,{scope,subjectId});
+ const byLocator=new Map(mappings.map(item=>[item.locator,item]));
+ let applied=0;
+ passportMappingRows.querySelectorAll("[data-passport-mapping]").forEach(select=>{
+  const mapping=byLocator.get(select.dataset.locator);
+  if(!mapping)return;
+  const value=mapping.scope+"|"+mapping.fieldKey+"|"+mapping.subjectId;
+  if([...select.options].some(option=>option.value===value)){select.value=value;applied++;}
+ });
+ passportStatus.textContent=scope==="COMPLEX"
+  ?"Автоматически подготовлено сопоставлений полей ЖК: "+applied+". Проверьте значения и сохраните кандидатов."
+  :"Автоматически заполнено сопоставлений: "+applied+". Проверьте значения и сохраните кандидатов.";
 }
 function passportRenderDocxTargetOptions(){
  const select=document.getElementById("passport-docx-target-subject");
@@ -1058,17 +1081,7 @@ function passportRenderDocxTargetOptions(){
 document.getElementById("passport-docx-target-subject").addEventListener("change",()=>{
  const target=document.getElementById("passport-docx-target-subject").value;
  const [scope,subjectId]=target.split("|");
- if(!["COMPLEX","BUILDING","LOT"].includes(scope)||!subjectId)return;
- const mappings=buildDocxPassportSuggestedMappings(passportDocumentBlocks,{scope,subjectId});
- const byLocator=new Map(mappings.map(item=>[item.locator,item]));
- let applied=0;
- passportMappingRows.querySelectorAll("[data-passport-mapping]").forEach(select=>{
-  const mapping=byLocator.get(select.dataset.locator);
-  if(!mapping)return;
-  const value=mapping.scope+"|"+mapping.fieldKey+"|"+mapping.subjectId;
-  if([...select.options].some(option=>option.value===value)){select.value=value;applied++;}
- });
- passportStatus.textContent="Автоматически заполнено сопоставлений: "+applied+". Проверьте значения и сохраните кандидатов.";
+ passportApplyDocxTarget(scope,subjectId);
 });
 function passportRenderSubjectOptions(preferredBuildingId){
  if(!passportWorkspaceState)return;
