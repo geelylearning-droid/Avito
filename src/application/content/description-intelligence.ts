@@ -937,7 +937,7 @@ function analyzeQuality(
     /презентац[а-яё]*[^.!?\n]{0,100}(?:планировк[а-яё]*|схем[а-яё]* квартиры)/i.test(description);
   const ctaText = ctaSentences.join(" ");
   const normalizeOfferText = (value: string): string =>
-    value.toLocaleLowerCase("ru").replace(/[«»„“"'.,:;!?()\\[\\]{}—–-]/gu, " ").replace(/\\s+/gu, " ").trim();
+    value.toLocaleLowerCase("ru").replace(/[«»„“"'.,:;!?(){}\[\]—–-]/gu, " ").replace(/\s+/gu, " ").trim();
   const ctaNormalized = normalizeOfferText(ctaText);
   const selectedOfferTitlePresent = assets.some((asset) =>
     normalizeOfferText(asset.title).length >= 3 && ctaNormalized.includes(normalizeOfferText(asset.title)));
