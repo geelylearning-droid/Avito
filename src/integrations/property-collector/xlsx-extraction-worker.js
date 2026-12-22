@@ -1,6 +1,6 @@
 import { parentPort, workerData } from "node:worker_threads";
 import { inflateRawSync } from "node:zlib";
-import Parser from "saxen";
+import { Parser } from "saxen";
 
 const LIMITS = {
   maxInputBytes: 5 * 1024 * 1024,
