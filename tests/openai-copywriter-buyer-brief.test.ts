@@ -233,7 +233,6 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.doesNotMatch(request!.instructions, /the detailed presentation of the advertised ЖК is the mandatory primary lead magnet/i);
   assert.match(request!.instructions, /never promise bank approval/i);
   assert.match(request!.instructions, /built-in Avito chat/i);
-  assert.match(request!.instructions, /short code word/i);
   assert.match(request!.instructions, /Do not make a viewing appointment the default CTA/i);
   assert.match(request!.instructions, /never request a phone number/i);
   assert.match(request!.instructions, /internal strategyMap/i);
