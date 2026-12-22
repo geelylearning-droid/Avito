@@ -378,7 +378,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (!titleHasDistinctiveProof) blockers.push("title_missing_buyer_relevant_distinction");
   if (!ctaExactlyOne) blockers.push("cta_count_must_equal_one");
   if (!presentationOfferPresent) blockers.push("mandatory_presentation_cta_missing");
-  if (presentationOfferPresent && !ctaSpecific) blockers.push("cta_not_specific");
+  if (!ctaSpecific) blockers.push("cta_not_specific");
   // The presentation CTA is owner-managed; its file is not a prerequisite for copy readiness.
   if (distanceOnlyClaims.length) blockers.push("distance_without_walking_time");
   if (!factIntegrityPass) blockers.push("fact_integrity_not_pass");
