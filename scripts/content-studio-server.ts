@@ -4593,6 +4593,7 @@ const server = createServer(async (req, res) => {
       }
       try {
         const buyerBrief = parseBuyerBriefInput(raw);
+        const brokerPersona = agentProfileStore ? await agentProfileStore.get() : undefined;
         const store = new PostgresPropertyPassportStore(pool);
         const latestPassport = await store.getLatestVersion(raw.passportId);
         if (!latestPassport || latestPassport.version!==Number(raw.expectedPassportVersion)) { sendJson(res,409,{error:"Паспорт изменился. Обновите рабочее пространство перед генерацией.",status:"PASSPORT_VERSION_STALE"});return; }
@@ -4622,7 +4623,12 @@ const server = createServer(async (req, res) => {
           constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
           ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
           ...(buyerBrief ? { buyerBrief } : {}),
+          ...(brokerPersona ? { brokerPersona } : {}),
         }, performanceObservations);
+        if (!brokerPersona) {
+          result.issues.push({ code: "agent_profile_missing", severity: "REVIEW", message: "Профиль ответственного агента не настроен. Черновик сохранён, но не готов к публикации." });
+          for (const variant of result.variants) variant.content.complianceStatus = "REVIEW";
+        }
         if (performanceContextUnavailable) result.issues.push({
           code: "copywriter_performance_context_unavailable",
           severity: "REVIEW",
@@ -4642,7 +4648,7 @@ const server = createServer(async (req, res) => {
         const saved = contentStore
           ? await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content, newBuildAcceptance }) => ({
               ...content,
-              generator: { ...content.generator, provider: fixtureMode ? "test" : "openai", model: fixtureMode ? "fixture" : modelName, angle,
+              generator: { ...content.generator, agentProfileConfigured: !!brokerPersona, ...(brokerPersona ? { brokerPersona } : {}), provider: fixtureMode ? "test" : "openai", model: fixtureMode ? "fixture" : modelName, angle,
                 passportId: result.passportId, passportVersion: result.passportVersion,
                 selectedLotId: result.selectedLotId,
                 constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
@@ -4671,6 +4677,7 @@ const server = createServer(async (req, res) => {
             title: content.title,
             description: content.description,
             complianceStatus: content.complianceStatus,
+            publicationReady: !!brokerPersona && newBuildAcceptance.status === "READY",
             strategyMap: content.generator?.strategyMap,
             critique,
             newBuildAcceptance,
@@ -4681,8 +4688,11 @@ const server = createServer(async (req, res) => {
           })),
           automatedChecksPassed: result.variants.some((variant) => variant.content.complianceStatus === "PASSED"),
           managerDecision: "NOT_REVIEWED",
-          publicationReady: true,
-          note: "Черновики сохранены. Экспорт доступен; решение о размещении на Avito принимает пользователь вручную.",
+          agentProfileConfigured: !!brokerPersona,
+          publicationReady: !!brokerPersona && result.variants.some(variant => variant.newBuildAcceptance.status === "READY"),
+          note: brokerPersona
+            ? "Черновики сохранены. Проверьте редакторские замечания и данные перед ручной публикацией."
+            : "Черновики сохранены для редактирования и экспорта, но не готовы к публикации: сначала заполните профиль ответственного агента.",
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать объявление из паспорта." });
