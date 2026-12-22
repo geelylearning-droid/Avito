@@ -190,7 +190,23 @@ for (const site of SITES) {
   }
 }
 
-console.log(JSON.stringify({ observedAt, reports, totals: { resolvedCollections, multiPageCollections, totalCandidateFacts } }, null, 2));
+const accessProbes = [
+  { id: "metropol-lot-131", url: "https://rzv.ru/flat/flat-6997383/" },
+  { id: "metropol-developer-brochure", url: "https://rzv.ru/upload/iblock/aa8/4hoq0hsnqqbx0wu523nrt0u6y8hlc0iv/630KH300_buklet_Metropol_27.10_03.pdf" },
+];
+const accessProbeReports: Array<Record<string, unknown>> = [];
+for (const probe of accessProbes) {
+  const limiter = new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 });
+  const permission = await checkRobots(probe.url, limiter);
+  accessProbeReports.push({
+    id: probe.id,
+    url: probe.url,
+    status: permission.allowed ? "ROBOTS_ALLOW" : "ROBOTS_DISALLOW_OR_UNVERIFIED",
+    reason: permission.reason,
+  });
+}
+
+console.log(JSON.stringify({ observedAt, reports, accessProbeReports, totals: { resolvedCollections, multiPageCollections, totalCandidateFacts } }, null, 2));
 if (resolvedCollections < 3 || multiPageCollections < 2 || totalCandidateFacts < 12) {
   throw new Error("Live-site acceptance not met: three permitted developer project pages, including two multi-page collections, must produce sourced candidate facts.");
 }
