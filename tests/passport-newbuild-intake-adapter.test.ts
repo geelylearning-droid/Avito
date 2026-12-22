@@ -1661,19 +1661,44 @@ test("passport copywriter blocks ambiguous aliases for the same output field", (
 });
 
 
-test("passport copywriter passes a version-bound marketing profile scoped to the selected lot", () => {
+test("passport copywriter marketing profile uses only verified facts applicable to the selected lot", () => {
   const snapshot = passport();
   const version = versionFromPassport({
     ...snapshot,
     facts: [...snapshot.facts,
       { id: "fact-complex-courtyard", factKey: "complex.courtyard", scope: "COMPLEX", subjectId: "complex-1", rawValue: "Закрытый двор без машин с озеленением", normalizedValue: "Закрытый двор без машин с озеленением", sourceId: "source-1", evidenceId: "evidence-1", status: "VERIFIED", extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp, reviewedBy: "manager-1", reviewedAt: timestamp },
+      { id: "fact-candidate-courtyard", factKey: "complex.courtyard", scope: "COMPLEX", subjectId: "complex-1", rawValue: "Во дворе есть фонтан", normalizedValue: "Во дворе есть фонтан", sourceId: "source-1", evidenceId: "evidence-1", status: "CANDIDATE", extractionMethod: "STRUCTURED_DATA", confidence: 0.8, observedAt: timestamp },
+      { id: "fact-unlinked-building-elevator", factKey: "building.elevator", scope: "BUILDING", subjectId: "building-1", rawValue: "Два лифта", normalizedValue: "Два лифта", sourceId: "source-1", evidenceId: "evidence-1", status: "VERIFIED", extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp, reviewedBy: "manager-1", reviewedAt: timestamp },
       { id: "fact-other-lot-layout", factKey: "lot.layout", scope: "LOT", subjectId: "lot-2", rawValue: "Планировка другого лота", normalizedValue: "Планировка другого лота", sourceId: "source-1", evidenceId: "evidence-1", status: "VERIFIED", extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp, reviewedBy: "manager-1", reviewedAt: timestamp },
     ],
+    applicability: [{
+      id: "applicability-complex-courtyard-lot-1",
+      factId: "fact-complex-courtyard",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Факт прямо относится ко всему комплексу и применим к выбранному лоту.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }, {
+      id: "applicability-candidate-courtyard-lot-1",
+      factId: "fact-candidate-courtyard",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Кандидат относится ко всему комплексу, но не подтверждён.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
   });
   const result = preparePassportNewBuildCopywriterInput({ version, selectedLotId: "lot-1", constructionStage: "UNDER_CONSTRUCTION" });
   assert.equal(result.status, "READY_TO_GENERATE");
   assert.equal(result.input?.marketingProfile?.passportId, version.passportId);
   assert.equal(result.input?.marketingProfile?.passportVersion, version.version);
-  assert.ok(result.input?.marketingProfile?.characteristics.some((item) => item.sourceFactId === "fact-complex-courtyard"));
-  assert.equal(result.input?.marketingProfile?.characteristics.some((item) => item.sourceFactId === "fact-other-lot-layout"), false);
+  const profileFactIds = result.input?.marketingProfile?.characteristics.map((item) => item.sourceFactId) ?? [];
+  assert.ok(profileFactIds.includes("fact-complex-courtyard"));
+  assert.ok(profileFactIds.includes("fact-lot-1"));
+  assert.equal(profileFactIds.includes("fact-candidate-courtyard"), false, "candidate facts must not re-enter through marketing context");
+  assert.equal(profileFactIds.includes("fact-unlinked-building-elevator"), false, "building facts need an explicit applicability relation");
+  assert.equal(profileFactIds.includes("fact-other-lot-layout"), false, "other-lot facts must remain isolated");
 });

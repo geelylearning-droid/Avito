@@ -228,13 +228,17 @@ export function preparePassportNewBuildCopywriterInput(
     });
   }
   const facts = copywriterFacts(version, lot?.facts ?? [], issues);
-  const selectedLot = version.snapshot.lots.find((item) => item.id === input.selectedLotId);
+  // Keep the marketing profile inside the exact evidence boundary already
+  // admitted to this lot's copywriter input. This excludes CANDIDATE/STALE/
+  // conflicted facts and parent-scope facts without an explicit current
+  // applicability relation; otherwise profile prose could reintroduce claims
+  // that the verified-facts allowlist intentionally withheld.
+  const copywriterFactIds = new Set(facts
+    .map((fact) => fact.provenance.sourceRecordId)
+    .filter((id): id is string => typeof id === "string" && id.length > 0));
   const scopedMarketingPassport = {
     ...version.snapshot,
-    facts: version.snapshot.facts.filter((fact) =>
-      fact.scope === "COMPLEX" ||
-      (fact.scope === "BUILDING" && fact.subjectId === selectedLot?.buildingId) ||
-      (fact.scope === "LOT" && fact.subjectId === input.selectedLotId)),
+    facts: version.snapshot.facts.filter((fact) => copywriterFactIds.has(fact.id)),
   };
   const marketingProfile = buildComplexMarketingProfile(scopedMarketingPassport, { passportVersion: version.version });
   if (facts.length === 0) {
