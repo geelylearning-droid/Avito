@@ -1,5 +1,6 @@
 import type { ContentVersion } from "../../domain/model.js";
 import type { PropertyPassportVersion } from "../../domain/property-passport.js";
+import type { BrokerPersona } from "./ai-copywriter.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import {
   analyzeDescriptionIntelligence,
@@ -141,6 +142,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   buyerBrief?: BuyerBriefInput;
   leadMagnetAssets?: readonly ReadyLeadMagnet[];
   passportVersion?: PropertyPassportVersion;
+  brokerPersona?: BrokerPersona;
 }): NewBuildCopyAcceptanceReport {
   const { content, facts } = input;
   const asOf = input.asOf ?? new Date().toISOString();
@@ -233,6 +235,9 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const ctaSpecific = selectedOfferNamed &&
     !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
   const ctaDescribesValue = selectedOfferValueDescribed;
+  const brokerProfileExpressed = !!input.brokerPersona &&
+    [input.brokerPersona.fullName, input.brokerPersona.role, input.brokerPersona.responsibility]
+      .every((value) => description.toLocaleLowerCase("ru").includes(value.trim().toLocaleLowerCase("ru")));
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
   const genericHeading = GENERIC_HEADINGS.test(description);
@@ -367,6 +372,15 @@ export function evaluateNewBuildCopyAcceptance(input: {
       failure: "Удалите неподтверждённые claims, телефонные призывы, служебные фразы, шаблонные заголовки и расстояния без времени пешком.",
     },
     {
+      id: "C3_PERSONAL_BROKER",
+      criterion: "COMPLIANCE",
+      passed: !input.brokerPersona || brokerProfileExpressed,
+      evidence: input.brokerPersona
+        ? (brokerProfileExpressed ? ["configured_broker_identity_role_and_responsibility_present"] : ["configured_broker_profile_not_fully_expressed"])
+        : ["no_broker_profile_supplied; identity must not be invented"],
+      failure: "Добавьте настроенного персонального брокера: точное имя, роль и указанную владельцем ответственность. Не заменяйте его безличной командой.",
+    },
+    {
       id: "C2_AVAILABLE_FIELDS_AND_CTA",
       criterion: "COMPLIANCE",
       passed: availableRequiredFieldsExpressed && ctaExactlyOne,
@@ -407,6 +421,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
     blockers.push("owner_selected_lead_magnet_value_missing");
   }
   if (selectedAsset && !ctaSpecific) blockers.push("cta_not_specific");
+  if (input.brokerPersona && !brokerProfileExpressed) blockers.push("configured_broker_profile_missing_from_copy");
   // Only the single owner-selected asset may satisfy the CTA contract.
   if (distanceOnlyClaims.length) blockers.push("distance_without_walking_time");
   if (!factIntegrityPass) blockers.push("fact_integrity_not_pass");
