@@ -119,10 +119,8 @@ function priceFactRepeatedInDescription(fact: VerifiedPropertyFact | undefined, 
 }
 
 function assetMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
-  const text = description.toLocaleLowerCase("ru");
-  if (asset.kind === "PRESENTATION") return /презентац/i.test(text);
-  if (asset.kind === "PAYMENT_CALCULATION") return /расч[её]т[^.!?\n]{0,40}(?:платеж|платёж)|расч[её]т платеж/i.test(text);
-  return false;
+  const title = asset.title.trim().toLocaleLowerCase("ru");
+  return title.length >= 3 && description.toLocaleLowerCase("ru").includes(title);
 }
 
 export function evaluateNewBuildCopyAcceptance(input: {
@@ -213,14 +211,13 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const ctaText = extractCtaSentences(description).join(" ");
   const ctaActionCount = countPrimaryCtaActions(ctaText);
   const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
-  // The detailed ЖК presentation is the owner-defined primary lead magnet.
-  // Its preparation/delivery is the owner's responsibility, not generator readiness.
-  // Do not infer presentation contents, file attachment or delivery timing.
-  const presentationOfferPresent =
-    /(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)[^.!?\n]{0,80}подробн[а-яё]*\s+презентац[а-яё]*\s+(?:жк|жилого\s+комплекса)|подробн[а-яё]*\s+презентац[а-яё]*\s+(?:жк|жилого\s+комплекса)[^.!?\n]{0,80}(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)/i.test(ctaText);
-  const ctaSpecific = presentationOfferPresent &&
+  // The CTA must offer the exact owner-selected deliverable, not a hard-coded
+  // presentation or an asset the owner did not configure.
+  const selectedOfferPresent = !!selectedAsset &&
+    ctaText.toLocaleLowerCase("ru").includes(selectedAsset.title.trim().toLocaleLowerCase("ru"));
+  const ctaSpecific = selectedOfferPresent &&
     !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
-  const ctaDescribesValue = presentationOfferPresent;
+  const ctaDescribesValue = selectedOfferPresent;
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
   const genericHeading = GENERIC_HEADINGS.test(description);
@@ -328,16 +325,16 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "L1_READY_LEAD_MAGNET",
       criterion: "LEAD_MAGNET",
-      passed: presentationOfferPresent,
-      evidence: presentationOfferPresent ? ["owner_managed_detailed_complex_presentation"] : ["mandatory_presentation_offer_missing"],
-      failure: "В каждом продающем объявлении обязательно предложите подробную презентацию ЖК; наличие файла и SLA не являются условием для CTA.",
+      passed: selectedOfferPresent,
+      evidence: selectedOfferPresent ? ["owner_selected_lead_magnet"] : ["owner_selected_offer_missing_or_not_named"],
+      failure: "В каждом продающем объявлении предложите именно выбранный владельцем материал из паспорта. Не подменяйте его презентацией или другим предложением.",
     },
     {
       id: "L2_VALUE_AND_SLA",
       criterion: "LEAD_MAGNET",
       passed: ctaExactlyOne && ctaSpecific && ctaDescribesValue,
-      evidence: [...(presentationOfferPresent ? ["detailed_complex_presentation_offer"] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
-      failure: "Обязателен один финальный CTA с конкретным предложением получить подробную презентацию ЖК; generic chat CTA, несколько действий или отсутствие CTA не принимаются.",
+      evidence: [...(selectedOfferPresent ? ["detailed_complex_presentation_offer"] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
+      failure: "Обязателен один финальный CTA, называющий точное предложение владельца; generic chat CTA, другое предложение или несколько действий не принимаются.",
     },
     {
       id: "C1_CLAIMS_AND_LANGUAGE",
@@ -385,10 +382,9 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (genericHeading) blockers.push("generic_section_heading");
   if (!titleHasDistinctiveProof) blockers.push("title_missing_buyer_relevant_distinction");
   if (!ctaExactlyOne) blockers.push("cta_count_must_equal_one");
-  if (!presentationOfferPresent) blockers.push("primary_lead_magnet_missing");
+  if (!selectedOfferPresent) blockers.push("owner_selected_lead_magnet_missing_or_not_named");
   if (!ctaSpecific) blockers.push("cta_not_specific");
-  // An attached offer can improve the copy, but its operational readiness is not
-  // a generation/export permission gate.
+  // The selected offer is version-bound to the passport; it must be attached and usable.
   if (distanceOnlyClaims.length) blockers.push("distance_without_walking_time");
   if (!factIntegrityPass) blockers.push("fact_integrity_not_pass");
 
