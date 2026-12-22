@@ -338,3 +338,94 @@ test("rejects HTTP 304 when no matching cached representation exists", async () 
     request: async () => response({ statusCode: 304, body: "" }),
   }), /without a matching cached representation/i);
 });
+
+
+test("robots.txt disallow blocks the seed before network fetch or cached content is returned", async () => {
+  const requested: string[] = [];
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org/private/project", {
+    respectRobotsTxt: true,
+    robotsCache: new Map(),
+    resolveHost: async () => publicV4,
+    request: async url => {
+      requested.push(url.pathname);
+      return url.pathname === "/robots.txt"
+        ? response({ headers: { "content-type": "text/plain" }, body: "User-agent: AvitoContentStudio\\nDisallow: /private" })
+        : response();
+    },
+  }), /robots\.txt disallows/i);
+  assert.deepEqual(requested, ["/robots.txt"]);
+});
+
+test("explicit robots.txt HTTP 404 permits the public page", async () => {
+  const requested: string[] = [];
+  const result = await fetchPublicHtml("https://developer.example.org/project", {
+    respectRobotsTxt: true,
+    robotsCache: new Map(),
+    resolveHost: async () => publicV4,
+    request: async url => {
+      requested.push(url.pathname);
+      return url.pathname === "/robots.txt"
+        ? response({ statusCode: 404, headers: { "content-type": "text/plain" }, body: "" })
+        : response();
+    },
+  });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(requested, ["/robots.txt", "/project"]);
+});
+
+test("robots.txt unavailable other than 404 fails closed before page fetch", async () => {
+  const requested: string[] = [];
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org/project", {
+    respectRobotsTxt: true,
+    robotsCache: new Map(),
+    resolveHost: async () => publicV4,
+    request: async url => {
+      requested.push(url.pathname);
+      return url.pathname === "/robots.txt"
+        ? response({ statusCode: 503, headers: { "content-type": "text/plain" }, body: "temporarily unavailable" })
+        : response();
+    },
+  }), /could not be verified.*HTTP 503/i);
+  assert.deepEqual(requested, ["/robots.txt"]);
+});
+
+test("checks robots policy for redirect targets before following them", async () => {
+  const requested: string[] = [];
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org/start", {
+    respectRobotsTxt: true,
+    robotsCache: new Map(),
+    resolveHost: async () => publicV4,
+    request: async url => {
+      requested.push(url.pathname);
+      if (url.pathname === "/robots.txt") {
+        return response({ headers: { "content-type": "text/plain" }, body: "User-agent: AvitoContentStudio\\nDisallow: /blocked" });
+      }
+      if (url.pathname === "/start") return response({ statusCode: 302, headers: { location: "/blocked" }, body: "" });
+      return response();
+    },
+  }), /robots\.txt disallows/i);
+  assert.deepEqual(requested, ["/robots.txt", "/start"]);
+});
+
+test("reuses one robots policy response across pages in the same intake", async () => {
+  let robotsRequests = 0;
+  let pageRequests = 0;
+  const robotsCache = new Map<string, { checkedAt: number; body: string | null }>();
+  const options = {
+    respectRobotsTxt: true,
+    robotsCache,
+    resolveHost: async () => publicV4,
+    request: async (url: URL) => {
+      if (url.pathname === "/robots.txt") {
+        robotsRequests += 1;
+        return response({ headers: { "content-type": "text/plain" }, body: "User-agent: *\\nAllow: /" });
+      }
+      pageRequests += 1;
+      return response();
+    },
+  };
+  await fetchPublicHtml("https://developer.example.org/project", options);
+  await fetchPublicHtml("https://developer.example.org/about", options);
+  assert.equal(robotsRequests, 1);
+  assert.equal(pageRequests, 2);
+});
