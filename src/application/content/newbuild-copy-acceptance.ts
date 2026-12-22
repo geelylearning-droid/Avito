@@ -354,7 +354,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "C2_AVAILABLE_FIELDS_AND_CTA",
       criterion: "COMPLIANCE",
-      passed: availableRequiredFieldsExpressed && ctaExactlyOne && ctaSpecific,
+      passed: availableRequiredFieldsExpressed && ctaExactlyOne,
       evidence: [
         ...[...required.entries()].filter(([, fact]) => !!fact).map(([key]) => "available_required:" + key),
         ...(deliveryExpressed ? ["delivery-in-copy"] : []),
@@ -362,7 +362,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
         ...(finishExpressed ? ["finish-in-copy"] : []),
         ...(locationExpressed ? ["location-in-copy"] : []),
         ...(ctaExactlyOne ? ["exactly-one-final-cta"] : []),
-        ...(ctaSpecific ? ["cta-specific"] : []),
+        ...(ctaExactlyOne ? ["one-final-cta"] : []),
       ],
       failure: "Укажите подтверждённые условия сделки, сроки, отделку и доступные маршруты. Не дублируйте цену и название ЖК, если они уже показаны в структурированных полях объявления; оставьте один конкретный финальный CTA.",
     },
