@@ -55,6 +55,7 @@ import { buildComplexMarketingProfile } from "../src/application/property/build-
 import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
 import { addPassportFact } from "../src/application/property/add-passport-fact.js";
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
+import { importApartmentInventoryCsv, importApartmentInventoryXlsx } from "../src/application/property/import-apartment-inventory-csv.js";
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
 import { extractRtfDocument } from "../src/integrations/property-collector/rtf-document-extractor.js";
@@ -175,6 +176,9 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <div id="passport-upload-fields" hidden style="margin-top:20px">
       <div class="field"><label>Материалы паспорта объекта (DOCX и RTF)</label><input id="passport-docx-file" type="file" multiple accept=".docx,.rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf"><p class="hint">Можно выбрать до 10 документов за раз. Каждый файл — до 5 МБ; оригиналы сохраняются в паспорте, а сопоставление доступно отдельно для каждого документа. Система автоматически предлагает поля для однозначных подписей; остальные фрагменты можно сопоставить вручную.</p></div>
       <button class="primary" id="passport-upload" type="button">Загрузить документы</button>
+      <div class="field" style="margin-top:16px"><label for="passport-inventory-csv-file">Квартирный реестр застройщика (CSV/XLSX)</label><input id="passport-inventory-csv-file" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><p class="hint">Один CSV или XLSX-файл до 5 МБ и 500 квартир. Для XLSX используется первый видимый лист. Нужны колонки «Корпус» и «Квартира»; цена, площадь, комнаты, этаж и другие поля распознаются по заголовкам. Импортированные сведения сохраняются как кандидаты и не подтверждают право агентства на продажу.</p></div>
+      <button class="copy" id="passport-inventory-csv-import" type="button">Импортировать квартиры</button>
+      <div class="hint" id="passport-inventory-csv-report" aria-live="polite"></div>
     </div>
     <p class="hint" id="passport-workspace-status" aria-live="polite">Сначала создайте паспорт ЖК.</p>
     <details class="result" id="passport-developer-collection-panel" style="margin-top:14px;padding:14px 18px" hidden>
@@ -1757,6 +1761,33 @@ passportUploadButton.addEventListener("click",async()=>{
    passportStatus.textContent=(serverCommitted?"Сохранено документов: "+serverCommitted+" из "+files.length+". Состояние паспорта обновлено; выберите только оставшиеся документы для повторной загрузки. ":"")+ (error instanceof Error?error.message:"Не удалось загрузить документы");
   }
  }finally{passportUploadButton.disabled=false;}
+});
+document.getElementById("passport-inventory-csv-import").addEventListener("click",async()=>{
+ const button=document.getElementById("passport-inventory-csv-import"),fileInput=document.getElementById("passport-inventory-csv-file"),report=document.getElementById("passport-inventory-csv-report");
+ if(!passportWorkspaceState){report.textContent="Сначала откройте паспорт ЖК.";return;}
+ const file=fileInput.files?.[0];if(!file){report.textContent="Выберите CSV- или XLSX-файл.";return;}
+ const lowerName=file.name.toLowerCase();if((!lowerName.endsWith(".csv")&&!lowerName.endsWith(".xlsx"))||file.size<1||file.size>5*1024*1024){report.textContent="Нужен CSV или XLSX размером от 1 байта до 5 МБ.";return;}
+ const passportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
+ button.disabled=true;report.textContent="Проверяем строки и импортируем квартиры…";
+ try{
+  const bytes=new Uint8Array(await file.arrayBuffer());let binary="";
+  for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId)+"/inventory-file",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:file.name,contentBase64:btoa(binary),expectedVersion})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось импортировать квартирный реестр.");
+  if(data.duplicateFile){report.textContent="Этот файл уже импортирован в паспорт. Новая версия не создавалась.";return;}
+  if(passportWorkspaceState?.passportId!==passportId||passportWorkspaceState?.version!==expectedVersion)throw new Error("Паспорт изменился во время импорта. Обновите рабочее пространство.");
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";
+  passportRenderSubjectOptions();passportRenderApplicability();passportRenderManualFactOptions();passportRenderCopyLotOptions();
+  await passportRefreshFactRegistry();await passportRefreshVersions();
+  fileInput.value="";
+  const errorHtml=(data.errors||[]).map(item=>"<li>Строка "+esc(item.row)+": "+esc(item.message)+"</li>").join("");
+  const warningHtml=(data.warnings||[]).map(item=>"<li>"+esc(item)+"</li>").join("");
+  report.innerHTML="<strong>Импорт завершён.</strong> Добавлено/обновлено квартир: "+esc(data.importedRows)+"; новых корпусов: "+esc(data.createdBuildings)+"; новых квартир: "+esc(data.createdLots)+"; обновлено: "+esc(data.updatedLots)+"; пропущено строк: "+esc(data.skippedRows)+
+   (errorHtml?"<ul class='issues'>"+errorHtml+"</ul>":"")+(warningHtml?"<ul class='issues'>"+warningHtml+"</ul>":"")+
+   "<p>Все импортированные факты имеют статус «кандидат» и требуют проверки. Право агентства на продажу не выводится из файла.</p>";
+  passportStatus.textContent="Квартирный реестр сохранён в новой версии паспорта v"+data.version.version+".";
+ }catch(error){report.textContent=error instanceof Error?error.message:"Ошибка импорта квартир.";}
+ finally{button.disabled=false;}
 });
 passportMapButton.addEventListener("click",async()=>{
  if(!passportWorkspaceState||!passportArtifactId)return;
@@ -3641,7 +3672,8 @@ const server = createServer(async (req, res) => {
       if (!isObject(raw) || typeof raw.fileName !== "string" || typeof raw.contentBase64 !== "string" ||
           !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
           raw.contentBase64.length > 7_000_000 ||
-          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64)) {
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64) ||
+          (!raw.fileName.toLowerCase().endsWith(".csv") && !raw.fileName.toLowerCase().endsWith(".xlsx"))) {
         sendJson(res, 400, { error: "Передайте имя файла и корректный Base64 документа." }); return;
       }
       const bytes = Buffer.from(raw.contentBase64, "base64");
@@ -3684,6 +3716,75 @@ const server = createServer(async (req, res) => {
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось обработать документ." });
+      }
+      return;
+    }
+
+    const passportInventoryCsvMatch = req.method === "POST"
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/inventory-(?:csv|file)$/.exec(req.url ?? "")
+      : null;
+    if (passportInventoryCsvMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Для импорта квартир настройте DATABASE_URL и примените миграции." }); return; }
+      const raw = await readBody(req, 7_100_000);
+      if (!isObject(raw) || typeof raw.fileName !== "string" || typeof raw.contentBase64 !== "string" ||
+          !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
+          raw.contentBase64.length > 7_000_000 ||
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64) ||
+          (!raw.fileName.toLowerCase().endsWith(".csv") && !raw.fileName.toLowerCase().endsWith(".xlsx"))) {
+        sendJson(res, 400, { error: "Передайте CSV/XLSX-файл и корректный expectedVersion." }); return;
+      }
+      const bytes = Buffer.from(raw.contentBase64, "base64");
+      if (bytes.length < 1 || bytes.length > 5 * 1024 * 1024 || bytes.toString("base64") !== raw.contentBase64) {
+        sendJson(res, 400, { error: "CSV/XLSX должен занимать от 1 байта до 5 МБ." }); return;
+      }
+      const store = new PostgresPropertyPassportStore(pool);
+      const latest = await store.getLatestVersion(passportInventoryCsvMatch[1]!);
+      if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      if (latest.version !== Number(raw.expectedVersion)) {
+        sendJson(res, 409, { error: "Паспорт изменился после выбора файла. Обновите рабочее пространство и повторите импорт." }); return;
+      }
+      try {
+        const importInput = {
+          passport: latest.snapshot,
+          versionNumber: latest.version + 1,
+          fileName: raw.fileName,
+          uploadedBy: accessUsername,
+          bytes,
+          capturedAt: new Date().toISOString(),
+          createId: () => randomUUID(),
+        };
+        const result = raw.fileName.toLowerCase().endsWith(".xlsx")
+          ? await importApartmentInventoryXlsx(importInput)
+          : importApartmentInventoryCsv(importInput);
+        if (result.duplicateFile) {
+          sendJson(res, 200, {
+            duplicateFile: true, passportId: latest.passportId, version: latest.version,
+            artifactId: result.artifactId, sha256: result.sha256, warnings: result.warnings,
+          });
+          return;
+        }
+        const persistence = await store.saveVersion({
+          version: result.version,
+          rawArtifacts: [{ artifactId: result.artifactId, content: bytes, fileName: raw.fileName, uploadedBy: accessUsername }],
+        });
+        sendJson(res, 201, {
+          passportId: result.passport.passportId,
+          passport: result.passport,
+          version: { id: result.version.id, version: result.version.version, status: result.version.status },
+          artifactId: result.artifactId,
+          sha256: result.sha256,
+          importedRows: result.importedRows,
+          createdBuildings: result.createdBuildings,
+          createdLots: result.createdLots,
+          updatedLots: result.updatedLots,
+          skippedRows: result.skippedRows,
+          warnings: result.warnings,
+          errors: result.errors,
+          persistence,
+          validation: validatePropertyPassportDraft(result.passport),
+        });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось импортировать квартиры из CSV/XLSX." });
       }
       return;
     }

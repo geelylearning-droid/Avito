@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const server = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+const store = readFileSync(new URL("../src/infrastructure/db/postgres-property-passport-store.ts", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../migrations/0065_property_passport_csv_inventory_artifacts.sql", import.meta.url), "utf8");
+const xlsxMigration = readFileSync(new URL("../migrations/0066_property_passport_xlsx_inventory_artifacts.sql", import.meta.url), "utf8");
+const originalUploadMigration = readFileSync(new URL("../migrations/0056_property_passport_upload_artifacts.sql", import.meta.url), "utf8");
+
+test("CSV/XLSX inventory import endpoint is behind authentication and requires an exact passport version", () => {
+  const authGate = server.indexOf("if (authConfigured && !isValidBasicAuth");
+  const route = server.indexOf("const passportInventoryCsvMatch");
+  const end = server.indexOf("const passportMapMatch", route);
+  const body = server.slice(route, end);
+  assert.ok(route > authGate);
+  assert.ok(body.includes("raw.expectedVersion"));
+  assert.ok(body.includes("latest.version !== Number(raw.expectedVersion)"));
+  assert.ok(body.includes('sendJson(res, 409'));
+  assert.ok(body.includes("importApartmentInventoryCsv"));
+  assert.ok(body.includes("importApartmentInventoryXlsx"));
+  assert.ok(body.includes("store.saveVersion"));
+  assert.ok(body.includes("rawArtifacts: [{ artifactId: result.artifactId, content: bytes"));
+  assert.ok(body.includes("result.errors"));
+});
+
+test("passport artifact store verifies and persists immutable CSV and XLSX bytes", () => {
+  assert.ok(store.includes('artifact.mediaType === "text/csv"'));
+  assert.ok(store.includes('artifact.mediaType === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"'));
+  assert.ok(store.includes('item.mediaType === "text/csv"'));
+  assert.ok(store.includes('expectedExtension = isDocx ? ".docx" : isXlsx ? ".xlsx" : ".csv"'));
+  assert.ok(store.includes("item.bytes,"));
+  assert.ok(migration.includes("'text/csv'"));
+  assert.ok(xlsxMigration.includes("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+  assert.ok(originalUploadMigration.includes("reject_property_passport_mutation"), "the original upload table remains immutable");
+});
+
+test("inventory import UI exposes CSV/XLSX upload and warns that rows do not prove agency rights", () => {
+  assert.ok(server.includes('id="passport-inventory-csv-file"'));
+  assert.ok(server.includes('id="passport-inventory-csv-import"'));
+  assert.ok(server.includes('accept=".csv,.xlsx'));
+  assert.ok(server.includes("не подтверждают право агентства на продажу"));
+  assert.ok(server.includes("/inventory-file"));
+});
