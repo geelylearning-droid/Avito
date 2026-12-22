@@ -98,14 +98,24 @@ function factExpressed(fact: VerifiedPropertyFact | undefined, text: string): bo
   const normalizedText = text.replace(/[\s\u00a0]/g, "").replace(/,/g, ".");
   return normalizedText.includes(normalizedValue);
 }
+function complexNameRepeatedInDescription(fact: VerifiedPropertyFact | undefined, description: string): boolean {
+  if (!fact) return false;
+  const name = String(fact.value).trim().replace(/^жк\s*/iu, "").replace(/[«»"“”]/gu, "").trim();
+  if (name.length < 3) return false;
+  const escaped = name.replace(/[.*+?^\${}()|[\]\\]/gu, "\\$&");
+  return new RegExp("(?<![\\p{L}\\p{N}])" + escaped + "(?![\\p{L}\\p{N}])", "iu").test(description);
+}
 function priceFactRepeatedInDescription(fact: VerifiedPropertyFact | undefined, description: string): boolean {
   if (!fact) return false;
-  if (factExpressed(fact, description)) return true;
-  const raw = String(fact.value).replace(/[\s\u00a0]/g, "").replace(",", ".");
-  const amount = Number(raw);
-  if (!Number.isFinite(amount) || amount < 1_000_000) return false;
+  const amount = Number(String(fact.value).replace(/[\s\u00a0]/g, "").replace(",", "."));
+  if (!Number.isFinite(amount) || amount <= 0) return false;
+  const whole = Math.round(amount).toString();
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/gu, "[\\s\\u00a0]");
+  const exactCurrency = new RegExp("(?<!\\d)" + grouped + "(?:[,.]\\d{1,2})?\\s*(?:₽|руб(?:\\.|лей|ля)?)(?![\\p{L}])", "iu");
+  if (exactCurrency.test(description)) return true;
+  if (amount < 1_000_000) return false;
   const millions = (amount / 1_000_000).toFixed(2).replace(/\.?0+$/u, "").replace(".", "[,.]");
-  return new RegExp(millions + "\\s*(?:млн\\.?|миллион[а-яё]*)", "iu").test(description);
+  return new RegExp("(?<![\\d])" + millions + "\\s*(?:млн\\.?|миллион[а-яё]*)(?![\\p{L}])", "iu").test(description);
 }
 
 function assetMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
@@ -219,7 +229,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const dealExpressed = factExpressed(required.get("deal"), description);
   const finishExpressed = factExpressed(required.get("finish"), description);
   const priceExpressed = factExpressed(required.get("price"), description);
-  const complexRepeatedInDescription = factExpressed(complex, description);
+  const complexRepeatedInDescription = complexNameRepeatedInDescription(complex, description);
   const priceRepeatedInDescription = priceFactRepeatedInDescription(required.get("price"), description);
   const locationExpressed = ["school", "kindergarten", "stop"]
     .some((key) => factExpressed(required.get(key), description));
