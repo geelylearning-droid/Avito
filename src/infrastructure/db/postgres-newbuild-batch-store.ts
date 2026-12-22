@@ -18,6 +18,7 @@ export interface CreateNewBuildBatchRunInput {
   passportId: string;
   passportVersion: number;
   constructionStage: "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN";
+  generationContextHash: string;
   selectedLotIds: readonly string[];
 }
 export interface NewBuildBatchRun {
@@ -25,6 +26,7 @@ export interface NewBuildBatchRun {
   passportId: string;
   passportVersion: number;
   constructionStage: CreateNewBuildBatchRunInput["constructionStage"];
+  generationContextHash: string;
   selectedLotIds: string[];
   status: "QUEUED" | "RUNNING" | "PARTIAL" | "COMPLETED" | "FAILED";
   createdAt: string;
@@ -56,6 +58,7 @@ function rowToRun(row: Record<string, unknown>): NewBuildBatchRun {
     passportId: String(row.passport_id),
     passportVersion: Number(row.passport_version),
     constructionStage: String(row.construction_stage) as NewBuildBatchRun["constructionStage"],
+    generationContextHash: String(row.generation_context_hash),
     selectedLotIds: Array.isArray(row.selected_lot_ids) ? row.selected_lot_ids.map(String) : [],
     status: String(row.status) as NewBuildBatchRun["status"],
     createdAt: iso(row.created_at),
@@ -67,6 +70,7 @@ function batchIdempotencyKey(input: CreateNewBuildBatchRunInput): string {
     passportId: input.passportId.trim(),
     passportVersion: input.passportVersion,
     constructionStage: input.constructionStage,
+    generationContextHash: input.generationContextHash,
     selectedLotIds: input.selectedLotIds.map((id) => id.trim()),
   });
   return createHash("sha256").update(canonical, "utf8").digest("hex");
@@ -92,23 +96,24 @@ export class PostgresNewBuildBatchStore {
       const key = batchIdempotencyKey(input);
       const inserted = await client.query(
         `INSERT INTO newbuild_batch_runs
-          (batch_id,idempotency_key,passport_id,passport_version,construction_stage,selected_lot_ids,status,requested_count,unique_count)
-         VALUES ($1,$2,$3,$4,$5,$6::jsonb,'QUEUED',$7,$8)
+          (batch_id,idempotency_key,passport_id,passport_version,construction_stage,generation_context_hash,selected_lot_ids,status,requested_count,unique_count)
+         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,'QUEUED',$8,$9)
          ON CONFLICT (idempotency_key) DO UPDATE SET updated_at=now()
          RETURNING *`,
         [randomUUID(), key, input.passportId.trim(), input.passportVersion, input.constructionStage,
-          JSON.stringify(input.selectedLotIds.map((id) => id.trim())), input.selectedLotIds.length, uniqueIds.length],
+          input.generationContextHash, JSON.stringify(input.selectedLotIds.map((id) => id.trim())), input.selectedLotIds.length, uniqueIds.length],
       );
       const row = inserted.rows[0];
       if (!row) throw new Error("Could not create or resume the batch run.");
       const run = rowToRun(row);
       if (run.passportId !== input.passportId.trim() || run.passportVersion !== input.passportVersion ||
           run.constructionStage !== input.constructionStage ||
+          run.generationContextHash !== input.generationContextHash ||
           JSON.stringify(run.selectedLotIds) !== JSON.stringify(input.selectedLotIds.map((id) => id.trim()))) {
         throw new Error("Batch idempotency key collision or immutable input mismatch.");
       }
       for (const lotId of uniqueIds) {
-        const idempotencyKey = [run.passportId, run.passportVersion, lotId, run.constructionStage]
+        const idempotencyKey = [run.passportId, run.passportVersion, lotId, run.constructionStage, run.generationContextHash]
           .map((part) => encodeURIComponent(String(part).trim())).join(":");
         await client.query(
           `INSERT INTO newbuild_batch_lot_checkpoints(batch_id,lot_id,idempotency_key,status)
