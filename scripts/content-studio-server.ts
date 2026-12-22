@@ -2041,9 +2041,9 @@ document.getElementById("passport-lead-magnet-save").addEventListener("click",as
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось привязать презентацию.");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
   passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status;passportWorkspaceState.passport=data.passport;
-  status.textContent=data.note;passportStatus.textContent="Создана версия v"+data.version.version+". Презентация доступна для использования в черновике без отдельного утверждения.";
+  status.textContent=data.note;passportStatus.textContent="Создана версия v"+data.version.version+". Выбранное предложение доступно генератору объявлений.";
   passportRenderLeadMagnetChoices();await passportRefreshVersions();await passportRefreshFactRegistry();
- }catch(error){if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)status.textContent=error instanceof Error?error.message:"Не удалось привязать презентацию.";}
+ }catch(error){if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)status.textContent=error instanceof Error?error.message:"Не удалось привязать выбранный материал.";}
  finally{if(passportWorkspaceState?.passportId===requestedPassportId)passportRenderLeadMagnetChoices();}
 });
 document.getElementById("passport-candidate-results").addEventListener("click",async event=>{
@@ -3626,7 +3626,7 @@ const server = createServer(async (req, res) => {
           version: { id: version.id, passportId: version.passportId, version: version.version, status: version.status },
           passport: version.snapshot,
           validation: persistence.validation,
-          note: "Презентация привязана к новой версии паспорта и доступна для использования в черновике. Отдельное утверждение не требуется.",
+          note: "Выбранный материал привязан к новой версии паспорта и доступен генератору объявлений. Отдельное утверждение не требуется.",
         });
       } catch (error) {
         const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : "";
