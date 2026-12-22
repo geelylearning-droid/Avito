@@ -428,7 +428,7 @@ test("new-build acceptance flags distance in metres without a walking-time equiv
   assert.ok(report.hardBlockers.includes("distance_without_walking_time"));
 });
 
-test("new-build acceptance requires the ЖК and one useful lot fact in the first screen", () => {
+test("new-build acceptance requires a useful lot fact, not a repeated complex name, in the first screen", () => {
   const report = evaluateNewBuildCopyAcceptance({
     content: content("Ищете квартиру, в которой будет комфортно жить? Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
     facts: completeFacts,
@@ -438,7 +438,6 @@ test("new-build acceptance requires the ЖК and one useful lot fact in the firs
   });
   assert.ok(report.hardBlockers.includes("rhetorical_question_in_hook"));
   assert.ok(report.hardBlockers.includes("lot_argument_missing_from_first_screen"));
-  assert.ok(report.hardBlockers.includes("complex_missing_from_first_screen"));
 });
 
 test("new-build acceptance does not treat an unconfigured offer as attached", () => {
