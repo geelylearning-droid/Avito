@@ -21,7 +21,7 @@ function passport(): PropertyPassportDraft {
 }
 
 function run(csv: string, current = passport()) {
-  let sequence = 0;
+  let sequence = (current.sources.length + current.artifacts.length + current.evidence.length + current.facts.length + current.buildings.length + current.lots.length) * 1000;
   const bytes = new TextEncoder().encode(csv);
   return importApartmentInventoryCsv({
     passport: current,
@@ -96,7 +96,7 @@ test("developer inventory facts stay candidates and do not assert agency ownersh
 test("accepts 500 apartment rows and rejects the 501st", () => {
   const header = "building,unit";
   const rows = Array.from({ length: 500 }, (_, index) => `Block A,${index + 1}`);
-  const result = run([header, ...rows].join("\\n"));
+  const result = run([header, ...rows].join("\n"));
   assert.equal(result.importedRows, 500);
   assert.throws(() => run([header, ...rows, "Block A,501"].join("\\n")), /более 500 квартир/);
 });
