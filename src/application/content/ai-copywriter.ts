@@ -65,7 +65,7 @@ export interface BrokerPersona {
   /** Fictional or owner-supplied name; never inferred by the model. */
   fullName: string;
   role: string;
-  /** Concrete scope of help the person is responsible for. */
+  /** Concrete responsibility as a noun phrase, so copy can stay gender-neutral without inventing pronouns. */
   responsibility: string;
 }
 
