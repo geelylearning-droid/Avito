@@ -131,7 +131,7 @@ const scenarios: Scenario[] = [
         title: "Отдельная спальня 10,4 м² · ЖК «Северный парк»",
         description: "В ЖК «Северный парк» отдельная спальня 10,4 м² помогает паре разделить личную и общую зоны; кухня-гостиная 16,8 м² остаётся общей зоной. Сдача запланирована на I квартал 2028 года. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "kitchenAreaM2", "bedroomAreaM2", "delivery"],
-        strategyMap: { buyerNeed: null, primaryArgument: "Отдельная спальня 10,4 м² отвечает обязательному требованию первой покупки.", supportingFactKeys: ["bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать отдельную спальню как ключевое требование, затем пояснить отделение места для сна от кухни." },
+        strategyMap: { buyerNeed: null, primaryArgument: "Отдельная спальня 10,4 м² помогает паре разделить личную и общую зоны.", supportingFactKeys: ["bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать отдельную спальню как ключевое требование, затем пояснить отделение места для сна от кухни." },
       },
       {
         angle: "LIFESTYLE",
