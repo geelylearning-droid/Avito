@@ -1085,7 +1085,7 @@ test("lifestyle conformance requires a functional fact and its practical explana
 });
 
 
-test("FACT_FIRST requires the complex and one useful lot fact, not a forced area-and-floor list", async () => {
+test("FACT_FIRST requires one useful lot fact, not a repeated complex name or forced parameter list", async () => {
   const provenance = {
     source: "operator" as const,
     observedAt: "2026-12-19T00:00:00Z",
@@ -1117,13 +1117,13 @@ test("FACT_FIRST requires the complex and one useful lot fact, not a forced area
   assert.ok(missingFloor.angleConformance?.checks
     .some((check) => check.id === "LOT_ARGUMENT_IN_OPENING" && check.passed));
 
-  const missingComplex = critiqueCopy(
+  const lateComplexName = critiqueCopy(
     { ...base!.content, description: "Двухкомнатная квартира площадью 61,4 м² на 5 этаже. " + "Описание без названия комплекса. ".repeat(8) + "ЖК Северный парк." },
     facts,
     undefined,
     { angle: "FACT_FIRST" },
   );
-  assert.equal(missingComplex.angleConformance?.status, "REVIEW");
+  assert.equal(lateComplexName.angleConformance?.status, "PASS");
 
   const correctOpening = critiqueCopy(
     { ...base!.content, description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат." },
