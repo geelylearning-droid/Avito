@@ -193,11 +193,11 @@ class SyntheticPassportCopywriter implements CopywriterModel {
       const result = structuredClone(variant);
       if (input.brokerPersona) {
         const { fullName, role, responsibility } = input.brokerPersona;
-        const brokerSentence = `С выбором помогает ${fullName}, ${role}: она ${responsibility.replace(/^(она\\s+)/iu, "")}.`;
-        result.description = result.description.replace(
-          /Запросите подробную презентацию ЖК в чате Авито\\.$/u,
-          brokerSentence + " Запросите подробную презентацию ЖК в чате Авито.",
-        );
+        const brokerSentence = `С выбором помогает ${fullName}, ${role}: она ${responsibility}.`;
+        const presentationCta = "Запросите подробную презентацию ЖК в чате Авито.";
+        if (result.description.endsWith(presentationCta)) {
+          result.description = result.description.slice(0, -presentationCta.length).trimEnd() + " " + brokerSentence + " " + presentationCta;
+        }
       }
       return result;
     });
