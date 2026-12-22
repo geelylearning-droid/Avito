@@ -117,9 +117,9 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /ACTIVE CONTENT STUDIO MVP PRECEDENCE/i);
     assert.match(request.instructions, /acceptance reports and completeness checks do not prevent draft creation, saving, editing or manual export/i);
     assert.match(request.instructions, /batch orchestrator marks a lot BLOCKED unless every returned variant is READY/i);
-    assert.match(request.instructions, /mandatory presentation CTA never blocks generation, editing, saving or export/i);
-    assert.match(request.instructions, /CTA POLICY \(Avito-first\).*MANDATORY FOR NEW_BUILD SELLING LISTINGS/s);
-    assert.equal((request.instructions.match(/CTA POLICY \(Avito-first\)/g) ?? []).length, 1);
+    assert.match(request.instructions, /owner-selected lead-magnet CTA never blocks generation, editing, saving or export/i);
+    assert.match(request.instructions, /CTA POLICY — NEW_BUILD: the owner has not selected a lead magnet/i);
+    assert.equal((request.instructions.match(/CTA POLICY/g) ?? []).length, 1);
     assert.equal((request.instructions.match(/FIELD SEPARATION:/g) ?? []).length, 1);
     assert.equal((request.instructions.match(/Never repeat the listing price in the description/g) ?? []).length, 1);
     assert.doesNotMatch(request.instructions, /MANDATORY FOR EVERY SELLING LISTING/i);
@@ -145,10 +145,10 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /EDITORIAL_REFERENCES, not performance winners/i);
     assert.match(request.instructions, /sequence of buyer decisions, not a pile of property facts/i);
     assert.match(request.instructions, /only when a real configured agent profile for this listing is supplied/i);
-    assert.match(request.instructions, /The detailed ЖК presentation is always the primary lead magnet/i);
+    assert.match(request.instructions, /owner-selected primary lead magnet/i);
     assert.match(request.instructions, /Do not condition this CTA on an attached asset, passport version, approval flag or delivery SLA/i);
     assert.match(request.instructions, /When input.newBuild is false, do not apply new-build-only CTA rules/i);
-    assert.match(request.instructions, /The canonical NEW_BUILD CTA policy above is the only source of presentation-offer rules/i);
+    assert.match(request.instructions, /canonical owner-selected lead-magnet policy/i);
     assert.match(request.instructions, /Then move through distinct layers: apartment and its room-use logic; building\/complex environment; wider location/i);
     assert.match(request.instructions, /ANGLE STRATEGY/i);
     assert.match(request.instructions, /must differ in the buyer argument and information order/i);
@@ -219,14 +219,14 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.equal("buyerBrief" in payload, false, "the no-brief first-screen rule must not invent or require buyer priorities");
   assert.match(request!.instructions, /otherwise lead with the strongest distinctive practical feature in allowedFacts/i);
   assert.deepEqual(payload.displayedCharacteristics, ["56 м²", "5 этаж"]);
-  assert.match(request!.instructions, /Do not require a leadMagnetAssets entry for the presentation CTA/i);
+  assert.match(request!.instructions, /Use the exact owner-selected deliverable/i);
   assert.match(request!.instructions, /Use attached asset metadata only to describe optional secondary services/i);
-  assert.match(request!.instructions, /CTA POLICY \(Avito-first\)/i);
-  assert.match(request!.instructions, /The detailed ЖК presentation is always the primary lead magnet/i);
-  assert.match(request!.instructions, /owner is responsible for preparing and delivering/i);
-  assert.match(request!.instructions, /Do not claim specific presentation contents or delivery timing unless supplied/i);
+  assert.match(request!.instructions, /CTA POLICY/i);
+  assert.match(request!.instructions, /owner-selected primary lead magnet/i);
+  assert.match(request!.instructions, /Never substitute a ЖК presentation or another offer/i);
+  assert.match(request!.instructions, /do not expand it into unverified contents/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
-  assert.match(request!.instructions, /Missing presentation file setup never blocks drafting, editing, saving or export/i);
+  assert.match(request!.instructions, /owner has not selected a lead magnet for this exact lot/i);
   assert.match(request!.instructions, /never guarantee bank approval/i);
   assert.match(request!.instructions, /built-in Avito chat/i);
   assert.match(request!.instructions, /WhatsApp\/Telegram\/another messenger/i);
@@ -495,6 +495,7 @@ test("missing buyer offer does not stop or mark a new-build copy not ready", asy
     const variants = await model.generate({
       allowedFacts: { areaM2: 56 },
       requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
+      newBuild: true,
     });
     assert.equal(variants.length, 3, "the copywriter must still return a complete draft set without an offer");
   } finally {
@@ -503,9 +504,9 @@ test("missing buyer offer does not stop or mark a new-build copy not ready", asy
   assert.ok(request);
   const payload = JSON.parse(request!.input) as Record<string, unknown>;
   assert.equal("leadMagnetAssets" in payload, false, "the no-offer case must reach the model without a fabricated asset");
-  assert.match(request!.instructions, /mandatory presentation CTA never blocks generation, editing, saving or export/i);
-  assert.match(request!.instructions, /Missing presentation file setup never blocks drafting, editing, saving or export/i);
-  assert.match(request!.instructions, /exactly one clear, natural, specific CTA/i);
+  assert.match(request!.instructions, /owner-selected lead-magnet CTA never blocks generation, editing, saving or export/i);
+  assert.match(request!.instructions, /owner has not selected a lead magnet for this exact lot/i);
+  assert.match(request!.instructions, /do not invent an offer/i);
   assert.equal((request!.instructions.match(/CTA POLICY \(Avito-first\)/g) ?? []).length, 1);
   assert.doesNotMatch(request!.instructions, /Do not treat a bare CTA as a lead magnet/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
