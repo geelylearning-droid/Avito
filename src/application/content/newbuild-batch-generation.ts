@@ -42,7 +42,7 @@ export interface GenerateNewBuildBatchInput<TResult> {
   /** Must persist idempotently by idempotencyKey before a lot is counted complete. */
   persistLot: (args: { lotId: string; idempotencyKey: string; leaseToken?: string; result: TResult; status: "GENERATED" | "BLOCKED" }) => Promise<void>;
   /** Atomically claim a pending lot; false means another worker owns or completed it. */
-  claimLot?: (args: { lotId: string; idempotencyKey: string }) => Promise<string | boolean>;
+  claimLot?: (args: { lotId: string; idempotencyKey: string }) => Promise<string | boolean | null>;
   /** Persist per-lot failures so a resumed batch retries only unfinished lots. */
   recordFailure?: (args: { lotId: string; idempotencyKey: string; leaseToken?: string; error: string }) => Promise<void>;
   /** A blocked result is persisted but is not retried on an unchanged batch. */
@@ -137,7 +137,7 @@ export async function generateNewBuildBatch<TResult>(
       let leaseToken: string | undefined;
       try {
         const claimed = await input.claimLot?.({ lotId, idempotencyKey });
-        if (claimed === false) {
+        if (claimed === false || claimed === null) {
           results.push({ lotId, idempotencyKey, status: "SKIPPED_ALREADY_CLAIMED" });
           continue;
         }
