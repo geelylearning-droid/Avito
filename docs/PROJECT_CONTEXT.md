@@ -14,7 +14,7 @@
 
 ## Feed prerequisites continuation — 2026-12-22
 
-- **Current feed-prerequisite candidate:** [PR #375](https://github.com/geelylearning-droid/Avito/pull/375), head `8a34b36286b52891dd86df0f3b883d4b3620763a`, open/draft/unmerged. CI [51109454303](https://github.com/geelylearning-droid/Avito/actions/runs/51109454303) passed TypeScript, repository sanity and 1,356 tests (1 skipped); Security [51109454281](https://github.com/geelylearning-droid/Avito/actions/runs/51109454281) passed on the same head.
+- **Current feed-prerequisite candidate:** [PR #375](https://github.com/geelylearning-droid/Avito/pull/375), open/draft/unmerged. Its code-bearing head `8a34b36286b52891dd86df0f3b883d4b3620763a` passed CI [51109454303](https://github.com/geelylearning-droid/Avito/actions/runs/51109454303) (TypeScript, repository sanity, 1,356 tests: 1,356 passed, 1 skipped) and Security [51109454281](https://github.com/geelylearning-droid/Avito/actions/runs/51109454281). Subsequent branch changes are documentation-only; consult the PR for current head/check status.
 - **Inventory intake candidate:** [PR #371](https://github.com/geelylearning-droid/Avito/pull/371), CSV/XLSX, open/draft/unmerged. Its current head and checks are recorded in [ROADMAP.md](ROADMAP.md).
 - PR #375 does not depend on unmerged passport fields from #371: agency relationship evidence binds to the exact passport lot ID and carries the source external key. When #371 is merged, the integration boundary can additionally compare that key with the imported lot's stored external key.
 - The evaluator never claims publication readiness. It only reports whether evidence prerequisites allow schema mapping to start; category-specific fields and official checker validation remain unevaluated.
