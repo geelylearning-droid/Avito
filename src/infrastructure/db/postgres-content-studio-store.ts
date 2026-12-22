@@ -49,7 +49,7 @@ export class PostgresContentStudioStore {
     const result = await this.db.query(
       `SELECT id FROM content_versions
        WHERE generator->>'batchLotIdempotencyKey'=$1
-       ORDER BY created_at,(generator->>'batchVariantRank') NULLS LAST,id`,
+       ORDER BY (generator->>'batchVariantRank')::integer NULLS LAST,created_at,id`,
       [idempotencyKey],
     );
     return result.rows.map((row) => String(row.id));
