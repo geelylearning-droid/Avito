@@ -610,3 +610,53 @@ test("evidence-linked buyer insights and marketing hooks reach the copywriter as
   assert.match(request!.instructions, /supportingFactIds and supportingAdvantageIds are provenance references, not substitutes for allowedFacts keys/i);
   assert.match(request!.instructions, /Use marketingHooks to prioritize possible copy angles only when the corresponding claim is independently present in allowedFacts/i);
 });
+
+
+test("fictional broker persona reaches the actual OpenAI request with anti-fabrication boundaries", async () => {
+  const originalFetch = globalThis.fetch;
+  let request: { instructions: string; input: string } | undefined;
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [{
+          angle: "FACT_FIRST",
+          title: "Две отдельные спальни в ЖК Пример",
+          description: "Планировка разделяет общую зону и спальни. С выбором помогает Анна Соколова, брокер по новостройкам: она разбирает планировки и помогает сопоставить требования семьи с характеристиками квартиры. Запросите подробную презентацию ЖК в чате Авито.",
+          usedFactKeys: ["layout"],
+          strategyMap: {
+            buyerNeed: "Разделить общую зону и личные комнаты",
+            primaryArgument: "Две отдельные спальни отделены от общей зоны",
+            supportingFactKeys: ["layout"],
+            objectionAddressed: null,
+            narrativeLogic: "Сначала показать разделение пространства, затем обозначить персональное сопровождение и предложить презентацию",
+          },
+        }],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  const brokerPersona = {
+    fullName: "Анна Соколова",
+    role: "брокер по новостройкам",
+    responsibility: "разбирает планировки и помогает сопоставить требования семьи с характеристиками квартиры",
+  };
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    const variants = await model.generate({
+      allowedFacts: { layout: "кухня-гостиная и две отдельные спальни" },
+      requiredAngles: ["FACT_FIRST"],
+      newBuild: true,
+      brokerPersona,
+    });
+    assert.equal(variants.length, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.ok(request);
+  const payload = JSON.parse(request!.input) as { brokerPersona: typeof brokerPersona };
+  assert.deepEqual(payload.brokerPersona, brokerPersona);
+  assert.match(request!.instructions, /when brokerPersona is supplied, use that exact fictional or owner-supplied identity naturally/i);
+  assert.match(request!.instructions, /Do not invent biography, years of experience, credentials, awards/i);
+  assert.match(request!.instructions, /If brokerPersona is absent, do not invent a name/i);
+  assert.match(request!.instructions, /mandatory detailed ЖК presentation CTA remains the single final action/i);
+});
