@@ -3784,7 +3784,7 @@ const server = createServer(async (req, res) => {
           validation: validatePropertyPassportDraft(result.passport),
         });
       } catch (error) {
-        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось импортировать квартиры из CSV." });
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось импортировать квартиры из CSV/XLSX." });
       }
       return;
     }
