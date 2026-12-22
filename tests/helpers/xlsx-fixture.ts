@@ -9,7 +9,7 @@ function crc32(data: Buffer): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-export function makeStoredZip(entries: Array<{ name: string; content: string; compress?: boolean; dataDescriptor?: boolean }>): Uint8Array {
+export function makeStoredZip(entries: Array<{ name: string; content: string; compress?: boolean; dataDescriptor?: boolean; encrypted?: boolean }>): Uint8Array {
   const localParts: Buffer[] = [];
   const centralParts: Buffer[] = [];
   let localOffset = 0;
@@ -19,7 +19,7 @@ export function makeStoredZip(entries: Array<{ name: string; content: string; co
     const compressedData = entry.compress ? deflateRawSync(data) : data;
     const method = entry.compress ? 8 : 0;
     const crc = crc32(data);
-    const flags = entry.dataDescriptor ? 0x0008 : 0;
+    const flags = (entry.dataDescriptor ? 0x0008 : 0) | (entry.encrypted ? 0x0001 : 0);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(flags, 6); local.writeUInt16LE(method, 8);
     local.writeUInt32LE(entry.dataDescriptor ? 0 : crc, 14);
@@ -40,7 +40,7 @@ export function makeStoredZip(entries: Array<{ name: string; content: string; co
   return new Uint8Array(Buffer.concat([...localParts, directory, eocd]));
 }
 
-export function makeXlsxFixture(options: { externalRelationship?: boolean; macroContentType?: boolean; malformedWorksheet?: boolean; oversizedCell?: boolean; deeplyNestedWorksheet?: boolean; dataDescriptor?: boolean; extraEntries?: Array<{name:string;content:string;compress?:boolean;dataDescriptor?:boolean}> } = {}): Uint8Array {
+export function makeXlsxFixture(options: { externalRelationship?: boolean; macroContentType?: boolean; malformedWorksheet?: boolean; oversizedCell?: boolean; deeplyNestedWorksheet?: boolean; dataDescriptor?: boolean; extraEntries?: Array<{name:string;content:string;compress?:boolean;dataDescriptor?:boolean;encrypted?:boolean}> } = {}): Uint8Array {
   const rootRels = `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
   const workbookRels = `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${options.externalRelationship ? '<Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLink" Target="https://evil.example/book.xlsx" TargetMode="External"/>' : ""}</Relationships>`;
   const contentTypes = `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${options.macroContentType ? "application/vnd.ms-excel.sheet.macroEnabled.main+xml" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"}"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`;
