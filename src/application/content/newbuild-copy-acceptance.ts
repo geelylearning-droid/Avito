@@ -141,10 +141,15 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const delivery = required.get("delivery");
   const firstScreenFacts = facts.filter((fact) => trusted(fact) && factExpressed(fact, opening));
   const roomCount = factByAliases(facts, ["rooms", "roomCount"]);
-  const coreParametersInOpening = [roomCount, area, floor]
-    .filter((fact) => factExpressed(fact, opening)).length;
+  const hasBasicUnitIdentifier = [roomCount, area, floor]
+    .some((fact) => factExpressed(fact, opening));
+  const baselineOpeningKeys = new Set([
+    "developerName", "city", "district", "complex", "complexName", "rooms", "roomCount",
+    "areaM2", "floor", "floorsTotal", "price", "priceRubles", "availability", "delivery", "dealScheme",
+  ]);
+  const distinctiveLotFactInOpening = firstScreenFacts.some((fact) => !baselineOpeningKeys.has(fact.key));
   const openingHasCoreFacts = factExpressed(complex, opening) &&
-    coreParametersInOpening >= 2 && !/[?？]/u.test(opening);
+    (hasBasicUnitIdentifier || distinctiveLotFactInOpening) && !/[?？]/u.test(opening);
   const readyAssets = (input.leadMagnetAssets ?? []).filter((asset) =>
     isOperationallyReadyLeadMagnet(asset, asOf) &&
     isLeadMagnetBoundToPassportVersion(asset, input.passportVersion) &&
@@ -249,7 +254,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
         ...firstScreenFacts.map((fact) => "fact:" + fact.key),
         ...(opening.includes("?") ? ["opening_question"] : []),
       ],
-      failure: "В заголовке нужны точная цифра из подтверждённых фактов и одно конкретное отличие, важное выбранному покупателю; без Buyer Brief — отличие сверх базовых параметров. Первый экран должен быстро объяснять главное преимущество. Не используйте пустые эпитеты, фальшивую срочность и кликбейт.",
+      failure: "В заголовке нужно одно конкретное подтверждённое отличие, важное выбранному покупателю. Первый экран должен назвать ЖК и дать хотя бы один полезный факт о лоте или его отличии; площадь и этаж не требуется перечислять одновременно, если они не объясняют ценность. Не используйте пустые эпитеты, фальшивую срочность и кликбейт.",
     },
     {
       id: "H2_SEGMENT_HOOK",
