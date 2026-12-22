@@ -77,6 +77,7 @@ try {
   requireSchema("items_post_item_analytics", ["dateFrom", "dateTo", "metrics", "grouping", "limit", "offset"], ["filter", "sort", "user_id"]);
   requireSchema("items_post_vas_prices", ["itemIds"], ["itemIds", "userId"]);
   requireSchema("messenger_get_chats_v2", [], ["item_ids", "limit", "offset", "unread_only", "chat_types", "user_id"]);
+  requireSchema("messenger_get_chat_by_id_v2", ["chat_id"], ["chat_id", "user_id"]);
   requireSchema("messenger_get_messages_v3", ["chat_id"], ["chat_id", "limit", "offset", "user_id"]);
   requireSchema("autoload_user_docs_tree", [], []);
   requireSchema("autoload_user_docs_node_fields", ["node_slug"], ["node_slug"]);
