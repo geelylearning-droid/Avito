@@ -3,6 +3,47 @@ import test from "node:test";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import type { ContentVersion, Property } from "../src/domain/model.js";
 
+test("batch content version lookup handles 1,500 IDs with one ordered UUID-array parameter", async () => {
+  const ids = Array.from({ length: 1500 }, (_, index) =>
+    "00000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"));
+  let capturedSql = "";
+  let capturedParams: unknown[] | undefined;
+  const db = {
+    async query(sql: string, params?: unknown[]) {
+      capturedSql = sql;
+      capturedParams = params;
+      return { rows: ids.map((id) => ({
+        id, title: "Заголовок " + id, description: "Описание", compliance_status: "PASSED",
+        generator: { batchVariantRank: 0 }, claims: [],
+      })) };
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresContentStudioStore(db);
+  const versions = await store.listBatchLotContentVersions(ids);
+  assert.equal(versions.length, 1500);
+  assert.match(capturedSql, /unnest\(\$1::uuid\[\]\) WITH ORDINALITY/);
+  assert.match(capturedSql, /ORDER BY requested\.position/);
+  assert.equal(capturedParams?.length, 1, "all IDs must be sent as one UUID-array bind parameter");
+  assert.deepEqual(capturedParams?.[0], ids);
+  assert.equal(versions[0]?.id, ids[0]);
+  assert.equal(versions.at(-1)?.id, ids.at(-1));
+});
+
+test("batch lot content version IDs are ordered by explicit variant rank, not insert timestamp", async () => {
+  let capturedSql = "";
+  const db = {
+    async query(sql: string) {
+      capturedSql = sql;
+      return { rows: [{ id: "primary" }, { id: "secondary" }, { id: "third" }] };
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresContentStudioStore(db);
+  assert.deepEqual(await store.listBatchLotContentVersionIds("batch-lot-key"), ["primary", "secondary", "third"]);
+  assert.match(capturedSql, /ORDER BY \(generator->>'batchVariantRank'\)::integer NULLS LAST,created_at,id/);
+});
+
 test("content studio saves property and all generated variants in one transaction", async () => {
   const calls: Array<{ sql: string; params?: unknown[] }> = [];
   const client = {
