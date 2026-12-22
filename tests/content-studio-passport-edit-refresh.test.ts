@@ -7,13 +7,14 @@ import { isLeadMagnetBoundToPassportVersion, isOperationallyReadyLeadMagnet, typ
 
 const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
 
-test("passport variant cards keep editorial notes optional and collapsed", () => {
+test("passport variant cards surface repair guidance when critic findings exist", () => {
   const rendererStart = source.indexOf("function passportRenderCopyVariant");
   const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
   const renderer = source.slice(rendererStart, rendererEnd);
   assert.ok(!renderer.includes("data-passport-edit-readiness"), "the card must not expose a readiness state");
   assert.ok(renderer.includes("data-passport-edit-issue-summary"), "editorial notes retain a stable update target");
-  assert.ok(renderer.includes("'<details><summary>Редакторские заметки"), "critic notes are collapsed by default");
+  assert.ok(renderer.includes("issues.length?"), "critic notes expand automatically when findings exist");
+  assert.ok(renderer.includes("Редакторские замечания и способы исправления"), "the panel includes the repair path");
   assert.ok(renderer.includes('<details style="margin-top:10px"><summary>Логика подачи и аргументы</summary>'), "strategy reasoning remains available but collapsed by default");
 });
 
