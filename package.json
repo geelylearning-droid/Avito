@@ -16,7 +16,8 @@
     "content:draft": "tsx scripts/draft-listing-content.ts",
     "content:studio": "tsx scripts/content-studio-server.ts",
     "start": "yarn migrate && tsx scripts/content-studio-server.ts",
-    "content:doctor": "tsx scripts/check-content-studio-db.ts"
+    "content:doctor": "tsx scripts/check-content-studio-db.ts",
+    "avito:mcp:check": "tsx scripts/check-avito-mcp-sidecar.ts"
   },
   "engines": {
     "node": ">=22.13.0"
@@ -31,6 +32,7 @@
     "tsx": "^4.0.0",
     "mammoth": "1.13.1",
     "parse5": "8.1.1",
-    "saxen": "12.1.0"
+    "saxen": "12.1.0",
+    "avito-mcp": "2.1.1"
   }
 }
