@@ -146,3 +146,52 @@ test("resolves exact Avito category breadcrumbs and rejects ambiguous or guessed
   });
   assert.throws(() => resolveAvitoAutoloadCategorySlug(duplicateTree, ["Недвижимость", "Квартиры"]), AvitoIntegrationError);
 });
+
+
+test("read-only API resolves exact category path before fetching fields", async () => {
+  const calls: string[] = [];
+  const fakeFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.endsWith("/token")) return tokenResponse();
+    if (url.endsWith("/autoload/v1/user-docs/tree")) {
+      return new Response(JSON.stringify({
+        categories: [{ name: "Недвижимость", slug: "realty", nested: [{ flats: [
+          { name: "Квартиры", slug: "flats", nested: [{ newbuilds: [
+            { name: "Новостройки", slug: "newbuilds" },
+          ] }] },
+        ] }] }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url.endsWith("/autoload/v1/user-docs/node/newbuilds/fields")) {
+      return new Response(JSON.stringify({
+        node: { name: "Новостройки", slug: "newbuilds" }, fields: [],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    throw new Error("unexpected request " + url);
+  };
+  const api = new AvitoReadOnlyApi(config, fakeFetch);
+  const fields = await api.autoloadCategoryFieldsByPath(["Недвижимость", "Квартиры", "Новостройки"]);
+  assert.equal(fields.node.slug, "newbuilds");
+  assert.ok(calls.some((url) => url.endsWith("/autoload/v1/user-docs/node/newbuilds/fields")));
+});
+
+test("read-only API does not fetch a schema for an incomplete category path", async () => {
+  const calls: string[] = [];
+  const fakeFetch: typeof fetch = async (input) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.endsWith("/token")) return tokenResponse();
+    if (url.endsWith("/autoload/v1/user-docs/tree")) {
+      return new Response(JSON.stringify({
+        categories: [{ name: "Недвижимость", slug: "realty", nested: [{ flats: [
+          { name: "Квартиры", slug: "flats" },
+        ] }] }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    throw new Error("category fields endpoint must not be called");
+  };
+  const api = new AvitoReadOnlyApi(config, fakeFetch);
+  await assert.rejects(() => api.autoloadCategoryFieldsByPath(["Квартиры"]), AvitoIntegrationError);
+  assert.equal(calls.some((url) => url.includes("/node/") && url.endsWith("/fields")), false);
+});
