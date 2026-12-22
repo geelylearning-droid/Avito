@@ -1,7 +1,7 @@
 # Prior-art audit — PDF and XLSX passport ingestion
 
 **Review date:** 2026-12-22  
-**Decision:** PDF text extraction remains deferred. XLSX parser selection and the first bounded inventory-ingestion slice are implemented as a draft candidate in PR #371; they are CI/Security verified on code-bearing head `d04c1450b5f711b10f6813f1f0350f8c9500fba1`, but not merged or deployed. OCR remains a separate later slice.
+**Decision:** PDF text extraction remains deferred. XLSX parser selection and the first bounded inventory-ingestion slice are implemented as a draft candidate in PR #371; they are CI/Security verified on verified PR head `fbb5a4266f3bb306e67a226622ba584fc71e3694`, but not merged or deployed. OCR remains a separate later slice.
 
 ## Existing project boundary to reuse
 
@@ -74,7 +74,7 @@
 - **OOXML projection:** reads workbook relationships, visible worksheet order/names, shared strings, styles and cell values. The first visible worksheet is imported; additional visible/hidden sheets are explicitly reported as not imported. Legacy `.xls`, `.xlsm`, external links, embedded objects, formulas without cached values and unsupported parts are rejected or skipped with an actionable warning.
 - **Formula policy:** formulas are never executed. When a cached value exists, the formula is retained as the fact's `rawValue`, the cached value is normalized as the candidate value, and a freshness warning is emitted. A formula without a cached value creates no fact. Number format and exact worksheet/row/cell coordinate are retained in the evidence locator.
 - **Passport integration:** XLSX and CSV use the same lot identity, validation, versioning and immutable raw-artifact persistence path. XLSX original bytes, SHA-256, uploader and media type are stored. All imported facts remain CANDIDATE. Migration `0066_property_passport_xlsx_inventory_artifacts.sql` widens the existing upload-artifact media-type constraint without replacing the prior migration.
-- **Verification:** CI [51099727866](https://github.com/geelylearning-droid/Avito/actions/runs/51099727866) passed TypeScript, repository sanity and 1,367 tests (1 skipped, 0 failed); Security [51099727763](https://github.com/geelylearning-droid/Avito/actions/runs/51099727763) passed on exact verified PR head `18aa381da2e421bed0f8f7a7809c27ed4180e228`. Coverage includes data-descriptor rejection, encrypted and duplicate archive entries, path traversal, compression-ratio limits, malformed XML and excessive XML nesting. This is repository/fixture evidence, not live database or representative operator-workbook acceptance.
+- **Verification:** CI [51100503186](https://github.com/geelylearning-droid/Avito/actions/runs/51100503186) passed TypeScript, repository sanity and 1,368 tests (1 skipped, 0 failed); Security [51100503189](https://github.com/geelylearning-droid/Avito/actions/runs/51100503189) passed on exact verified PR head `fbb5a4266f3bb306e67a226622ba584fc71e3694`. Coverage includes data-descriptor rejection, encrypted and duplicate archive entries, path traversal, compression-ratio limits, malformed XML and excessive XML nesting. This is repository/fixture evidence, not live database or representative operator-workbook acceptance.
 
 ## Remaining implementation order
 
