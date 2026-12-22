@@ -211,13 +211,13 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const ctaText = extractCtaSentences(description).join(" ");
   const ctaActionCount = countPrimaryCtaActions(ctaText);
   const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
-  // The CTA must offer the exact owner-selected deliverable, not a hard-coded
-  // presentation or an asset the owner did not configure.
-  const selectedOfferPresent = !!selectedAsset &&
-    ctaText.toLocaleLowerCase("ru").includes(selectedAsset.title.trim().toLocaleLowerCase("ru"));
-  const ctaSpecific = selectedOfferPresent &&
+  // The detailed ЖК presentation is the mandatory owner-managed primary
+  // lead magnet. Its file is not required for the CTA: the owner prepares and
+  // delivers it. Attached presentation metadata may enrich wording, never gate it.
+  const presentationOfferPresent = /презентац[а-яё]*\\s+(?:жк|жилого комплекса|проекта)/iu.test(ctaText);
+  const ctaSpecific = presentationOfferPresent &&
     !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
-  const ctaDescribesValue = selectedOfferPresent;
+  const ctaDescribesValue = presentationOfferPresent;
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
   const genericHeading = GENERIC_HEADINGS.test(description);
@@ -325,16 +325,16 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "L1_READY_LEAD_MAGNET",
       criterion: "LEAD_MAGNET",
-      passed: selectedOfferPresent,
-      evidence: selectedOfferPresent ? ["owner_selected_lead_magnet"] : ["owner_selected_offer_missing_or_not_named"],
-      failure: "В каждом продающем объявлении предложите именно выбранный владельцем материал из паспорта. Не подменяйте его презентацией или другим предложением.",
+      passed: presentationOfferPresent,
+      evidence: presentationOfferPresent ? ["mandatory_detailed_complex_presentation_offer"] : ["mandatory_presentation_cta_missing"],
+      failure: "В каждом объявлении NEW_BUILD предложите подробную презентацию ЖК через один финальный CTA в чате Авито.",
     },
     {
       id: "L2_VALUE_AND_SLA",
       criterion: "LEAD_MAGNET",
       passed: ctaExactlyOne && ctaSpecific && ctaDescribesValue,
-      evidence: [...(selectedOfferPresent ? ["detailed_complex_presentation_offer"] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
-      failure: "Обязателен один финальный CTA, называющий точное предложение владельца; generic chat CTA, другое предложение или несколько действий не принимаются.",
+      evidence: [...(presentationOfferPresent ? ["detailed_complex_presentation_offer"] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
+      failure: "Обязателен один конкретный финальный CTA с предложением подробной презентации ЖК; generic chat CTA, другое предложение или несколько действий не принимаются.",
     },
     {
       id: "C1_CLAIMS_AND_LANGUAGE",
@@ -382,9 +382,9 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (genericHeading) blockers.push("generic_section_heading");
   if (!titleHasDistinctiveProof) blockers.push("title_missing_buyer_relevant_distinction");
   if (!ctaExactlyOne) blockers.push("cta_count_must_equal_one");
-  if (!selectedOfferPresent) blockers.push("owner_selected_lead_magnet_missing_or_not_named");
+  if (!presentationOfferPresent) blockers.push("mandatory_presentation_cta_missing");
   if (!ctaSpecific) blockers.push("cta_not_specific");
-  // The selected offer is version-bound to the passport; it must be attached and usable.
+  // An attached presentation may provide more specific wording, but its file is owner-managed and is not required for the CTA.
   if (distanceOnlyClaims.length) blockers.push("distance_without_walking_time");
   if (!factIntegrityPass) blockers.push("fact_integrity_not_pass");
 
