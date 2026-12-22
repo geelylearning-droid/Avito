@@ -272,3 +272,13 @@ Content Studio now has:
 The HTTP ingress is now mounted in the Content Studio server before its operator Basic Auth gate. It is inert unless an operator explicitly configures `AVITO_WEBHOOK_SECRET`; when enabled it requires PostgreSQL, a shared conversation HMAC key and a dedicated 32-byte encryption key. The route uses the documented secret path, constant-time comparison, a 1 MB body cap, a one-second body deadline and a 15 ms minimum response. A valid event is acknowledged with HTTP 200 only after the durable inbox insert (or idempotent duplicate check); a persistence failure returns HTTP 503 rather than claiming acceptance. The empty `{}` registration probe is acknowledged without queueing.
 
 This is still not an active Avito subscription. The route does not register itself with Avito, and no scheduler or conversation-specific event handler is wired yet. Reverse-proxy access logs must redact the secret-bearing request path before public activation. No webhook was registered, no live delivery was sent, and no CRM or outbound message action was used.
+
+
+### Webhook-to-conversation synchronization handler — 2026-12-23
+
+- Added `AvitoWebhookConversationHandler` as the application handler for one decrypted inbox event.
+- It validates the event's Avito account and HMAC conversation reference against the durable inbox metadata, then reads only the addressed chat through the read-only Messenger history endpoint.
+- It uses the same conversation/message HMAC identity helpers and the same encrypted conversation persistence adapter as polling sync, so webhook-driven and polling-driven ingestion converge on one conversation/message record set.
+- It confirms that the webhook's message ID is visible in read-only history before acknowledging the queue event. If Avito has not exposed it yet, the handler fails safely so the durable inbox worker can retry. Out-of-order events search past the latest overlap rather than silently skipping the target.
+- Exact `item_id` is used only to resolve an internal listing through the injected resolver. No participant-to-CRM identity matching, CRM write, message send, chat-read mutation or webhook registration is part of this handler.
+- Offline tests cover exact account/chat/listing mapping, repeated delivery, identity mismatch, unsupported event types and eventual message visibility.
