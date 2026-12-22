@@ -255,19 +255,26 @@ test("PostgreSQL batch worker lease heartbeat prevents reclaim until the lease e
     const competingStore = new PostgresNewBuildBatchStore(scoped);
     assert.equal(await competingStore.claimLot(run.batchId, "lot-lease"), null);
 
-    // Simulate a long-running generator whose heartbeat refreshes the lease.
+    // An expired owner cannot heartbeat or commit any terminal state, even
+    // before another worker has reclaimed the lot.
     await scoped.query(
       "UPDATE newbuild_batch_lot_checkpoints SET lease_expires_at=now()-interval '31 minutes' WHERE batch_id=$1 AND lot_id=$2",
       [run.batchId, "lot-lease"],
     );
-    await store.heartbeatLot(run.batchId, "lot-lease", firstLease);
-    assert.equal(await competingStore.claimLot(run.batchId, "lot-lease"), null);
+    await assert.rejects(() => store.heartbeatLot(run.batchId, "lot-lease", firstLease), /lease/);
+    const leaseCheckpoint = (await store.loadCheckpoints(run.batchId))[0];
+    assert.ok(leaseCheckpoint);
+    await assert.rejects(() => store.persistLotResult({
+      batchId: run.batchId, lotId: "lot-lease", idempotencyKey: leaseCheckpoint.idempotencyKey,
+      leaseToken: firstLease, status: "GENERATED", contentVersionIds: [],
+    }), /checkpoint/);
+    await assert.rejects(() => store.persistLotResult({
+      batchId: run.batchId, lotId: "lot-lease", idempotencyKey: leaseCheckpoint.idempotencyKey,
+      leaseToken: firstLease, status: "BLOCKED", errorMessage: "stale blocked result",
+    }), /checkpoint/);
+    await assert.rejects(() => store.recordLotFailure(run.batchId, "lot-lease", firstLease, "stale failure"), /checkpoint/);
 
-    // Once the heartbeat has stopped and the lease expires, exactly one worker may reclaim it.
-    await scoped.query(
-      "UPDATE newbuild_batch_lot_checkpoints SET lease_expires_at=now()-interval '31 minutes' WHERE batch_id=$1 AND lot_id=$2",
-      [run.batchId, "lot-lease"],
-    );
+    // Once expired, exactly one competing worker may reclaim the lot.
     const reclaimed = await Promise.all([
       store.claimLot(run.batchId, "lot-lease"),
       competingStore.claimLot(run.batchId, "lot-lease"),
@@ -278,13 +285,11 @@ test("PostgreSQL batch worker lease heartbeat prevents reclaim until the lease e
     assert.ok(newLease);
     assert.notEqual(newLease, firstLease);
     await assert.rejects(() => store.heartbeatLot(run.batchId, "lot-lease", firstLease), /lease/);
-    const leaseCheckpoint = (await store.loadCheckpoints(run.batchId))[0];
-    assert.ok(leaseCheckpoint);
     await assert.rejects(() => store.persistLotResult({
       batchId: run.batchId, lotId: "lot-lease", idempotencyKey: leaseCheckpoint.idempotencyKey,
       leaseToken: firstLease, status: "GENERATED", contentVersionIds: [],
     }), /checkpoint/);
-    await assert.rejects(() => store.recordLotFailure(run.batchId, "lot-lease", firstLease, "stale failure"), /checkpoint/);
+    await assert.rejects(() => store.recordLotFailure(run.batchId, "lot-lease", firstLease, "stale failure after reclaim"), /checkpoint/);
     await store.heartbeatLot(run.batchId, "lot-lease", newLease);
   } finally {
     await scoped?.end();
