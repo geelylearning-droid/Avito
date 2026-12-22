@@ -348,7 +348,7 @@ test("ready lead magnet is optional, and a promised unavailable asset is only an
 });
 
 test("an owner-selected lead magnet is named in the final CTA, not merely in the body", () => {
-  const asset = { kind: "VIDEO" as const, title: "Видеообзор корпуса", ready: true, approved: true, deliverable: true, deliverableSummary: "Видеообзор входной группы и корпуса" };
+  const asset = { kind: "VIDEO" as const, title: "Видеообзор корпуса", ready: true, approved: true, deliverable: true, deliverableSummary: "Видеообзор входной группы и корпуса", operationalEvidence: "Владелец подтвердил готовность файла и порядок отправки" };
   const bodyOnly = analyzeDescriptionIntelligence({
     content: content("Видеообзор корпуса показывает входную группу. Напишите в чат, чтобы договориться о просмотре."),
     facts,
@@ -356,7 +356,7 @@ test("an owner-selected lead magnet is named in the final CTA, not merely in the
   });
   assert.ok(bodyOnly.quality.leadMagnet.issues.some((issue) => issue.includes("Выбранное владельцем предложение не названо")));
   const titleOnly = analyzeDescriptionIntelligence({
-    content: content("Кухня-гостиная 18 м². Напишите в чат — отправлю «Видеообзор корпуса»: видеообзор входной группы и корпуса."),
+    content: content("Кухня-гостиная 18 м². Напишите в чат — отправлю «Видеообзор корпуса»."),
     facts,
     leadMagnetAssets: [asset],
   });
