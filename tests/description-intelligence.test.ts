@@ -348,7 +348,7 @@ test("ready lead magnet is optional, and a promised unavailable asset is only an
 });
 
 test("an owner-selected lead magnet is named in the final CTA, not merely in the body", () => {
-  const asset = { kind: "VIDEO" as const, title: "Видеообзор корпуса", ready: true, approved: true, deliverable: true, deliverableSummary: "Видеообзор входной группы и корпуса", operationalEvidence: "Владелец подтвердил готовность файла и порядок отправки" };
+  const asset = { kind: "VIDEO" as const, title: "Видеообзор корпуса", ready: true, approved: true, deliverable: true, deliverableSummary: "Видеообзор входной группы и корпуса", operationalEvidence: { passportMediaId: "media-video", passportArtifactId: "artifact-video", assetLocator: "artifact:artifact-video", sha256: "a".repeat(64) } };
   const bodyOnly = analyzeDescriptionIntelligence({
     content: content("Видеообзор корпуса показывает входную группу. Напишите в чат, чтобы договориться о просмотре."),
     facts,
