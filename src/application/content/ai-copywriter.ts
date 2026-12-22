@@ -193,7 +193,7 @@ export async function generateCopyVariants(
 ): Promise<CopyVariant[]> {
   const requiredAngles = input.requiredAngles?.length
     ? [...input.requiredAngles]
-    : input.newBuild && input.buyerBrief
+    : input.newBuild
       ? requiredNewBuildCopyAngles(input.facts, input.buyerBrief)
       : ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as CopyVariant["angle"][];
   const generated = await model.generate({
