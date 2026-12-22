@@ -82,28 +82,26 @@ A synthetic fixture is expected to fail or remain UNKNOWN on production readines
 
 ### Controlled copy comparison — River Quarter / family moving from one-room
 
-**Fixed buyer task:** a couple with one child is moving from a one-room apartment. They need two separate sleeping rooms and a shared family area. Storage and a car-free courtyard are preferences. The school route and exact White-box scope are unresolved concerns.
+**Fixed buyer task:** a couple with one child is moving from a one-room apartment. They need two separate sleeping rooms and a shared family area. Storage and a car-free courtyard are preferences. The school route and exact White-box scope are unresolved concerns. This is a synthetic test brief, not a reported real buyer.
 
 **Variant A — spatial / buyer-led (preferred)**
 
 Title: **Две спальни отдельно, кухня-гостиная 19,6 м²**
 
 Description:
-> В ЖК «Речной квартал» — две отдельные спальни: 14,2 и 11,8 м², и кухня-гостиная 19,6 м².
+> Две отдельные спальни позволяют родителям и ребёнку организовать разные места для сна. Кухня-гостиная остаётся общей зоной для приготовления еды и совместного времени.
 >
-> При переезде из однокомнатной квартиры родители и ребёнок могут спать в разных комнатах, а кухня-гостиная остаётся общей зоной для приготовления еды и времени вместе. Так разделяются два ежедневных сценария: сон — по отдельным комнатам, готовка и совместное время — в общей зоне.
+> В квартире предусмотрена кладовая. Двор — без автомобилей. Отделка — White-box.
 >
-> В квартире предусмотрена кладовая. Двор — без автомобилей. Отделка — White-box; состав работ стоит сверить по спецификации застройщика.
+> Планируемая сдача — IV квартал 2027 года.
 >
-> Цена — 12 400 000 ₽. Планируемая сдача — IV квартал 2027 года.
->
-> Напишите в чат Авито «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК «Речной квартал».
+> Напишите в чат Авито «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.
 
-Why it works: the first screen identifies the complex and the functional configuration; the second paragraph translates that configuration into the buyer's stated job without claiming safety, school proximity or an unverified finish scope. The measurements support the layout argument rather than replacing it. The storage and courtyard facts remain secondary. Price and handover are decision facts. The owner-selected detailed presentation remains the single lead magnet and CTA.
+Why it works: the structured fields already identify the ЖК, room count, area and price; the description does not repeat the complex name or price. The first paragraph translates the verified layout into the buyer's stated task without claiming safety, school proximity or an unverified finish scope. The measurements belong in structured characteristics or a plan; the narrative explains how the rooms can be used. Storage and courtyard remain secondary facts. Handover is retained as a decision fact. The owner-selected detailed presentation remains the single lead magnet and CTA.
 
 **Variant B — compact / qualification (secondary reference style)**
 
-> ЖК «Речной квартал»: две отдельные спальни 14,2 и 11,8 м², кухня-гостиная 19,6 м², кладовая. Двор без автомобилей. Отделка White-box. Цена — 12 400 000 ₽. Сдача — IV квартал 2027 года. Напишите в чат Авито «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.
+> Две отдельные спальни 14,2 и 11,8 м², кухня-гостиная 19,6 м², кладовая. Двор без автомобилей. Отделка White-box. Сдача — IV квартал 2027 года. Напишите в чат Авито «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.
 
 Why it is weaker for this Buyer Brief: factually concise, but it makes the buyer perform the key inference about separate sleeping places and shared family space. Keep this mode for a short factual card or when no grounded Buyer Brief exists; do not make it the default for this family scenario.
 
@@ -117,7 +115,7 @@ The earlier draft opened with total area and a room-measurement list, then said 
 |---|---:|---:|---:|
 | Buyer task visible in first screen | Strong | Partial | Weak |
 | Practical layout explanation | Strong | Missing | Abstract |
-| Factual discipline | Strong, with unresolved scope named | Strong | Strong |
+| Factual discipline | Strong | Strong | Strong |
 | Reading effort | Low | Lowest | Medium |
 | CTA / lead magnet | One, specific | One, specific | One, specific |
 
