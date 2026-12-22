@@ -288,7 +288,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         </details>
         <button class="copy" id="passport-copy-generate" type="button" disabled>Создать основной черновик</button>
         <button class="copy" id="passport-copy-generate-batch" type="button" disabled style="width:100%;margin-top:8px">Сгенерировать объявления для всех квартир</button>
-        <p class="hint">Массовый запуск использует одну выбранную стадию строительства для всей партии. Если корпуса имеют разные стадии, разделите их на отдельные партии.</p>
+        <p class="hint">Выбранная стадия строительства применяется ко всем квартирам партии. Перед запуском убедитесь, что она верна для каждого корпуса.</p>
         <p class="hint" id="passport-copy-status" aria-live="polite">Система подготовит основной черновик и сохранит дополнительные редакционные варианты для внутренней оценки. Сравнивать их или выбирать победителя не нужно.</p>
         <div id="passport-copy-results" class="facts"></div>
       </div>
@@ -1124,7 +1124,7 @@ function passportRenderCopyLotOptions(resetSelection=false){
  else select.value="";
  passportUpdateGenerateAvailability();
  const batchButton=document.getElementById("passport-copy-generate-batch");
- if(batchButton)batchButton.disabled=!lots.length;
+ if(batchButton)batchButton.disabled=!lots.length||lots.length>500;
 }
 function passportRenderNewBuildAcceptance(report,angleReport){
  if(!report&&!angleReport)return "";
@@ -1305,7 +1305,7 @@ async function passportGenerateBatch(){
   if(requestSequence===passportGenerationRequestSequence){
    passportUpdateGenerateAvailability();
    const batchButton=document.getElementById("passport-copy-generate-batch");
-   batchButton.disabled=!passportWorkspaceState||!(passportWorkspaceState.passport?.lots||[]).length;
+   batchButton.disabled=!passportWorkspaceState||!(passportWorkspaceState.passport?.lots||[]).length||(passportWorkspaceState.passport?.lots||[]).length>500;
   }
  }
 }
