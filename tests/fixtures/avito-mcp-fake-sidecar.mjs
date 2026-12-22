@@ -61,7 +61,7 @@ lines.on("line", (line) => {
       send(message.id, {
         content: [{ type: "text", text: "Fictional listing inventory" }],
         structuredContent: {
-          meta: { page, per_page },
+          meta: { page, per_page, pages: 1 },
           resources: page === 1 ? [{ id: 987654, status: "active", title: "Fictional two-bedroom apartment" }] : [],
         },
       });
