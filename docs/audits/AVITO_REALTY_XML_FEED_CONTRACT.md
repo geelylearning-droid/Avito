@@ -23,6 +23,14 @@ These API paths describe profile/upload/report operations. They do **not** defin
 
 The official pages above were not accessible to the research runtime on this pass. A link existing is not evidence that its current template contents or category mapping are known. In particular, do not assume template 67066 is the new-build sale template until the downloaded official template itself confirms it.
 
+## 2a. Fresh confirmation from Avito's own business channel
+
+Avito's own business-channel video, “How to Set Up Auto-Upload Using an XML File” (published 26 May 2023), explicitly points operators to the official XML checker and category-template catalogue. The search result reproduces these exact destinations:
+- XML checker: https://autoload.avito.ru/format/xmlcheck/
+- Category templates: https://www.avito.ru/autoload/documentation/templates
+
+The video confirms the official workflow (select a category-specific template, then validate the feed), but it does not expose the current new-build apartment-sale template contents or its field schema. Direct retrieval of the template catalogue, candidate template 67066 and checker still failed in this research environment. Therefore the schema gate remains closed. Source: https://www.youtube.com/watch?v=ALMy0MTa4xE (official “Авито для бизнеса” channel).
+
 ## 3. Secondary evidence — useful only as hypotheses
 
 1. Domoplaner links its generic “Avito XML” feed to template 67066, “Avito XML – Вторичка” to 67067, commercial property to 67087 and parking spaces to 67090. This suggests that 67066 and 67067 are distinct residential templates, but the page does not prove which official subcategory or deal type template 67066 represents. Source: https://domoplaner.ru/lib/feed-avito/
