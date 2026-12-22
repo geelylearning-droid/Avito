@@ -208,7 +208,7 @@ function importApartmentInventoryParsed(
   if (!input.uploadedBy.trim() || input.uploadedBy.length > 160) throw new Error("Не определён авторизованный пользователь загрузки.");
   if (!Number.isSafeInteger(input.versionNumber) || input.versionNumber < 1) throw new Error("Нужен корректный номер версии паспорта.");
   if (!Number.isFinite(Date.parse(input.capturedAt))) throw new Error("Некорректная дата загрузки.");
-  if (input.bytes.byteLength < 1 || input.bytes.byteLength > MAX_BYTES) throw new Error("CSV должен занимать от 1 байта до 5 МБ.");
+  if (input.bytes.byteLength < 1 || input.bytes.byteLength > MAX_BYTES) throw new Error("CSV/XLSX должен занимать от 1 байта до 5 МБ.");
 
   const sha256 = createHash("sha256").update(input.bytes).digest("hex");
   const duplicate = input.passport.artifacts.find((artifact) => artifact.sha256.toLowerCase() === sha256);
@@ -419,8 +419,10 @@ export async function importApartmentInventoryXlsx(
   const rowNumbers: number[] = [];
   const cellLocators: Record<string, string> = {};
   const formulas: Record<string, { formula: string; cachedValue?: string }> = {};
+  const width = Math.max(2, ...sheet.rows.map((sourceRow) =>
+    sourceRow.cells.reduce((last, cell, index) => cell && cell.value.trim() ? index + 1 : last, 0)));
   for (const sourceRow of sheet.rows) {
-    const row = Array.from({ length: MAX_COLUMNS }, () => "");
+    const row = Array.from({ length: width }, () => "");
     for (let columnIndex = 0; columnIndex < sourceRow.cells.length; columnIndex += 1) {
       const cell = sourceRow.cells[columnIndex];
       if (!cell) continue;
