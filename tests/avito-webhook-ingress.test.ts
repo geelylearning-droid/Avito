@@ -37,6 +37,7 @@ class Inbox implements AvitoWebhookInboxStore {
     this.events.push(event);return "ACCEPTED";
   }
   async claimBatch():Promise<AvitoWebhookInboxEvent[]>{return [];}
+  async renew():Promise<boolean>{return false;}
   async complete():Promise<boolean>{return false;}
   async retry():Promise<boolean>{return false;}
 }
