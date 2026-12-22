@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
 export interface EncryptedAvitoValue {
   ciphertext: Buffer;
@@ -29,6 +29,7 @@ export interface AvitoConversationMessageRecord {
   contentType: string;
   occurredAt: string;
   body?: EncryptedAvitoValue;
+  bodyFingerprint?: string;
   safeMetadata?: Record<string, string | number | boolean | null>;
 }
 
@@ -72,6 +73,11 @@ export function decryptAvitoValue(value: EncryptedAvitoValue, key: Buffer): stri
   const decipher = createDecipheriv("aes-256-gcm", key, value.nonce);
   decipher.setAuthTag(value.authTag);
   return Buffer.concat([decipher.update(value.ciphertext), decipher.final()]).toString("utf8");
+}
+
+export function fingerprintAvitoBody(plaintext: string, key: Buffer): string {
+  if (key.length !== 32) throw new Error("Avito conversation encryption key must be 32 bytes");
+  return createHmac("sha256", key).update("avito-message-body-v1:" + plaintext, "utf8").digest("hex");
 }
 
 export function validateAvitoConversationRecord(record: AvitoConversationRecord): void {
