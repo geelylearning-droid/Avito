@@ -205,3 +205,38 @@ Implemented a read-only, page-based message-history ingestion slice using the ex
 - Exact listing association is carried only when the caller provides an exact internal listing lookup result; no fuzzy match or inference is performed.
 
 Offline tests cover body/PII omission, invalid message records, page argument forwarding, event retry identity and the no-CRM-stage boundary. This remains an offline-tested adapter; no account or database connection has been exercised. Runtime composition, scheduled incremental sync, checkpoint/watermarking, provider entitlement, and live account authorization remain future gates. In particular, do not claim a durable inbox is ready: the append-only audit log is evidence storage, not a query-optimized conversation UI or CRM contact store.
+
+
+### Independent conversation infrastructure — CRM-deferred architecture — 2026-12-23
+
+Owner direction: CRM is still under development. The Avito conversation layer must be completed independently now; it must not import CRM schemas, require `personKey`, write `lead_events`, or block inbox ingestion on a future CRM identity bridge.
+
+This checkpoint supersedes the earlier Messenger note that recommended using only `execution_audit_log` and not persisting message bodies. The audit log remains an immutable evidence journal; it is not the conversation store. Conversation history has its own purpose-built PostgreSQL model.
+
+Implemented on the integration branch:
+
+- Migration `0068_avito_conversations.sql`: conversations, messages, per-account sync state/lease and sync-run history.
+- Migrations `0069` and `0070`: complete AES-GCM envelope metadata for encrypted provider chat/message IDs and strict all-or-none nonce/tag/key-version constraints. Legacy rows with absent envelopes remain explicitly non-decryptable; new writes always persist complete envelopes.
+- `avito-conversation-storage.ts`: independent storage contracts, AES-256-GCM value encryption/decryption, keyed message-body fingerprints, record validation, and a future identity-link port that is not backed by CRM.
+- `PostgresAvitoConversationStore`: durable idempotent chat/message writes, conflict detection, per-account fenced sync leases, lease renewal, success/failure watermarks and durable sync-run counters.
+- `persistAvitoConversationHistory`: deterministic conversation/message identities, exact listing resolution, encrypted provider IDs and encrypted message content. It does not retain participant identity, names, phone numbers, profile URLs or raw provider IDs in plaintext.
+- `AvitoConversationSyncService`: offline-testable read-only coordinator with bounded pagination, lease fencing, per-chat failure isolation, partial-run reporting and idempotent persistence.
+- `avito-conversation-crypto-config.ts`: fail-closed loading of separate HMAC and AES-256 keys plus key version from private runtime environment variables. No ephemeral/generated fallback keys are permitted.
+
+Data boundaries:
+- Avito conversation identity is scoped by Avito account and keyed HMAC; message identity is separately keyed and scoped to the conversation.
+- Provider chat/message IDs and message content are encrypted at rest. The database stores ciphertext, nonce, authentication tag and key version. HMAC body fingerprints support retry deduplication without storing plaintext hashes of potentially guessable message text.
+- Listing association is made only from the exact Avito `context.value.id` and an injected exact external-item-ID resolver. Conflicting later listing associations fail closed.
+- There is deliberately no buyer/person identity, CRM stage, qualification, lead event or cross-system match. Future CRM integration will consume an explicit `FutureIdentityLinkPort` after the CRM's own identity contract is ready.
+- The sync coordinator uses only `listChats` and `chatMessages`; no send, mark-as-read, delete, subscribe/webhook mutation, or live Avito account operation is enabled.
+
+Verification added:
+- Offline tests cover encrypted round trips, key separation/config validation, message body and identifier encryption, PII omission from plaintext records, deterministic retry identities, lease contention, sync-run lifecycle, and a fake-client end-to-end sync.
+- Disposable PostgreSQL migration-chain acceptance now checks migrations 0068–0070, encrypted identifier envelope persistence, partial-envelope constraint rejection, message deduplication, and lease ownership/renewal/finalization.
+
+Not yet complete / not to be represented as production-ready:
+- No runtime scheduler or webhook receiver is wired to the sync service.
+- No inbox read API/UI, media download pipeline, retention/deletion policy, or key rotation/re-encryption job exists yet.
+- Provider message content is encrypted as a whole JSON content object; downstream consumers must decrypt only in a controlled service boundary and must never pass raw content directly into a model.
+- The upstream chats/messages API uses bounded offset pagination (0–1000). A saturated final page is marked PARTIAL; this implementation does not claim complete archival history beyond provider pagination limits.
+- No live Avito account call, CRM integration, outbound reply, or OpenAI API request was performed.
