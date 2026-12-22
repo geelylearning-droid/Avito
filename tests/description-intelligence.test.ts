@@ -347,6 +347,22 @@ test("ready lead magnet is optional, and a promised unavailable asset is only an
   assert.equal(noOffer.quality.leadMagnet.proposed, false);
 });
 
+test("an owner-selected lead magnet is named in the final CTA, not merely in the body", () => {
+  const asset = { kind: "VIDEO" as const, title: "Видеообзор корпуса", ready: true, approved: true, deliverable: true, deliverableSummary: "Видеообзор входной группы и корпуса" };
+  const bodyOnly = analyzeDescriptionIntelligence({
+    content: content("Видеообзор корпуса показывает входную группу. Напишите в чат, чтобы договориться о просмотре."),
+    facts,
+    leadMagnetAssets: [asset],
+  });
+  assert.ok(bodyOnly.quality.leadMagnet.issues.some((issue) => issue.message.includes("Выбранное владельцем предложение не названо")));
+  const inFinalCta = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите в чат — отправлю «Видеообзор корпуса»."),
+    facts,
+    leadMagnetAssets: [asset],
+  });
+  assert.ok(!inFinalCta.quality.leadMagnet.issues.some((issue) => issue.message.includes("Выбранное владельцем предложение не названо")));
+});
+
 test("unmatched numeric claims require review; unsupported declared claims block", () => {
   const suspicious = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². До метро 3 минуты. Напишите для просмотра."),
