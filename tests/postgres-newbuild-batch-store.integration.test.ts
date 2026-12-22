@@ -46,6 +46,8 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
       contentVersionIds: ["content-version-1", "content-version-2"],
     });
     await firstStore.markLotStarted(run.batchId, "lot-2");
+    const activeLeaseReclaim = await new PostgresNewBuildBatchStore(scoped).claimLot(run.batchId, "lot-2");
+    assert.equal(activeLeaseReclaim, false);
     // Simulate a process crash: the lease timestamp is older than the bounded
     // recovery window. A replacement worker may reclaim it exactly once.
     await scoped.query(
