@@ -5,6 +5,7 @@ import { createReviewedVariants } from "./content-pipeline.js";
 import { critiqueCopy } from "./copy-critic.js";
 import { evaluateNewBuildCopyAcceptance } from "./newbuild-copy-acceptance.js";
 import { buildSyntheticFirstReply } from "./synthetic-first-reply.js";
+import { requiredNewBuildCopyAngles } from "./copy-critic.js";
 
 const observedAt = "2026-12-19T00:00:00.000Z";
 const provenance = {
@@ -259,15 +260,27 @@ class DeterministicSyntheticCopywriter implements CopywriterModel {
 }
 
 async function reviewScenario(scenario: Scenario) {
+  const requiredAngles = requiredNewBuildCopyAngles(scenario.facts, scenario.buyerBrief);
+  const allAngles = ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as const;
+  const withheldAngles = allAngles
+    .filter((angle) => !requiredAngles.includes(angle))
+    .map((angle) => ({
+      angle,
+      reason: angle === "LIFESTYLE"
+        ? "Нет подтверждённой функциональной особенности, на которой можно построить практический сценарий."
+        : "Buyer Brief не задаёт инвестиционную или финансовую цель; не следует создавать инвестиционную подачу только из-за цены.",
+    }));
   const reviewed = await createReviewedVariants(new DeterministicSyntheticCopywriter(scenario), {
     property: scenario.property,
     facts: scenario.facts,
     newBuild: true,
     buyerBrief: scenario.buyerBrief,
     displayedCharacteristics: scenario.displayedCharacteristics,
+    requiredAngles,
   });
   return {
     id: scenario.id,
+    withheldAngles,
     name: scenario.name,
     fixture: {
       name: scenario.name + " — " + scenario.property.complex,
@@ -340,6 +353,7 @@ export async function reviewSyntheticContentStudioEdit(input: {
     newBuild: true,
     buyerBrief: scenario.buyerBrief,
     displayedCharacteristics: scenario.displayedCharacteristics,
+    requiredAngles: requiredNewBuildCopyAngles(scenario.facts, scenario.buyerBrief),
   });
   const selected = generated.find((item) => item.angle === input.angle);
   if (!selected) throw new Error("Неизвестный угол объявления");

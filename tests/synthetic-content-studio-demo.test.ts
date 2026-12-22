@@ -14,7 +14,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   ]);
 
   const totalVariants = result.scenarios.flatMap((scenario) => scenario.variants);
-  assert.equal(totalVariants.length, 9);
+  assert.equal(totalVariants.length, 6);
   for (const scenario of result.scenarios) {
     assert.match(scenario.fixture.label, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/);
     assert.ok(scenario.fixture.buyerBrief.primaryGoal.length > 20);
@@ -28,9 +28,13 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     assert.ok(firstReply.message.includes(firstReply.deliverable.title));
     assert.ok(firstReply.qualificationQuestionAfterDelivery.endsWith("?"));
     assert.doesNotMatch(firstReply.message, /телефон|WhatsApp|Telegram/i);
-    assert.deepEqual(scenario.variants.map((variant) => variant.angle), [
-      "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
-    ]);
+    const expectedAngles = scenario.id === "investor-incomplete"
+      ? ["FACT_FIRST", "INVESTMENT"]
+      : ["FACT_FIRST", "LIFESTYLE"];
+    assert.deepEqual(scenario.variants.map((variant) => variant.angle), expectedAngles);
+    assert.equal(scenario.withheldAngles.length, 1);
+    assert.equal(scenario.withheldAngles[0]?.angle, scenario.id === "investor-incomplete" ? "LIFESTYLE" : "INVESTMENT");
+    assert.ok(scenario.withheldAngles[0]?.reason.length > 30);
     const titleProofPatterns: Record<string, RegExp> = {
       "first-home": /10,4 м²|16,8 м²/u,
       "family": /14,2 м²|11,8 м²|19,6 м²/u,
@@ -87,7 +91,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(firstHome.variants[1]!.description, /16,8 м²/);
   assert.match(family.variants[1]!.description, /14,2 м²/);
   assert.match(family.variants[1]!.description, /11,8 м²/);
-  assert.match(investor.variants[2]!.description, /900 м/);
+  assert.match(investor.variants[1]!.description, /900 м/);
   assert.match(investor.variants[2]!.description, /Данных об арендной ставке/);
   assert.doesNotMatch(investor.variants[2]!.description, /окупаемость составит|доходность гарантирована/i);
   assert.ok(investor.fixture.firstReply.deliverable.contents.some((item) => item.label === "Не хватает данных"));
@@ -95,14 +99,19 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(investor.fixture.firstReply.qualificationQuestionAfterDelivery, /арендная ставка/);
 
   for (const scenario of result.scenarios) {
-    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.primaryArgument)).size, 3,
-      scenario.id + ": each angle needs its own buyer-facing argument");
-    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.narrativeLogic)).size, 3,
-      scenario.id + ": each angle needs its own narrative logic");
-    const investment = scenario.variants.find((variant) => variant.angle === "INVESTMENT")!;
-    const goalCheck = investment.critique.angleConformance?.checks
-      .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
-    assert.equal(goalCheck?.passed, scenario.id === "investor-incomplete", scenario.id);
+    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.primaryArgument)).size, scenario.variants.length,
+      scenario.id + ": each generated angle needs its own buyer-facing argument");
+    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.narrativeLogic)).size, scenario.variants.length,
+      scenario.id + ": each generated angle needs its own narrative logic");
+    const investment = scenario.variants.find((variant) => variant.angle === "INVESTMENT");
+    if (scenario.id === "investor-incomplete") {
+      assert.ok(investment);
+      const goalCheck = investment.critique.angleConformance?.checks
+        .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
+      assert.equal(goalCheck?.passed, true, scenario.id);
+    } else {
+      assert.equal(investment, undefined, scenario.id + ": do not manufacture an investment angle for an owner-occupier brief");
+    }
   }
 });
 
@@ -125,6 +134,18 @@ test("synthetic demo re-reviews an edit against the selected buyer scenario with
   assert.equal(result.critique.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
   assert.equal(result.critique.issues.some((issue) =>
     issue.code === "angle_buyer_goal_supports_investment_angle"), false);
+});
+
+test("synthetic demo refuses to re-review an angle unsupported by the selected buyer scenario", async () => {
+  await assert.rejects(
+    () => reviewSyntheticContentStudioEdit({
+      scenarioId: "investor-incomplete",
+      angle: "LIFESTYLE",
+      title: "До университета 900 м",
+      description: "В ЖК «Маяк» университет находится в 900 м. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
+    }),
+    /Неизвестный угол объявления/,
+  );
 });
 
 test("synthetic demo rejects an unknown scenario during re-review", async () => {
