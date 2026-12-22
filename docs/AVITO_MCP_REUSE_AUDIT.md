@@ -266,7 +266,7 @@ Content Studio now has:
 - `avito_webhook_inbox`: PostgreSQL durable inbox, unique by Avito account + keyed event reference, with encrypted original envelope and safe searchable metadata.
 - Event identity and conversation references use HMAC; the payload fingerprint detects a provider event ID reused with different content.
 - `PostgresAvitoWebhookInboxStore`: idempotent accept, concurrent `SKIP LOCKED` batch claims, expiring leases, completion and retry/dead-letter transitions.
-- `AvitoWebhookInboxWorker`: decrypts only after claim, invokes an injected handler, stores only a bounded error code, and uses bounded exponential backoff (8 attempts by default).
+- `AvitoWebhookInboxWorker`: decrypts only after claim, invokes an injected handler, stores only a bounded error code, uses bounded exponential backoff (8 attempts by default), renews active event leases, and limits batch claims to configured concurrency (5 by default).
 - Synthetic tests cover payload privacy, authenticated encryption, duplicate delivery, conflicting event IDs, registration probe, malformed payloads, retry schedule and worker acknowledgement.
 
 The HTTP ingress is now mounted in the Content Studio server before its operator Basic Auth gate. It is inert unless an operator explicitly configures `AVITO_WEBHOOK_SECRET`; when enabled it requires PostgreSQL, a shared conversation HMAC key and a dedicated 32-byte encryption key. The route uses the documented secret path, constant-time comparison, a 1 MB body cap, a one-second body deadline and a 15 ms minimum response. A valid event is acknowledged with HTTP 200 only after the durable inbox insert (or idempotent duplicate check); a persistence failure returns HTTP 503 rather than claiming acceptance. The empty `{}` registration probe is acknowledged without queueing.
@@ -282,3 +282,11 @@ This is still not an active Avito subscription. The route does not register itse
 - It confirms that the webhook's message ID is visible in read-only history before acknowledging the queue event. If Avito has not exposed it yet, the handler fails safely so the durable inbox worker can retry. Out-of-order events search past the latest overlap rather than silently skipping the target.
 - Exact `item_id` is used only to resolve an internal listing through the injected resolver. No participant-to-CRM identity matching, CRM write, message send, chat-read mutation or webhook registration is part of this handler.
 - Offline tests cover exact account/chat/listing mapping, repeated delivery, identity mismatch, unsupported event types and eventual message visibility.
+
+
+### Webhook worker lease and concurrency hardening — 2026-12-23
+
+- Added per-event lease renewal while a handler is running. A worker that loses its lease does not acknowledge or reschedule the event; the new owner/recovery path can reclaim it.
+- Batch claims are capped by worker concurrency so queued-but-not-started events do not consume expiring leases.
+- Events are processed concurrently only up to the configured cap; each event retains its own lease and idempotent completion/retry transition.
+- Offline tests cover lease renewal during a long-running handler and that a requested batch larger than the configured concurrency does not over-claim.
