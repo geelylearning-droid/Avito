@@ -23,7 +23,7 @@ Offline implementation must continue without Avito credentials. Until authorized
 
 - Durable batch generation is consolidated in [PR #369](https://github.com/geelylearning-droid/Avito/pull/369); its current head and CI status are tracked in [ROADMAP.md](ROADMAP.md). It is not merged or deployed.
 - Earlier batch PRs #364 and #368 and roadmap PR #366 were closed unmerged after their changes were consolidated or superseded.
-- CSV apartment inventory intake is implemented as a draft candidate in [PR #371](https://github.com/geelylearning-droid/Avito/pull/371): up to 500 rows, stable external lot identity, source artifact/evidence lineage, row-level errors and idempotent identical-file handling. CI and Security passed on head 007ba423. It is not merged/deployed. XLSX parsing remains outstanding; DOCX/RTF passport intake is not a substitute for XLSX apartment inventory import.
+- CSV/XLSX apartment inventory intake is implemented as a draft candidate in [PR #371](https://github.com/geelylearning-droid/Avito/pull/371): up to 500 apartments per file, stable external lot identity, original artifact SHA-256, source/cell evidence, row-level errors, repeat-import identity resolution and idempotent identical-file handling. XLSX is parsed in an isolated worker with ZIP/XML limits; formulas are never executed, cached values are separately evidenced and missing caches are skipped with warnings. First visible sheet only; other sheets are reported. CI [51093061159](https://github.com/geelylearning-droid/Avito/actions/runs/51093061159) and Security [51093061053](https://github.com/geelylearning-droid/Avito/actions/runs/51093061053) passed on code-bearing head `0b8f687639b55470924a67bcd471dea81f855d3b` (1,365 passed, 1 skipped, 0 failed). PR remains unmerged and undeployed. DOCX/RTF passport intake is not a substitute for XLSX apartment inventory import.
 - XML generation and category-specific validation are not implemented; the official applicable Avito contract still needs verification.
 - Feed hosting and authorized publication are not implemented. No Avito agency-account/API authorization has been verified.
 
@@ -31,7 +31,7 @@ Offline implementation must continue without Avito credentials. Until authorized
 
 - Synthetic 1-, 3- and 500-lot runs complete through the existing copywriter without cross-lot fact leakage.
 - Batch restart and retries do not duplicate completed content versions; every lot has a visible terminal or in-progress state.
-- Inventory import preserves stable IDs and source provenance and reports row-specific errors.
+- CSV/XLSX inventory import preserves stable IDs and source provenance and reports row-specific errors; XLSX formulas are not executed and cached values remain candidates requiring freshness review.
 - XML output is deterministic, escaped, schema/business-rule validated, uses stable publication IDs and reachable photo URLs.
 - Each feed snapshot is immutable and served through a stable, access-controlled HTTPS URL.
 - Item-level platform outcomes are persisted separately from local feed preparation; no batch-level success is presented as proof every listing was published.
