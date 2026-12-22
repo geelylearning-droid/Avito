@@ -26,6 +26,18 @@ Buyer question sequence:
 Transferable craft: concrete material and equipment proof; functional room relationships; explicit limitations; clear lot → complex → location scope; restrained premium tone; each paragraph answers a different buyer question.
 Do not transfer: source apartment's dimensions, floor, materials, brands, views, parking, district, amenities, distances, agent identity, brokerage or resale claims. The source's inconsistent area figures are a reminder to verify every number against the current passport.
 
+REFERENCE: SADOVYE_KVARTALY — UNFINISHED APARTMENT WITH FAMILY PARKING
+Archetype: resale apartment without finish in a premium complex; the value is a clear two-bedroom / kitchen-living configuration, three bathrooms, wardrobe, panoramic windows to the internal complex territory and a large family parking-space attribute.
+Buyer question sequence:
+1. What exact apartment is offered? Identify the two-bedroom configuration and its relationship to the kitchen-living room without repeating every structured measurement.
+2. What is the completion boundary? State plainly that the apartment is without finish; do not describe an imagined interior or promise that the buyer can complete it cheaply or quickly.
+3. What is the functional configuration? Name the kitchen-living room, two bedrooms, three bathrooms and wardrobe as a coherent layout, not an unprioritized room list.
+4. What is the distinctive additional attribute? The source mentions a 45 m² family parking space. Its inclusion, ownership, price and permitted use are not established by the description; never imply that it is included in the apartment price, owned by the seller or suitable for a specific number of cars without confirmation.
+5. What does the complex/location add? Include only verified, decision-relevant context; this source description stays concise and does not develop a full district narrative.
+6. What is the next useful step? A named broker offers a fuller presentation, additional photos or a viewing, then explains the location and house.
+Transferable craft: concise qualification; honest unfinished-state disclosure; functional layout summary; one unusual additional attribute; named expert ownership and low-friction next steps. Important limitation: the parking-space relationship to the apartment transaction is ambiguous and must be clarified before presenting it as part of the offer.
+Do not transfer: source apartment dimensions, price, floor, address, premium label, view, parking rights/price/inclusion, broker identity, agency or local amenities.
+
 REFERENCE: SHAGAL — MULTI-LEVEL TOWNHOUSE WITH PRIVATE OUTDOOR SPACE
 Archetype: unfinished multi-level townhouse; value is spatial potential, vertical relationships, private outdoor space and the connection between interior and surroundings.
 Buyer question sequence:
