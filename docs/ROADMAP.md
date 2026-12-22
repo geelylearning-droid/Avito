@@ -379,3 +379,20 @@ This closes the repository-verifiable prompt-alignment slice only. The fixture t
 
 
 **Downstream publication research — Avito real-estate XML contract:** findings are recorded in [AVITO_REALTY_XML_FEED_CONTRACT.md](audits/AVITO_REALTY_XML_FEED_CONTRACT.md). A third-party OpenAPI mirror documents read-only category metadata endpoints (`/autoload/v1/user-docs/tree` and `/autoload/v1/user-docs/node/{node_slug}/fields`) with category-specific tags, field types, required/dependency rules, values and catalog links. No live response or category-docs OAuth scope has been verified; the official template and checker pages remain inaccessible to this research runtime. After the immediate generator-quality and one-input Passport Builder priorities, and once agency API authorization is available, retrieve and pin the exact new-build sale category tree/fields/catalogs, then compare them with the official template and validator before writing a serializer. Reuse the fail-closed Autoload research in PR #365. No invented fields, live submission, merge, production migration or deployment.
+
+
+### Avito conversations — independent infrastructure before CRM
+
+Owner decision: CRM is still being developed and is deliberately deferred. Complete the Avito conversation infrastructure independently so the future CRM can attach through a stable identity-link contract without changing the Avito read/sync layer.
+
+Current integration-branch implementation includes purpose-built PostgreSQL conversation/message storage (migrations 0068–0070), AES-256-GCM encryption for provider IDs and message content, HMAC-scoped idempotency, exact listing association, per-account sync leases, durable sync-run counters, and an offline-testable read-only sync coordinator. No CRM table, `personKey`, lead event or inferred buyer identity is required.
+
+Next gates, in order:
+1. Complete storage read/query contracts for inbox and CRM consumers; enforce service-level decryption boundaries.
+2. Add retention/deletion and encryption-key rotation/re-encryption procedures before long-term production storage.
+3. Add provider pagination checkpoints and webhook receiver with durable event ingestion; bounded provider offsets must remain explicit and incomplete history must be marked PARTIAL.
+4. Add a scheduler/runtime lifecycle with health checks and safe restart/recovery; keep it disabled until an owner-authorized Avito account connection is available.
+5. Build inbox/query APIs and operator UI over the conversation store; never expose raw provider IDs or decrypted bodies in logs.
+6. Only after CRM is ready, implement its explicit identity mapping contract through the future identity-link port. No CRM coupling is allowed before then.
+
+No live Avito account call, CRM operation, outbound message, OpenAI API request, deployment or publication is part of this infrastructure milestone.
