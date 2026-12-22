@@ -652,7 +652,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           url: "https://developer.example.org/robots.txt",
           statusCode: 200,
           contentType: "text/plain",
-          body: Buffer.from("User-agent: *\\nAllow: /", "utf8"),
+          body: Buffer.from("User-agent: *\nAllow: /", "utf8"),
           fetchedAt: new Date().toISOString(),
           expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
         });
@@ -1635,7 +1635,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
     }
   } finally {
     await admin.query('DROP DATABASE IF EXISTS "' + database + '"').catch((error: unknown) => {
-      process.stderr.write("Could not clean up migration acceptance database " + database + ": " + String(error) + "\\n");
+      process.stderr.write("Could not clean up migration acceptance database " + database + ": " + String(error) + "\n");
     });
     await admin.end();
   }
