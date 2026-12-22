@@ -177,6 +177,20 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
     return (result.rowCount ?? 0) === 1;
   }
 
+  async renewSyncLease(input: { avitoAccountId: number; owner: string; now: string; expiresAt: string }): Promise<boolean> {
+    if (!input.owner.trim() || !Number.isFinite(Date.parse(input.now)) ||
+        !Number.isFinite(Date.parse(input.expiresAt)) || Date.parse(input.expiresAt) <= Date.parse(input.now)) {
+      throw new Error("Avito conversation sync lease renewal is invalid");
+    }
+    const result = await this.pool.query(
+      `UPDATE avito_conversation_sync_state SET lease_expires_at=$4,updated_at=$3
+       WHERE avito_account_id=$1 AND lease_owner=$2 AND lease_expires_at > $3
+       RETURNING avito_account_id`,
+      [input.avitoAccountId,input.owner,input.now,input.expiresAt],
+    );
+    return (result.rowCount ?? 0) === 1;
+  }
+
   async completeSync(input: { avitoAccountId: number; owner: string; completedAt: string; lastObservedMessageAt?: string }): Promise<boolean> {
     if (!input.owner.trim() || !Number.isFinite(Date.parse(input.completedAt)) ||
         (input.lastObservedMessageAt !== undefined && !Number.isFinite(Date.parse(input.lastObservedMessageAt)))) {
