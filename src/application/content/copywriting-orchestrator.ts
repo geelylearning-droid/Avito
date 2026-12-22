@@ -30,7 +30,7 @@ const CORE_SKILLS: readonly SkillDefinition[] = [
 const CONDITIONAL_SKILLS: readonly SkillDefinition[] = [
   { id: "BUYER_JTBD", instruction: "BUYER / JTBD: Apply CANONICAL BUYER / ICP / JTBD SYNTHESIS above. Explicit Buyer Brief priorities outrank segment hypotheses; public arguments still require exact supporting facts." },
   { id: "NARRATIVE_ARCHITECTURE", instruction: "NARRATIVE ARCHITECTURE: Apply the evidence-density and layer-selection rules in the reference library. Use only supported lot, building/complex, wider-location, finish or transaction layers; each paragraph must add a distinct decision-useful point." },
-  { id: "NEW_BUILD_OFFER", instruction: "NEW_BUILD OFFER: Apply the canonical owner-selected lead-magnet policy above. End new-build selling copy with exactly one Avito-chat CTA naming the exact deliverable selected by the owner and attached to the current passport version. Never default to or substitute a ЖК presentation; never invent contents or delivery timing." },
+  { id: "NEW_BUILD_OFFER", instruction: "NEW_BUILD OFFER: The detailed ЖК presentation is the mandatory owner-managed primary lead magnet. End every new-build selling description with exactly one Avito-chat CTA offering that presentation. An attached file is optional; do not invent its contents or delivery timing, and do not replace the presentation with another offer." },
 ];
 
 export interface CopywritingOrchestrationInput {
