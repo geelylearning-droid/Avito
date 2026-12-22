@@ -100,6 +100,10 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /FACT GOVERNANCE:/i);
     assert.match(request.instructions, /REFERENCE CRAFT:/i);
     assert.match(request.instructions, /Prime Park-specific editorial structure/i);
+    assert.match(request.instructions, /Do not target a fixed reduction, sentence length or word count/i);
+    assert.match(request.instructions, /preserve every distinct buyer-relevant layer and material fact/i);
+    assert.match(request.instructions, /never compress the apartment, building\/complex and location argument into fragments/i);
+    assert.doesNotMatch(request.instructions, /Aim for roughly 15 words per sentence/i);
     assert.match(request.instructions, /building\/complex environment; wider location/i);
     assert.match(request.instructions, /named responsible broker and personal next step/i);
     assert.doesNotMatch(request.instructions, /REFERENCE: SADOVYE_KVARTALY — FINISHED PREMIUM APARTMENT/i);
