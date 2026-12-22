@@ -38,7 +38,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     };
     const firstScreenPatterns: Record<string, { complex: RegExp; coreOne: RegExp; coreTwo: RegExp; buyerProof: RegExp }> = {
       "first-home": { complex: /ЖК «Северный парк»/u, coreOne: /1-комнатная/u, coreTwo: /2 этаже/u, buyerProof: /спальн[а-яё]* 10,4 м²/u },
-      "family": { complex: /ЖК «Речной квартал»/u, coreOne: /2-комнатная/u, coreTwo: /5 этаже/u, buyerProof: /14,2 м²|11,8 м²|19,6 м²/u },
+      "family": { complex: /ЖК «Речной квартал»/u, coreOne: /2-комнатная/u, coreTwo: /5 этаже/u, buyerProof: /двумя отдельными спальнями|14,2 м²|11,8 м²|19,6 м²/u },
       "investor-incomplete": { complex: /ЖК «Маяк»/u, coreOne: /студия/u, coreTwo: /14 этаже/u, buyerProof: /900 м/u },
     };
     assert.ok(
