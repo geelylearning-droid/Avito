@@ -22,6 +22,7 @@ Field metadata includes the XML/Excel feed formats, XML tag, Russian label, desc
 
 - `AvitoReadOnlyApi.autoloadCategoryTree()` fetches and parses the category tree.
 - `AvitoReadOnlyApi.autoloadCategoryFields(nodeSlug)` validates the supplied slug, URL-encodes it, fetches the category schema and verifies the returned node slug matches the requested slug.
+- `AvitoReadOnlyApi.autoloadCategoryFieldsByPath(exactPath)` resolves a complete, exact category breadcrumb from the fetched tree, then fetches fields. Partial paths, missing paths, duplicate matches and nodes without a retrievable slug fail closed; no fuzzy name matching is used.
 - `autoload-category-schema.ts` converts the response to typed read-only structures while preserving raw field/category metadata for later mapping.
 - `feedFormats` indicates whether a field supports XML. Consumers must not treat Excel-only fields as XML tags.
 - Both endpoints are registered as read-only, non-financial operations. No profile updates, feed uploads, publishing, or other mutations are enabled by this work.
