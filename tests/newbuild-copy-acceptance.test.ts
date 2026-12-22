@@ -526,6 +526,7 @@ test("new-build acceptance does not treat an unconfigured offer as attached", ()
     }],
   });
   assert.ok(!report.hardBlockers.includes("mandatory_presentation_cta_missing"));
+  assert.ok(!report.hardBlockers.includes("unverified_lead_magnet_promise"));
 });
 
 
@@ -560,7 +561,7 @@ test("Metropol reference case stays non-publishable when core passport evidence 
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:delivery"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:deal"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:finish"));
-  assert.ok(report.hardBlockers.includes("mandatory_presentation_cta_missing"));
+  assert.ok(!report.hardBlockers.includes("mandatory_presentation_cta_missing"));
   assert.ok(!report.hardBlockers.includes("unverified_lead_magnet_promise"));
   assert.ok(report.managerQuestions.some((question) => question.includes("срок сдачи")));
 });
@@ -583,6 +584,7 @@ test("payment calculation lead magnet is blocked without bank, rate, down paymen
     }],
   });
   assert.ok(report.hardBlockers.includes("monthly_payment_missing_required_inputs"));
+  assert.ok(report.hardBlockers.includes("mandatory_presentation_cta_missing"), "a mortgage calculation cannot replace the mandatory presentation CTA");
 });
 
 
