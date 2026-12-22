@@ -12,6 +12,7 @@ export type NewBuildBatchLotStatus =
   | "BLOCKED"
   | "FAILED"
   | "SKIPPED_ALREADY_COMPLETED"
+  | "SKIPPED_ALREADY_CLAIMED"
   | "SKIPPED_DUPLICATE_INPUT";
 
 export interface NewBuildBatchCheckpoint {
@@ -39,6 +40,8 @@ export interface GenerateNewBuildBatchInput<TResult> {
   generateLot: (lotId: string) => Promise<TResult>;
   /** Must persist idempotently by idempotencyKey before a lot is counted complete. */
   persistLot: (args: { lotId: string; idempotencyKey: string; result: TResult; status: "GENERATED" | "BLOCKED" }) => Promise<void>;
+  /** Atomically claim a pending lot; false means another worker owns or completed it. */
+  claimLot?: (args: { lotId: string; idempotencyKey: string }) => Promise<boolean>;
   /** Persist per-lot failures so a resumed batch retries only unfinished lots. */
   recordFailure?: (args: { lotId: string; idempotencyKey: string; error: string }) => Promise<void>;
   /** A blocked result is persisted but is not retried on an unchanged batch. */
@@ -130,6 +133,11 @@ export async function generateNewBuildBatch<TResult>(
       if (!lotId) continue;
       const idempotencyKey = newBuildBatchIdempotencyKey(input.passportId, input.passportVersion, lotId, input.constructionStage);
       try {
+        const claimed = await input.claimLot?.({ lotId, idempotencyKey });
+        if (claimed === false) {
+          results.push({ lotId, idempotencyKey, status: "SKIPPED_ALREADY_CLAIMED" });
+          continue;
+        }
         const result = await input.generateLot(lotId);
         // Evaluate the status predicate before persistence: if it throws, do not
         // persist a result that the batch will report as FAILED.
@@ -157,6 +165,7 @@ export async function generateNewBuildBatch<TResult>(
     BLOCKED: 0,
     FAILED: 0,
     SKIPPED_ALREADY_COMPLETED: 0,
+    SKIPPED_ALREADY_CLAIMED: 0,
     SKIPPED_DUPLICATE_INPUT: 0,
   };
   for (const item of results) summary[item.status] += 1;
