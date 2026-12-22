@@ -363,7 +363,7 @@ test("an owner-selected lead magnet is named in the final CTA, not merely in the
   assert.ok(!titleOnly.quality.leadMagnet.issues.some((issue) => issue.includes("Выбранное владельцем предложение не названо")));
   assert.ok(titleOnly.quality.leadMagnet.issues.some((issue) => issue.includes("не объяснена его настроенная польза")));
   const inFinalCta = analyzeDescriptionIntelligence({
-    content: content("Кухня-гостиная 18 м². Напишите в чат — отправлю «Видеообзор корпуса» с обзором входной группы и корпуса."),
+    content: content("Кухня-гостиная 18 м². Напишите в чат — отправлю «Видеообзор корпуса»: видеообзор входной группы и корпуса."),
     facts,
     leadMagnetAssets: [asset],
   });
