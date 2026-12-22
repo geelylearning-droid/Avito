@@ -181,15 +181,15 @@ function nearbyDestinationsFromFacts(facts: readonly VerifiedPropertyFact[]): Ne
     const category = NEARBY_FACT_CATEGORIES[fact.key.toLocaleLowerCase("en")];
     if (!category || typeof fact.value !== "string" || !fact.provenance.sourceRecordId) return [];
     const raw = fact.value.trim();
-    const minuteMatch = raw.match(/(\\d+(?:[.,]\\d+)?)\\s*мин(?:ут(?:а|ы|ах)?|\\.)?(?:\\s+пешком)?/iu);
-    const distanceMatch = raw.match(/(\\d+(?:[.,]\\d+)?)\\s*(?:м|метр(?:а|ов)?)\\s+пешком/iu);
+    const minuteMatch = raw.match(/(\d+(?:[.,]\d+)?)\s*мин(?:ут(?:а|ы|ах)?|\.)?(?:\s+пешком)?/iu);
+    const distanceMatch = raw.match(/(\d+(?:[.,]\d+)?)\s*(?:м|метр(?:а|ов)?)\s+пешком/iu);
     const walkingMinutes = minuteMatch ? Number(minuteMatch[1]!.replace(",", ".")) : undefined;
     const walkingDistanceMeters = distanceMatch ? Number(distanceMatch[1]!.replace(",", ".")) : undefined;
     let name = raw
-      .replace(/^\\s*\\d+(?:[.,]\\d+)?\\s*мин(?:ут(?:а|ы|ах)?|\\.)?\\s+пешком\\s+до\\s+/iu, "")
-      .replace(/\\s*(?:—|–|-|,|в)?\\s*\\d+(?:[.,]\\d+)?\\s*мин(?:ут(?:а|ы|ах)?|\\.)?(?:\\s+пешком)?\\s*$/iu, "")
-      .replace(/\\s*(?:—|–|-|,)?\\s*\\d+(?:[.,]\\d+)?\\s*(?:м|метр(?:а|ов)?)\\s+пешком\\s*$/iu, "")
-      .replace(/[\\s,;—–-]+$/u, "").trim();
+      .replace(/^\s*\d+(?:[.,]\d+)?\s*мин(?:ут(?:а|ы|ах)?|\.)?\s+пешком\s+до\s+/iu, "")
+      .replace(/\s*(?:—|–|-|,|в)?\s*\d+(?:[.,]\d+)?\s*мин(?:ут(?:а|ы|ах)?|\.)?(?:\s+пешком)?\s*$/iu, "")
+      .replace(/\s*(?:—|–|-|,)?\s*\d+(?:[.,]\d+)?\s*(?:м|метр(?:а|ов)?)\s+пешком\s*$/iu, "")
+      .replace(/[\s,;—–-]+$/u, "").trim();
     if (!name) name = category === "PARK" ? "Парк" : category === "SQUARE" ? "Сквер"
       : category === "SCHOOL" ? "Школа" : category === "KINDERGARTEN" ? "Детский сад"
       : category === "PHARMACY" ? "Аптека" : category === "GROCERY" ? "Продуктовый магазин"
