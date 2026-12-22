@@ -42,6 +42,7 @@ test("batch generation runs unique lots independently with bounded concurrency",
     BLOCKED: 1,
     FAILED: 0,
     SKIPPED_ALREADY_COMPLETED: 0,
+    SKIPPED_ALREADY_CLAIMED: 0,
     SKIPPED_DUPLICATE_INPUT: 1,
   });
 });
@@ -80,6 +81,7 @@ test("resume skips persisted successes and blocked results, but retries failures
     BLOCKED: 0,
     FAILED: 0,
     SKIPPED_ALREADY_COMPLETED: 2,
+    SKIPPED_ALREADY_CLAIMED: 0,
     SKIPPED_DUPLICATE_INPUT: 0,
   });
 });
@@ -174,4 +176,26 @@ test("failure checkpoint persistence errors remain visible in the failed lot res
   assert.equal(result.results[0]?.status, "FAILED");
   assert.match(result.results[0]?.error ?? "", /generation failed/);
   assert.match(result.results[0]?.error ?? "", /checkpoint database unavailable/);
+});
+
+
+test("batch orchestration skips lots already claimed by another worker", async () => {
+  const generated: string[] = [];
+  const result = await generateNewBuildBatch({
+    passportId: "passport-claim",
+    passportVersion: 1,
+    constructionStage: "PLANNED",
+    selectedLotIds: ["lot-active", "lot-free"],
+    claimLot: async ({ lotId }) => lotId !== "lot-active",
+    generateLot: async (lotId) => { generated.push(lotId); return { lotId }; },
+    persistLot: async () => {},
+  });
+  assert.deepEqual(generated, ["lot-free"]);
+  assert.equal(result.summary.SKIPPED_ALREADY_CLAIMED, 1);
+  assert.equal(result.results.find((item) => item.lotId === "lot-active")?.status, "SKIPPED_ALREADY_CLAIMED");
+});
+
+test("lot idempotency key includes buyer generation context", () => {
+  const base = newBuildBatchIdempotencyKey("passport", 1, "lot-1", "PLANNED", "context-a");
+  assert.notEqual(base, newBuildBatchIdempotencyKey("passport", 1, "lot-1", "PLANNED", "context-b"));
 });
