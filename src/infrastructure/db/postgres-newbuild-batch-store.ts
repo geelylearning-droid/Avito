@@ -149,9 +149,13 @@ export class PostgresNewBuildBatchStore {
 
   async loadResumeCheckpoints(batchId: string): Promise<NewBuildBatchCheckpoint[]> {
     const checkpoints = await this.loadCheckpoints(batchId);
-    return checkpoints
-      .filter((item) => item.status === "GENERATED" || item.status === "BLOCKED" || item.status === "FAILED")
-      .map(({ lotId, idempotencyKey, status }) => ({ lotId, idempotencyKey, status }));
+    const resumable: NewBuildBatchCheckpoint[] = [];
+    for (const item of checkpoints) {
+      if (item.status === "GENERATED" || item.status === "BLOCKED" || item.status === "FAILED") {
+        resumable.push({ lotId: item.lotId, idempotencyKey: item.idempotencyKey, status: item.status });
+      }
+    }
+    return resumable;
   }
 
   async claimLot(batchId: string, lotId: string): Promise<boolean> {
