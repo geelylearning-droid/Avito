@@ -130,7 +130,8 @@ Offline verification consists of:
 - CI runs this health check and the ordinary test suite.
 
 Two typed application adapters are now added:
-- `AvitoMcpInventorySource` maps `items_get_items_info` into the existing `InventorySource` contract, validates page metadata and listing IDs, preserves the raw listing record, and determines the end of pagination from the documented `per_page` contract.
+- `AvitoMcpReadClient` provides typed application-facing calls for account identity/balance, listing list/details/analytics, buyer chat list/history, and Autoload category/profile/report reads. It parses either MCP `structuredContent` or the reference server's JSON text response.
+- `AvitoMcpInventorySource` maps `items_get_items_info` through that facade into the existing `InventorySource` contract, validates the API's `meta.pages` pagination and listing IDs, and preserves each raw listing record.
 - `AvitoMcpAutoloadSchemaSource` maps `autoload_user_docs_tree` and `autoload_user_docs_node_fields` into the existing category schema parser. It resolves categories only by the exact full path; ambiguous or missing paths fail closed.
 
 Regression tests run both paths through the real stdio gateway using fictional inventory and category metadata. The existing direct Avito adapter is not replaced until parity and error-behavior checks are complete.
