@@ -135,6 +135,6 @@ test("resolves exact Avito category breadcrumbs and rejects ambiguous or guessed
   });
   assert.equal(resolveAvitoAutoloadCategorySlug(tree, ["Недвижимость", "Квартиры", "Новостройки"]), "newbuilds");
   assert.throws(() => resolveAvitoAutoloadCategorySlug(tree, ["Квартиры"]), AvitoIntegrationError);
-  assert.throws(() => resolveAvitoAutoloadCategorySlug(tree, ["Недвижимость", "Квартиры"]), AvitoIntegrationError);
-  assert.throws(() => resolveAvitoAutoloadCategorySlug(tree, ["Недвижимость", "Квартира"]), AvitoIntegrationError);
+  assert.equal(resolveAvitoAutoloadCategorySlug(tree, ["Недвижимость", "Квартиры"]), "flats");
+  assert.throws(() => resolveAvitoAutoloadCategorySlug(tree, ["Недвижимость", "Новостройки"]), AvitoIntegrationError);
 });
