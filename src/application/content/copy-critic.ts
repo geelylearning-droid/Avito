@@ -1,6 +1,5 @@
 import type { ContentVersion } from "../../domain/model.js";
 import type { BrokerPersona } from "./ai-copywriter.js";
-import type { BrokerPersona } from "./ai-copywriter.js";
 import type { PropertyPassportVersion } from "../../domain/property-passport.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import { validateContent } from "./content-validator.js";
