@@ -228,6 +228,9 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.match(request!.instructions, /do not expand it into unverified contents/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
   assert.match(request!.instructions, /owner-selected primary lead magnet is/i);
+  assert.match(request!.instructions, /Видеообзор корпуса/i);
+  assert.match(request!.instructions, /видеообзор входной группы и корпуса/i);
+  assert.doesNotMatch(request!.instructions, /the detailed presentation of the advertised ЖК is the mandatory primary lead magnet/i);
   assert.match(request!.instructions, /never guarantee bank approval/i);
   assert.match(request!.instructions, /built-in Avito chat/i);
   assert.match(request!.instructions, /WhatsApp\/Telegram\/another messenger/i);
