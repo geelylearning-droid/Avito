@@ -18,6 +18,7 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
   try {
     await admin.query(`CREATE SCHEMA "${schema}"`);
     scoped = new Pool({ connectionString, max: 4, options: `-c search_path=${schema}` });
+    await scoped.query("CREATE TABLE content_versions (id text PRIMARY KEY, generator jsonb NOT NULL DEFAULT '{}'::jsonb)");
     const migration = await readFile(
       new URL("../migrations/0061_newbuild_batch_checkpoints.sql", import.meta.url),
       "utf8",
@@ -85,6 +86,7 @@ test("PostgreSQL batch run idempotency is scoped to immutable input", {
   try {
     await admin.query(`CREATE SCHEMA "${schema}"`);
     scoped = new Pool({ connectionString, max: 2, options: `-c search_path=${schema}` });
+    await scoped.query("CREATE TABLE content_versions (id text PRIMARY KEY, generator jsonb NOT NULL DEFAULT '{}'::jsonb)");
     const migration = await readFile(
       new URL("../migrations/0061_newbuild_batch_checkpoints.sql", import.meta.url),
       "utf8",
