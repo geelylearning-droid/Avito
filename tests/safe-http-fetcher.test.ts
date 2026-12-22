@@ -349,7 +349,7 @@ test("robots.txt disallow blocks the seed before network fetch or cached content
     request: async url => {
       requested.push(url.pathname);
       return url.pathname === "/robots.txt"
-        ? response({ headers: { "content-type": "text/plain" }, body: "User-agent: AvitoContentStudio\\nDisallow: /private" })
+        ? response({ headers: { "content-type": "text/plain" }, body: "User-agent: AvitoContentStudio\nDisallow: /private" })
         : response();
     },
   }), /robots\.txt disallows/i);
@@ -398,7 +398,7 @@ test("checks robots policy for redirect targets before following them", async ()
     request: async url => {
       requested.push(url.pathname);
       if (url.pathname === "/robots.txt") {
-        return response({ headers: { "content-type": "text/plain" }, body: "User-agent: AvitoContentStudio\\nDisallow: /blocked" });
+        return response({ headers: { "content-type": "text/plain" }, body: "User-agent: AvitoContentStudio\nDisallow: /blocked" });
       }
       if (url.pathname === "/start") return response({ statusCode: 302, headers: { location: "/blocked" }, body: "" });
       return response();
@@ -418,7 +418,7 @@ test("reuses one robots policy response across pages in the same intake", async 
     request: async (url: URL) => {
       if (url.pathname === "/robots.txt") {
         robotsRequests += 1;
-        return response({ headers: { "content-type": "text/plain" }, body: "User-agent: *\\nAllow: /" });
+        return response({ headers: { "content-type": "text/plain" }, body: "User-agent: *\nAllow: /" });
       }
       pageRequests += 1;
       return response();
