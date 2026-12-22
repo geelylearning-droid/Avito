@@ -92,3 +92,40 @@ export function extractAvitoChatSummaries(value: unknown): unknown[] {
   }
   return response.chats;
 }
+
+/** Thin application source: fetches a page and returns only privacy-safe summaries. */
+export class AvitoMcpConversationSource {
+  constructor(private readonly client: {
+    listChats(input?: {
+      itemIds?: readonly number[];
+      limit?: number;
+      offset?: number;
+      unreadOnly?: boolean;
+      chatTypes?: readonly ("u2i" | "u2u" | "a2u")[];
+      userId?: number;
+    }): Promise<unknown>;
+  }) {}
+
+  async readPage(input: {
+    hmacKey: string;
+    itemIds?: readonly number[];
+    limit?: number;
+    offset?: number;
+    unreadOnly?: boolean;
+    chatTypes?: readonly ("u2i" | "u2u" | "a2u")[];
+    userId?: number;
+    resolveListingId?: (externalItemId: string) => string | undefined;
+  }): Promise<AvitoConversationSummary[]> {
+    const response = await this.client.listChats({
+      ...(input.itemIds === undefined ? {} : { itemIds: input.itemIds }),
+      ...(input.limit === undefined ? {} : { limit: input.limit }),
+      ...(input.offset === undefined ? {} : { offset: input.offset }),
+      ...(input.unreadOnly === undefined ? {} : { unreadOnly: input.unreadOnly }),
+      ...(input.chatTypes === undefined ? {} : { chatTypes: input.chatTypes }),
+      ...(input.userId === undefined ? {} : { userId: input.userId }),
+    });
+    return extractAvitoChatSummaries(response).map((chat) =>
+      normalizeAvitoConversationSummary(chat, input.hmacKey, input.resolveListingId),
+    );
+  }
+}
