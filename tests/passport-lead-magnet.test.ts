@@ -40,8 +40,9 @@ test("owner-attached presentation is usable from a DRAFT passport without separa
   assert.equal(assets[0]?.operationalEvidence?.passportArtifactId, "artifact-1");
 });
 
-test("does not expose a non-presentation asset or an attachment without buyer benefit", () => {
-  assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("DRAFT", { kind: "VIDEO" }), "lot-1", at), []);
+test("owner-selected video and presentation assets can both be primary lead magnets", () => {
+  const video = readyLeadMagnetsFromPassportVersion(passport("DRAFT", { kind: "VIDEO" }), "lot-1", at);
+  assert.equal(video[0]?.kind, "VIDEO");
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("DRAFT", { leadMagnet: undefined }), "lot-1", at), []);
 });
 
