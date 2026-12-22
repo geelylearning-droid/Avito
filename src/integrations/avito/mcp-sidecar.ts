@@ -108,7 +108,7 @@ export class AvitoMcpSidecar {
     if (this.closed) throw new Error("Avito MCP sidecar is already closed");
 
     const allowTools = AVITO_MCP_READ_ONLY_TOOLS.join(",");
-    this.child = spawn(this.options.command, [...(this.options.args ?? [])], {
+    const child = spawn(this.options.command, [...(this.options.args ?? [])], {
       env: {
         ...process.env,
         ...(this.options.env ?? {}),
