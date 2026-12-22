@@ -281,6 +281,9 @@ test("Avito export has no approval state and exposes separate characteristics co
   assert.ok(!variantRenderer.includes('class="verdict'), "no BLOCKED badge is shown on the draft");
   assert.ok(variantRenderer.includes('data-copy-passport="all"'));
   assert.ok(variantRenderer.includes("Скопировать всё для Avito"));
+  assert.ok(variantRenderer.includes("Найдено редакторских замечаний:"), "critic issues are summarized visibly beside the draft");
+  assert.ok(variantRenderer.includes("Редакторские замечания и способы исправления"), "the issue panel explains the repair path");
+  assert.ok(variantRenderer.includes("issues.length?"), "critic findings are expanded when present");
 
   const structuredStart = source.indexOf("const structuredCard=");
   const structuredEnd = source.indexOf("const primaryVariant=", structuredStart);
@@ -291,7 +294,8 @@ test("Avito export has no approval state and exposes separate characteristics co
   const acceptanceStart = source.indexOf("function passportRenderNewBuildAcceptance");
   const acceptanceEnd = source.indexOf("function passportRenderCopyVariant", acceptanceStart);
   const acceptanceRenderer = source.slice(acceptanceStart, acceptanceEnd);
-  assert.ok(acceptanceRenderer.includes("Редакторские подсказки (по желанию)"));
+  assert.ok(acceptanceRenderer.includes("Редакторская оценка и что улучшить"));
+  assert.ok(acceptanceRenderer.includes("hasGuidance?"), "non-passing editorial guidance is expanded automatically");
   assert.ok(!acceptanceRenderer.includes("Блокирующие пробелы"));
   assert.ok(!acceptanceRenderer.includes("report.status"));
 });
