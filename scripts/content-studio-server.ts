@@ -9,6 +9,7 @@ import { createReviewedVariants } from "../src/application/content/content-pipel
 import { runSyntheticContentStudioDemo, reviewSyntheticContentStudioEdit } from "../src/application/content/synthetic-content-studio-demo.js";
 import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
 import { generateNewBuildBatch, newBuildBatchIdempotencyKey } from "../src/application/content/newbuild-batch-generation.js";
+import { buildNewBuildBatchCsvExport } from "../src/application/content/newbuild-batch-csv-export.js";
 import { PostgresNewBuildBatchStore } from "../src/infrastructure/db/postgres-newbuild-batch-store.js";
 import type { CopyVariant, CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
@@ -1282,7 +1283,8 @@ async function passportLoadBatchResults(batchId,offset=0){
    return '<section class="result" style="margin:14px 0"><div class="result-top"><strong>'+esc(label)+'</strong><span class="verdict">'+esc(item.status)+'</span></div>'+issue+similarityIssue+resultContent+'</section>';
   }).join("");
   const pager='<div class="result-actions" style="display:flex;align-items:center;justify-content:space-between;margin:16px 0"><button class="copy" type="button" data-batch-page="'+Math.max(0,data.offset-data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage===0?"disabled":"")+'>Назад</button><span class="hint">Страница '+(currentPage+1)+' из '+pages+' · квартир: '+data.totalCount+'</span><button class="copy" type="button" data-batch-page="'+(data.offset+data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage+1>=pages?"disabled":"")+'>Далее</button></div>';
-  results.innerHTML=similaritySummary+(cards||'<p class="hint">На этой странице пока нет результатов.</p>');
+  const exportAction='<div class="result-actions" style="align-items:center;margin:14px 0"><button class="copy" type="button" data-batch-export data-batch-id="'+esc(batchId)+'">Скачать CSV готовых объявлений</button><span class="hint" data-batch-export-status>В файл попадут только основные тексты с подтверждённым статусом READY. Остальные останутся в Content Studio.</span></div>';
+  results.innerHTML=similaritySummary+exportAction+(cards||'<p class="hint">На этой странице пока нет результатов.</p>');
   if(data.totalCount>data.limit)results.insertAdjacentHTML("beforeend",pager);
   wireCriticFeedback(results);
  }catch(error){
@@ -1489,8 +1491,29 @@ async function passportWriteClipboardText(value){
  return copied;
 }
 const passportCopyResults=document.getElementById("passport-copy-results");
-passportCopyResults.addEventListener("click",event=>{
+passportCopyResults.addEventListener("click",async(event)=>{
  const target=event.target instanceof Element?event.target:null;
+ const exportButton=target?.closest("button[data-batch-export]");
+ if(exportButton){
+  const batchId=exportButton.getAttribute("data-batch-id");
+  const status=exportButton.parentElement?.querySelector("[data-batch-export-status]");
+  if(!batchId||exportButton.disabled)return;
+  exportButton.disabled=true;
+  if(status)status.textContent="Формируем CSV только из готовых основных объявлений…";
+  try{
+   const response=await fetch("/api/property-passport/batch-draft/"+encodeURIComponent(batchId)+"/export.csv",{cache:"no-store"});
+   if(!response.ok){let detail="Не удалось сформировать экспорт.";try{const body=await response.json();detail=body.error||detail;}catch{}throw new Error(detail);}
+   const blob=await response.blob();
+   const url=URL.createObjectURL(blob);
+   const link=document.createElement("a");link.href=url;link.download="content-studio-batch-"+batchId+".csv";
+   document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   const ready=response.headers.get("X-Content-Studio-Ready-Count")||"0";
+   const excluded=response.headers.get("X-Content-Studio-Excluded-Count")||"0";
+   if(status)status.textContent="Экспортировано готовых объявлений: "+ready+". Исключено из файла: "+excluded+".";
+  }catch(error){if(status)status.textContent=error instanceof Error?error.message:"Не удалось скачать CSV.";}
+  finally{exportButton.disabled=false;}
+  return;
+ }
  const button=target?.closest("button[data-batch-page]");
  if(!button||button.disabled)return;
  void passportLoadBatchResults(button.getAttribute("data-batch-id"),Number(button.getAttribute("data-batch-page")));
@@ -4343,6 +4366,70 @@ const server = createServer(async (req, res) => {
     }
 
     const requestUrl = new URL(req.url ?? "/", "http://localhost");
+    const batchExportMatch = requestUrl.pathname.match(/^\/api\/property-passport\/batch-draft\/([0-9a-f-]{36})\/export\.csv$/i);
+    if (req.method === "GET" && batchExportMatch) {
+      if (!newBuildBatchStore || !contentStore || !pool) { sendJson(res, 503, { error: "Хранилище массовой генерации недоступно." }); return; }
+      const batchId = batchExportMatch[1]!;
+      const run = await newBuildBatchStore.getRun(batchId);
+      if (!run) { sendJson(res, 404, { error: "Партия генерации не найдена." }); return; }
+      const checkpoints = await newBuildBatchStore.loadCheckpoints(batchId);
+      const contentVersionIds = checkpoints.flatMap((item) => item.contentVersionIds);
+      const versions = await contentStore.listBatchLotContentVersions(contentVersionIds);
+      const versionsById = new Map(versions.map((item) => [item.id, item]));
+      const passportVersion = await new PostgresPropertyPassportStore(pool).getVersion(run.passportId, run.passportVersion);
+      if (!passportVersion) { sendJson(res, 404, { error: "Зафиксированная версия паспорта партии не найдена." }); return; }
+      const passport = passportVersion.snapshot;
+      const buildingsById = new Map(passport.buildings.map((item) => [item.id, item]));
+      const lotsById = new Map(passport.lots.map((item) => [item.id, item]));
+      const exportRows = checkpoints.map((item) => {
+        const lot = lotsById.get(item.lotId);
+        const building = lot?.buildingId ? buildingsById.get(lot.buildingId) : undefined;
+        const primary = item.contentVersionIds[0] ? versionsById.get(item.contentVersionIds[0]) : undefined;
+        return {
+          lotId: item.lotId,
+          status: item.status,
+          ...(building?.name ? { buildingName: building.name } : {}),
+          ...(lot?.unitReference ? { unitReference: lot.unitReference } : {}),
+          ...(primary ? {
+            primaryVariant: {
+              id: primary.id,
+              title: primary.title,
+              description: primary.description,
+              angle: primary.angle,
+              complianceStatus: primary.complianceStatus,
+              displayedCharacteristics: primary.displayedCharacteristics,
+              newBuildAcceptance: {
+                status: typeof primary.newBuildAcceptance?.status === "string"
+                  ? primary.newBuildAcceptance.status : undefined,
+              },
+            },
+          } : {}),
+        };
+      });
+      const exported = buildNewBuildBatchCsvExport({
+        complexName: passport.complex.name,
+        passportVersion: run.passportVersion,
+        lots: exportRows,
+      });
+      if (exported.readyCount === 0) {
+        sendJson(res, 409, {
+          error: "В партии пока нет первичных объявлений со статусом READY. Исправьте замечания и повторите экспорт.",
+          readyCount: 0,
+          excludedCount: exported.excludedCount,
+        });
+        return;
+      }
+      res.writeHead(200, {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": "attachment; filename=\"content-studio-batch-" + batchId + ".csv\"",
+        "Cache-Control": "no-store",
+        "X-Content-Studio-Ready-Count": String(exported.readyCount),
+        "X-Content-Studio-Excluded-Count": String(exported.excludedCount),
+      });
+      res.end(exported.csv);
+      return;
+    }
+
     const batchResultsMatch = requestUrl.pathname.match(/^\/api\/property-passport\/batch-draft\/([0-9a-f-]{36})\/results$/i);
     if (req.method === "GET" && batchResultsMatch) {
       if (!newBuildBatchStore || !contentStore) { sendJson(res, 503, { error: "Хранилище результатов массовой генерации недоступно." }); return; }
