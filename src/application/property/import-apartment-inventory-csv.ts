@@ -1,0 +1,362 @@
+import { createHash } from "node:crypto";
+import type {
+  PassportEvidence,
+  PassportFactObservation,
+  PassportSource,
+  PropertyPassportDraft,
+  PropertyPassportVersion,
+} from "../../domain/property-passport.js";
+import { validatePropertyPassportDraft } from "../../domain/property-passport.js";
+
+export interface InventoryCsvColumnMap {
+  building: number;
+  unit: number;
+  externalId?: number;
+  propertyType?: number;
+  rooms?: number;
+  area?: number;
+  kitchenArea?: number;
+  floor?: number;
+  floorsTotal?: number;
+  price?: number;
+  availability?: number;
+}
+
+export interface InventoryCsvRowError {
+  row: number;
+  code: string;
+  message: string;
+}
+
+export interface InventoryCsvImportResult {
+  passport: PropertyPassportDraft;
+  version: PropertyPassportVersion;
+  artifactId: string;
+  sha256: string;
+  importedRows: number;
+  createdBuildings: number;
+  createdLots: number;
+  updatedLots: number;
+  skippedRows: number;
+  warnings: string[];
+  errors: InventoryCsvRowError[];
+  duplicateFile: boolean;
+}
+
+export interface ImportInventoryCsvInput {
+  passport: PropertyPassportDraft;
+  versionNumber: number;
+  fileName: string;
+  uploadedBy: string;
+  bytes: Uint8Array;
+  capturedAt: string;
+  createId: (kind: "source" | "artifact" | "evidence" | "fact" | "building" | "lot" | "version") => string;
+}
+
+interface ParsedCsv {
+  delimiter: string;
+  rows: string[][];
+}
+
+const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_ROWS = 500;
+const MAX_COLUMNS = 40;
+const MAX_CELL_LENGTH = 1000;
+
+function normalizeHeader(value: string): string {
+  return value.trim().toLocaleLowerCase("ru-RU")
+    .replace(/ё/g, "е")
+    .replace(/[№#]/g, " номер ")
+    .replace(/[^\p{L}\p{N}]+/gu, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+const HEADER_ALIASES: Record<string, keyof InventoryCsvColumnMap> = {
+  building: "building", building_name: "building", корпус: "building", корпус_название: "building", секция: "building",
+  unit: "unit", unit_number: "unit", apartment: "unit", apartment_number: "unit", квартира: "unit", номер_квартиры: "unit", лот: "unit",
+  external_id: "externalId", external_property_key: "externalId", id_объекта: "externalId", id_лота: "externalId", код_объекта: "externalId",
+  property_type: "propertyType", type: "propertyType", тип: "propertyType", тип_недвижимости: "propertyType",
+  rooms: "rooms", room_count: "rooms", комнаты: "rooms", количество_комнат: "rooms",
+  area: "area", total_area: "area", площадь: "area", общая_площадь: "area",
+  kitchen_area: "kitchenArea", площадь_кухни: "kitchenArea", кухня: "kitchenArea",
+  floor: "floor", этаж: "floor",
+  floors_total: "floorsTotal", total_floors: "floorsTotal", этажей_в_доме: "floorsTotal", всего_этажей: "floorsTotal",
+  price: "price", price_rub: "price", price_rubles: "price", цена: "price", цена_руб: "price", стоимость: "price",
+  availability: "availability", status: "availability", статус: "availability", наличие: "availability",
+};
+
+function parseRows(text: string): ParsedCsv {
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const candidates = [",", ";", "\t"];
+  const delimiter = candidates
+    .map((candidate) => {
+      let count = 0;
+      let quoted = false;
+      for (let i = 0; i < firstLine.length; i += 1) {
+        if (firstLine[i] === '"') {
+          if (quoted && firstLine[i + 1] === '"') i += 1;
+          else quoted = !quoted;
+        } else if (!quoted && firstLine[i] === candidate) count += 1;
+      }
+      return { candidate, count };
+    })
+    .sort((a, b) => b.count - a.count)[0]!;
+  if (delimiter.count === 0) throw new Error("Не удалось определить разделитель CSV. Используйте запятые, точки с запятой или табуляцию.");
+
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  let afterQuote = false;
+  const input = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < input.length; i += 1) {
+    const char = input[i]!;
+    if (quoted) {
+      if (char === '"') {
+        if (input[i + 1] === '"') { cell += '"'; i += 1; }
+        else { quoted = false; afterQuote = true; }
+      } else cell += char;
+      continue;
+    }
+    if (afterQuote && char !== delimiter.candidate && char !== "\r" && char !== "\n" && char !== " " && char !== "\t") {
+      throw new Error("CSV содержит символы после закрывающей кавычки.");
+    }
+    if (char === '"' && cell.length === 0 && !afterQuote) { quoted = true; continue; }
+    if (char === delimiter.candidate) {
+      row.push(cell); cell = ""; afterQuote = false;
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && input[i + 1] === "\n") i += 1;
+      row.push(cell);
+      if (row.some((value) => value.trim() !== "")) rows.push(row);
+      row = []; cell = ""; afterQuote = false;
+      if (rows.length > MAX_ROWS + 1) throw new Error("Файл содержит более 500 квартир. Разделите его на несколько импортов.");
+    } else {
+      if (afterQuote && (char === " " || char === "\t")) continue;
+      cell += char;
+    }
+    if (cell.length > MAX_CELL_LENGTH) throw new Error("Ячейка CSV превышает 1000 символов.");
+    if (row.length >= MAX_COLUMNS) throw new Error("CSV содержит более 40 колонок.");
+  }
+  if (quoted) throw new Error("CSV содержит незакрытую кавычку.");
+  row.push(cell);
+  if (row.some((value) => value.trim() !== "")) rows.push(row);
+  if (rows.length < 2) throw new Error("В CSV нет строк с квартирами.");
+  return { delimiter: delimiter.candidate, rows };
+}
+
+function resolveColumns(headers: readonly string[]): { columns: InventoryCsvColumnMap; warnings: string[] } {
+  const columns: Partial<InventoryCsvColumnMap> = {};
+  const warnings: string[] = [];
+  headers.forEach((header, index) => {
+    const mapped = HEADER_ALIASES[normalizeHeader(header)];
+    if (!mapped) { warnings.push(`Колонка «${header}» не используется.`); return; }
+    if (columns[mapped] !== undefined) throw new Error(`Колонка «${header}» дублирует уже найденное поле «${mapped}».`);
+    columns[mapped] = index;
+  });
+  if (columns.building === undefined || columns.unit === undefined) {
+    throw new Error("Обязательные колонки: «Корпус» и «Квартира» (или building и unit).");
+  }
+  return { columns: columns as InventoryCsvColumnMap, warnings };
+}
+
+function readCell(row: readonly string[], index: number | undefined): string | undefined {
+  if (index === undefined) return undefined;
+  const value = row[index]?.trim();
+  return value ? value : undefined;
+}
+
+function parseNumber(value: string | undefined, field: string, row: number, options: { integer?: boolean; positive?: boolean; max?: number } = {}): number | undefined {
+  if (value === undefined) return undefined;
+  const normalized = value.replace(/[\u00a0\s]/g, "").replace(",", ".");
+  if (!/^-?\d+(?:\.\d+)?$/.test(normalized)) throw new Error(`Строка ${row}: поле «${field}» должно быть числом.`);
+  const number = Number(normalized);
+  if (!Number.isFinite(number) || (options.integer && !Number.isInteger(number)) ||
+      (options.positive && number <= 0) || (options.max !== undefined && number > options.max)) {
+    throw new Error(`Строка ${row}: значение поля «${field}» вне допустимого диапазона.`);
+  }
+  return number;
+}
+
+function safeId(input: ImportInventoryCsvInput, kind: Parameters<ImportInventoryCsvInput["createId"]>[0], used: Set<string>): string {
+  const id = input.createId(kind).trim();
+  if (!id || used.has(id)) throw new Error("Генератор ID вернул пустое или повторяющееся значение.");
+  used.add(id);
+  return id;
+}
+
+/**
+ * Imports a developer/owner-provided CSV as unreviewed passport observations.
+ * It does not assert agency ownership, exclusive mandate or portfolio completeness.
+ */
+export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): InventoryCsvImportResult {
+  const fileName = input.fileName.trim();
+  if (!fileName || !fileName.toLocaleLowerCase("ru-RU").endsWith(".csv")) throw new Error("Поддерживается CSV-файл.");
+  if (!input.uploadedBy.trim() || input.uploadedBy.length > 160) throw new Error("Не определён авторизованный пользователь загрузки.");
+  if (!Number.isSafeInteger(input.versionNumber) || input.versionNumber < 1) throw new Error("Нужен корректный номер версии паспорта.");
+  if (!Number.isFinite(Date.parse(input.capturedAt))) throw new Error("Некорректная дата загрузки.");
+  if (input.bytes.byteLength < 1 || input.bytes.byteLength > MAX_BYTES) throw new Error("CSV должен занимать от 1 байта до 5 МБ.");
+
+  const sha256 = createHash("sha256").update(input.bytes).digest("hex");
+  const duplicate = input.passport.artifacts.find((artifact) => artifact.sha256.toLowerCase() === sha256);
+  if (duplicate) {
+    return {
+      passport: input.passport,
+      version: {
+        id: input.createId("version"), passportId: input.passport.passportId, version: input.versionNumber,
+        status: "DRAFT", snapshot: input.passport, createdAt: input.capturedAt, createdBy: input.uploadedBy,
+      },
+      artifactId: duplicate.id, sha256, importedRows: 0, createdBuildings: 0, createdLots: 0,
+      updatedLots: 0, skippedRows: 0, warnings: ["Этот файл уже импортирован в паспорт; повторная обработка не требуется."],
+      errors: [], duplicateFile: true,
+    };
+  }
+
+  const decoded = new TextDecoder("utf-8", { fatal: true }).decode(input.bytes);
+  const parsed = parseRows(decoded);
+  const headers = parsed.rows[0]!.map((value) => value.trim());
+  const { columns, warnings } = resolveColumns(headers);
+  const usedIds = new Set([
+    ...input.passport.sources.map((item) => item.id),
+    ...input.passport.artifacts.map((item) => item.id),
+    ...input.passport.evidence.map((item) => item.id),
+    ...input.passport.facts.map((item) => item.id),
+    ...input.passport.buildings.map((item) => item.id),
+    ...input.passport.lots.map((item) => item.id),
+  ]);
+  const sourceId = safeId(input, "source", usedIds);
+  const artifactId = safeId(input, "artifact", usedIds);
+  const source: PassportSource = {
+    id: sourceId, kind: "OPERATOR", authority: "OPERATOR_CONFIRMATION", evidenceClass: "D",
+    title: `Загруженный файл квартир: ${fileName.slice(0, 180)}`, accessStatus: "ALLOWED", registeredAt: input.capturedAt,
+  };
+  const buildings = [...input.passport.buildings];
+  const lots = [...input.passport.lots];
+  const facts: PassportFactObservation[] = [...input.passport.facts];
+  const evidence: PassportEvidence[] = [...input.passport.evidence];
+  const errors: InventoryCsvRowError[] = [];
+  const seenRows = new Set<string>();
+  const importedLotIds = new Set<string>();
+  let createdBuildings = 0;
+  let createdLots = 0;
+  let updatedLots = 0;
+
+  const addFact = (lotId: string, key: string, value: string | number, unit: string | undefined, rowNumber: number, columnIndex: number) => {
+    // Replace unreviewed candidate observations for this exact lot/key; historical snapshots retain prior values.
+    for (let i = facts.length - 1; i >= 0; i -= 1) {
+      if (facts[i]!.scope === "LOT" && facts[i]!.subjectId === lotId && facts[i]!.factKey === key && facts[i]!.status === "CANDIDATE") facts.splice(i, 1);
+    }
+    const evidenceId = safeId(input, "evidence", usedIds);
+    const factId = safeId(input, "fact", usedIds);
+    evidence.push({
+      id: evidenceId, sourceId, artifactId, locatorKind: "TABLE_CELL",
+      locator: `CSV row ${rowNumber}, column ${headers[columnIndex] ?? columnIndex + 1}`,
+    });
+    facts.push({
+      id: factId, factKey: key, scope: "LOT", subjectId: lotId, rawValue: value, normalizedValue: value,
+      ...(unit ? { unit } : {}), sourceId, evidenceId, status: "CANDIDATE", extractionMethod: "FIELD_MAPPING",
+      confidence: 1, observedAt: input.capturedAt,
+    });
+  };
+
+  for (let index = 1; index < parsed.rows.length; index += 1) {
+    const row = parsed.rows[index]!;
+    const rowNumber = index + 1;
+    try {
+      const buildingName = readCell(row, columns.building);
+      const unitReference = readCell(row, columns.unit);
+      if (!buildingName || !unitReference) throw new Error("Не заполнены обязательные поля «Корпус» или «Квартира».");
+      if (buildingName.length > 200 || unitReference.length > 80) throw new Error("Название корпуса или номер квартиры превышает допустимую длину.");
+      const rowKey = `${normalizeHeader(buildingName)}::${normalizeHeader(unitReference)}`;
+      if (seenRows.has(rowKey)) throw new Error("Повторяется сочетание корпуса и номера квартиры в файле.");
+      seenRows.add(rowKey);
+
+      const values: Array<{ key: string; value: string | number; unit: string; columnIndex: number }> = [];
+      const definitions: Array<[keyof InventoryCsvColumnMap, string, string, "number" | "integer" | "text"]> = [
+        ["propertyType", "lot.property_type", "тип", "text"],
+        ["rooms", "lot.rooms", "комнаты", "integer"],
+        ["area", "lot.total_area", "м²", "number"],
+        ["kitchenArea", "lot.kitchen_area", "м²", "number"],
+        ["floor", "lot.floor", "этаж", "integer"],
+        ["floorsTotal", "lot.floors_total", "этажей", "integer"],
+        ["price", "lot.price", "RUB", "number"],
+        ["availability", "lot.availability", "статус", "text"],
+      ];
+      for (const [column, key, unit, kind] of definitions) {
+        const cell = readCell(row, columns[column]);
+        if (cell === undefined) continue;
+        let value: string | number;
+        if (kind === "text") {
+          if (cell.length > 200) throw new Error(`Значение поля «${key}» слишком длинное.`);
+          value = cell;
+        } else {
+          const number = parseNumber(cell, key, rowNumber, {
+            integer: kind === "integer",
+            positive: ["lot.total_area", "lot.kitchen_area", "lot.price"].includes(key),
+            max: key === "lot.rooms" ? 10 : key === "lot.floor" || key === "lot.floors_total" ? 200 : 10000,
+          });
+          if (number === undefined) continue;
+          if (key === "lot.floor" && number < 1) throw new Error(`Строка ${rowNumber}: этаж должен быть положительным.`);
+          if (key === "lot.floors_total" && number < 1) throw new Error(`Строка ${rowNumber}: этажность должна быть положительной.`);
+          value = number;
+        }
+        values.push({ key, value, unit, columnIndex: columns[column]! });
+      }
+
+      const buildingNameKey = buildingName.trim().toLocaleLowerCase("ru-RU");
+      let building = buildings.find((item) => item.name.trim().toLocaleLowerCase("ru-RU") === buildingNameKey);
+      if (!building) {
+        const id = safeId(input, "building", usedIds);
+        building = { id, complexId: input.passport.complex.id, name: buildingName };
+        buildings.push(building); createdBuildings += 1;
+      }
+      const externalId = readCell(row, columns.externalId);
+      const existing = lots.find((item) =>
+        item.buildingId === building!.id &&
+        ((externalId && item.externalPropertyKey === externalId) ||
+          item.unitReference.trim().toLocaleLowerCase("ru-RU") === unitReference.toLocaleLowerCase("ru-RU")));
+      let lotId: string;
+      if (existing) {
+        lotId = existing.id;
+        if (externalId && existing.externalPropertyKey && existing.externalPropertyKey !== externalId) {
+          throw new Error("Внешний ID квартиры не совпадает с ранее сохранённым ID.");
+        }
+        if (externalId && !existing.externalPropertyKey) {
+          const lotIndex = lots.findIndex((item) => item.id === existing.id);
+          lots[lotIndex] = { ...existing, externalPropertyKey: externalId };
+        } else if (externalId && existing.externalPropertyKey === externalId && existing.unitReference !== unitReference) {
+          const lotIndex = lots.findIndex((item) => item.id === existing.id);
+          lots[lotIndex] = { ...existing, unitReference };
+        }
+        updatedLots += 1;
+      } else {
+        lotId = safeId(input, "lot", usedIds);
+        lots.push({ id: lotId, buildingId: building.id, unitReference, ...(externalId ? { externalPropertyKey: externalId } : {}) });
+        createdLots += 1;
+      }
+      importedLotIds.add(lotId);
+      for (const value of values) addFact(lotId, value.key, value.value, value.unit, rowNumber, value.columnIndex);
+    } catch (error) {
+      errors.push({ row: rowNumber, code: "row_invalid", message: error instanceof Error ? error.message : "Не удалось обработать строку." });
+    }
+  }
+
+  if (importedLotIds.size === 0) throw new Error("В файле нет ни одной корректной квартиры. Исправьте ошибки строк и повторите импорт.");
+  const artifact = {
+    id: artifactId, sourceId, storageRef: `artifact:${artifactId}`, mediaType: "text/csv",
+    sha256, byteSize: input.bytes.byteLength, capturedAt: input.capturedAt,
+  };
+  const passport: PropertyPassportDraft = {
+    ...input.passport, buildings, lots, sources: [...input.passport.sources, source],
+    artifacts: [...input.passport.artifacts, artifact], evidence, facts,
+  };
+  const validation = validatePropertyPassportDraft(passport, input.capturedAt);
+  if (validation.status === "BLOCKED") throw new Error("Импорт создал паспорт с блокирующими ошибками структуры или происхождения данных.");
+  const version: PropertyPassportVersion = {
+    id: safeId(input, "version", usedIds), passportId: passport.passportId, version: input.versionNumber,
+    status: "DRAFT", snapshot: passport, createdAt: input.capturedAt, createdBy: input.uploadedBy,
+  };
+  return {
+    passport, version, artifactId, sha256, importedRows: importedLotIds.size, createdBuildings, createdLots,
+    updatedLots, skippedRows: errors.length, warnings, errors, duplicateFile: false,
+  };
+}
