@@ -41,3 +41,9 @@ test("rejects highly compressed workbook parts before decompression", async () =
     extraEntries: [{ name: "xl/theme/theme1.xml", content: "A".repeat(200_000), compress: true }],
   })), /compression-ratio limit/i);
 });
+
+
+test("rejects ZIP data descriptors and deeply nested XML before projection", async () => {
+  await assert.rejects(() => extractXlsxWorkbook(makeXlsxFixture({ dataDescriptor: true })), /data-descriptor/i);
+  await assert.rejects(() => extractXlsxWorkbook(makeXlsxFixture({ deeplyNestedWorksheet: true })), /nesting exceeds 64 levels/i);
+});
