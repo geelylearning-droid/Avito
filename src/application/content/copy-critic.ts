@@ -207,7 +207,7 @@ function evaluateAngleConformance(
       ) &&
       isVerifiedFactExpressedInText(fact, text),
     );
-    const practicalPattern = /(?:разделить|разместить|организовать|использовать|зона\s+для|место\s+для|предусмотрен[аоы]?\s+для|можно\s+выделить)/i;
+    const practicalPattern = /(?:разделить|разместить|организовать|использовать|зон[а-яё]*\s+для|место\s+для|предусмотрен[аоы]?\s+для|можно\s+выделить)/i;
     const sentences = text.split(/(?<=[.!?])\s+/u);
     const practicalSentences = featureFacts.flatMap((fact) =>
       sentences.filter((sentence) => {
