@@ -72,7 +72,12 @@ export class PostgresAvitoWebhookInboxStore implements AvitoWebhookInboxStore {
         lease_expires_at=$4,updated_at=$1
       FROM candidates
       WHERE inbox.id=candidates.id
-      RETURNING inbox.*`,
+      RETURNING inbox.id,inbox.avito_account_id::text,inbox.event_ref_hash,inbox.payload_fingerprint,
+        inbox.conversation_ref_hash,inbox.payload_type,inbox.message_type,inbox.external_item_id,
+        inbox.provider_event_at::text,inbox.message_created_at::text,inbox.received_at::text,
+        inbox.payload_ciphertext,inbox.payload_nonce,inbox.payload_auth_tag,inbox.encryption_key_version,
+        inbox.status,inbox.attempts,inbox.next_attempt_at::text,inbox.lease_owner,
+        inbox.lease_expires_at::text,inbox.processed_at::text,inbox.last_error_code`,
       [input.now,input.owner,input.limit,input.leaseExpiresAt],
     );
     return result.rows.map(row=>({
