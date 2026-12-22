@@ -47,7 +47,7 @@ test("Avito MCP inventory adapter rejects malformed pagination and item identiti
   await assert.rejects(missingPages.source.readPage(1), /Invalid Avito MCP inventory page/);
 
   const invalidId = sourceWith({ resources: [{ id: 0 }], meta: { pages: 1 } });
-  await assert.rejects(invalidId.source.readPage(1), /invalid Avito MCP inventory item id/);
+  await assert.rejects(invalidId.source.readPage(1), /Invalid Avito MCP inventory item id/);
 
   const invalidPage = sourceWith({ resources: [], meta: { pages: 1 } });
   await assert.rejects(invalidPage.source.readPage(0), /positive safe integer/);
