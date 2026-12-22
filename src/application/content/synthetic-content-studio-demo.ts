@@ -14,7 +14,7 @@ const provenance = {
   sourceRecordId: "synthetic-demo-only",
 };
 
-type ScenarioId = "first-home" | "family" | "investor-incomplete";
+type ScenarioId = "first-home" | "family" | "investor-incomplete" | "finished-ready";
 type Scenario = {
   id: ScenarioId;
   name: string;
@@ -189,6 +189,49 @@ const scenarios: Scenario[] = [
         title: "Две спальни для раздельного сна и общая зона",
         description: "Две отдельные спальни позволяют разделить места для сна. Кухня-гостиная остаётся общей зоной. Маршрут до школы и состав White-box отделки в исходных данных не раскрыты. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
         usedFactKeys: ["bedroomOneAreaM2", "bedroomTwoAreaM2", "kitchenLivingAreaM2"],
+      },
+    ],
+  }),
+  makeScenario({
+    id: "finished-ready",
+    name: "Готовая отделка и отдельные зоны",
+    complex: "ЖК «Лесная линия»",
+    rooms: 2,
+    area: 74.2,
+    floor: 7,
+    floorsTotal: 18,
+    priceRubles: 13800000,
+    buyerBrief: {
+      audienceContext: "Пара с ребёнком ищет квартиру для переезда без самостоятельного ремонта.",
+      primaryGoal: "Переехать в квартиру с подтверждённой чистовой отделкой и сохранить отдельные личные комнаты и общую зону.",
+      hardRequirements: ["Чистовая отделка", "Две отдельные спальни"],
+      preferences: ["Встроенная кухня", "Озеленённый двор"],
+      concerns: ["Какие элементы отделки и комплектации входят в передачу квартиры?"],
+    },
+    presentationTitle: "Подробная презентация ЖК",
+    factValues: [
+      ["complexName", "ЖК Лесная линия"], ["rooms", 2], ["areaM2", 74.2],
+      ["floor", 7], ["floorsTotal", 18], ["priceRubles", 13800000],
+      ["kitchenLivingAreaM2", 25.6], ["bedroomOneAreaM2", 15.4], ["bedroomTwoAreaM2", 13.2],
+      ["finish", "чистовая"], ["floorFinish", "инженерная доска"],
+      ["wallFinish", "окрашенные стены"], ["bathroomFinish", "керамогранит"],
+      ["kitchen", "встроенная кухня"], ["appliances", "бытовая техника не включена"],
+      ["entrance", "входная группа с консьержем"], ["courtyard", "озеленённый внутренний двор"],
+      ["parkWalkTime", "8 минут пешком"], ["schoolWalkTime", "11 минут пешком"],
+    ],
+    displayedCharacteristics: ["2 комнаты", "74,2 м²", "7 этаж", "13 800 000 ₽", "чистовая отделка"],
+    variants: [
+      {
+        angle: "FACT_FIRST",
+        title: "Чистовая отделка и кухня-гостиная 25,6 м²",
+        description: "Кухня-гостиная остаётся общей зоной для приготовления еды и совместного времени, а две отдельные спальни позволяют разделить личное пространство. В отделке подтверждены инженерная доска на полу, окрашенные стены и керамогранит в санузле. Встроенная кухня входит в комплектацию; бытовая техника не включена. В доме — входная группа с консьержем, во дворе — озеленение. До парка — 8 минут пешком, до школы — 11 минут пешком. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
+        usedFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "finish", "floorFinish", "wallFinish", "bathroomFinish", "kitchen", "appliances", "entrance", "courtyard", "parkWalkTime", "schoolWalkTime"],
+      },
+      {
+        angle: "LIFESTYLE",
+        title: "Кухня-гостиная 25,6 м² и две отдельные спальни",
+        description: "Общая зона объединяет приготовление еды и совместное время, а две спальни остаются отдельными комнатами. Чистовая отделка включает инженерную доску, окрашенные стены и керамогранит в санузле. Встроенная кухня предусмотрена, бытовая техника не включена. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
+        usedFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "finish", "floorFinish", "wallFinish", "bathroomFinish", "kitchen", "appliances"],
       },
     ],
   }),
