@@ -213,7 +213,6 @@ export class PostgresNewBuildBatchStore {
       `UPDATE newbuild_batch_lot_checkpoints
        SET lease_expires_at=now()+interval '30 minutes',updated_at=now()
        WHERE batch_id=$1 AND lot_id=$2 AND status='RUNNING' AND lease_token=$3
-         AND lease_expires_at >= now()
          AND lease_expires_at >= now()`,
       [batchId, lotId, leaseToken],
     );
@@ -243,7 +242,8 @@ export class PostgresNewBuildBatchStore {
     const result = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
        SET status='FAILED',lease_token=NULL,lease_expires_at=NULL,error_message=$4,completed_at=NULL,updated_at=now()
-       WHERE batch_id=$1 AND lot_id=$2 AND status='RUNNING' AND lease_token=$3`,
+       WHERE batch_id=$1 AND lot_id=$2 AND status='RUNNING' AND lease_token=$3
+         AND lease_expires_at >= now()`,
       [batchId, lotId, leaseToken, error.slice(0, 4000)],
     );
     if (result.rowCount !== 1) throw new Error("Batch lot checkpoint was not found.");
