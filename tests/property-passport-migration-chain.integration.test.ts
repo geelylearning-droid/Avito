@@ -648,6 +648,14 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         </head><body><main><h1>Ход строительства</h1>
           <p>Выполняется благоустройство дворовой территории и внутренних проездов.</p>
         </main></body></html>`;
+        await researchStore.putResponse({
+          url: "https://developer.example.org/robots.txt",
+          statusCode: 200,
+          contentType: "text/plain",
+          body: Buffer.from("User-agent: *\\nAllow: /", "utf8"),
+          fetchedAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+        });
         for (const [url, html] of [[intakeSeedUrl, intakeSeedHtml], [intakeChildUrl, intakeChildHtml]] as const) {
           await researchStore.putResponse({
             url,
