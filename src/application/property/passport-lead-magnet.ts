@@ -79,11 +79,19 @@ export function readyLeadMagnetsFromPassportVersion(
   // No implicit selection: only an explicit owner primary flag may enter
   // generation. If that selected asset is unavailable, fail closed rather than
   // falling back to another attached material.
+  const scopePriority = (mediaId: string): number => {
+    const media = version.snapshot.media.find((item) => item.id === mediaId);
+    return media?.subjectScope === "LOT" ? 3 : media?.subjectScope === "BUILDING" ? 2 : 1;
+  };
   const primaryMediaIds = [...explicitlyPrimaryMediaIds];
-  // A more-specific scope does not silently override another explicit owner
-  // selection. Exactly one applicable primary flag is required.
-  if (primaryMediaIds.length !== 1) return [];
-  const selectedMediaId = primaryMediaIds[0]!;
+  if (primaryMediaIds.length === 0) return [];
+  // Explicit scope inheritance: a lot-level owner selection overrides a
+  // building-level selection, which overrides a complex-level default.
+  // Ambiguity at the same winning scope is rejected; array order never decides.
+  const highestPriority = Math.max(...primaryMediaIds.map(scopePriority));
+  const highestPriorityIds = primaryMediaIds.filter((mediaId) => scopePriority(mediaId) === highestPriority);
+  if (highestPriorityIds.length !== 1) return [];
+  const selectedMediaId = highestPriorityIds[0]!;
   const selected = result.find((asset) =>
     asset.operationalEvidence?.passportMediaId === selectedMediaId);
   return selected ? [selected] : [];
