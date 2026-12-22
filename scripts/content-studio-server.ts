@@ -287,6 +287,8 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
           </details>
         </details>
         <button class="copy" id="passport-copy-generate" type="button" disabled>Создать основной черновик</button>
+        <button class="copy" id="passport-copy-generate-batch" type="button" disabled style="width:100%;margin-top:8px">Сгенерировать объявления для всех квартир</button>
+        <p class="hint">Массовый запуск использует одну выбранную стадию строительства для всей партии. Если корпуса имеют разные стадии, разделите их на отдельные партии.</p>
         <p class="hint" id="passport-copy-status" aria-live="polite">Система подготовит основной черновик и сохранит дополнительные редакционные варианты для внутренней оценки. Сравнивать их или выбирать победителя не нужно.</p>
         <div id="passport-copy-results" class="facts"></div>
       </div>
@@ -1121,6 +1123,8 @@ function passportRenderCopyLotOptions(resetSelection=false){
  else if(lots.length===1)select.value=lots[0].id;
  else select.value="";
  passportUpdateGenerateAvailability();
+ const batchButton=document.getElementById("passport-copy-generate-batch");
+ if(batchButton)batchButton.disabled=!lots.length;
 }
 function passportRenderNewBuildAcceptance(report,angleReport){
  if(!report&&!angleReport)return "";
@@ -1228,6 +1232,76 @@ async function passportGenerateFromSelectedLot(){
  wireCriticFeedback(results);
  }catch(error){if(requestSequence===passportGenerationRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId)status.textContent=error.message||"Не удалось создать объявление.";}
  finally{if(requestSequence===passportGenerationRequestSequence)passportUpdateGenerateAvailability();}
+}
+
+async function passportGenerateBatch(){
+ const status=document.getElementById("passport-copy-status"),results=document.getElementById("passport-copy-results");
+ if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
+ const lots=passportWorkspaceState.passport?.lots||[];
+ const selectedLotIds=lots.map(lot=>lot.id).filter(Boolean);
+ if(!selectedLotIds.length||selectedLotIds.length>500){status.textContent="В паспорте должно быть от 1 до 500 квартир.";return;}
+ const constructionStage=document.getElementById("passport-copy-stage").value;
+ if(!constructionStage){status.textContent="Выберите стадию строительства для всей партии.";return;}
+ if(!window.confirm("Запустить генерацию для "+selectedLotIds.length+" квартир? Каждая квартира будет обработана отдельно, с использованием её фактов и выбранной версии паспорта."))return;
+ const requestedPassportId=passportWorkspaceState.passportId,expectedPassportVersion=passportWorkspaceState.version;
+ const requestSequence=++passportGenerationRequestSequence;
+ const button=document.getElementById("passport-copy-generate-batch");
+ button.disabled=true;document.getElementById("passport-copy-generate").disabled=true;
+ results.innerHTML="";status.textContent="Создаём партию массовой генерации…";
+ const payload={
+  passportId:requestedPassportId,expectedPassportVersion,selectedLotIds,constructionStage,
+  audience:document.getElementById("passport-copy-audience").value.trim(),
+  buyerAudienceContext:document.getElementById("passport-copy-buyer-context").value.trim(),
+  buyerPrimaryGoal:document.getElementById("passport-copy-buyer-goal").value.trim(),
+  buyerHardRequirements:document.getElementById("passport-copy-buyer-hard").value,
+  buyerPreferences:document.getElementById("passport-copy-buyer-preferences").value,
+  buyerConcerns:document.getElementById("passport-copy-buyer-concerns").value,
+  buyerSituation:document.getElementById("passport-copy-buyer-situation").value,
+  buyerTrigger:document.getElementById("passport-copy-buyer-trigger").value,
+  buyerFinancialContext:document.getElementById("passport-copy-buyer-financial").value,
+  buyerDecisionProgress:document.getElementById("passport-copy-buyer-progress").value,
+  buyerDecisionCriteria:document.getElementById("passport-copy-buyer-criteria").value,
+  buyerAlternativesConsidered:document.getElementById("passport-copy-buyer-alternatives").value,
+  buyerReportedStatements:document.getElementById("passport-copy-buyer-reported").value,
+  buyerObservedActions:document.getElementById("passport-copy-buyer-observed").value,
+  buyerInferences:document.getElementById("passport-copy-buyer-inferences").value,
+  buyerHypotheses:document.getElementById("passport-copy-buyer-hypotheses").value,
+  buyerEvidenceSource:document.getElementById("passport-copy-buyer-evidence-source").value,
+  buyerEvidenceCapturedAt:document.getElementById("passport-copy-buyer-evidence-date").value
+ };
+ try{
+  const start=await fetch("/api/property-passport/batch-draft",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+  const started=await start.json();
+  if(!start.ok)throw new Error(started.error||"Не удалось запустить массовую генерацию.");
+  const batchId=started.batchId;
+  status.textContent="Партия запущена · "+selectedLotIds.length+" квартир · паспорт v"+expectedPassportVersion;
+  let terminal=null;
+  while(requestSequence===passportGenerationRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedPassportVersion){
+   const response=await fetch("/api/property-passport/batch-draft/"+encodeURIComponent(batchId),{cache:"no-store"});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось получить состояние партии.");
+   const counts=data.counts||{};
+   const done=(counts.GENERATED||0)+(counts.BLOCKED||0)+(counts.FAILED||0);
+   status.textContent="Массовая генерация · "+done+" из "+data.uniqueCount+" обработано · готово "+(counts.GENERATED||0)+" · заблокировано "+(counts.BLOCKED||0)+" · ошибки "+(counts.FAILED||0)+" · в работе "+(counts.RUNNING||0);
+   const failures=(data.checkpoints||[]).filter(item=>item.status==="FAILED");
+   if(failures.length){
+    results.innerHTML='<details class="result" open><summary>Ошибки квартир ('+failures.length+')</summary>'+failures.map(item=>'<article class="result"><strong>'+esc(item.lotId)+'</strong><p>'+esc(item.error||"Генерация не завершена")+'</p></article>').join("")+'</details>';
+   }
+   if(["COMPLETED","PARTIAL","FAILED"].includes(data.status)){terminal=data;break;}
+   await new Promise(resolve=>setTimeout(resolve,2000));
+  }
+  if(terminal&&requestSequence===passportGenerationRequestSequence){
+   const counts=terminal.counts||{};
+   status.textContent="Партия завершена: готово "+(counts.GENERATED||0)+", заблокировано "+(counts.BLOCKED||0)+", ошибок "+(counts.FAILED||0)+". Статус: "+terminal.status+".";
+  }
+ }catch(error){
+  if(requestSequence===passportGenerationRequestSequence)status.textContent=error instanceof Error?error.message:"Ошибка массовой генерации.";
+ }finally{
+  if(requestSequence===passportGenerationRequestSequence){
+   passportUpdateGenerateAvailability();
+   const batchButton=document.getElementById("passport-copy-generate-batch");
+   batchButton.disabled=!passportWorkspaceState||!(passportWorkspaceState.passport?.lots||[]).length;
+  }
+ }
 }
 function passportFormatValue(value){
  if(value===null||value===undefined)return "—";
@@ -1449,6 +1523,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
 });
  
 document.getElementById("passport-copy-generate").addEventListener("click",passportGenerateFromSelectedLot);
+document.getElementById("passport-copy-generate-batch").addEventListener("click",passportGenerateBatch);
 document.getElementById("passport-copy-lot").addEventListener("change",passportInvalidateGeneratedDraftForSelectionChange);
 document.getElementById("passport-copy-stage").addEventListener("change",passportInvalidateGeneratedDraftForSelectionChange);
 document.getElementById("passport-facts-version").addEventListener("change",passportRefreshFactRegistry);
