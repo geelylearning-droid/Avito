@@ -331,7 +331,7 @@ async function reviewScenario(scenario: Scenario) {
       buyerBrief: scenario.buyerBrief,
       leadMagnet: {
         title: scenario.presentationTitle,
-        readiness: "OWNER_MANAGED_PRESENTATION_CTA_ONLY",
+        readiness: "SYNTHETIC_OWNER_SELECTED_OFFER_NOT_ATTACHED",
       },
       firstReply: buildSyntheticFirstReply({
         scenarioId: scenario.id,
