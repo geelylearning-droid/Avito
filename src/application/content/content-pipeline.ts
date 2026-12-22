@@ -151,6 +151,7 @@ export async function createReviewedVariants(
       ...(input.passportVersion ? { passportVersion: input.passportVersion } : {}),
       ...(input.brokerPersona ? { brokerPersona: input.brokerPersona } : {}),
       ...(input.displayedCharacteristics ? { displayedCharacteristics: input.displayedCharacteristics } : {}),
+      ...(input.marketingProfile ? { marketingProfile: input.marketingProfile } : {}),
       angle: variant.angle,
     });
     content.complianceStatus =
