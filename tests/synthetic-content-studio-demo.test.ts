@@ -47,7 +47,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         INVESTMENT: /Две спальни — 14,2 и 11,8 м²/u,
       },
       "investor-incomplete": {
-        FACT_FIRST: /900 м до университета — ориентир/iu,
+        FACT_FIRST: /для покупателя, который сравнивает локации, расстояние до университета — 900 м/iu,
         LIFESTYLE: /близость университета — один из параметров сравнения/iu,
         INVESTMENT: /900 м до университета — ориентир для сравнения локаций/iu,
       },
