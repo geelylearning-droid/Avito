@@ -59,6 +59,7 @@ test("DOCX intake explains automatic exact suggestions and limits manual mapping
   assert.ok(source.includes("Система автоматически предлагает поля для однозначных подписей"), "the intake explains the automatic mapping already performed");
   assert.ok(source.includes("Однозначные пары «подпись — значение» уже сопоставлены"), "the mapping instructions do not ask users to repeat automatic work");
   assert.ok(source.includes("matchingSubjects.length===1"), "a suggestion is preselected only when exactly one subject exists at that scope");
+  assert.ok(source.includes("suggestionCounts.get(suggestion.scope+\"|\"+suggestion.fieldKey)===1"), "duplicate values for the same field stay unmapped rather than being auto-selected");
   assert.ok(source.includes("Выберите точный корпус или квартиру — система не угадывает объект."), "ambiguous multi-subject mapping remains explicit rather than guessed");
   assert.ok(source.includes("Однозначные поля предложены автоматически; проверьте их и вручную сопоставьте только оставшиеся фрагменты."), "the upload result describes the actual next action");
   assert.ok(source.includes('document.getElementById("passport-docx-target-subject").addEventListener("change"'), "choosing an exact subject automatically applies matching suggestions");
