@@ -291,7 +291,6 @@ function importApartmentInventoryParsed(
       if (buildingName.length > 200 || unitReference.length > 80) throw new Error("Название корпуса или номер квартиры превышает допустимую длину.");
       const rowKey = `${normalizeHeader(buildingName)}::${normalizeHeader(unitReference)}`;
       if (seenRows.has(rowKey)) throw new Error("Повторяется сочетание корпуса и номера квартиры в файле.");
-      seenRows.add(rowKey);
 
       const values: Array<{ key: string; value: string | number; rawValue: string | number; unit: string; columnIndex: number }> = [];
       const definitions: Array<[keyof InventoryCsvColumnMap, string, string, "number" | "integer" | "text"]> = [
@@ -337,7 +336,6 @@ function importApartmentInventoryParsed(
 
       const externalId = readCell(row, columns.externalId);
       if (externalId && seenExternalIds.has(externalId)) throw new Error("Повторяется внешний ID квартиры в файле.");
-      if (externalId) seenExternalIds.add(externalId);
       const buildingNameKey = buildingName.trim().toLocaleLowerCase("ru-RU");
       const existingBuilding = buildings.find((item) => item.name.trim().toLocaleLowerCase("ru-RU") === buildingNameKey);
       const externalMatches = externalId ? lots.filter((item) => item.externalPropertyKey === externalId) : [];
@@ -381,6 +379,8 @@ function importApartmentInventoryParsed(
         createdLots += 1;
       }
       importedLotIds.add(lotId);
+      seenRows.add(rowKey);
+      if (externalId) seenExternalIds.add(externalId);
       for (const value of values) addFact(lotId, value.key, value.value, value.rawValue, value.unit, rowNumber, value.columnIndex);
     } catch (error) {
       errors.push({ row: rowNumber, code: "row_invalid", message: error instanceof Error ? error.message : "Не удалось обработать строку." });
