@@ -62,6 +62,8 @@ function rowToRun(row: Record<string, unknown>): NewBuildBatchRun {
     updatedAt: iso(row.updated_at),
   };
 }
+const RUNNING_LOT_LEASE_MINUTES = 15;
+
 function batchIdempotencyKey(input: CreateNewBuildBatchRunInput): string {
   const canonical = JSON.stringify({
     passportId: input.passportId.trim(),
@@ -157,9 +159,11 @@ export class PostgresNewBuildBatchStore {
       `UPDATE newbuild_batch_lot_checkpoints
        SET status='RUNNING',attempt_count=attempt_count+1,started_at=now(),completed_at=NULL,
            error_message=NULL,updated_at=now()
-       WHERE batch_id=$1 AND lot_id=$2 AND status IN ('PENDING','FAILED')
+       WHERE batch_id=$1 AND lot_id=$2
+         AND (status IN ('PENDING','FAILED')
+           OR (status='RUNNING' AND updated_at < now() - ($3::int * interval '1 minute')))
        RETURNING lot_id`,
-      [batchId, lotId],
+      [batchId, lotId, RUNNING_LOT_LEASE_MINUTES],
     );
     if (claimed.rowCount !== 1) return false;
     await this.pool.query(
