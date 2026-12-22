@@ -8,7 +8,7 @@ import type {
 } from "../../domain/property-passport.js";
 import { toPassportFactCandidate } from "./passport-candidate-adapter.js";
 import { discoverRelevantPages, type DiscoveredPageCandidate } from "./page-discovery.js";
-import { fetchPublicHtml, validatePublicHttpUrl, type SafeHtmlFetchOptions, type SafeHtmlFetchResponse } from "./safe-http-fetcher.js";
+import { assertRobotsTxtAllows, fetchPublicHtml, validatePublicHttpUrl, type SafeHtmlFetchOptions, type SafeHtmlFetchResponse } from "./safe-http-fetcher.js";
 import { extractStructuredPropertyPage, type StructuredPageExtraction } from "./structured-page-extractor.js";
 
 export interface DeveloperPageAssignment {
@@ -97,6 +97,10 @@ export async function collectDeveloperSiteCandidates(
     robotsCache: options.fetchOptions?.robotsCache ?? new Map<string, { checkedAt: number; body: string | null }>(),
   };
   const seed = options.seedPageSnapshot ?? await fetchPublicHtml(seedUrl, fetchOptions);
+  // A caller-supplied snapshot is reusable only after the same robots check as a
+  // network fetch; do not let snapshot injection bypass the source-access policy.
+  await assertRobotsTxtAllows(seedUrl, fetchOptions);
+  await assertRobotsTxtAllows(seed.finalUrl, fetchOptions);
   const discovered = discoverRelevantPages(seed.body, seed.finalUrl, { maxCandidates: 40 });
   const seenDiscoveredPageUrls = new Set([normalizedDiscoveredPageUrl(seed.finalUrl)]);
   const htmlPages = discovered.filter((page) => {
