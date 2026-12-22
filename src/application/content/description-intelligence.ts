@@ -1183,7 +1183,7 @@ export function analyzeDescriptionIntelligence(input: {
   );
   if (characteristicsOverlap.status === "REVIEW") {
     quality.issues.push({
-      code: "characteristics_copy_overlap",
+      code: "characteristics_description_overlap",
       severity: "REVIEW",
       message: "Заголовок или описание повторяет сведения из блока характеристик: " +
         characteristicsOverlap.repeatedCharacteristics.join("; ") +
