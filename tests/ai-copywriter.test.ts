@@ -1729,8 +1729,10 @@ test("Case D Buyer Brief maps installed equipment and furniture concerns to exac
     },
   });
 
-  assert.deepEqual(report.buyerBrief.items[1]?.evidenceFactKeys, ["finishMaterial"]);
-  assert.equal(report.buyerBrief.items[1]?.evidenceStatus, "GROUNDED");
+  // The fixture deliberately supplies no finishMaterial fact: a finished-interior claim must remain ungrounded.
+  assert.deepEqual(report.buyerBrief.items[1]?.evidenceFactKeys, []);
+  assert.ok(report.buyerBrief.items[1]?.evidenceGaps.includes("finishMaterial"));
+  assert.equal(report.buyerBrief.items[1]?.evidenceStatus, "NEEDS_VERIFICATION");
   assert.deepEqual(report.buyerBrief.items[2]?.evidenceFactKeys, ["kitchenEquipment", "customFurniture"]);
   assert.equal(report.buyerBrief.items[2]?.evidenceStatus, "GROUNDED");
   assert.deepEqual(report.buyerFit.relevantFactKeys, ["kitchenEquipment", "customFurniture"]);
