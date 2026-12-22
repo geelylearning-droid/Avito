@@ -92,3 +92,11 @@ test("developer inventory facts stay candidates and do not assert agency ownersh
   assert.equal(result.passport.facts[0]?.status, "CANDIDATE");
   assert.equal(result.passport.sources[0]?.title.includes("inventory.csv"), true);
 });
+
+test("accepts 500 apartment rows and rejects the 501st", () => {
+  const header = "building,unit";
+  const rows = Array.from({ length: 500 }, (_, index) => `Block ${index + 1},${index + 1}`);
+  const result = run([header, ...rows].join("\\n"));
+  assert.equal(result.importedRows, 500);
+  assert.throws(() => run([header, ...rows, "Block 501,501"].join("\\n")), /более 500 квартир/);
+});
