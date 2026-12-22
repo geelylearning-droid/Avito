@@ -30,7 +30,10 @@ export interface NewBuildBatchRun {
   createdAt: string;
   updatedAt: string;
 }
-export interface NewBuildBatchLotCheckpoint extends NewBuildBatchCheckpoint {
+export interface NewBuildBatchLotCheckpoint {
+  lotId: string;
+  idempotencyKey: string;
+  status: "PENDING" | "RUNNING" | "GENERATED" | "BLOCKED" | "FAILED";
   error?: string;
   contentVersionIds: string[];
   attemptCount: number;
@@ -135,13 +138,18 @@ export class PostgresNewBuildBatchStore {
     return result.rows.map((row) => ({
       lotId: String(row.lot_id),
       idempotencyKey: String(row.idempotency_key),
-      status: ["GENERATED","BLOCKED","FAILED"].includes(String(row.status))
-        ? String(row.status) as NewBuildBatchLotCheckpoint["status"]
-        : "FAILED",
+      status: String(row.status) as NewBuildBatchLotCheckpoint["status"],
       ...(typeof row.error_message === "string" && row.error_message ? { error: row.error_message } : {}),
       contentVersionIds: Array.isArray(row.content_version_ids) ? row.content_version_ids.map(String) : [],
       attemptCount: Number(row.attempt_count ?? 0),
     }));
+  }
+
+  async loadResumeCheckpoints(batchId: string): Promise<NewBuildBatchCheckpoint[]> {
+    const checkpoints = await this.loadCheckpoints(batchId);
+    return checkpoints
+      .filter((item) => item.status === "GENERATED" || item.status === "BLOCKED" || item.status === "FAILED")
+      .map(({ lotId, idempotencyKey, status }) => ({ lotId, idempotencyKey, status }));
   }
 
   async markLotStarted(batchId: string, lotId: string): Promise<void> {
@@ -162,8 +170,8 @@ export class PostgresNewBuildBatchStore {
     await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
        SET status=$3,content_version_ids=$4::jsonb,error_message=NULL,completed_at=now(),updated_at=now()
-       WHERE batch_id=$1 AND lot_id=$2`,
-      [input.batchId, input.lotId, input.status, JSON.stringify(input.contentVersionIds ?? [])],
+       WHERE batch_id=$1 AND lot_id=$2 AND idempotency_key=$5`,
+      [input.batchId, input.lotId, input.status, JSON.stringify(input.contentVersionIds ?? []), input.idempotencyKey],
     );
   }
 
