@@ -140,6 +140,7 @@ function parseRows(text: string): ParsedCsv {
   if (quoted) throw new Error("CSV содержит незакрытую кавычку.");
   row.push(cell);
   if (row.some((value) => value.trim() !== "")) rows.push(row);
+  if (rows.length > MAX_ROWS + 1) throw new Error("Файл содержит более 500 квартир. Разделите его на несколько импортов.");
   if (rows.length < 2) throw new Error("В CSV нет строк с квартирами.");
   return { delimiter: delimiter.candidate, rows };
 }
