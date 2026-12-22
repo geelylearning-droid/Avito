@@ -557,3 +557,49 @@ A code review of the synthetic broker path found that the deterministic passport
 The persona contract now treats `responsibility` as a concise noun phrase and uses a gender-neutral construction: `За [responsibility] отвечает [fullName], [role].` The runtime prompt instructs the model not to guess grammatical gender or add services beyond that responsibility. The offline regression runs the passport-backed flow with both Анна Соколова and Илья Воронов and checks the male case contains no guessed `он/она` construction while retaining the final presentation CTA.
 
 This corrects a deterministic copy defect; it does not establish that a live model will follow the prompt or that the resulting paragraph is persuasive. CI for this latest change is not yet available; do not treat the earlier green run at head `35de3f0b0f1d272777afeb2f96b5d9d0fae38cb1` as verification of this follow-up.
+
+
+## P1.48 — Three buyer-specific editorial targets versus a generic baseline (2026-12-22)
+
+**Purpose:** make the intended quality difference observable in the existing synthetic scenarios. The generic baseline below is deliberately representative of a one-line generic ChatGPT request; the target copy is an editorial reference authored from the exact synthetic Buyer Brief and fact set. Neither is a live-model output or evidence of conversion.
+
+### Scenario 1 — finished interior / buyer does not want to assemble the fit-out
+
+**Generic baseline:** «Квартира с качественной отделкой и мебелью. Отличный вариант для комфортной жизни. За подробностями обращайтесь к брокеру».
+
+**Target title:** «Отделка: инженерная доска и натуральный камень»
+
+**Target description:** «В ЖК „Лесная резиденция“ в отделке заявлены инженерная доска и натуральный камень, а в комплектацию включена встроенная мебель. Если вы не хотите собирать интерьер с нуля, важно заранее отделить уже предусмотренные материалы и мебель от того, что останется докупить. За сверку состава отделки и комплектации с требованиями покупателя отвечает Анна Соколова, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито».
+
+**What changed:** the text answers the actual concern about what is included, names the exact supplied material/equipment facts, gives the fictional broker a bounded responsibility and offers the mandatory presentation. It does not claim that the entire apartment is turnkey or that every furnishing item is included.
+
+### Scenario 2 — white-box multi-level home / buyer compares shared and private zones
+
+**Generic baseline:** «Просторный таунхаус для всей семьи. Удобная планировка, своя терраса и много возможностей для комфортной жизни».
+
+**Target title:** «Общая зона внизу, спальни — на втором уровне»
+
+**Target description:** «В таунхаусе ЖК „Речной берег“ первый уровень отведён общей зоне, спальни расположены на втором. Так планировка разделяет общие и приватные помещения; частная терраса добавляет отдельное открытое пространство. В описании указано white-box — перед выбором стоит сверить, какие именно работы входят в эту комплектацию. За разбор связи уровней и границ текущей отделки по плану объекта отвечает Илья Воронов, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито».
+
+**What changed:** the buyer can understand the spatial relationship, see the outdoor-space fact and identify the unresolved finish question. The text does not pretend that white-box means completed finish or claim family suitability as a fact.
+
+### Scenario 3 — engineering-led apartment / buyer compares systems and equipment
+
+**Generic baseline:** «Премиальная квартира с современными технологиями и высоким уровнем комфорта. Идеальное решение для ценителей качества».
+
+**Target title:** «Приточно-вытяжная вентиляция и климат-контроль»
+
+**Target description:** «В ЖК „Городской квартал“ спецификация квартиры включает приточно-вытяжную вентиляцию и мультизональную систему климат-контроля. Встроенная техника вынесена в отдельный перечень: можно сверить не только наличие систем, но и точный состав оборудования. Для покупателя, который сравнивает инженерное оснащение, это предметная основа вместо общих заявлений об уровне проекта. За сверку инженерных систем и состава оборудования со спецификацией квартиры отвечает Мария Белова, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито».
+
+**What changed:** vague «премиум» and «комфорт» are replaced by the exact engineering systems and the separate equipment list. The named broker's responsibility maps directly to the buyer's comparison task; no unsupported class, brand, performance or savings claim is added.
+
+### Evaluation boundary and regression
+
+The three target descriptions are now the response fixtures in the mocked model-contract test. The regression checks:
+- each Buyer Brief and exact fact allowlist reaches the model request;
+- every property fact used in a target is present in both `usedFactKeys` and `strategyMap.supportingFactKeys`;
+- the selected property reference is distinct from the optional CIAN adviser-trust layer;
+- the buyer-specific proof, named broker and single final detailed-presentation CTA are present;
+- generic filler phrases do not leak into the target examples.
+
+This makes the **reference target** more concrete and protects its fact lineage. It still does not measure live-model output: the mocked transport returns authored target text. It also does not establish a 9/10 acceptance score, human buyer preference, lead quality or conversion. The existing production acceptance gate and fact-integrity diagnostics remain the evaluation tools; no second scoring system is introduced.
