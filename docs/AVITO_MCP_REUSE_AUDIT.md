@@ -166,3 +166,16 @@ The latest branch head checked during this audit was `a3edc0e6dd81fde90fb3809e41
 The pinned `items_post_item_analytics` schema does **not** declare an `itemIds` input. It supports account-level date range, metrics, grouping, pagination, optional category/employee filters, and sorting. The current `AvitoMcpStatsSource` therefore pages account analytics and filters requested item IDs locally. This is not equivalent to the existing per-listing source contract for large accounts and must not be switched into production sync until a safe, documented item-scoped route is established (or an explicit bounded account-wide strategy is designed and approved). Do not smuggle `itemIDs` into the passthrough filter: the upstream tool schema documents only `categoryIDs` and `employeeIDs`, and acceptance by Zod passthrough is not proof the Avito API supports it.
 
 The offline package check now validates key input-schema properties and required fields in addition to the package health and MCP handshake. This catches tool-name-preserving schema drift before a transport cutover.
+
+
+### Messenger read-path implementation checkpoint — 2026-12-23
+
+The application-facing `AvitoMcpReadClient` now exposes read-only chat discovery, chat detail lookup, and paginated message-history retrieval using the pinned upstream contracts:
+
+- `messenger_get_chats_v2`: offset-based inbox listing (limit 1–100, offset 0–1000; optional listing/type/unread filters).
+- `messenger_get_chat_by_id_v2`: details for one known chat ID.
+- `messenger_get_messages_v3`: newest-first message history (limit 1–100, offset 0–1000).
+
+Focused tests assert exact argument mapping and verify that the chat read path invokes no send, mark-as-read, subscribe, or delete operation. The offline package handshake now checks the chat-detail schema as well.
+
+**Scope is intentionally limited:** this is a repository-level read adapter, not yet CRM ingestion or a live inbox. It does not persist buyer messages, mark chats read, register webhooks, or send replies. Do not persist message bodies or phone numbers. Before a durable conversation reference is written, reuse the existing keyed HMAC delivery-evidence mechanism and append-only `execution_audit_log`; do not introduce a parallel event store. Account-level Real Estate entitlement and main-account authorization remain unverified, so no live Avito request is permitted in this milestone.
