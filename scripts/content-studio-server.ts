@@ -1765,8 +1765,8 @@ passportUploadButton.addEventListener("click",async()=>{
 document.getElementById("passport-inventory-csv-import").addEventListener("click",async()=>{
  const button=document.getElementById("passport-inventory-csv-import"),fileInput=document.getElementById("passport-inventory-csv-file"),report=document.getElementById("passport-inventory-csv-report");
  if(!passportWorkspaceState){report.textContent="Сначала откройте паспорт ЖК.";return;}
- const file=fileInput.files?.[0];if(!file){report.textContent="Выберите CSV-файл.";return;}
- if(!file.name.toLowerCase().endsWith(".csv")||file.size<1||file.size>5*1024*1024){report.textContent="Нужен CSV размером от 1 байта до 5 МБ.";return;}
+ const file=fileInput.files?.[0];if(!file){report.textContent="Выберите CSV- или XLSX-файл.";return;}
+ const lowerName=file.name.toLowerCase();if((!lowerName.endsWith(".csv")&&!lowerName.endsWith(".xlsx"))||file.size<1||file.size>5*1024*1024){report.textContent="Нужен CSV или XLSX размером от 1 байта до 5 МБ.";return;}
  const passportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
  button.disabled=true;report.textContent="Проверяем строки и импортируем квартиры…";
  try{
