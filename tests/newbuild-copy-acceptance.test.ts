@@ -166,10 +166,9 @@ test("acceptance validates the exact owner-selected video offer instead of forci
     leadMagnetAssets: [videoAsset],
     passportVersion: videoVersion,
   });
-  assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
   assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, true);
 });
-test("new-build acceptance rejects a generic CTA even when no presentation asset is attached", () => {
+test("without an owner-selected asset, acceptance reports the missing offer without inventing a fallback", () => {
   const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат, чтобы уточнить, подходит ли IV квартал 2027 для вашего плана переезда.";
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
@@ -184,12 +183,12 @@ test("new-build acceptance rejects a generic CTA even when no presentation asset
     passportVersion,
   });
   assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
-  assert.ok(report.hardBlockers.includes("cta_not_specific"));
+  assert.ok(!report.hardBlockers.includes("cta_not_specific"));
   assert.notEqual(report.status, "READY");
 });
 
 
-test("a missing presentation CTA is always a copy-quality blocker", () => {
+test("a missing CTA is diagnosed without requiring a default presentation", () => {
   const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м².";
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
@@ -207,7 +206,7 @@ test("a missing presentation CTA is always a copy-quality blocker", () => {
   assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
 });
 
-test("new-build acceptance blocks a generic CTA even when the approved asset and SLA are present", () => {
+test("new-build acceptance rejects a CTA that does not name the exact owner-selected asset", () => {
   const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «Презентация», чтобы узнать подробнее: отправим планировку с размерами и условия сделки в течение 15 минут.";
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
@@ -221,7 +220,7 @@ test("new-build acceptance blocks a generic CTA even when the approved asset and
   assert.ok(report.hardBlockers.includes("cta_not_specific"));
 });
 
-test("the owner-managed presentation CTA does not require an attached asset or passport media binding", () => {
+test("the selected offer must be bound to the exact passport artifact and version", () => {
   const description = "ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК».";
   const withoutSnapshot = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets });
   assert.equal(withoutSnapshot.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
