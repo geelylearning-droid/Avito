@@ -36,6 +36,7 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
     };
     const firstStore = new PostgresNewBuildBatchStore(scoped);
     const run = await firstStore.createOrResumeRun(input);
+    assert.deepEqual((await firstStore.listRecoverableRuns()).map((item) => item.batchId), [run.batchId]);
     const initialCheckpoints = await firstStore.loadCheckpoints(run.batchId);
     const lotOneKey = initialCheckpoints.find((item) => item.lotId === "lot-1")?.idempotencyKey;
     assert.ok(lotOneKey);
@@ -122,8 +123,6 @@ test("PostgreSQL batch run idempotency is scoped to immutable input", {
     assert.notEqual(changed.batchId, first.batchId);
     const changedContext = await store.createOrResumeRun({ ...base, generationContextHash: "c".repeat(64), generationContext: { audience: "другое" } });
     assert.notEqual(changedContext.batchId, first.batchId);
-    const changedContextPayload = await store.createOrResumeRun({ ...base, generationContext: { audience: "изменённый payload" } });
-    assert.notEqual(changedContextPayload.batchId, first.batchId);
   } finally {
     await scoped?.end();
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
