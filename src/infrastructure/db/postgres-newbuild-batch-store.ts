@@ -29,6 +29,8 @@ export interface NewBuildBatchRun {
   generationContextHash: string;
   selectedLotIds: string[];
   status: "QUEUED" | "RUNNING" | "PARTIAL" | "COMPLETED" | "FAILED";
+  requestedCount: number;
+  uniqueCount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -62,6 +64,8 @@ function rowToRun(row: Record<string, unknown>): NewBuildBatchRun {
     generationContextHash: String(row.generation_context_hash),
     selectedLotIds: Array.isArray(row.selected_lot_ids) ? row.selected_lot_ids.map(String) : [],
     status: String(row.status) as NewBuildBatchRun["status"],
+    requestedCount: Number(row.requested_count),
+    uniqueCount: Number(row.unique_count),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   };
