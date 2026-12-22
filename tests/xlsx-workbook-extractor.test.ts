@@ -35,3 +35,9 @@ test("rejects malformed worksheet XML and oversized cell coordinates", async () 
   await assert.rejects(() => extractXlsxWorkbook(makeXlsxFixture({ malformedWorksheet: true })), /malformed XML/i);
   await assert.rejects(() => extractXlsxWorkbook(makeXlsxFixture({ oversizedCell: true })), /outside configured row\/column limits/i);
 });
+
+test("rejects highly compressed workbook parts before decompression", async () => {
+  await assert.rejects(() => extractXlsxWorkbook(makeXlsxFixture({
+    extraEntries: [{ name: "xl/theme/theme1.xml", content: "A".repeat(200_000), compress: true }],
+  })), /compression-ratio limit/i);
+});
