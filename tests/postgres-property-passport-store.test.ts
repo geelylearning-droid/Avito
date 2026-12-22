@@ -283,7 +283,15 @@ test("lists immutable passport versions and loads the latest snapshot", async ()
   const db = {
     async connect() {
       return {
-        async query(sql: string) {
+        async query(sql: string, params?: unknown[]) {
+          if (sql.includes("WHERE passport_id=$1 AND version=$2")) {
+            assert.deepEqual(params, ["passport-1", 1]);
+            return { rows: [{
+              version_id: version.id, passport_id: version.passportId, version: version.version,
+              status: version.status, snapshot: JSON.stringify(version.snapshot),
+              created_at: version.createdAt, created_by: version.createdBy, approved_by: null, approved_at: null,
+            }] };
+          }
           if (sql.includes("ORDER BY version DESC LIMIT 1")) {
             return { rows: [{
               version_id: version.id,
@@ -313,9 +321,12 @@ test("lists immutable passport versions and loads the latest snapshot", async ()
   const store = new PostgresPropertyPassportStore(db);
   const versions = await store.listVersions("passport-1");
   const latest = await store.getLatestVersion("passport-1");
+  const historical = await store.getVersion("passport-1", 1);
   assert.equal(versions[0]?.id, version.id);
   assert.equal(latest?.snapshot.complex.name, "ЖК Пример");
   assert.equal(latest?.status, "DRAFT");
+  assert.equal(historical?.version, 1);
+  assert.equal(historical?.snapshot.complex.name, "ЖК Пример");
 });
 
 test("persists and restores manager review rationale through the canonical PostgreSQL snapshot", async () => {

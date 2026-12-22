@@ -103,7 +103,8 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /do not imply it is resolved and do not invent a feature/i);
     assert.match(request.instructions, /REFERENCE-DRIVEN EDITORIAL LOGIC/i);
     assert.match(request.instructions, /ACTIVE CONTENT STUDIO MVP PRECEDENCE/i);
-    assert.match(request.instructions, /acceptance reports, completeness checks and publication-readiness criteria are advisory diagnostics, not permission gates/i);
+    assert.match(request.instructions, /acceptance reports and completeness checks do not prevent draft creation, saving, editing or manual export/i);
+    assert.match(request.instructions, /batch orchestrator marks a lot BLOCKED unless every returned variant is READY/i);
     assert.match(request.instructions, /mandatory presentation CTA never blocks generation, editing, saving or export/i);
     assert.match(request.instructions, /CTA POLICY \(Avito-first\).*MANDATORY FOR NEW_BUILD SELLING LISTINGS/s);
     assert.equal((request.instructions.match(/CTA POLICY \(Avito-first\)/g) ?? []).length, 1);
