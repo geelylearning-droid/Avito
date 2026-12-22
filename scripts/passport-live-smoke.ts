@@ -9,6 +9,9 @@ const SITES = [
   { id: "clouds", name: "Облака", url: "https://semya.group/oblaka" },
   { id: "dom-48", name: "Дом 48", url: "https://semya.group/dom-48" },
   { id: "eclipse", name: "Эклипс", url: "https://rzv.ru/objects/v-realizatsii/eklips/" },
+  // First owner-selected real pilot. This remains an isolated public-GET smoke:
+  // it does not persist a passport, register official authority, or publish a listing.
+  { id: "metropol", name: "Метрополь", url: "https://rzv.ru/objects/v-realizatsii/metropol/" },
 ] as const;
 
 type RobotsRule = { allow: boolean; path: string };
