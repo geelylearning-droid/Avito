@@ -42,6 +42,7 @@ const complete: AvitoNewBuildFeedPrerequisitesInput = {
     checkedAt: asOf,
     contactNameConfigured: true,
     contactPhoneConfigured: true,
+    evidenceReference: "avito-account:profile/check-2",
   },
   categorySchema: {
     source: "AVITO_OFFICIAL_TEMPLATE",
@@ -50,6 +51,7 @@ const complete: AvitoNewBuildFeedPrerequisitesInput = {
     templateId: "verified-template-id",
     retrievedAt: asOf,
     sha256: "a".repeat(64),
+    snapshotReference: "artifact:avito-category-schema-1",
   },
 };
 
@@ -161,4 +163,15 @@ test("invalid evaluation timestamp and unrecognized relationship values fail clo
     agencyRelationship: { ...complete.agencyRelationship!, relationship: "SOME_OTHER_STATUS" as never },
   });
   assert.ok(invalidRelationship.blockers.includes("agency_relationship_unverified"));
+});
+
+
+test("account profile and category schema must retain evidence references", () => {
+  const report = evaluateAvitoNewBuildFeedPrerequisites({
+    ...complete,
+    sellerContact: { ...complete.sellerContact!, evidenceReference: "" },
+    categorySchema: { ...complete.categorySchema!, snapshotReference: "" },
+  });
+  assert.ok(report.blockers.includes("seller_contact_evidence_missing"));
+  assert.ok(report.blockers.includes("category_schema_invalid"));
 });
