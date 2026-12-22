@@ -8,13 +8,13 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.equal(result.model, "deterministic-synthetic-demo");
   assert.equal(result.saved, false);
   assert.equal(result.published, false);
-  assert.equal(result.scenarios.length, 3);
+  assert.equal(result.scenarios.length, 4);
   assert.deepEqual(result.scenarios.map((scenario) => scenario.id), [
-    "first-home", "family", "investor-incomplete",
+    "first-home", "family", "finished-ready", "investor-incomplete",
   ]);
 
   const totalVariants = result.scenarios.flatMap((scenario) => scenario.variants);
-  assert.equal(totalVariants.length, 6);
+  assert.equal(totalVariants.length, 8);
   for (const scenario of result.scenarios) {
     assert.match(scenario.fixture.label, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/);
     assert.ok(scenario.fixture.buyerBrief.primaryGoal.length > 20);
@@ -39,6 +39,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       "first-home": /10,4 м²|16,8 м²/u,
       "family": /14,2 м²|11,8 м²|19,6 м²/u,
       "investor-incomplete": /900 м/u,
+      "finished-ready": /25,6 м²|15,4 м²/u,
     };
     assert.ok(
       scenario.variants.every((variant) => titleProofPatterns[scenario.id]!.test(variant.title)),
@@ -78,9 +79,15 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   const firstHome = result.scenarios.find((scenario) => scenario.id === "first-home")!;
   const family = result.scenarios.find((scenario) => scenario.id === "family")!;
   const investor = result.scenarios.find((scenario) => scenario.id === "investor-incomplete")!;
+  const finished = result.scenarios.find((scenario) => scenario.id === "finished-ready")!;
   assert.match(firstHome.variants[1]!.description, /разделение общей зоны и места для сна|разные пространства для сна/iu);
   assert.match(family.variants[1]!.description, /родителям и ребёнку организовать разные места для сна|разделить места для сна/iu);
   assert.match(investor.variants[1]!.title, /900 м/);
+  assert.match(finished.variants[0]!.description, /инженерная доска.*окрашенные стены.*керамогранит/iu);
+  assert.match(finished.variants[0]!.description, /входная группа с консьержем.*озеленение/iu);
+  assert.match(finished.variants[0]!.description, /8 минут пешком.*11 минут пешком/iu);
+  assert.match(finished.variants[1]!.description, /общая зона.*две спальни/iu);
+  assert.match(finished.fixture.firstReply.message, /Бытовая техника — бытовая техника не включена/iu);
   assert.match(investor.variants[1]!.description, /не хватает арендной ставки/);
   assert.doesNotMatch(investor.variants[1]!.description, /окупаемость составит|доходность гарантирована/i);
   assert.ok(investor.fixture.firstReply.deliverable.contents.some((item) => item.label === "Не хватает данных"));
