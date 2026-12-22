@@ -9,11 +9,21 @@ import { hashAvitoConversationReference } from "../content/lead-magnet-delivery-
 function object(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 }
-function providerTimestamp(value: unknown): string | undefined {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0
-    ? new Date(value * 1000).toISOString()
-    : undefined;
+
+function providerTimestamp(value: unknown, label: string): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
+    throw new Error(`Avito ${label} timestamp is invalid`);
+  }
+  return new Date(value * 1000).toISOString();
 }
+
+function positiveExternalId(value: unknown): string | undefined {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
+  if (typeof value === "string" && /^\\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0) return value;
+  return undefined;
+}
+
 function stableUuid(seed: string): string {
   const bytes=createHash("sha256").update(seed).digest().subarray(0,16);
   bytes[6]=(bytes[6]!&0x0f)|0x50;
@@ -30,7 +40,7 @@ export interface AvitoConversationPersistenceConfig {
 }
 
 export async function persistAvitoConversationPage(input: {
-  store: AvitoConversationStorage;
+  store: Pick<AvitoConversationStorage, "saveConversation" | "saveMessage">;
   config: AvitoConversationPersistenceConfig;
   chat: unknown;
   messages: readonly unknown[];
@@ -40,28 +50,43 @@ export async function persistAvitoConversationPage(input: {
   if (!chat || typeof chat.id!=="string" || !chat.id.trim()) throw new Error("Avito chat ID is required for persistence");
   const config=input.config;
   if (!Number.isSafeInteger(config.avitoAccountId)||config.avitoAccountId<=0) throw new Error("Avito account ID is invalid");
-  if (config.encryptionKey.length!==32 || config.referenceHmacKey.length<32) throw new Error("Avito conversation cryptographic configuration is invalid");
+  if (Buffer.byteLength(config.referenceHmacKey,"utf8")<32) throw new Error("Avito conversation HMAC key must contain at least 32 bytes");
+  if (config.encryptionKey.length!==32 || !config.encryptionKeyVersion.trim()) {
+    throw new Error("Avito conversation encryption configuration is invalid");
+  }
 
   const conversationRefHash=hashAvitoConversationReference(chat.id,config.referenceHmacKey);
   const conversationId=stableUuid("avito-conversation-v1:"+config.avitoAccountId+":"+conversationRefHash);
   const context=object(chat.context);
   const contextValue=object(context?.value);
+  const contextExternalId=positiveExternalId(contextValue?.id);
+  if (contextValue?.id !== undefined && !contextExternalId) {
+    throw new Error("Avito chat context contains an invalid external item ID");
+  }
+  const suppliedExternalId=input.listing?.externalItemId;
+  if (suppliedExternalId !== undefined && suppliedExternalId !== contextExternalId) {
+    throw new Error("Supplied listing external ID does not match the Avito chat context");
+  }
+  const externalItemId=suppliedExternalId ?? contextExternalId;
+  if (input.listing?.listingId !== undefined && !input.listing.listingId.trim()) {
+    throw new Error("Internal listing ID must be non-empty");
+  }
+  const chatCreated=providerTimestamp(chat.created,"chat created");
+  const chatUpdated=providerTimestamp(chat.updated,"chat updated");
   const chatLast=object(chat.last_message);
-  const externalItemId=input.listing?.externalItemId ??
-    (typeof contextValue?.id==="number"||typeof contextValue?.id==="string" ? String(contextValue.id) : undefined);
-  const listingId=input.listing?.listingId;
-  const chatCreated=providerTimestamp(chat.created);
-  const chatUpdated=providerTimestamp(chat.updated);
-  const lastMessageAt=providerTimestamp(chatLast?.created);
+  const lastMessageAt=providerTimestamp(chatLast?.created,"last message created");
 
   await input.store.saveConversation({
     id:conversationId,
     avitoAccountId:config.avitoAccountId,
     conversationRefHash,
-    providerChatId:encryptAvitoValue(chat.id,config.encryptionKey,config.encryptionKeyVersion),
-    ...(listingId?{listingId}:{}),
+    providerChatId:encryptAvitoValue(
+      chat.id,config.encryptionKey,config.encryptionKeyVersion,
+      `avito-chat:${config.avitoAccountId}:${conversationRefHash}`,
+    ),
+    ...(input.listing?.listingId?{listingId:input.listing.listingId}:{}),
     ...(externalItemId?{listingExternalItemId:externalItemId}:{}),
-    ...(typeof context?.type==="string"?{chatType:context.type}:{}),
+    ...(typeof context?.type==="string"&&context.type.trim()?{chatType:context.type}:{}),
     ...(chatCreated?{providerCreatedAt:chatCreated}:{}),
     ...(chatUpdated?{providerUpdatedAt:chatUpdated}:{}),
     ...(lastMessageAt?{lastMessageAt}:{}),
@@ -74,25 +99,30 @@ export async function persistAvitoConversationPage(input: {
     if (!message || typeof message.id!=="string" || !message.id.trim()) throw new Error("Avito message ID is required");
     if (message.direction!=="in" && message.direction!=="out") throw new Error("Avito message direction is invalid");
     if (typeof message.type!=="string" || !message.type.trim()) throw new Error("Avito message type is required");
-    const occurredAt=providerTimestamp(message.created);
-    if (!occurredAt) throw new Error("Avito message timestamp is invalid");
+    const occurredAt=providerTimestamp(message.created,"message created");
+    if (!occurredAt) throw new Error("Avito message timestamp is required");
     const messageRefHash=createHmac("sha256",config.referenceHmacKey)
       .update("avito-message-v1:"+conversationRefHash+":"+message.id).digest("hex");
-    const content=object(message.content);
-    const text=typeof content?.text==="string" ? content.text : undefined;
-    const body=text===undefined?undefined:encryptAvitoValue(text,config.encryptionKey,config.encryptionKeyVersion);
-    const metadata:Record<string,string|number|boolean|null> = {};
-    if(typeof message.is_read==="boolean") metadata.isRead=message.is_read;
+    const messageId=stableUuid("avito-message-v1:"+messageRefHash);
+    const serializedContent=message.content===undefined?undefined:JSON.stringify(message.content);
+    if (message.content!==undefined && serializedContent===undefined) throw new Error("Avito message content cannot be serialized");
+    const body=serializedContent===undefined?undefined:encryptAvitoValue(
+      serializedContent,config.encryptionKey,config.encryptionKeyVersion,
+      `avito-message-body:${conversationId}:${messageRefHash}`,
+    );
     const result=await input.store.saveMessage({
-      id:stableUuid("avito-message-v1:"+messageRefHash),
+      id:messageId,
       conversationId,
       messageRefHash,
-      providerMessageId:encryptAvitoValue(message.id,config.encryptionKey,config.encryptionKeyVersion),
+      providerMessageId:encryptAvitoValue(
+        message.id,config.encryptionKey,config.encryptionKeyVersion,
+        `avito-message-id:${conversationId}:${messageRefHash}`,
+      ),
       direction:message.direction,
       contentType:message.type,
       occurredAt,
-      ...(body?{body,bodyFingerprint:fingerprintAvitoBody(text!,config.encryptionKey)}:{}),
-      ...(Object.keys(metadata).length?{safeMetadata:metadata}:{}),
+      ...(body?{body,bodyFingerprint:fingerprintAvitoBody(serializedContent!,Buffer.from(config.referenceHmacKey,"utf8"))}:{}),
+      ...(typeof message.is_read==="boolean"?{safeMetadata:{isRead:message.is_read}}:{}),
     });
     if(result==="INSERTED") insertedMessages++;
     else existingMessages++;
