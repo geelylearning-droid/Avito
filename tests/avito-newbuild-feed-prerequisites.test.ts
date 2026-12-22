@@ -150,3 +150,15 @@ test("complex directory mapping is not silently treated as a building mapping", 
   });
   assert.ok(report.blockers.includes("directory_mapping_scope_mismatch"));
 });
+
+
+test("invalid evaluation timestamp and unrecognized relationship values fail closed", () => {
+  const invalidDate = evaluateAvitoNewBuildFeedPrerequisites({ ...complete, asOf: "not-a-date" });
+  assert.ok(invalidDate.blockers.includes("evaluation_date_invalid"));
+
+  const invalidRelationship = evaluateAvitoNewBuildFeedPrerequisites({
+    ...complete,
+    agencyRelationship: { ...complete.agencyRelationship!, relationship: "SOME_OTHER_STATUS" as never },
+  });
+  assert.ok(invalidRelationship.blockers.includes("agency_relationship_unverified"));
+});
