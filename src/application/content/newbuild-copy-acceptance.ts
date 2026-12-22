@@ -386,10 +386,10 @@ export function evaluateNewBuildCopyAcceptance(input: {
     "HOOK", "BUYER_PAIN", "JTBD", "LEAD_MAGNET", "COMPLIANCE",
   ] as const).map((key) => ({
     key,
-    score: checks.filter((check) => check.criterion === key && check.passed).length,
+    score: Math.min(2, checks.filter((check) => check.criterion === key && check.passed).length),
     maximumScore: 2,
   }));
-  const score = checks.filter((check) => check.passed).length;
+  const score = criteria.reduce((total, criterion) => total + criterion.score, 0);
   const noZeroCriterion = criteria.every((criterion) => criterion.score > 0);
   const status = score >= 9 && noZeroCriterion && blockers.length === 0 ? "READY" :
     questions.length > 0 ? "NEEDS_DATA" : "NOT_READY";
