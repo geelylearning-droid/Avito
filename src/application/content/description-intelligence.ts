@@ -852,8 +852,9 @@ const MATERIAL_DESCRIPTOR_PATTERNS = [
 function analyzeFactIntegrity(content: ContentVersion, facts: readonly VerifiedPropertyFact[]): FactIntegrityReport {
   const trusted = facts.filter(isTrusted);
   const trustedByKey = new Map(trusted.map((fact) => [fact.key, fact]));
-  const declaredFactKeys = [...new Set(content.claims.map((claim) => claim.claim.split("=")[0] ?? ""))];
-  const unsupportedDeclaredClaims = content.claims.filter((claim) => {
+  const claims = content.claims ?? [];
+  const declaredFactKeys = [...new Set(claims.map((claim) => claim.claim.split("=")[0] ?? ""))];
+  const unsupportedDeclaredClaims = claims.filter((claim) => {
     const key = claim.claim.split("=")[0] ?? "";
     const fact = trustedByKey.get(key);
     return !fact || claim.claim !== key + "=" + String(fact.value).trim() || claim.provenance.source === "ai";
