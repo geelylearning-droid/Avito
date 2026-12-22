@@ -32,7 +32,7 @@ test("new-build plan adds narrative and mandatory presentation CTA skills", () =
   assert.ok(plan.skills.includes("NARRATIVE_ARCHITECTURE"));
   assert.ok(plan.skills.includes("NEW_BUILD_OFFER"));
   assert.match(plan.instructions, /Never repeat the exact complex name or listing price/i);
-  assert.match(plan.instructions, /подробную презентацию этого ЖК/i);
+  assert.match(plan.instructions, /detailed presentation of this ЖК/i);
   assert.match(plan.instructions, /explicit Buyer Brief/i);
 });
 
