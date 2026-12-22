@@ -119,6 +119,56 @@ test("complete evidence-backed new-build draft can pass the 9-of-10 publication 
   assert.equal(report.hardBlockers.length, 0);
 });
 
+
+
+test("acceptance follows an owner-selected video offer instead of requiring a presentation", () => {
+  const videoAsset = {
+    ...leadMagnetAssets[0]!,
+    kind: "VIDEO" as const,
+    title: "Видеообзор корпуса",
+    deliverableSummary: "видеообзор входной группы и корпуса",
+    operationalEvidence: {
+      ...leadMagnetAssets[0]!.operationalEvidence,
+      passportMediaId: "media-video-1",
+      passportArtifactId: "artifact-video-1",
+      assetLocator: "artifact:artifact-video-1",
+    },
+  };
+  const videoVersion = {
+    ...passportVersion,
+    snapshot: {
+      ...passportVersion.snapshot,
+      artifacts: [...passportVersion.snapshot.artifacts, {
+        ...passportVersion.snapshot.artifacts[0]!,
+        id: "artifact-video-1",
+        storageRef: "artifact:artifact-video-1",
+      }],
+      media: [{
+        ...passportVersion.snapshot.media[0]!,
+        id: "media-video-1",
+        kind: "VIDEO" as const,
+        artifactId: "artifact-video-1",
+        displayLabel: "Видеообзор корпуса",
+        leadMagnet: { deliverableSummary: "видеообзор входной группы и корпуса", primary: true },
+      }],
+    },
+  } as PropertyPassportVersion;
+  const description = "Квартира с отдельной спальней 13,1 м² и кухней-гостиной 18,2 м². Воронеж, Центральный район. Сдача — IV квартал 2027. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат — отправлю «Видеообзор корпуса».";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content(description, "Пара, которой нужна отдельная спальня"),
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
+      concerns: ["Нужна отдельная спальня", "Размер общей зоны", "Ежедневные маршруты"],
+    },
+    leadMagnetAssets: [videoAsset],
+    passportVersion: videoVersion,
+  });
+  assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, true);
+  assert.equal(report.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"), false);
+});
 test("new-build acceptance rejects a generic CTA even when no presentation asset is attached", () => {
   const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат, чтобы уточнить, подходит ли IV квартал 2027 для вашего плана переезда.";
   const report = evaluateNewBuildCopyAcceptance({
