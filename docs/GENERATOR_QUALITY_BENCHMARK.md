@@ -176,7 +176,7 @@ The earlier draft opened with total area and a room-measurement list, then said 
 
 ### Executable layered-evidence regression
 
-The rich Case D fixture is covered by \`tests/ai-copywriter.test.ts\`: when the passport contains verified complex/courtyard and pedestrian-route facts, Copy Critic flags omitted building/complex and location layers; when the copy expresses both facts, those diagnostics clear. This verifies layer coverage only. It does not claim that a deterministic fixture proves live model persuasion or conversion.
+A focused layered-evidence regression in \`tests/ai-copywriter.test.ts\` verifies that Copy Critic flags omitted verified complex/courtyard and nearby-park layers, and clears those diagnostics when the facts are expressed. This is only partial coverage of Case D: it does not yet execute the full finished-interior, Buyer Brief, equipment-exclusion and broker scenario. It does not prove live model persuasion or conversion.
 
 ## Angle differentiation rubric
 
