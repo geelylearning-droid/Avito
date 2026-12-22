@@ -1,0 +1,38 @@
+import { createInterface } from "node:readline";
+
+if (process.env.AVITO_MCP_MODE !== "read_only") process.exit(21);
+const allowed = new Set((process.env.AVITO_MCP_ALLOW_TOOLS ?? "").split(","));
+if (!allowed.has("user_get_user_balance") || allowed.has("items_update_price")) process.exit(22);
+
+const lines = createInterface({ input: process.stdin });
+function send(id, result) {
+  process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id, result }) + "\n");
+}
+lines.on("line", (line) => {
+  let message;
+  try { message = JSON.parse(line); } catch { process.exit(23); }
+  if (message.method === "initialize") {
+    send(message.id, {
+      protocolVersion: "2025-11-25",
+      capabilities: { tools: {} },
+      serverInfo: { name: "avito-mcp-test-fixture", version: "0.0.0" },
+    });
+  } else if (message.method === "tools/list") {
+    send(message.id, {
+      tools: [{
+        name: "user_get_user_balance",
+        description: "Read fictional test balance",
+        inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      }],
+    });
+  } else if (message.method === "tools/call") {
+    if (message.params?.name !== "user_get_user_balance") {
+      send(message.id, { content: [{ type: "text", text: "blocked" }], isError: true });
+    } else {
+      send(message.id, {
+        content: [{ type: "text", text: "Fictional balance: 5000 RUB" }],
+        structuredContent: { real: 5000, bonus: 0, currency: "RUB", fixture: true },
+      });
+    }
+  }
+});
