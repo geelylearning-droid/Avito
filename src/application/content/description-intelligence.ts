@@ -932,8 +932,13 @@ function analyzeQuality(
   // a component of that presentation, not a second independently promised asset.
   const presentationContainsFloorPlan = detectedLeadMagnetKinds.includes("PRESENTATION") &&
     /презентац[а-яё]*[^.!?\n]{0,100}(?:планировк[а-яё]*|схем[а-яё]* квартиры)/i.test(description);
-  const proposedLeadMagnetKinds = detectedLeadMagnetKinds.filter((kind) =>
-    !(kind === "FLOOR_PLAN" && presentationContainsFloorPlan));
+  const ownerSelectedOfferKinds = assets
+    .filter((asset) => asset.title.trim().length >= 3 && description.toLocaleLowerCase("ru").includes(asset.title.trim().toLocaleLowerCase("ru")))
+    .map((asset) => asset.kind);
+  const proposedLeadMagnetKinds = [...new Set([
+    ...detectedLeadMagnetKinds.filter((kind) => !(kind === "FLOOR_PLAN" && presentationContainsFloorPlan)),
+    ...ownerSelectedOfferKinds,
+  ])];
   const readyAssets = assets.filter((asset) => isOperationallyReadyLeadMagnet(asset));
   // Every non-presentation deliverable must be attached and operationally ready.
   // Presentation is owner-managed, but it is still selected explicitly in the passport.
@@ -1142,12 +1147,12 @@ function buildQualityDimensions(
     },
     {
       key: "CTA", label: "Призыв к действию", status: ctaStatus,
-      explanation: !quality.cta.present ? "В продающем объявлении отсутствует обязательный CTA с предложением получить подробную презентацию ЖК." :
+      explanation: !quality.cta.present ? "В продающем объявлении отсутствует CTA с предложением владельца, выбранным для этого объекта." :
         !quality.cta.isFinal ? "Призыв найден, но не завершает описание." :
         quality.cta.count > 1 ? "Обнаружено несколько конкурирующих призывов." :
         ctaGeneric ? "Призыв есть, но сформулирован слишком общо и не предлагает полезного следующего шага." :
         "Найден один конкретный призыв в конце описания.",
-      recommendation: !quality.cta.present ? "Добавьте в конец объявления один конкретный призыв написать в чат Avito и получить подробную презентацию ЖК. Подготовка презентации находится вне ответственности генератора." :
+      recommendation: !quality.cta.present ? "Добавьте в конец объявления один конкретный призыв написать в чат Avito и получить выбранный владельцем материал из паспорта. Не подменяйте его презентацией или другой услугой." :
         ctaStatus === "GOOD" ? "Оставьте один конкретный и выполнимый следующий шаг." :
         "Замените общий призыв конкретным действием или вопросом, связанным с целью либо подтверждённым опасением покупателя.",
       evidence: quality.cta.examples,
