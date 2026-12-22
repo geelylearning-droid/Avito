@@ -197,6 +197,7 @@ export interface ContentVersion {
       supportingFactKeys: string[];
       objectionAddressed: string | null;
       narrativeLogic: string;
+      referencePattern?: "SADOVYE_KVARTALY" | "SHAGAL" | "PRIME_PARK" | "CIAN_EXPERT" | "CONCISE_FACTUAL";
       /** Provisional buyer-task hypothesis with traceable source/fact references; never a reported buyer need. */
       buyerHypothesis?: {
         statement: string;
