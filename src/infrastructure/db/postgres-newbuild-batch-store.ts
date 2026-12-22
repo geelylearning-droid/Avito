@@ -88,6 +88,7 @@ export class PostgresNewBuildBatchStore {
   async createOrResumeRun(input: CreateNewBuildBatchRunInput): Promise<NewBuildBatchRun> {
     if (!input.passportId.trim()) throw new Error("passportId is required");
     if (!Number.isInteger(input.passportVersion) || input.passportVersion < 1) throw new Error("passportVersion must be positive");
+    if (!/^[a-f0-9]{64}$/.test(input.generationContextHash)) throw new Error("generationContextHash must be a SHA-256 hex digest");
     if (!input.selectedLotIds.length || input.selectedLotIds.length > 500) throw new Error("Batch must contain 1–500 lots");
     const uniqueIds = [...new Set(input.selectedLotIds.map((id) => id.trim()))];
     if (uniqueIds.some((id) => !id || id.length > 160)) throw new Error("Lot IDs must contain 1–160 characters");
