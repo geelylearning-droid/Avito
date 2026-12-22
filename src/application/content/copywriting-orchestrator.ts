@@ -1,5 +1,5 @@
 import type { BuyerBriefInput } from "./description-intelligence.js";
-import type { OwnerContextMaterial } from "./ai-copywriter.js";
+import type { OwnerContextMaterial, BrokerPersona } from "./ai-copywriter.js";
 import type { ComplexMarketingProfile } from "../property/build-complex-marketing-profile.js";
 
 export const COPYWRITING_MASTER_SPEC_VERSION = "1.0";
@@ -41,6 +41,7 @@ export interface CopywritingOrchestrationInput {
   allowedFacts: Readonly<Record<string, string | number>>;
   displayedCharacteristics?: readonly string[];
   buyerBrief?: BuyerBriefInput;
+  brokerPersona?: BrokerPersona;
   marketingProfile?: ComplexMarketingProfile;
   ownerContext?: readonly OwnerContextMaterial[];
 }
@@ -75,6 +76,7 @@ export function buildCopywritingOrchestrationPlan(input: CopywritingOrchestratio
   ];
   const contextRules = [
     input.buyerBrief ? "An explicit Buyer Brief is supplied and takes precedence over inferred personas." : "No explicit Buyer Brief is supplied; any buyer segment is a cautious internal hypothesis.",
+    input.brokerPersona ? "A real configured broker persona is supplied; use only its exact name, role, optional company and responsibility in the personal trust layer." : "No configured broker profile is supplied; do not invent a named agent, company, credentials or personal responsibility. Mark publication readiness as requiring profile setup.",
     input.marketingProfile ? "A project marketing profile is supplied as positioning context, not as evidence for property claims." : "No marketing profile is supplied.",
     input.ownerContext?.length ? "Owner context is contextual research only; it is not evidence for facts about this exact property." : "No owner context materials are supplied.",
     "Requested editorial angles: " + input.requiredAngles.join(", ") + ". Keep each requested angle materially distinct without changing the buyer's real context.",
