@@ -49,7 +49,7 @@ test("parses XML field tags, allowed values and conditional dependencies", () =>
         dependencies: [{ action: "visible", clause: "and", pairs: [{ clause: "value", source_field_tag: "Category", values: ["Квартиры"] }] }],
       }],
     }, {
-      tag: "InternalNote", label: "Служебное поле", feed_format: ["excel"], content: [],
+      tag: "InternalNote", label: "Служебное поле", feed_format: ["excel"], content: [], children: [{ tag: "SubField", label: "Подполе", feed_format: ["xml"], content: [] }],
     }],
   }, "novostroyki");
   assert.equal(schema.fields[0]?.tag, "Rooms");
