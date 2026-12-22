@@ -156,7 +156,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       const chatRefHash = "a".repeat(64);
       await conversationStore.saveConversation({
         id: conversationId, avitoAccountId: 123456, conversationRefHash: chatRefHash,
-        providerChatId: encryptAvitoValue(chatId, encryptionKey, "test-k1"),
+        providerChatId: encryptAvitoValue(chatId, encryptionKey, "test-k1", `avito-chat:123456:${chatRefHash}`),
         listingId: randomUUID(), listingExternalItemId: "SYNTHETIC-ITEM-1",
         chatType: "u2i", providerCreatedAt: "2026-12-23T10:00:00.000Z",
         providerUpdatedAt: "2026-12-23T10:01:00.000Z",
@@ -165,17 +165,20 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       const messageBody = "Synthetic private message body";
       const message = {
         id: messageId, conversationId, messageRefHash: "b".repeat(64),
-        providerMessageId: encryptAvitoValue("synthetic-provider-message-id", encryptionKey, "test-k1"),
+        providerMessageId: encryptAvitoValue("synthetic-provider-message-id", encryptionKey, "test-k1",
+          `avito-message-id:${conversationId}:${"b".repeat(64)}`),
         direction: "in" as const, contentType: "text",
         occurredAt: "2026-12-23T10:01:00.000Z",
-        body: encryptAvitoValue(messageBody, encryptionKey, "test-k1"),
+        body: encryptAvitoValue(messageBody, encryptionKey, "test-k1",
+          `avito-message-body:${conversationId}:${"b".repeat(64)}`),
         bodyFingerprint: fingerprintAvitoBody(messageBody, encryptionKey),
         safeMetadata: { source: "synthetic-fixture", language: "ru" },
       };
       assert.equal(await conversationStore.saveMessage(message), "INSERTED");
       assert.equal(await conversationStore.saveMessage({
         ...message,
-        body: encryptAvitoValue(messageBody, encryptionKey, "test-k1"),
+        body: encryptAvitoValue(messageBody, encryptionKey, "test-k1",
+          `avito-message-body:${conversationId}:${"b".repeat(64)}`),
       }), "ALREADY_EXISTS", "same message retry must be idempotent despite fresh AES-GCM nonce");
 
       const chatEnvelope = await pool.query<{ provider_chat_id_ciphertext: Buffer; provider_chat_id_nonce: Buffer; provider_chat_id_auth_tag: Buffer; provider_chat_id_key_version: string }>(
