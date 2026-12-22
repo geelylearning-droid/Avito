@@ -7,6 +7,7 @@ import {
   type AvitoConversationStorage,
 } from "../src/application/ingestion/avito-conversation-storage.js";
 import { persistAvitoConversationHistory } from "../src/application/ingestion/avito-conversation-ingestor.js";
+import { AvitoConversationSyncService } from "../src/application/ingestion/avito-conversation-sync.js";
 
 const hmacKey = "synthetic-conversation-hmac-key-with-at-least-32-characters";
 const encryptionKey = Buffer.from("0123456789abcdef0123456789abcdef", "utf8");
@@ -111,4 +112,55 @@ test("rejects malformed provider identity, timestamps and non-object message ent
   await assert.rejects(() => persistAvitoConversationHistory(store, {
     avitoAccountId: 321, chat: { id: "chat" }, messages: [null], hmacKey, encryptionKey, encryptionKeyVersion: "k1",
   }), /must be an object/);
+});
+
+test("sync coordinator reads chat and message pages, persists encrypted records and completes its lease", async () => {
+  const store = new MemoryConversationStore();
+  const calls: string[] = [];
+  const service = new AvitoConversationSyncService({
+    async listChats(input) {
+      calls.push("chats:" + input.offset);
+      return { chats: input.offset === 0 ? [{
+        id: "sync-chat-1", created: 1790000000, updated: 1790000100,
+        context: { type: "item", value: { id: 777 } },
+        last_message: { created: 1790000100 },
+      }] : [] };
+    },
+    async chatMessages(input) {
+      calls.push("messages:" + input.offset);
+      return input.offset === 0 ? [{
+        id: "sync-message-1", direction: "in", type: "text", created: 1790000100,
+        content: { text: "Synthetic enquiry" },
+      }] : [];
+    },
+  }, store, {
+    now: () => new Date("2026-12-23T10:00:00.000Z"),
+    resolveListing: id => id === "777" ? "listing-sync-1" : undefined,
+  });
+
+  const result = await service.syncAccount({
+    avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
+  });
+
+  assert.equal(result.status, "SUCCEEDED");
+  assert.equal(result.chatsReceived, 1);
+  assert.equal(result.messagesReceived, 1);
+  assert.equal(result.messagesInserted, 1);
+  assert.deepEqual(calls, ["chats:0", "messages:0"]);
+  assert.equal(store.conversations.size, 1);
+  assert.equal(store.messages.size, 1);
+});
+
+test("sync coordinator does not start a second run while another worker owns the lease", async () => {
+  const store = new MemoryConversationStore();
+  store.claimSyncLease = async () => false;
+  const service = new AvitoConversationSyncService({
+    async listChats() { throw new Error("must not call Avito read client while lease is busy"); },
+    async chatMessages() { throw new Error("must not call Avito read client while lease is busy"); },
+  }, store);
+  const result = await service.syncAccount({
+    avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
+  });
+  assert.equal(result.status, "BUSY");
+  assert.equal(result.syncRunId, undefined);
 });
