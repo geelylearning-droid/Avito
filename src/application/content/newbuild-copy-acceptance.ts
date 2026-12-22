@@ -227,9 +227,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const ctaText = extractCtaSentences(description).join(" ");
   const ctaActionCount = countPrimaryCtaActions(ctaText);
   const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
-  // Only the first ready asset passed by the passport adapter is the owner's
-  // selected offer. The CTA must name that exact deliverable; never substitute
-  // a presentation or silently accept a different attached asset.
+  // The passport adapter must pass exactly one valid owner-selected asset.
+  // Array order is not a selection mechanism; ambiguity is rejected below.
   const selectedOfferNamed = !!selectedAsset && assetTitleMatchesCopy(selectedAsset, ctaText);
   const selectedOfferValueDescribed = !!selectedAsset && assetValueMatchesCopy(selectedAsset, ctaText);
   const ctaSpecific = selectedOfferNamed &&
