@@ -332,8 +332,8 @@ test("passport lead-magnet handoff uses the exact bound artifact when explicitly
         sourceId: "source-1", artifactId: "artifact-1", rightsStatus: "CONFIRMED",
         rightsConfirmedBy: "manager-1", rightsConfirmedAt: now, displayLabel: "Презентация ЖК",
         leadMagnet: {
-          primary: true, ownerId: "sales-team", approvalStatus: "APPROVED", approvedBy: "manager-1", approvedAt: now, validUntil: "2099-12-31T23:59:59.000Z",
-          deliveryChannels: ["AVITO_CHAT"], primary: true, deliverableSummary: "Презентация проекта с планировками и условиями покупки.",
+          ownerId: "sales-team", approvalStatus: "APPROVED", approvedBy: "manager-1", approvedAt: now, validUntil: "2099-12-31T23:59:59.000Z",
+          deliveryChannels: ["AVITO_CHAT"], deliverableSummary: "Презентация проекта с планировками и условиями покупки.",
           primary: true,
           sla: { duration: "30 минут", confirmedBy: "manager-1", confirmedAt: now, processRef: "SOP-AVITO-CHAT-01" },
         },
