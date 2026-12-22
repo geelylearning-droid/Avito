@@ -176,7 +176,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <div id="passport-upload-fields" hidden style="margin-top:20px">
       <div class="field"><label>Материалы паспорта объекта (DOCX и RTF)</label><input id="passport-docx-file" type="file" multiple accept=".docx,.rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf"><p class="hint">Можно выбрать до 10 документов за раз. Каждый файл — до 5 МБ; оригиналы сохраняются в паспорте, а сопоставление доступно отдельно для каждого документа. Система автоматически предлагает поля для однозначных подписей; остальные фрагменты можно сопоставить вручную.</p></div>
       <button class="primary" id="passport-upload" type="button">Загрузить документы</button>
-      <div class="field" style="margin-top:16px"><label for="passport-inventory-csv-file">Квартирный реестр застройщика (CSV)</label><input id="passport-inventory-csv-file" type="file" accept=".csv,text/csv"><p class="hint">Один файл до 5 МБ и 500 квартир. Нужны колонки «Корпус» и «Квартира»; цена, площадь, комнаты, этаж и другие поля распознаются по заголовкам. Импортированные сведения сохраняются как кандидаты и не подтверждают право агентства на продажу.</p></div>
+      <div class="field" style="margin-top:16px"><label for="passport-inventory-csv-file">Квартирный реестр застройщика (CSV/XLSX)</label><input id="passport-inventory-csv-file" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><p class="hint">Один CSV или XLSX-файл до 5 МБ и 500 квартир. Для XLSX используется первый видимый лист. Нужны колонки «Корпус» и «Квартира»; цена, площадь, комнаты, этаж и другие поля распознаются по заголовкам. Импортированные сведения сохраняются как кандидаты и не подтверждают право агентства на продажу.</p></div>
       <button class="copy" id="passport-inventory-csv-import" type="button">Импортировать квартиры</button>
       <div class="hint" id="passport-inventory-csv-report" aria-live="polite"></div>
     </div>
@@ -1772,7 +1772,7 @@ document.getElementById("passport-inventory-csv-import").addEventListener("click
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());let binary="";
   for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
-  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId)+"/inventory-csv",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:file.name,contentBase64:btoa(binary),expectedVersion})});
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId)+"/inventory-file",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:file.name,contentBase64:btoa(binary),expectedVersion})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось импортировать квартирный реестр.");
   if(data.duplicateFile){report.textContent="Этот файл уже импортирован в паспорт. Новая версия не создавалась.";return;}
   if(passportWorkspaceState?.passportId!==passportId||passportWorkspaceState?.version!==expectedVersion)throw new Error("Паспорт изменился во время импорта. Обновите рабочее пространство.");
