@@ -4311,6 +4311,8 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "POST" && requestUrl.pathname === "/api/property-passport/batch-draft") {
       if (!newBuildBatchStore || !pool) { sendJson(res, 503, { error: "Хранилище массовой генерации недоступно." }); return; }
+      const fixtureMode = process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production";
+      if (!apiKey && !fixtureMode) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       const raw = await readBody(req, 100_000);
       if (!isObject(raw) ||
           typeof raw.passportId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.passportId) ||
@@ -4819,7 +4821,9 @@ const server = createServer(async (req, res) => {
 });
 server.listen(port, host, () => {
   process.stdout.write("Content Studio: http://" + host + ":" + port + "\n");
-  if (newBuildBatchStore) {
+  const batchGenerationAvailable = !!apiKey ||
+    (process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production");
+  if (newBuildBatchStore && batchGenerationAvailable) {
     const recover = () => {
       void newBuildBatchStore.listRecoverableRuns(200)
         .then((runs) => runs.forEach((run) => startNewBuildBatchWorker(run.batchId)))
@@ -4828,6 +4832,8 @@ server.listen(port, host, () => {
     recover();
     const recoveryTimer = setInterval(recover, 60_000);
     recoveryTimer.unref();
+  } else if (newBuildBatchStore) {
+    process.stdout.write("New-build batch recovery paused until OPENAI_API_KEY is configured.\n");
   }
   if (authConfigured) process.stdout.write("Content Studio access authentication: enabled\n");
   if (!apiKey) process.stdout.write("Set OPENAI_API_KEY to enable generation.\n");
