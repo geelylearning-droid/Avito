@@ -226,11 +226,33 @@ function destinationCategory(destination: NearbyDestinationInput): MarketingChar
     default: return "OTHER";
   }
 }
-function destinationAdvantage(destination: NearbyDestinationInput): BuyerAdvantage | undefined {
-  const metric = destination.walkingMinutes !== undefined
+function expectedDestinationCategory(destination: NearbyDestinationInput): MarketingCharacteristicCategory {
+  switch (destination.category) {
+    case "PARK": case "SQUARE": return "GREEN_SPACE";
+    case "SCHOOL": case "KINDERGARTEN": return "EDUCATION";
+    case "HEALTHCARE": case "PHARMACY": return "HEALTHCARE";
+    case "GROCERY": case "SHOPPING": return "RETAIL";
+    case "PUBLIC_TRANSPORT": return "TRANSPORT";
+    default: return "OTHER";
+  }
+}
+function destinationAdvantage(
+  destination: NearbyDestinationInput,
+  factsById: ReadonlyMap<string, PassportFactObservation>,
+): BuyerAdvantage | undefined {
+  const metric = destination.walkingMinutes !== undefined && Number.isFinite(destination.walkingMinutes) && destination.walkingMinutes > 0
     ? `примерно ${destination.walkingMinutes} мин пешком`
-    : destination.walkingDistanceMeters !== undefined ? `${destination.walkingDistanceMeters} м пешком` : undefined;
+    : destination.walkingDistanceMeters !== undefined && Number.isFinite(destination.walkingDistanceMeters) && destination.walkingDistanceMeters > 0
+      ? `${destination.walkingDistanceMeters} м пешком` : undefined;
   if (!metric) return undefined;
+  // A destination can support a buyer claim only when its own category and
+  // walking metric are linked to at least one usable passport fact of the
+  // same category. A school fact must never substantiate a nearby-park claim.
+  const supportingFactIds = unique((destination.sourceFactIds ?? []).filter((id) => {
+    const fact = factsById.get(id);
+    return Boolean(fact && usableFact(fact) && categoryFor(fact.factKey) === expectedDestinationCategory(destination));
+  }));
+  if (!supportingFactIds.length) return undefined;
   const category = destinationCategory(destination);
   const label = category === "GREEN_SPACE" ? "Зелёная зона"
     : category === "EDUCATION" ? "Образовательный объект"
@@ -245,7 +267,7 @@ function destinationAdvantage(destination: NearbyDestinationInput): BuyerAdvanta
     id: `destination-${destination.id}`, title: `${label} в пешей доступности`,
     explanation: `${destination.name} расположен(а) ${metric} от проекта.`,
     buyerRelevance: "Близость может сократить время на регулярные прогулки, поездки или бытовые задачи — в зависимости от типа объекта.",
-    useCases, supportingCharacteristicIds: [], supportingFactIds: destination.sourceFactIds ?? [], strength: "DIRECT",
+    useCases, supportingCharacteristicIds: [], supportingFactIds, strength: "DIRECT",
   };
 }
 const unique = <T>(items: readonly T[]): T[] => [...new Set(items)];
@@ -284,8 +306,9 @@ export function buildComplexMarketingProfile(
     });
   }
   const nearbyDestinations = [...(options.nearbyDestinations ?? [])];
+  const factsById = new Map(passport.facts.map((fact) => [fact.id, fact]));
   for (const destination of nearbyDestinations) {
-    const advantage = destinationAdvantage(destination);
+    const advantage = destinationAdvantage(destination, factsById);
     if (advantage) advantageMap.set(advantage.id, advantage);
   }
   const advantages = [...advantageMap.values()];
@@ -317,8 +340,15 @@ export function buildComplexMarketingProfile(
   const diagnostics: ComplexMarketingProfile["diagnostics"][number][] = [];
   if (!characteristics.length) diagnostics.push({ code: "marketing_profile_no_characteristics", message: "В паспорте пока нет пригодных для маркетингового профиля характеристик с заполненными значениями." });
   if (!advantages.length) diagnostics.push({ code: "marketing_profile_no_derived_advantages", message: "Характеристики сохранены, но для них пока нет правил преобразования в покупательские преимущества." });
-  if (nearbyDestinations.some((item) => item.walkingMinutes === undefined && item.walkingDistanceMeters === undefined)) diagnostics.push({
-    code: "nearby_destination_missing_walk_metric", message: "Для части объектов окружения не передано расстояние или время пешком; система не стала придумывать эти значения.",
+  if (nearbyDestinations.some((item) =>
+    !(item.walkingMinutes !== undefined && Number.isFinite(item.walkingMinutes) && item.walkingMinutes > 0) &&
+    !(item.walkingDistanceMeters !== undefined && Number.isFinite(item.walkingDistanceMeters) && item.walkingDistanceMeters > 0))) diagnostics.push({
+    code: "nearby_destination_missing_or_invalid_walk_metric",
+    message: "Для части объектов окружения отсутствует корректное положительное расстояние или время пешком; система не стала придумывать эти значения.",
+  });
+  if (nearbyDestinations.some((item) => !destinationAdvantage(item, factsById))) diagnostics.push({
+    code: "nearby_destination_missing_matching_evidence",
+    message: "Для части объектов окружения нет связанного пригодного факта паспорта той же категории; такие объекты не используются как покупательские преимущества.",
   });
   const summaryParts = [passport.complex.name, passport.complex.city,
     characteristics.length ? `характеристик: ${characteristics.length}` : "",
