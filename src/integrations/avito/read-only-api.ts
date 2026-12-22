@@ -92,6 +92,7 @@ export interface AvitoAutoloadUpload {
   source: string | null;
   startedAt: string | null;
   status: AvitoAutoloadUploadStatus | null;
+  raw: Readonly<Record<string, unknown>>;
 }
 export interface AvitoAutoloadItemMessage {
   code: number;
@@ -109,6 +110,7 @@ export interface AvitoAutoloadItem {
   avitoStatus: AvitoAutoloadItemStatus | null;
   feedName: string | null;
   url: string | null;
+  raw: Readonly<Record<string, unknown>>;
 }
 export interface AvitoAutoloadPagination {
   page: number;
@@ -218,6 +220,7 @@ function parseAutoloadUpload(value: unknown): AvitoAutoloadUpload {
     source: autoloadNullableString(raw.source, "source"),
     startedAt: raw.started_at === undefined || raw.started_at === null ? null : autoloadDate(raw.started_at, "started_at"),
     status: statusValue === undefined || statusValue === null ? null : statusValue as AvitoAutoloadUploadStatus,
+    raw: Object.freeze({ ...raw }),
   };
 }
 function parseAutoloadItem(value: unknown): AvitoAutoloadItem {
@@ -258,6 +261,7 @@ function parseAutoloadItem(value: unknown): AvitoAutoloadItem {
     avitoStatus: avitoStatus === undefined || avitoStatus === null ? null : avitoStatus as AvitoAutoloadItemStatus,
     feedName: autoloadNullableString(raw.feed_name, "feed_name"),
     url: autoloadNullableString(raw.url, "url"),
+    raw: Object.freeze({ ...raw }),
   };
 }
 function parseAutoloadPagination(value: unknown): AvitoAutoloadPagination {
@@ -293,8 +297,9 @@ function autoloadPage(value: number | undefined): number {
 }
 function autoloadDateFilter(value: string | undefined, label: string): string | undefined {
   if (value === undefined) return undefined;
-  if (!value.trim() || !Number.isFinite(Date.parse(value))) {
-    throw new AvitoIntegrationError("Autoload " + label + " must be an RFC3339 date-time", "CONTRACT");
+  const rfc3339 = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/;
+  if (!rfc3339.test(value) || !Number.isFinite(Date.parse(value))) {
+    throw new AvitoIntegrationError("Autoload " + label + " must be an RFC3339 date-time with timezone", "CONTRACT");
   }
   return value;
 }
