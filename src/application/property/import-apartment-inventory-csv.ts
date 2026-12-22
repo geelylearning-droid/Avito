@@ -265,6 +265,7 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
     const row = parsed.rows[index]!;
     const rowNumber = index + 1;
     try {
+      if (row.length > headers.length) throw new Error("В строке больше значений, чем колонок в заголовке.");
       const buildingName = readCell(row, columns.building);
       const unitReference = readCell(row, columns.unit);
       if (!buildingName || !unitReference) throw new Error("Не заполнены обязательные поля «Корпус» или «Квартира».");
@@ -305,6 +306,9 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
         values.push({ key, value, unit, columnIndex: columns[column]! });
       }
 
+      const externalId = readCell(row, columns.externalId);
+      if (externalId && seenExternalIds.has(externalId)) throw new Error("Повторяется внешний ID квартиры в файле.");
+      if (externalId) seenExternalIds.add(externalId);
       const buildingNameKey = buildingName.trim().toLocaleLowerCase("ru-RU");
       let building = buildings.find((item) => item.name.trim().toLocaleLowerCase("ru-RU") === buildingNameKey);
       if (!building) {
@@ -312,9 +316,6 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
         building = { id, complexId: input.passport.complex.id, name: buildingName };
         buildings.push(building); createdBuildings += 1;
       }
-      const externalId = readCell(row, columns.externalId);
-      if (externalId && seenExternalIds.has(externalId)) throw new Error("Повторяется внешний ID квартиры в файле.");
-      if (externalId) seenExternalIds.add(externalId);
       const existing = lots.find((item) =>
         (externalId && item.externalPropertyKey === externalId) ||
         (item.buildingId === building!.id &&
@@ -322,9 +323,6 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
       let lotId: string;
       if (existing) {
         lotId = existing.id;
-        if (externalId && existing.externalPropertyKey && existing.externalPropertyKey !== externalId) {
-          throw new Error("Внешний ID квартиры не совпадает с ранее сохранённым ID.");
-        }
         if (externalId && existing.externalPropertyKey && existing.externalPropertyKey !== externalId) {
           throw new Error("Внешний ID квартиры не совпадает с ранее сохранённым ID.");
         }
