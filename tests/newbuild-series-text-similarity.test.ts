@@ -84,11 +84,15 @@ test("compares all 50 prior drafts plus the three newly generated variants", () 
 
 
 test("batch review compares a focused lot against primary drafts from all 500 lots", () => {
-  const drafts = Array.from({ length: 500 }, (_, index) => ({
-    lotId: "lot-" + String(index + 1).padStart(3, "0"),
-    title: "Квартира " + (index + 1),
-    description: "Уникальный текст покупателя для квартиры номер " + (index + 1) + " с отдельными условиями и параметрами планировки.",
-  }));
+  const drafts = Array.from({ length: 500 }, (_, index) => {
+    const uniqueToken = [index % 26, Math.floor(index / 26) % 26, Math.floor(index / 676) % 26]
+      .map((value) => String.fromCharCode(97 + value)).join("");
+    return {
+      lotId: "lot-" + String(index + 1).padStart(3, "0"),
+      title: "Квартира " + (index + 1),
+      description: "Уникальный текст " + uniqueToken + " покупателя для квартиры номер " + (index + 1) + " с отдельными условиями и параметрами планировки.",
+    };
+  });
   drafts[499] = {
     ...drafts[499]!,
     title: "Повторённый заголовок",
