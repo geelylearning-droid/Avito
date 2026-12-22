@@ -154,7 +154,7 @@ class SyntheticPassportCopywriter implements CopywriterModel {
           primaryArgument: "Две отдельные спальни отделены от общей кухни-гостиной.",
           supportingFactKeys: ["lot.layout"],
           objectionAddressed: null,
-          narrativeLogic: "Сначала показать разделение личных и общих зон, затем указать срок корпуса и предложить презентацию.",
+          narrativeLogic: "Сначала показать разделение личных и общих зон, затем предложить подробную презентацию проекта.",
         },
       },
       LIFESTYLE: {
