@@ -18,7 +18,7 @@ test("synthetic first listing uses the canonical passport hierarchy and explicit
   assert.equal(version.snapshot.facts.some((fact) => fact.scope === "COMPLEX" && fact.subjectId === version.snapshot.complex.id), true);
   assert.equal(version.snapshot.facts.some((fact) => fact.scope === "BUILDING" && fact.subjectId === version.snapshot.buildings[0]!.id), true);
   assert.equal(version.snapshot.facts.some((fact) => fact.scope === "LOT" && fact.subjectId === version.snapshot.lots[0]!.id), true);
-  assert.equal(version.snapshot.applicability?.length, 3);
+  assert.equal(version.snapshot.applicability?.length, 2);
 });
 
 test("passport-backed synthetic walkthrough prepares, reviews, and exports one selected lot without persistence or publication", async () => {
@@ -51,5 +51,6 @@ test("passport-backed synthetic walkthrough prepares, reviews, and exports one s
   assert.match(extracted.value, /подробную презентацию ЖК/iu);
   assert.match(extracted.value, /54,6 м²/u);
   assert.match(extracted.value, /7 этаж/u);
+  assert.doesNotMatch(extracted.value, /I квартал 2028/u, "handover timing is not duplicated in the copy or export fixture");
   assert.match(extracted.value, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/u);
 });
