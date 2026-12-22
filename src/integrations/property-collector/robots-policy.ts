@@ -53,11 +53,13 @@ export function evaluateRobotsPolicy(
   }
 
   const token = userAgent.toLowerCase();
-  const specific = groups.filter(group => group.agents.some(agent =>
-    agent !== "*" && token.startsWith(agent),
-  ));
-  const selected = specific.length
-    ? specific
+  const matchingAgentTokens = groups.flatMap(group => group.agents)
+    .filter(agent => agent !== "*" && token.startsWith(agent));
+  const mostSpecificAgent = matchingAgentTokens.sort((a, b) => b.length - a.length)[0];
+  // The most-specific product token wins; repeated groups for that exact token
+  // are combined, while less-specific prefixes do not leak extra restrictions.
+  const selected = mostSpecificAgent
+    ? groups.filter(group => group.agents.includes(mostSpecificAgent))
     : groups.filter(group => group.agents.includes("*"));
   if (!selected.length) return { allowed: true, reason: "robots.txt contains no rules for this user-agent." };
 
