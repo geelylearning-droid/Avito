@@ -170,7 +170,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const readyAssets = (input.leadMagnetAssets ?? []).filter((asset) =>
     isOperationallyReadyLeadMagnet(asset, asOf) &&
     isLeadMagnetBoundToPassportVersion(asset, input.passportVersion) &&
-    ["PRESENTATION", "PAYMENT_CALCULATION"].includes(asset.kind));
+    ["PRESENTATION", "PAYMENT_CALCULATION", "VIDEO", "FLOOR_PLAN", "NEIGHBORHOOD_GUIDE", "OTHER"].includes(asset.kind));
   const selectedAsset = readyAssets.find((asset) => assetMatchesCopy(asset, description));
   // If the owner supplied an optional delivery timeframe, exclude it from
   // property-fact numeric matching so it is not mistaken for a walking-time claim.
