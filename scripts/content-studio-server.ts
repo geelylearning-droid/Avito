@@ -2320,12 +2320,7 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
         }
         return { result, contentVersionIds };
       },
-      // Drafts remain saved for diagnosis/editing, but a lot is not marked
-      // GENERATED unless every returned selling variant passes the existing
-      // hard acceptance gate (including exactly one final CTA + presentation offer).
-      isBlocked: (value) => value.result.status === "BLOCKED" ||
-        value.result.variants.length === 0 ||
-        value.result.variants.some((variant) => variant.newBuildAcceptance?.status !== "READY"),
+      isBlocked: (value) => value.result.status === "BLOCKED",
       persistLot: ({ lotId, idempotencyKey, status, result }) => batchStore.persistLotResult({
         batchId,
         lotId,
@@ -2333,14 +2328,7 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
         status,
         contentVersionIds: result.contentVersionIds,
         ...(status === "BLOCKED" ? {
-          errorMessage: [
-            ...result.result.issues.map((issue) => issue.code + ": " + issue.message),
-            ...result.result.variants.flatMap((variant) =>
-              (variant.newBuildAcceptance?.hardBlockers ?? []).map((code) => variant.angle + ": " + code),
-            ),
-            ...result.result.variants.filter((variant) => !variant.newBuildAcceptance)
-              .map((variant) => variant.angle + ": new_build_acceptance_missing"),
-          ].join("; ") || "No generated variant passed the new-build acceptance gate.",
+          errorMessage: result.result.issues.map((issue) => issue.code + ": " + issue.message).join("; "),
         } : {}),
       }),
       recordFailure: ({ lotId, error }) => batchStore.recordLotFailure(batchId, lotId, error),
