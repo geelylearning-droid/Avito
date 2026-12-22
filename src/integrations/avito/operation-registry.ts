@@ -103,10 +103,33 @@ export const AVITO_OPERATIONS = {
     evidence: "CONFIRMED_EXACT", method: "POST", path: "/autoload/v1/upload",
     mutation: true, financial: false, executable: false,
   },
+  // Autoload paths are present in the bundled official OpenAPI snapshot.
+  // Keep reads disabled until auth mode, response schemas and account/category
+  // entitlement are captured in an acceptance fixture.
+  autoloadUploads: {
+    capability: "autoload_uploads", evidence: "CONFIRMED_EXACT",
+    method: "GET", path: "/autoload/v4/uploads",
+    mutation: false, financial: false, executable: false,
+  },
   autoloadCurrent: {
     capability: "autoload_current", operationId: "getCurrentUpload",
     evidence: "CONFIRMED_EXACT", method: "GET", path: "/autoload/v4/uploads/current",
-    mutation: false, financial: false, executable: true,
+    mutation: false, financial: false, executable: false,
+  },
+  autoloadCurrentItems: {
+    capability: "autoload_current_items", evidence: "CONFIRMED_EXACT",
+    method: "GET", path: "/autoload/v4/uploads/current/items",
+    mutation: false, financial: false, executable: false,
+  },
+  autoloadLastSuccessful: {
+    capability: "autoload_last_successful", evidence: "CONFIRMED_EXACT",
+    method: "GET", path: "/autoload/v4/uploads/last_successful",
+    mutation: false, financial: false, executable: false,
+  },
+  autoloadLastSuccessfulItems: {
+    capability: "autoload_last_successful_items", evidence: "CONFIRMED_EXACT",
+    method: "GET", path: "/autoload/v4/uploads/last_successful/items",
+    mutation: false, financial: false, executable: false,
   },
 } as const satisfies Record<string, AvitoOperation>;
 
