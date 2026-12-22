@@ -2255,6 +2255,7 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
     // The existing single-lot route also treats conversion context as optional.
   }
   // Pin every lot to the exact passport snapshot captured for this batch.
+  const leaseHeartbeats = new Map<string, ReturnType<typeof setInterval>>();
   const pinnedPassportStore = {
     getLatestVersion: async (passportId: string) => passportId === run.passportId ? latestPassport : undefined,
     ...(passportStore.getUploadArtifact
@@ -2275,24 +2276,20 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
         const batchLotIdempotencyKey = newBuildBatchIdempotencyKey(
           run.passportId, run.passportVersion, lotId, run.constructionStage, run.generationContextHash,
         );
+        if (!leaseToken) throw new Error("Batch worker lease token is missing.");
         const heartbeat = setInterval(() => {
-          if (!leaseToken) return;
           void batchStore.heartbeatLot(batchId, lotId, leaseToken).catch((error) => {
             console.error("New-build batch lease refresh failed:", error);
           });
         }, 60_000);
-        let result: Awaited<ReturnType<typeof generateNewBuildVariantsFromLatestPassport>>;
-        try {
-          result = await generateNewBuildVariantsFromLatestPassport(pinnedPassportStore, model, {
-            passportId: run.passportId,
-            selectedLotId: lotId,
-            constructionStage: run.constructionStage,
-            ...(typeof generationContext.audience === "string" && generationContext.audience.trim() ? { audience: generationContext.audience.trim() } : {}),
-            ...(buyerBrief ? { buyerBrief } : {}),
-          }, performanceObservations);
-        } finally {
-          clearInterval(heartbeat);
-        }
+        leaseHeartbeats.set(leaseToken, heartbeat);
+        const result = await generateNewBuildVariantsFromLatestPassport(pinnedPassportStore, model, {
+          passportId: run.passportId,
+          selectedLotId: lotId,
+          constructionStage: run.constructionStage,
+          ...(typeof generationContext.audience === "string" && generationContext.audience.trim() ? { audience: generationContext.audience.trim() } : {}),
+          ...(buyerBrief ? { buyerBrief } : {}),
+        }, performanceObservations);
         if (result.status === "BLOCKED") return { result, contentVersionIds: [] as string[] };
         const saved = await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content, newBuildAcceptance }, batchVariantRank) => ({
           ...content,
@@ -2339,6 +2336,12 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
       recordFailure: ({ lotId, leaseToken, error }) => {
         if (!leaseToken) throw new Error("Batch worker lease token is missing.");
         return batchStore.recordLotFailure(batchId, lotId, leaseToken, error);
+      },
+      releaseLot: ({ leaseToken }) => {
+        if (!leaseToken) return;
+        const heartbeat = leaseHeartbeats.get(leaseToken);
+        if (heartbeat) clearInterval(heartbeat);
+        leaseHeartbeats.delete(leaseToken);
       },
     });
   } finally {
