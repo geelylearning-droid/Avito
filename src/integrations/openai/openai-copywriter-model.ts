@@ -11,7 +11,7 @@ interface ResponsesResult { output_text?: string }
 function buildOwnerSelectedLeadMagnetPolicy(input: { newBuild?: boolean; leadMagnetAssets?: readonly ReadyLeadMagnet[] }): string {
   if (input.newBuild === false) return "CTA POLICY: do not apply new-build lead-magnet rules to resale or rental listings.";
   if (input.newBuild !== true) return "CTA POLICY: apply new-build lead-magnet rules only when the caller explicitly marks this as NEW_BUILD.";
-  const selected = input.leadMagnetAssets?.[0];
+  const selected = input.leadMagnetAssets?.length === 1 ? input.leadMagnetAssets[0] : undefined;
   if (!selected) {
     return "CTA POLICY — NEW_BUILD: no owner-selected deliverable is attached to this copy run. Do not invent or default to a ЖК presentation, video, plan, calculation or other material. Do not replace the required lead-magnet CTA with a generic chat invitation. Draft the property copy without a fabricated offer; acceptance must remain NOT_READY until the owner selects and attaches the intended deliverable in the passport. Never promise bank approval, a mortgage rate or eligibility without current source-backed terms.";
   }
