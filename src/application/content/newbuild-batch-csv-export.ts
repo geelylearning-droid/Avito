@@ -90,3 +90,72 @@ export function buildNewBuildBatchCsvExport(
     excludedCount: input.lots.length - exportableLots.length,
   };
 }
+
+
+export interface PersistedNewBuildBatchExportCheckpoint {
+  lotId: string;
+  status: NewBuildBatchExportLot["status"];
+  contentVersionIds: readonly string[];
+}
+
+export interface PersistedNewBuildBatchExportContentVersion {
+  id: string;
+  title: string;
+  description: string;
+  angle?: string;
+  complianceStatus: string;
+  displayedCharacteristics?: readonly string[];
+  newBuildAcceptance?: { status?: string };
+}
+
+export interface PersistedNewBuildBatchExportPassport {
+  complex: { name: string };
+  buildings: readonly { id: string; name?: string }[];
+  lots: readonly { id: string; buildingId?: string; unitReference?: string }[];
+}
+
+/**
+ * Maps persisted batch checkpoints, content versions and passport entities into
+ * the exact CSV export contract used by the HTTP route. The first content
+ * version is the persisted primary draft; editorial state remains metadata.
+ */
+export function buildNewBuildBatchCsvExportFromPersisted(input: {
+  passport: PersistedNewBuildBatchExportPassport;
+  passportVersion: number;
+  checkpoints: readonly PersistedNewBuildBatchExportCheckpoint[];
+  contentVersions: readonly PersistedNewBuildBatchExportContentVersion[];
+}): NewBuildBatchCsvExportResult {
+  const versionsById = new Map(input.contentVersions.map((item) => [item.id, item]));
+  const buildingsById = new Map(input.passport.buildings.map((item) => [item.id, item]));
+  const lotsById = new Map(input.passport.lots.map((item) => [item.id, item]));
+  const lots = input.checkpoints.map((checkpoint): NewBuildBatchExportLot => {
+    const lot = lotsById.get(checkpoint.lotId);
+    const building = lot?.buildingId ? buildingsById.get(lot.buildingId) : undefined;
+    const primaryId = checkpoint.contentVersionIds[0];
+    const primary = primaryId ? versionsById.get(primaryId) : undefined;
+    return {
+      lotId: checkpoint.lotId,
+      status: checkpoint.status,
+      ...(building?.name ? { buildingName: building.name } : {}),
+      ...(lot?.unitReference ? { unitReference: lot.unitReference } : {}),
+      ...(primary ? {
+        primaryVariant: {
+          id: primary.id,
+          title: primary.title,
+          description: primary.description,
+          angle: primary.angle,
+          complianceStatus: primary.complianceStatus,
+          displayedCharacteristics: primary.displayedCharacteristics ?? [],
+          ...(primary.newBuildAcceptance ? {
+            newBuildAcceptance: { status: primary.newBuildAcceptance.status },
+          } : {}),
+        },
+      } : {}),
+    };
+  });
+  return buildNewBuildBatchCsvExport({
+    complexName: input.passport.complex.name,
+    passportVersion: input.passportVersion,
+    lots,
+  });
+}
