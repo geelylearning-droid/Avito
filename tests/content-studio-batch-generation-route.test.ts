@@ -47,3 +47,24 @@ test("the operator can launch all passport lots and see persisted per-lot progre
   assert.ok(source.includes('fetch("/api/property-passport/batch-draft/"+encodeURIComponent(batchId)'));
   assert.ok(source.includes("Сгенерировать объявления для всех квартир"));
 });
+
+
+test("batch status polling stays compact and listing content is loaded through a paginated results endpoint", () => {
+  assert.ok(source.includes('const batchResultsMatch = requestUrl.pathname.match'));
+  assert.ok(source.includes('requestedLimit > 20'));
+  assert.ok(source.includes('contentStore.listBatchLotContentVersions(contentVersionIds)'));
+  assert.ok(source.includes('data.totalCount'));
+  assert.ok(source.includes('passportLoadBatchResults(terminal.batchId,0)'));
+  assert.ok(source.includes('data-batch-page'));
+  const statusStart = source.indexOf('if (req.method === "GET" && batchStatusMatch)');
+  const statusEnd = source.indexOf('if (req.method === "POST" && requestUrl.pathname === "/api/property-passport/batch-draft")', statusStart);
+  const statusRoute = source.slice(statusStart, statusEnd);
+  assert.ok(!statusRoute.includes("listBatchLotContentVersions"), "status polling must not repeatedly download all generated copy");
+});
+
+test("batch review renders saved copywriter variants with source claims and original apartment context", () => {
+  assert.ok(source.includes("passportRenderCopyVariant(mapVariant(variant),true,context)"));
+  assert.ok(source.includes("usedFacts:variant.claims||[]"));
+  assert.ok(source.includes("constructionStage:data.constructionStage"));
+  assert.ok(source.includes("batchVariantRank"));
+});
