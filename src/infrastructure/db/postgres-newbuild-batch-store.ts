@@ -167,21 +167,23 @@ export class PostgresNewBuildBatchStore {
   }
 
   async persistLotResult(input: PersistNewBuildBatchLotInput): Promise<void> {
-    await this.pool.query(
+    const result = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
        SET status=$3,content_version_ids=$4::jsonb,error_message=NULL,completed_at=now(),updated_at=now()
        WHERE batch_id=$1 AND lot_id=$2 AND idempotency_key=$5`,
       [input.batchId, input.lotId, input.status, JSON.stringify(input.contentVersionIds ?? []), input.idempotencyKey],
     );
+    if (result.rowCount !== 1) throw new Error("Batch lot checkpoint was not found or its idempotency key did not match.");
   }
 
   async recordLotFailure(batchId: string, lotId: string, error: string): Promise<void> {
-    await this.pool.query(
+    const result = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
        SET status='FAILED',error_message=$3,completed_at=NULL,updated_at=now()
        WHERE batch_id=$1 AND lot_id=$2`,
       [batchId, lotId, error.slice(0, 4000)],
     );
+    if (result.rowCount !== 1) throw new Error("Batch lot checkpoint was not found.");
   }
 
   async finalizeRun(batchId: string): Promise<NewBuildBatchRun["status"]> {
