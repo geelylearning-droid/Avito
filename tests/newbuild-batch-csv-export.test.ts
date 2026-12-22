@@ -5,7 +5,7 @@ import { buildNewBuildBatchCsvExport } from "../src/application/content/newbuild
 const ready = {
   id: "version-1",
   title: "Квартира 48 м²",
-  description: "Отдельная спальня.\\nПодробная презентация ЖК — в чате.",
+  description: "Отдельная спальня.\nПодробная презентация ЖК — в чате.",
   angle: "FACT_FIRST",
   complianceStatus: "READY",
   displayedCharacteristics: ["48 м²", "2 комнаты"],
@@ -27,9 +27,9 @@ test("batch CSV exports every generated primary draft regardless of editorial st
 
   assert.equal(result.exportedCount, 3);
   assert.equal(result.excludedCount, 2);
-  assert.ok(result.csv.startsWith("\\uFEFF"));
+  assert.ok(result.csv.startsWith("\uFEFF"));
   assert.ok(result.csv.includes('"ЖК Северный парк";"7";"Корпус 1";"101";"lot-1"'));
-  assert.ok(result.csv.includes('"Отдельная спальня.\\nПодробная презентация ЖК — в чате."'));
+  assert.ok(result.csv.includes('"Отдельная спальня.\nПодробная презентация ЖК — в чате."'));
   assert.ok(result.csv.includes('"DRAFT";"BLOCKED"'));
   assert.ok(result.csv.includes('"DRAFT";"NOT_READY"'));
   assert.ok(!result.csv.includes("version-3"));
@@ -61,5 +61,5 @@ test("batch CSV with no generated primary drafts returns a header-only file and 
 
   assert.equal(result.exportedCount, 0);
   assert.equal(result.excludedCount, 1);
-  assert.equal(result.csv.split("\\r\\n").length, 2);
+  assert.equal(result.csv.split("\\r\n").length, 2);
 });
