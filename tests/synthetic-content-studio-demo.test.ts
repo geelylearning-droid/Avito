@@ -181,7 +181,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     "investment angle must not use the structured lot price as a headline hook");
   assert.match(investor.variants[1]!.description, /900 м до университета — ориентир для покупателя, которому важно сравнить локации под аренду/u,
     "connect the verified location fact to the investor's comparison task");
-  assert.match(investor.variants[1]!.description, /Данных об арендной ставке/);
+  assert.match(investor.variants[1]!.description, /Без данных об арендной ставке/);
   assert.doesNotMatch(investor.variants[1]!.description, /окупаемость составит|доходность гарантирована/i);
 
   for (const scenario of result.scenarios) {
