@@ -14,6 +14,14 @@ export interface AvitoAutoloadFieldContent {
   requiredByDependency?: boolean;
   values: readonly Readonly<Record<string, unknown>>[];
   dependencies: readonly Readonly<Record<string, unknown>>[];
+  valuesLinkJson?: string;
+  valuesLinkXml?: string;
+  isCatalog?: boolean;
+  nameInCatalog?: string | null;
+  dependenciesText: readonly string[];
+  warnings: readonly Readonly<Record<string, unknown>>[];
+  valuesRange?: Readonly<Record<string, unknown>>;
+  defaultValue?: Readonly<Record<string, unknown>>;
   raw: Readonly<Record<string, unknown>>;
 }
 
@@ -108,9 +116,27 @@ function parseFieldContent(value: unknown, tag: string): AvitoAutoloadFieldConte
   }
   const values = raw.values === undefined ? [] : raw.values;
   const dependencies = raw.dependencies === undefined ? [] : raw.dependencies;
+  const dependenciesText = raw.dependencies_text === undefined ? [] : raw.dependencies_text;
+  const warnings = raw.warnings === undefined || raw.warnings === null ? [] : raw.warnings;
+  const valuesRange = asRecord(raw.values_range);
+  const defaultValue = asRecord(raw.default);
   if (!Array.isArray(values) || !Array.isArray(dependencies) ||
-      values.some((item) => !asRecord(item)) || dependencies.some((item) => !asRecord(item))) {
-    return fail("Invalid values or dependencies for Avito Autoload field " + tag);
+      values.some((item) => !asRecord(item)) || dependencies.some((item) => !asRecord(item)) ||
+      !Array.isArray(dependenciesText) || dependenciesText.some((item) => typeof item !== "string") ||
+      !Array.isArray(warnings) || warnings.some((item) => !asRecord(item))) {
+    return fail("Invalid values, dependencies, warnings or ranges for Avito Autoload field " + tag);
+  }
+  if (raw.is_catalog !== undefined && typeof raw.is_catalog !== "boolean") {
+    return fail("Invalid catalog flag for Avito Autoload field " + tag);
+  }
+  if (raw.values_link_json !== undefined && raw.values_link_json !== null && typeof raw.values_link_json !== "string") {
+    return fail("Invalid JSON catalog URL for Avito Autoload field " + tag);
+  }
+  if (raw.values_link_xml !== undefined && raw.values_link_xml !== null && typeof raw.values_link_xml !== "string") {
+    return fail("Invalid XML catalog URL for Avito Autoload field " + tag);
+  }
+  if (raw.name_in_catalog !== undefined && raw.name_in_catalog !== null && typeof raw.name_in_catalog !== "string") {
+    return fail("Invalid catalog field name for Avito Autoload field " + tag);
   }
   return {
     ...(fieldType ? { fieldType: fieldType as AvitoAutoloadFieldContent["fieldType"] } : {}),
@@ -119,6 +145,14 @@ function parseFieldContent(value: unknown, tag: string): AvitoAutoloadFieldConte
     ...(typeof raw.required_by_dependency === "boolean" ? { requiredByDependency: raw.required_by_dependency } : {}),
     values: values.map((item) => Object.freeze({ ...(item as Record<string, unknown>) })),
     dependencies: dependencies.map((item) => Object.freeze({ ...(item as Record<string, unknown>) })),
+    ...(typeof raw.values_link_json === "string" ? { valuesLinkJson: raw.values_link_json } : {}),
+    ...(typeof raw.values_link_xml === "string" ? { valuesLinkXml: raw.values_link_xml } : {}),
+    ...(typeof raw.is_catalog === "boolean" ? { isCatalog: raw.is_catalog } : {}),
+    ...(typeof raw.name_in_catalog === "string" || raw.name_in_catalog === null ? { nameInCatalog: raw.name_in_catalog as string | null } : {}),
+    dependenciesText: [...dependenciesText] as string[],
+    warnings: warnings.map((item) => Object.freeze({ ...(item as Record<string, unknown>) })),
+    ...(valuesRange ? { valuesRange: Object.freeze({ ...valuesRange }) } : {}),
+    ...(defaultValue ? { defaultValue: Object.freeze({ ...defaultValue }) } : {}),
     raw: Object.freeze({ ...raw }),
   };
 }
