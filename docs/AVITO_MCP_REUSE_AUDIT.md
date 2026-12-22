@@ -225,7 +225,7 @@ Implemented on the integration branch:
 
 Data boundaries:
 - Avito conversation identity is scoped by Avito account and keyed HMAC; message identity is separately keyed and scoped to the conversation.
-- Provider chat/message IDs and message content are encrypted at rest. The database stores ciphertext, nonce, authentication tag and key version. HMAC body fingerprints support retry deduplication without storing plaintext hashes of potentially guessable message text.
+- Provider chat/message IDs and message content are encrypted at rest with AES-256-GCM. The database stores ciphertext, nonce, authentication tag and key version. Encryption uses record-bound authenticated associated data so ciphertext cannot be moved between conversation/message rows. HMAC body fingerprints use the dedicated HMAC key, not the encryption key, and support retry deduplication without storing plaintext hashes of potentially guessable message text.
 - Listing association is made only from the exact Avito `context.value.id` and an injected exact external-item-ID resolver. Conflicting later listing associations fail closed.
 - There is deliberately no buyer/person identity, CRM stage, qualification, lead event or cross-system match. Future CRM integration will consume an explicit `FutureIdentityLinkPort` after the CRM's own identity contract is ready.
 - The sync coordinator uses only `listChats` and `chatMessages`; no send, mark-as-read, delete, subscribe/webhook mutation, or live Avito account operation is enabled.
