@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  AvitoMcpMessageObservationSource,
   appendAvitoMessageObservation,
+  extractAvitoMessageHistory,
   normalizeAvitoMessageObservation,
 } from "../src/application/ingestion/avito-conversation-observation.js";
 
@@ -68,4 +70,38 @@ test("appends a stable, idempotent audit identity without CRM lead mutation", as
   assert.equal("personKey" in saved[0].payload, false);
   assert.equal("stage" in saved[0].payload, false);
   assert.equal(JSON.stringify(saved[0]).includes("provider-message-002"), false);
+});
+
+test("message observation source forwards pagination and stores only message metadata", async () => {
+  let request: unknown;
+  const saved: any[] = [];
+  const source = new AvitoMcpMessageObservationSource({
+    async chatMessages(input) {
+      request = input;
+      return [
+        { id: "m-1", direction: "in", type: "text", created: 1790000300, content: { text: "private" } },
+        { id: "m-2", direction: "out", type: "image", created: 1790000400, content: { image: { url: "private-url" } } },
+      ];
+    },
+  }, { async appendAuditEvent(event) { saved.push(event); } });
+
+  const result = await source.ingestPage({
+    chatId: "chat-secret", hmacKey: key, limit: 50, offset: 100, userId: 321,
+    listingId: "listing-uuid-1", listingExternalItemId: "987654",
+  });
+
+  assert.deepEqual(request, { chatId: "chat-secret", limit: 50, offset: 100, userId: 321 });
+  assert.equal(result.observed, 2);
+  assert.equal(saved.length, 2);
+  assert.equal(saved[0].payload.direction, "in");
+  assert.equal(saved[1].payload.contentType, "image");
+  assert.equal(saved[0].payload.listingId, "listing-uuid-1");
+  assert.equal(JSON.stringify(saved).includes("private"), false);
+  assert.equal(JSON.stringify(saved).includes("chat-secret"), false);
+  assert.equal(JSON.stringify(saved).includes("m-1"), false);
+});
+
+test("message history response must be an array", () => {
+  assert.deepEqual(extractAvitoMessageHistory([]), []);
+  assert.throws(() => extractAvitoMessageHistory({ messages: [] }), /must be an array/);
 });
