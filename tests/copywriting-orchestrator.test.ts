@@ -41,7 +41,7 @@ test("new-build plan adds narrative and owner-selected lead-magnet skills", () =
   assert.ok(plan.skills.includes("NARRATIVE_ARCHITECTURE"));
   assert.ok(plan.skills.includes("NEW_BUILD_OFFER"));
   assert.match(plan.instructions, /Already displayed structured characteristics:/i);
-  assert.match(plan.instructions, /owner-selected deliverable attached to the current passport version/i);
+  assert.match(plan.instructions, /exact deliverable selected by the owner and attached to the current passport version/i);
   assert.match(plan.instructions, /explicit Buyer Brief/i);
 });
 
