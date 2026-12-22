@@ -183,6 +183,7 @@ test("without an owner-selected asset, acceptance reports the missing offer with
     passportVersion,
   });
   assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
+  assert.ok(report.hardBlockers.includes("owner_selected_lead_magnet_missing"));
   assert.ok(!report.hardBlockers.includes("cta_not_specific"));
   assert.notEqual(report.status, "READY");
 });
@@ -204,6 +205,7 @@ test("a missing CTA is diagnosed without requiring a default presentation", () =
   });
   assert.ok(report.hardBlockers.includes("cta_count_must_equal_one"));
   assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
+  assert.ok(report.hardBlockers.includes("owner_selected_lead_magnet_missing"));
 });
 
 test("new-build acceptance rejects a CTA that does not name the exact owner-selected asset", () => {
@@ -224,9 +226,11 @@ test("the selected offer must be bound to the exact passport artifact and versio
   const description = "ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК».";
   const withoutSnapshot = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets });
   assert.equal(withoutSnapshot.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
+  assert.ok(withoutSnapshot.hardBlockers.includes("owner_selected_lead_magnet_missing"));
   const wrongHashVersion = { ...passportVersion, snapshot: { ...passportVersion.snapshot, artifacts: passportVersion.snapshot.artifacts.map((item) => ({ ...item, sha256: "b".repeat(64) })) } };
   const wrongHash = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion: wrongHashVersion });
   assert.equal(wrongHash.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
+  assert.ok(wrongHash.hardBlockers.includes("owner_selected_lead_magnet_missing"));
   const pendingVersion = { ...passportVersion, status: "DRAFT" as const };
   const unapproved = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion: pendingVersion });
   assert.equal(unapproved.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, true);
