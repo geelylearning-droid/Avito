@@ -327,6 +327,33 @@ export class PostgresPropertyPassportStore {
     } finally { client.release(); }
   }
 
+  async getVersion(passportId: string, version: number): Promise<PropertyPassportVersion | undefined> {
+    if (!Number.isSafeInteger(version) || version < 1) throw new Error("Passport version must be a positive safe integer.");
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query(
+        "SELECT version_id, passport_id, version, status, snapshot, created_at, created_by, approved_by, approved_at FROM property_passport_versions WHERE passport_id=$1 AND version=$2 LIMIT 1",
+        [passportId, version],
+      );
+      const row = result.rows[0];
+      if (!row) return undefined;
+      const snapshot = typeof row.snapshot === "string" ? JSON.parse(row.snapshot) : row.snapshot;
+      return {
+        id: String(row.version_id),
+        passportId: String(row.passport_id),
+        version: Number(row.version),
+        status: String(row.status) as PropertyPassportVersion["status"],
+        snapshot: snapshot as PropertyPassportVersion["snapshot"],
+        createdAt: databaseTimestampToIso(row.created_at),
+        createdBy: String(row.created_by),
+        ...(row.approved_by ? { approvedBy: String(row.approved_by) } : {}),
+        ...(row.approved_at ? { approvedAt: databaseTimestampToIso(row.approved_at) } : {}),
+      };
+    } finally {
+      client.release();
+    }
+  }
+
   async getLatestVersion(passportId: string): Promise<PropertyPassportVersion | undefined> {
     const client = await this.pool.connect();
     try {
