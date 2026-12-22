@@ -61,5 +61,5 @@ test("batch CSV with no generated primary drafts returns a header-only file and 
 
   assert.equal(result.exportedCount, 0);
   assert.equal(result.excludedCount, 1);
-  assert.equal(result.csv.split("\\r\n").length, 2);
+  assert.equal(result.csv.split("\r\n").length, 2);
 });
