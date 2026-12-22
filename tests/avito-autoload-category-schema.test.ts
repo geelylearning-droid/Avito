@@ -57,7 +57,7 @@ test("parses XML field tags, allowed values and conditional dependencies", () =>
   assert.equal(schema.fields[0]?.content[0]?.required, true);
   assert.equal(schema.fields[0]?.content[0]?.values.length, 2);
   assert.equal(schema.fields[0]?.content[0]?.dependencies.length, 1);
-  assert.equal(schema.fields[1]?.feedFormats.includes("xml"), false);
+  assert.equal(schema.fields[1]?.feedFormats.includes("xml"), false);\n  assert.equal(schema.fields[1]?.children[0]?.tag, "SubField");\n  assert.equal(schema.fields[1]?.children[0]?.feedFormats.includes("xml"), true);
 });
 
 test("rejects schema for a different slug and malformed required field metadata", () => {
