@@ -2319,7 +2319,7 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
   const buyerBrief = isObject(generationContext.buyerBrief)
     ? generationContext.buyerBrief as BuyerBriefInput : undefined;
   const brokerPersona = isObject(generationContext.brokerPersona)
-    ? generationContext.brokerPersona as import("../src/application/content/ai-copywriter.js").BrokerPersona : undefined;
+    ? generationContext.brokerPersona as unknown as import("../src/application/content/ai-copywriter.js").BrokerPersona : undefined;
   let performanceObservations: Awaited<ReturnType<PostgresListingConversionIntelligenceStore["loadRecent"]>> = [];
   try {
     performanceObservations = listingConversionIntelligenceStore
@@ -4694,6 +4694,7 @@ const server = createServer(async (req, res) => {
           automatedChecksPassed: result.variants.some((variant) => variant.content.complianceStatus === "PASSED"),
           managerDecision: "NOT_REVIEWED",
           agentProfileConfigured: !!brokerPersona,
+          exportAvailable: true,
           publicationReady: !!brokerPersona && result.variants.some(variant => variant.newBuildAcceptance?.status === "READY"),
           note: brokerPersona
             ? "Черновики сохранены. Проверьте редакторские замечания и данные перед ручной публикацией."
