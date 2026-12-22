@@ -26,6 +26,7 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
     await scoped.query(migration);
     await scoped.query(await readFile(new URL("../migrations/0062_newbuild_batch_context_recovery.sql", import.meta.url), "utf8"));
     await scoped.query(await readFile(new URL("../migrations/0063_newbuild_batch_lease_fencing.sql", import.meta.url), "utf8"));
+    await scoped.query(await readFile(new URL("../migrations/0064_newbuild_batch_lease_expiry.sql", import.meta.url), "utf8"));
 
     const input = {
       passportId: "passport-integration",
@@ -111,6 +112,7 @@ test("PostgreSQL batch run idempotency is scoped to immutable input", {
     await scoped.query(migration);
     await scoped.query(await readFile(new URL("../migrations/0062_newbuild_batch_context_recovery.sql", import.meta.url), "utf8"));
     await scoped.query(await readFile(new URL("../migrations/0063_newbuild_batch_lease_fencing.sql", import.meta.url), "utf8"));
+    await scoped.query(await readFile(new URL("../migrations/0064_newbuild_batch_lease_expiry.sql", import.meta.url), "utf8"));
     const store = new PostgresNewBuildBatchStore(scoped);
     const base = {
       passportId: "passport-idempotency",
@@ -161,6 +163,7 @@ test("batch migration prevents duplicate content versions after a persistence/ch
     await scoped.query(migration);
     await scoped.query(await readFile(new URL("../migrations/0062_newbuild_batch_context_recovery.sql", import.meta.url), "utf8"));
     await scoped.query(await readFile(new URL("../migrations/0063_newbuild_batch_lease_fencing.sql", import.meta.url), "utf8"));
+    await scoped.query(await readFile(new URL("../migrations/0064_newbuild_batch_lease_expiry.sql", import.meta.url), "utf8"));
     const key = "lot-key";
     const firstVersionId = randomUUID();
     await scoped.query(
@@ -236,6 +239,7 @@ test("PostgreSQL batch worker lease heartbeat prevents reclaim until the lease e
     await scoped.query(await readFile(new URL("../migrations/0061_newbuild_batch_checkpoints.sql", import.meta.url), "utf8"));
     await scoped.query(await readFile(new URL("../migrations/0062_newbuild_batch_context_recovery.sql", import.meta.url), "utf8"));
     await scoped.query(await readFile(new URL("../migrations/0063_newbuild_batch_lease_fencing.sql", import.meta.url), "utf8"));
+    await scoped.query(await readFile(new URL("../migrations/0064_newbuild_batch_lease_expiry.sql", import.meta.url), "utf8"));
 
     const store = new PostgresNewBuildBatchStore(scoped);
     const run = await store.createOrResumeRun({
@@ -253,7 +257,7 @@ test("PostgreSQL batch worker lease heartbeat prevents reclaim until the lease e
 
     // Simulate a long-running generator whose heartbeat refreshes the lease.
     await scoped.query(
-      "UPDATE newbuild_batch_lot_checkpoints SET started_at=now()-interval '31 minutes' WHERE batch_id=$1 AND lot_id=$2",
+      "UPDATE newbuild_batch_lot_checkpoints SET lease_expires_at=now()-interval '31 minutes' WHERE batch_id=$1 AND lot_id=$2",
       [run.batchId, "lot-lease"],
     );
     await store.heartbeatLot(run.batchId, "lot-lease", firstLease);
@@ -261,7 +265,7 @@ test("PostgreSQL batch worker lease heartbeat prevents reclaim until the lease e
 
     // Once the heartbeat has stopped and the lease expires, exactly one worker may reclaim it.
     await scoped.query(
-      "UPDATE newbuild_batch_lot_checkpoints SET started_at=now()-interval '31 minutes' WHERE batch_id=$1 AND lot_id=$2",
+      "UPDATE newbuild_batch_lot_checkpoints SET lease_expires_at=now()-interval '31 minutes' WHERE batch_id=$1 AND lot_id=$2",
       [run.batchId, "lot-lease"],
     );
     const reclaimed = await Promise.all([
