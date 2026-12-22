@@ -218,7 +218,8 @@ Implemented on the integration branch:
 - Migration `0068_avito_conversations.sql`: conversations, messages, per-account sync state/lease and sync-run history.
 - Migrations `0069` and `0070`: complete AES-GCM envelope metadata for encrypted provider chat/message IDs and strict all-or-none nonce/tag/key-version constraints. Legacy rows with absent envelopes remain explicitly non-decryptable; new writes always persist complete envelopes.
 - `avito-conversation-storage.ts`: independent storage contracts, AES-256-GCM value encryption/decryption, keyed message-body fingerprints, record validation, and a future identity-link port that is not backed by CRM.
-- `PostgresAvitoConversationStore`: durable idempotent chat/message writes, conflict detection, per-account fenced sync leases, lease renewal, success/failure watermarks and durable sync-run counters.
+- `PostgresAvitoConversationStore`: durable idempotent chat/message writes, paginated encrypted conversation/message reads, conflict detection, per-account fenced sync leases, lease renewal, success/failure watermarks and durable sync-run counters.
+- `readAvitoConversationMessages`: a bounded application-level decryption boundary for message content. It returns message content but deliberately does not expose raw provider message IDs or buyer identity. HTTP authorization and UI composition remain separate.
 - `persistAvitoConversationHistory`: deterministic conversation/message identities, exact listing resolution, encrypted provider IDs and encrypted message content. It does not retain participant identity, names, phone numbers, profile URLs or raw provider IDs in plaintext.
 - `AvitoConversationSyncService`: offline-testable read-only coordinator with bounded pagination, lease fencing, per-chat failure isolation, partial-run reporting and idempotent persistence.
 - `avito-conversation-crypto-config.ts`: fail-closed loading of separate HMAC and AES-256 keys plus key version from private runtime environment variables. No ephemeral/generated fallback keys are permitted.
@@ -236,7 +237,7 @@ Verification added:
 
 Not yet complete / not to be represented as production-ready:
 - No runtime scheduler or webhook receiver is wired to the sync service.
-- No inbox read API/UI, media download pipeline, retention/deletion policy, or key rotation/re-encryption job exists yet.
+- No HTTP inbox API/UI, media download pipeline, retention/deletion policy, or key rotation/re-encryption job exists yet. The database read port and controlled application decryption service are implemented, but are not exposed over HTTP.
 - Provider message content is encrypted as a whole JSON content object; downstream consumers must decrypt only in a controlled service boundary and must never pass raw content directly into a model.
 - The upstream chats/messages API uses bounded offset pagination (0–1000). A saturated final page is marked PARTIAL; this implementation does not claim complete archival history beyond provider pagination limits.
 - No live Avito account call, CRM integration, outbound reply, or OpenAI API request was performed.
