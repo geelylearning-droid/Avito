@@ -163,11 +163,17 @@ function parseXml(xml, partName, handlers) {
 
 function parseRelationships(xml, partName) {
   const relationships = [];
+  const ids = new Set();
   parseXml(xml, partName, {
     open(name, attrs) {
       if (name !== "Relationship") return;
       if (String(attrs.TargetMode ?? "").toLowerCase() === "external") fail("external relationships are not supported");
-      relationships.push({ id: String(attrs.Id ?? ""), type: String(attrs.Type ?? ""), target: String(attrs.Target ?? "") });
+      const id = String(attrs.Id ?? "");
+      const type = String(attrs.Type ?? "");
+      const target = String(attrs.Target ?? "");
+      if (!id || !type || !target || ids.has(id)) fail("relationship ID, type or target is invalid");
+      ids.add(id);
+      relationships.push({ id, type, target });
     },
   });
   return relationships;
@@ -301,11 +307,34 @@ function extractWorkbook(bytes) {
   const contentTypes = xmlText(parts.get("[Content_Types].xml"), "[Content_Types].xml");
   if (/macroEnabled|vbaProject|externalLink/i.test(contentTypes)) fail("macro-enabled workbooks and external links are not supported");
   const rootRels = parseRelationships(xmlText(parts.get("_rels/.rels"), "_rels/.rels"), "_rels/.rels");
-  if (!rootRels.some((rel) => rel.type.endsWith("/officeDocument") && resolveTarget("", rel.target) === "xl/workbook.xml")) {
-    fail("root relationship does not identify xl/workbook.xml");
+  let hasWorkbookRelationship = false;
+  for (const rel of rootRels) {
+    const target = resolveTarget("", rel.target);
+    if (rel.type.endsWith("/officeDocument")) {
+      if (target !== "xl/workbook.xml") fail("root officeDocument relationship points to an unsupported part");
+      hasWorkbookRelationship = true;
+    } else if (rel.type.endsWith("/core-properties")) {
+      if (target !== "docProps/core.xml") fail("core properties relationship target is invalid");
+    } else if (rel.type.endsWith("/extended-properties")) {
+      if (target !== "docProps/app.xml") fail("extended properties relationship target is invalid");
+    } else fail("unsupported root relationship type");
   }
+  if (!hasWorkbookRelationship) fail("root relationship does not identify xl/workbook.xml");
   const workbookRels = parseRelationships(xmlText(parts.get("xl/_rels/workbook.xml.rels"), "xl/_rels/workbook.xml.rels"), "xl/_rels/workbook.xml.rels");
-  const byId = new Map(workbookRels.map((rel) => [rel.id, rel]));
+  const byId = new Map();
+  for (const rel of workbookRels) {
+    const target = resolveTarget("xl", rel.target);
+    if (rel.type.endsWith("/worksheet")) {
+      if (!/^xl\/worksheets\/sheet[0-9]+\.xml$/.test(target)) fail("worksheet relationship target is invalid");
+    } else if (rel.type.endsWith("/styles")) {
+      if (target !== "xl/styles.xml") fail("styles relationship target is invalid");
+    } else if (rel.type.endsWith("/sharedStrings")) {
+      if (target !== "xl/sharedStrings.xml") fail("shared strings relationship target is invalid");
+    } else if (rel.type.endsWith("/theme")) {
+      if (!/^xl\/theme\/theme[0-9]+\.xml$/.test(target)) fail("theme relationship target is invalid");
+    } else fail("unsupported workbook relationship type");
+    byId.set(rel.id, { ...rel, resolvedTarget: target });
+  }
   const sheets = [];
   parseXml(xmlText(parts.get("xl/workbook.xml"), "xl/workbook.xml"), "xl/workbook.xml", {
     open(name, attrs) {
@@ -314,6 +343,11 @@ function extractWorkbook(bytes) {
       sheets.push({ name: String(attrs.name ?? ""), relationshipId: String(attrs["r:id"] ?? ""), state: String(attrs.state ?? "visible") });
     },
   });
+  const names = new Set();
+  for (const sheet of sheets) {
+    if (!sheet.name || names.has(sheet.name)) fail("worksheet names must be non-empty and unique");
+    names.add(sheet.name);
+  }
   const visible = sheets.filter((sheet) => sheet.state === "visible");
   if (!visible.length) fail("workbook has no visible worksheets");
   const sharedStrings = parts.has("xl/sharedStrings.xml")
@@ -324,7 +358,7 @@ function extractWorkbook(bytes) {
   for (const sheet of visible) {
     const relationship = byId.get(sheet.relationshipId);
     if (!relationship || !relationship.type.endsWith("/worksheet")) fail("worksheet relationship is missing or invalid");
-    const path = resolveTarget("xl", relationship.target);
+    const path = relationship.resolvedTarget;
     if (!/^xl\/worksheets\/sheet[0-9]+\.xml$/.test(path)) fail("worksheet target is outside the supported path");
     const xml = parts.get(path);
     if (!xml) fail("worksheet XML part is missing: " + path);
