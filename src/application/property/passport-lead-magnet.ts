@@ -76,7 +76,17 @@ export function readyLeadMagnetsFromPassportVersion(
       result.push(asset);
     }
   }
-  // No implicit selection: legacy attached assets remain available in the
-  // passport, but only an explicit owner primary flag may enter generation.
-  return [];
+  // No implicit selection: only an explicit owner primary flag may enter
+  // generation. If that selected asset is unavailable, fail closed rather than
+  // falling back to another attached material.
+  const scopePriority = (mediaId: string): number => {
+    const media = version.snapshot.media.find((item) => item.id === mediaId);
+    return media?.subjectScope === "LOT" ? 3 : media?.subjectScope === "BUILDING" ? 2 : 1;
+  };
+  const selectedMediaId = [...explicitlyPrimaryMediaIds].sort((leftId, rightId) =>
+    scopePriority(rightId) - scopePriority(leftId) || leftId.localeCompare(rightId))[0];
+  if (!selectedMediaId) return [];
+  const selected = result.find((asset) =>
+    asset.operationalEvidence?.passportMediaId === selectedMediaId);
+  return selected ? [selected] : [];
 }
