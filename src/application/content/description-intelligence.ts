@@ -57,9 +57,9 @@ export function isOperationallyReadyLeadMagnet(asset: ReadyLeadMagnet, _asOf = n
     /^(?:https?:\/\/[^\s]+|artifact:[A-Za-z0-9_-]{1,128})$/i.test(evidence.assetLocator);
 }
 /**
- * Confirms that the selected presentation and its artifact belong to the exact
- * immutable passport version used for this copy run. No separate approval/SLA
- * attestation is required.
+ * Confirms that the selected lead-magnet asset and its artifact belong to the
+ * exact immutable passport version used for this copy run. The owner-attached
+ * asset itself is the offer declaration; no separate approval/SLA workflow is required.
  */
 export function isLeadMagnetBoundToPassportVersion(
   asset: ReadyLeadMagnet,
