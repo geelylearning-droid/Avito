@@ -148,8 +148,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
     "areaM2", "floor", "floorsTotal", "price", "priceRubles", "availability", "delivery", "dealScheme",
   ]);
   const distinctiveLotFactInOpening = firstScreenFacts.some((fact) => !baselineOpeningKeys.has(fact.key));
-  const openingHasCoreFacts = factExpressed(complex, opening) &&
-    (hasBasicUnitIdentifier || distinctiveLotFactInOpening) && !/[?？]/u.test(opening);
+  const openingHasCoreFacts = (hasBasicUnitIdentifier || distinctiveLotFactInOpening) && !/[?？]/u.test(opening);
   const readyAssets = (input.leadMagnetAssets ?? []).filter((asset) =>
     isOperationallyReadyLeadMagnet(asset, asOf) &&
     isLeadMagnetBoundToPassportVersion(asset, input.passportVersion) &&
@@ -217,7 +216,6 @@ export function evaluateNewBuildCopyAcceptance(input: {
     (!required.get("delivery") || deliveryExpressed) &&
     (!required.get("deal") || dealExpressed) &&
     (!required.get("finish") || finishExpressed) &&
-    (!required.get("price") || priceExpressed) &&
     (!availableLocationFact || locationExpressed);
   const monthlyPaymentFact = factByAliases(facts, ["monthlyPaymentRubles", "monthlyPayment", "paymentAmount", "mortgagePayment"]);
   const paymentClaimed = selectedAsset?.kind === "PAYMENT_CALCULATION" || /(?:плат[её]ж|ежемесячн[а-яё]*\s+плат[её]ж)[^.!?\n]{0,80}\d[^.!?\n]{0,40}(?:₽|руб)/i.test(description);
@@ -254,7 +252,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
         ...firstScreenFacts.map((fact) => "fact:" + fact.key),
         ...(opening.includes("?") ? ["opening_question"] : []),
       ],
-      failure: "В заголовке нужно одно конкретное подтверждённое отличие, важное выбранному покупателю. Первый экран должен назвать ЖК и дать хотя бы один полезный факт о лоте или его отличии; площадь и этаж не требуется перечислять одновременно, если они не объясняют ценность. Не используйте пустые эпитеты, фальшивую срочность и кликбейт.",
+      failure: "В заголовке нужно одно конкретное подтверждённое отличие, важное выбранному покупателю. Первый экран должен дать хотя бы один полезный факт о лоте или его отличии; не повторяйте название ЖК, цену и характеристики, которые уже показаны в структурированных полях объявления. Не используйте пустые эпитеты, фальшивую срочность и кликбейт.",
     },
     {
       id: "H2_SEGMENT_HOOK",
@@ -329,24 +327,21 @@ export function evaluateNewBuildCopyAcceptance(input: {
         ...(deliveryExpressed ? ["delivery-in-copy"] : []),
         ...(dealExpressed ? ["deal-in-copy"] : []),
         ...(finishExpressed ? ["finish-in-copy"] : []),
-        ...(priceExpressed ? ["price-in-copy"] : []),
         ...(locationExpressed ? ["location-in-copy"] : []),
         ...(ctaExactlyOne ? ["exactly-one-final-cta"] : []),
         ...(ctaSpecific ? ["cta-specific"] : []),
       ],
-      failure: "Укажите в тексте подтверждённые обязательные сведения, которые уже доступны в паспорте, и оставьте один конкретный финальный CTA.",
+      failure: "Укажите подтверждённые условия сделки, сроки, отделку и доступные маршруты. Не дублируйте цену и название ЖК, если они уже показаны в структурированных полях объявления; оставьте один конкретный финальный CTA.",
     },
   ];
 
   if (required.get("delivery") && !deliveryExpressed) blockers.push("delivery_missing_from_copy");
   if (required.get("deal") && !dealExpressed) blockers.push("deal_missing_from_copy");
   if (required.get("finish") && !finishExpressed) blockers.push("finish_missing_from_copy");
-  if (required.get("price") && !priceExpressed) blockers.push("price_missing_from_copy");
   if (availableLocationFact && !locationExpressed) blockers.push("walking_location_fact_missing_from_copy");
   if (missingPaymentInputs.length) blockers.push("monthly_payment_missing_required_inputs");
   if (/[?？]/u.test(opening)) blockers.push("rhetorical_question_in_hook");
   if (!hasBasicUnitIdentifier && !distinctiveLotFactInOpening) blockers.push("lot_argument_missing_from_first_screen");
-  if (!complex || !factExpressed(complex, opening)) blockers.push("complex_missing_from_first_screen");
   if (phoneSolicitation) blockers.push("phone_solicitation");
   if (servicePhrases) blockers.push("service_text_in_description");
   if (genericHeading) blockers.push("generic_section_heading");
