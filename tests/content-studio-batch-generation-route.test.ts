@@ -81,7 +81,7 @@ test("batch keeps editorial acceptance advisory and only blocks explicit generat
   const worker = source.slice(workerStart, workerEnd);
   assert.match(worker, /isBlocked:\s*\(value\)\s*=>\s*value\.result\.status\s*===\s*"BLOCKED"/);
   assert.ok(!worker.includes("newBuildAcceptance?.status"), "advisory editorial acceptance must not become a generation permission gate");
-  assert.ok(worker.includes("contentVersionIds: result.contentVersionIds"), "generated content versions are persisted");
+  assert.ok(worker.includes("contentVersionIds = await contentStore.saveBatchDraftWithLease"), "generated content versions are persisted with a fenced checkpoint");
 });
 
 
