@@ -49,6 +49,14 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
     });
     await firstStore.markLotStarted(run.batchId, "lot-2");
     await firstStore.recordLotFailure(run.batchId, "lot-2", "synthetic failure");
+    const lotThreeKey = initialCheckpoints.find((item) => item.lotId === "lot-3")?.idempotencyKey;
+    assert.ok(lotThreeKey);
+    await firstStore.markLotStarted(run.batchId, "lot-3");
+    await firstStore.persistLotResult({
+      batchId: run.batchId, lotId: "lot-3",
+      idempotencyKey: lotThreeKey, status: "BLOCKED",
+      errorMessage: "passport fact is not verified",
+    });
 
     // A new store instance represents a process restart. The run identity and
     // completed item checkpoint are recovered from PostgreSQL, not caller memory.
@@ -61,14 +69,16 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
     assert.deepEqual(checkpoints[0]?.contentVersionIds, ["content-version-1", "content-version-2"]);
     assert.equal(checkpoints[1]?.status, "FAILED");
     assert.equal(checkpoints[1]?.error, "synthetic failure");
-    assert.equal(checkpoints[2]?.status, "PENDING");
+    assert.equal(checkpoints[2]?.status, "BLOCKED");
+    assert.equal(checkpoints[2]?.error, "passport fact is not verified");
     assert.deepEqual(await restartedStore.loadResumeCheckpoints(run.batchId), [
       { lotId: "lot-1", idempotencyKey: checkpoints[0]!.idempotencyKey, status: "GENERATED" },
       { lotId: "lot-2", idempotencyKey: checkpoints[1]!.idempotencyKey, status: "FAILED" },
+      { lotId: "lot-3", idempotencyKey: checkpoints[2]!.idempotencyKey, status: "BLOCKED" },
     ]);
 
     const finalStatus = await restartedStore.finalizeRun(run.batchId);
-    assert.equal(finalStatus, "RUNNING");
+    assert.equal(finalStatus, "PARTIAL");
   } finally {
     await scoped?.end();
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
@@ -107,6 +117,39 @@ test("PostgreSQL batch run idempotency is scoped to immutable input", {
     assert.notEqual(changed.batchId, first.batchId);
     const changedContext = await store.createOrResumeRun({ ...base, generationContextHash: "c".repeat(64) });
     assert.notEqual(changedContext.batchId, first.batchId);
+  } finally {
+    await scoped?.end();
+    await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+    await admin.end();
+  }
+});
+
+
+test("batch migration prevents duplicate content versions after a persistence/checkpoint interruption", {
+  skip: !connectionString,
+  timeout: 30_000,
+}, async () => {
+  const schema = `newbuild_batch_content_it_${randomUUID().replace(/-/g, "")}`;
+  const admin = new Pool({ connectionString, max: 1 });
+  let scoped: InstanceType<typeof Pool> | undefined;
+  try {
+    await admin.query(`CREATE SCHEMA "${schema}"`);
+    scoped = new Pool({ connectionString, max: 2, options: `-c search_path=${schema}` });
+    await scoped.query("CREATE TABLE content_versions (id text PRIMARY KEY, generator jsonb NOT NULL DEFAULT '{}'::jsonb)");
+    const migration = await readFile(new URL("../migrations/0061_newbuild_batch_checkpoints.sql", import.meta.url), "utf8");
+    await scoped.query(migration);
+    const key = "lot-key";
+    await scoped.query(
+      "INSERT INTO content_versions(id,generator) VALUES($1,$2::jsonb) ON CONFLICT DO NOTHING",
+      ["version-1", JSON.stringify({ batchLotIdempotencyKey: key, angle: "FACT_FIRST" })],
+    );
+    const duplicate = await scoped.query(
+      "INSERT INTO content_versions(id,generator) VALUES($1,$2::jsonb) ON CONFLICT DO NOTHING",
+      ["version-2", JSON.stringify({ batchLotIdempotencyKey: key, angle: "FACT_FIRST" })],
+    );
+    assert.equal(duplicate.rowCount, 0);
+    const rows = await scoped.query("SELECT id FROM content_versions WHERE generator->>'batchLotIdempotencyKey'=$1", [key]);
+    assert.deepEqual(rows.rows.map((row) => row.id), ["version-1"]);
   } finally {
     await scoped?.end();
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
