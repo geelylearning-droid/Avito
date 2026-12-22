@@ -52,7 +52,10 @@ test("the operator can launch all passport lots and see persisted per-lot progre
 test("batch status polling stays compact and listing content is loaded through a paginated results endpoint", () => {
   assert.ok(source.includes('const batchResultsMatch = requestUrl.pathname.match'));
   assert.ok(source.includes('requestedLimit > 20'));
-  assert.ok(source.includes('contentStore.listBatchLotContentVersions(contentVersionIds)'));
+  assert.ok(source.includes('contentStore.listBatchLotContentVersions(allContentVersionIds)'));
+  assert.ok(source.includes("reviewNewBuildBatchTextSimilarity("));
+  assert.ok(source.includes("seriesTextReview"));
+  assert.ok(source.includes("similarityWarnings"));
   assert.ok(source.includes('data.totalCount'));
   assert.ok(source.includes('passportLoadBatchResults(terminal.batchId,0)'));
   assert.ok(source.includes('data-batch-page'));
