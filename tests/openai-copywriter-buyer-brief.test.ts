@@ -147,7 +147,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /sequence of buyer decisions, not a pile of property facts/i);
     assert.match(request.instructions, /only when a real configured agent profile for this listing is supplied/i);
     assert.match(request.instructions, /owner has not selected a lead magnet for this exact lot/i);
-    assert.match(request.instructions, /owner has not selected a lead magnet for this exact lot/i);
+    assert.match(request.instructions, /do not default to a ЖК presentation/i);
     assert.match(request.instructions, /When input.newBuild is false, do not apply new-build-only CTA rules/i);
     assert.match(request.instructions, /canonical owner-selected lead-magnet policy/i);
     assert.match(request.instructions, /Then move through distinct layers: apartment and its room-use logic; building\/complex environment; wider location/i);
@@ -507,7 +507,7 @@ test("missing buyer offer does not stop or mark a new-build copy not ready", asy
   assert.equal("leadMagnetAssets" in payload, false, "the no-offer case must reach the model without a fabricated asset");
   assert.match(request!.instructions, /do not invent an offer/i);
   assert.match(request!.instructions, /owner has not selected a lead magnet for this exact lot/i);
-  assert.match(request!.instructions, /do not invent an offer/i);
+  assert.match(request!.instructions, /do not default to a ЖК presentation/i);
   assert.equal((request!.instructions.match(/CTA POLICY/g) ?? []).length, 1);
   assert.doesNotMatch(request!.instructions, /Do not treat a bare CTA as a lead magnet/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
