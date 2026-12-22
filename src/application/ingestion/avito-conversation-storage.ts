@@ -33,9 +33,15 @@ export interface AvitoConversationMessageRecord {
   safeMetadata?: Record<string, string | number | boolean | null>;
 }
 
+export interface StoredAvitoConversation extends AvitoConversationRecord {}
+
+export interface StoredAvitoConversationMessage extends AvitoConversationMessageRecord {}
+
 export interface AvitoConversationStorage {
   saveConversation(record: AvitoConversationRecord): Promise<void>;
   saveMessage(record: AvitoConversationMessageRecord): Promise<"INSERTED" | "ALREADY_EXISTS">;
+  listConversations(input: { avitoAccountId: number; limit: number; offset: number }): Promise<StoredAvitoConversation[]>;
+  listMessages(input: { conversationId: string; limit: number; offset: number }): Promise<StoredAvitoConversationMessage[]>;
   claimSyncLease(input: { avitoAccountId: number; owner: string; now: string; expiresAt: string }): Promise<boolean>;
   renewSyncLease(input: { avitoAccountId: number; owner: string; now: string; expiresAt: string }): Promise<boolean>;
   completeSync(input: { avitoAccountId: number; owner: string; completedAt: string; lastObservedMessageAt?: string }): Promise<boolean>;
