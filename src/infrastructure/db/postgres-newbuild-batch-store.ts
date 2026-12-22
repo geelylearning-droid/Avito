@@ -164,7 +164,7 @@ export class PostgresNewBuildBatchStore {
     const result = await this.pool.query(
       `SELECT item.lot_id,item.idempotency_key,item.status,item.error_message,item.content_version_ids,item.attempt_count
        FROM newbuild_batch_lot_checkpoints item WHERE item.batch_id=$1 ORDER BY
-       (SELECT ids.ordinality FROM jsonb_array_elements_text(
+       (SELECT MIN(ids.ordinality) FROM jsonb_array_elements_text(
          (SELECT selected_lot_ids FROM newbuild_batch_runs WHERE batch_id=$1)
        ) WITH ORDINALITY AS ids(value, ordinality) WHERE ids.value=item.lot_id),item.lot_id`,
       [batchId],
