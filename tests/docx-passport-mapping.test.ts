@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { EditableDocumentBlock } from "../src/integrations/property-collector/docx-document-extractor.js";
-import { buildDocxPassportMappingItems, buildDocxPassportSuggestedMappings } from "../src/integrations/property-collector/docx-passport-mapping.js";
+import { buildDocxPassportMappingItems, buildDocxPassportSuggestedMappings, buildDocxPassportComplexAutoMappings } from "../src/integrations/property-collector/docx-passport-mapping.js";
 
 function tableRow(label: string, value: string, rowIndex = 0): EditableDocumentBlock {
   return {
@@ -252,4 +252,18 @@ test("does not bulk-assign repeated fields from a multi-lot document to one sele
   assert.deepEqual(buildDocxPassportSuggestedMappings(items, { scope: "COMPLEX", subjectId: "complex-1" }), [
     { locator: "table-multi-lot/row[2]/cell[1]", fieldKey: "property.developer", scope: "COMPLEX", subjectId: "complex-1" },
   ]);
+});
+
+test("auto-maps only unique exact complex-level DOCX fields to the single complex subject", () => {
+  const items = buildDocxPassportMappingItems([
+    { kind: "PARAGRAPH", locator: "paragraph[0]", text: "Название ЖК: Речной квартал" },
+    { kind: "PARAGRAPH", locator: "paragraph[1]", text: "Застройщик: ООО Девелопер" },
+    { kind: "PARAGRAPH", locator: "paragraph[2]", text: "Корпус: 2" },
+    { kind: "PARAGRAPH", locator: "paragraph[3]", text: "Площадь квартиры: 61,4 м²" },
+    { kind: "PARAGRAPH", locator: "paragraph[4]", text: "Застройщик: ООО Другой девелопер" },
+  ]);
+  assert.deepEqual(buildDocxPassportComplexAutoMappings(items, "complex-1"), [
+    { locator: "paragraph[0]", fieldKey: "property.name", scope: "COMPLEX", subjectId: "complex-1" },
+  ]);
+  assert.deepEqual(buildDocxPassportComplexAutoMappings(items, ""), []);
 });
