@@ -50,7 +50,7 @@ import { isValidBasicAuth, requiresContentStudioAuth } from "../src/integrations
 import { buildNewBuildStudioReview } from "../src/application/content/newbuild-content-studio.js";
 import { checkNewBuildClaimMedia } from "../src/application/content/newbuild-claim-media-check.js";
 import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/newbuild-series-differentiation.js";
-import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
+import { reviewNewBuildBatchTextSimilarity, reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
 import { resolveComplexSeedIdentity, isClearlyComplexScopedPage, isWithinComplexSeedPath } from "../src/application/property/resolve-complex-seed.js";
 import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
@@ -1243,6 +1243,13 @@ async function passportLoadBatchResults(batchId,offset=0){
   const buildings=new Map((passportWorkspaceState?.passport?.buildings||[]).map(item=>[item.id,item]));
   const pages=Math.max(1,Math.ceil(data.totalCount/data.limit));
   const currentPage=Math.floor(data.offset/data.limit);
+  const similarityReview=data.seriesTextReview;
+  const similarityPairs=similarityReview?.possibleDuplicatePairs||[];
+  const similaritySummary=similarityReview
+   ?'<article class="result"><strong>Проверка сходства объявлений партии · '+esc(similarityReview.status)+'</strong><p class="hint">Сравнено основных объявлений: '+esc(similarityReview.comparedDraftCount)+' · лотов: '+esc(similarityReview.comparedLotCount)+'. Проверка охватывает всю партию, а не только открытую страницу.</p>'
+    +(similarityPairs.length?similarityPairs.map(pair=>'<p class="hint"><strong>'+esc(pair.firstLotId)+' ↔ '+esc(pair.secondLotId)+'</strong> · совпадение фрагментов: '+esc(Math.round(pair.overlapRatio*100))+'% · общих фраз: '+esc(pair.sharedPhraseCount)+'<br>'+esc(pair.sharedPhrases.join(' · '))+'</p>').join(''):'')
+    +'<p class="hint">'+esc(similarityReview.explanation)+' '+esc(similarityReview.limitation)+'</p></article>'
+   :"";
   const cards=(data.results||[]).map(item=>{
    const lot=lots.find(value=>value.id===item.lotId);
    const building=lot?buildings.get(lot.buildingId):null;
@@ -1261,13 +1268,16 @@ async function passportLoadBatchResults(batchId,offset=0){
    const primary=variants.slice(0,1).map(variant=>passportRenderCopyVariant(mapVariant(variant),true,context)).join("");
    const additional=variants.slice(1).map(variant=>passportRenderCopyVariant(mapVariant(variant),true,context)).join("");
    const issue=item.error?'<p class="hint">'+esc(item.error)+'</p>':"";
+   const similarityIssue=(item.similarityWarnings||[]).length
+    ?'<p class="hint">Возможное текстовое совпадение с другим лотом: '+item.similarityWarnings.map(pair=>esc(pair.firstLotId===item.lotId?pair.secondLotId:pair.firstLotId)).join(", ")+'. Требуется редакторская проверка; автоматической блокировки нет.</p>'
+    :"";
    const resultContent=variants.length
     ?structuredCard+'<h4>Основной черновик</h4>'+primary+(additional?'<details class="result"><summary>Дополнительные редакционные варианты ('+(variants.length-1)+')</summary>'+additional+'</details>':"")
     :'<p class="hint">'+esc(item.status==="BLOCKED"?"Генерация остановлена: требуется устранить замечания к исходным данным.":item.status==="FAILED"?"Не удалось подготовить объявление.":"Результат пока не сохранён.")+'</p>';
-   return '<section class="result" style="margin:14px 0"><div class="result-top"><strong>'+esc(label)+'</strong><span class="verdict">'+esc(item.status)+'</span></div>'+issue+resultContent+'</section>';
+   return '<section class="result" style="margin:14px 0"><div class="result-top"><strong>'+esc(label)+'</strong><span class="verdict">'+esc(item.status)+'</span></div>'+issue+similarityIssue+resultContent+'</section>';
   }).join("");
   const pager='<div class="result-actions" style="display:flex;align-items:center;justify-content:space-between;margin:16px 0"><button class="copy" type="button" data-batch-page="'+Math.max(0,data.offset-data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage===0?"disabled":"")+'>Назад</button><span class="hint">Страница '+(currentPage+1)+' из '+pages+' · квартир: '+data.totalCount+'</span><button class="copy" type="button" data-batch-page="'+(data.offset+data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage+1>=pages?"disabled":"")+'>Далее</button></div>';
-  results.innerHTML=cards||'<p class="hint">На этой странице пока нет результатов.</p>';
+  results.innerHTML=similaritySummary+(cards||'<p class="hint">На этой странице пока нет результатов.</p>');
   if(data.totalCount>data.limit)results.insertAdjacentHTML("beforeend",pager);
   wireCriticFeedback(results);
  }catch(error){
@@ -4226,22 +4236,42 @@ const server = createServer(async (req, res) => {
       }
       const checkpoints = await newBuildBatchStore.loadCheckpoints(batchId);
       const page = checkpoints.slice(requestedOffset, requestedOffset + requestedLimit);
-      const contentVersionIds = page.flatMap((item) => item.contentVersionIds);
-      const contentVersions = await contentStore.listBatchLotContentVersions(contentVersionIds);
+      // Load all persisted primary drafts for the batch so each visible page can
+      // be compared with the entire batch, not only the current browser session.
+      const allContentVersionIds = checkpoints.flatMap((item) => item.contentVersionIds);
+      const contentVersions = await contentStore.listBatchLotContentVersions(allContentVersionIds);
       const versionsById = new Map(contentVersions.map((item) => [item.id, item]));
-      const results = page.map((item) => ({
-        lotId: item.lotId,
-        status: item.status,
-        ...(item.error ? { error: item.error } : {}),
-        attemptCount: item.attemptCount,
-        variants: item.contentVersionIds
-          .map((id) => versionsById.get(id))
-          .filter((version): version is NonNullable<typeof version> => Boolean(version)),
-      }));
+      const primaryDrafts: NewBuildSeriesDraftText[] = checkpoints.flatMap((item) => {
+        const primaryId = item.contentVersionIds[0];
+        const primary = primaryId ? versionsById.get(primaryId) : undefined;
+        return primary && primary.title.trim() && primary.description.trim()
+          ? [{ lotId: item.lotId, title: primary.title, description: primary.description }]
+          : [];
+      });
+      const seriesTextReview = reviewNewBuildBatchTextSimilarity(
+        primaryDrafts,
+        page.map((item) => item.lotId),
+      );
+      const results = page.map((item) => {
+        const similarityWarnings = seriesTextReview.possibleDuplicatePairs.filter((pair) =>
+          pair.firstLotId === item.lotId || pair.secondLotId === item.lotId,
+        );
+        return {
+          lotId: item.lotId,
+          status: item.status,
+          ...(item.error ? { error: item.error } : {}),
+          attemptCount: item.attemptCount,
+          variants: item.contentVersionIds
+            .map((id) => versionsById.get(id))
+            .filter((version): version is NonNullable<typeof version> => Boolean(version)),
+          ...(similarityWarnings.length ? { similarityWarnings } : {}),
+        };
+      });
       sendJson(res, 200, {
         batchId, passportId: run.passportId, passportVersion: run.passportVersion,
         constructionStage: run.constructionStage,
-        offset: requestedOffset, limit: requestedLimit, totalCount: checkpoints.length, results,
+        offset: requestedOffset, limit: requestedLimit, totalCount: checkpoints.length,
+        seriesTextReview, results,
       });
       return;
     }
