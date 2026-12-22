@@ -84,3 +84,14 @@ test("batch lots stay BLOCKED unless every saved variant passes mandatory copy a
   assert.ok(worker.includes("new_build_acceptance_missing"), "missing acceptance reports must fail closed");
   assert.ok(worker.includes("contentVersionIds: result.contentVersionIds"), "blocked drafts remain persisted and editable for diagnosis");
 });
+
+
+test("passport lead-magnet attachment persists the owner's primary choice for its exact scope", () => {
+  const routeStart = source.indexOf("const passportLeadMagnetMatch");
+  const routeEnd = source.indexOf("const passportApprovalMatch", routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(route.includes("primary: true"), "the presentation explicitly attached by the owner becomes the selected offer");
+  assert.ok(route.includes("primary: false"), "a previous primary for the same scope is deselected");
+  assert.ok(route.includes("existing.subjectScope === media.subjectScope"));
+  assert.ok(route.includes("existing.subjectId === media.subjectId"));
+});
