@@ -63,3 +63,11 @@ Allow: /
 `;
   assert.equal(evaluateRobotsPolicy(body, new URL("https://example.org/public")).allowed, true);
 });
+
+
+test("matches Cyrillic robots paths against percent-encoded URL paths", () => {
+  const body = `User-agent: AvitoContentStudio
+Disallow: /проект/закрытый
+`;
+  assert.equal(evaluateRobotsPolicy(body, new URL("https://example.org/проект/закрытый/лот-1")).allowed, false);
+});
