@@ -154,8 +154,11 @@ export class AvitoMcpSidecar {
       tools.push(...result.tools as AvitoMcpTool[]);
       cursor = typeof result.nextCursor === "string" && result.nextCursor ? result.nextCursor : undefined;
       if (!cursor) {
-        this.availableTools = new Map(tools.map((tool) => [tool.name, tool]));
-        return tools;
+        const exposedTools = tools.filter((tool) =>
+          (AVITO_MCP_READ_ONLY_TOOLS as readonly string[]).includes(tool.name),
+        );
+        this.availableTools = new Map(exposedTools.map((tool) => [tool.name, tool]));
+        return exposedTools;
       }
     }
     throw new Error("Avito MCP sidecar tools/list exceeded the pagination safety limit");
