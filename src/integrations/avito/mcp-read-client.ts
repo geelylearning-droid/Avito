@@ -60,6 +60,13 @@ export class AvitoMcpReadClient {
     });
   }
 
+  vasPrices(itemIds: readonly number[], userId?: number): Promise<unknown> {
+    return this.read("items_post_vas_prices", {
+      itemIds: [...itemIds],
+      ...(userId === undefined ? {} : { userId }),
+    });
+  }
+
   listingDetails(itemId: number, userId?: number): Promise<unknown> {
     return this.read("items_get_item_info", {
       item_id: itemId,
