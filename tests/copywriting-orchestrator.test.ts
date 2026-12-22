@@ -42,7 +42,7 @@ test("new-build plan adds narrative and owner-selected lead-magnet skills", () =
   assert.ok(plan.skills.includes("NEW_BUILD_OFFER"));
   assert.match(plan.instructions, /Already displayed structured characteristics:/i);
   assert.match(plan.instructions, /use exactly the owner-selected primary lead magnet passed for this lot/i);
-  assert.match(plan.instructions, /An attached file is optional/i);
+  assert.match(plan.instructions, /If no owner-selected asset is supplied, do not invent a file or service/i);
   assert.match(plan.instructions, /explicit Buyer Brief/i);
 });
 
