@@ -16,6 +16,7 @@ export const AVITO_MCP_READ_ONLY_TOOLS = [
   "items_post_calls_stats",
   "items_post_item_stats_shallow",
   "items_post_item_analytics",
+  "items_post_vas_prices",
   "items_post_account_spendings",
   "messenger_get_chats_v2",
   "messenger_get_chat_by_id_v2",
