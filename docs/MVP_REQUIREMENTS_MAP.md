@@ -151,3 +151,45 @@ Stop research when a decision can be made. Do not turn candidates into backlog b
 The deterministic apartment-level profile slice is complete and verified in `f50f0fe955abaed9506606b057d63a47b72faee0`. The synthetic presentation CTA contract is aligned, and the OpenAI prompt now expresses it through one canonical NEW_BUILD policy. The prompt consolidation is verified at `4fbe2be2ca2232b612d25ad1d3a5147f72c0aed1`; CI passed 1,294 tests with 1 skipped, and Security scan passed. The prompt is 2,230 characters shorter than before this cleanup; mocked-request tests verify one policy, no contradictory bare-CTA instruction and no all-listings scope.
 
 **Current next action — E/F (generator quality):** run the existing three-scenario synthetic benchmark against the approved rubric. Identify the first material weakness in headline/hook, buyer-specific argument, JTBD, factual integrity or readability; improve it through the existing pipeline and add a focused regression. Do not add a second scoring engine, browser framework, live model call or new lead-magnet subsystem.
+
+---
+
+## Owner decision — 300–500-lot bulk publication target (2026-12-22)
+
+This addendum supersedes any earlier statement in this map that the first release's terminal workflow is manual copy/export only. Manual export is a temporary fallback/test seam. The product target is bulk preparation and authorized publication of 300–500 distinct new-build apartment listings through the owner's own agency account.
+
+### Canonical bulk workflow
+
+CSV/XLSX (or supported source inventory) → existing property/passport records → existing single-lot generator → durable batch checkpoints → per-lot QA → deterministic versioned Avito XML → stable HTTPS feed hosting → authorized Autoload → persisted per-lot status reconciliation.
+
+### Requirement and implementation status
+
+| Requirement | Current status | Next implementation |
+|---|---|---|
+| Batch generation of 1–500 lots | Isolated orchestration primitive in PR #364; not wired to route/UI; durable DB persistence not included | Integrate with existing generator and PostgreSQL checkpoint store |
+| Inventory CSV/XLSX intake | Not yet established as complete; DOCX/RTF intake is not a substitute for apartment inventory import | Inspect existing ingestion first; add minimal safe tabular importer only for uncovered formats |
+| Feed XML generation | Not implemented | Build from canonical lot/content versions using a verified category contract |
+| Feed hosting | Not implemented | Immutable HTTPS artifact endpoint/object storage; never ephemeral local disk |
+| Official Autoload upload | Not enabled; access and account eligibility unverified | Enable only after agency account/tariff/permissions and official contract acceptance |
+| Autoload v4 item-level reconciliation | Fail-closed read adapter in PR #365; not live-authorized | Verify OAuth/scopes and persist upload-run/item results |
+| UI for 300–500 batch workflow | Not integrated | One batch action, progress/resume, per-lot errors and outcomes |
+
+### Access, safety and non-goals
+
+The owner currently has no Avito API access and has not yet established the agency account. This is an external access dependency, not a reason to block offline product development. Do not bypass Avito authentication or platform restrictions, use borrowed credentials, or rely on browser automation as an unofficial publication API. Do not promise that XML alone grants upload access; Autoload availability, tariff and category permissions must be checked in the actual agency account.
+
+Keep publication transport replaceable. In no-access mode, create a validatable, versioned feed artifact and export it, while clearly showing prepared / not submitted / not published. The official integration can be activated later without rewriting inventory, generation or feed construction.
+
+### Acceptance gates
+
+- Synthetic 1/3/500-lot batches complete through the existing generator without cross-lot fact leakage.
+- Batch checkpoints survive process restart and retries do not duplicate completed generation.
+- Import preserves source row/column provenance, stable source IDs and actionable row-level errors.
+- XML is deterministic, escaped, validated against the applicable category contract, and includes stable IDs and reachable photo URLs.
+- Feed artifacts are immutable/versioned and hosted at a stable HTTPS URL with restricted read-only access.
+- Every item has an explicit local state; no batch-level success is misrepresented as item-level publication success.
+- Live Autoload acceptance is a separate later gate requiring the owner's authorized agency account and explicit approval.
+
+### Current next action
+
+Finish integration of the existing batch primitive before adding new subsystems. Inspect the current branch/PR state, reuse the existing PostgreSQL store and generation route, add durable checkpoints and one focused regression set, then update this map with exact files, CI evidence and remaining gaps. No merge, production migration, deployment, paid service or live Avito request without explicit approval.
