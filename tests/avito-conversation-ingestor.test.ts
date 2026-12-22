@@ -35,6 +35,8 @@ class MemoryConversationStore implements AvitoConversationStorage {
   async claimSyncLease(): Promise<boolean> { return true; }
   async completeSync(): Promise<boolean> { return true; }
   async failSync(): Promise<boolean> { return true; }
+  async startSyncRun(): Promise<void> {}
+  async finishSyncRun(): Promise<void> {}
 }
 
 test("persists chat and message metadata with encrypted identifiers and content, no CRM dependency", async () => {
