@@ -157,7 +157,7 @@ export function variantToContentVersion(
     sellingPoints: [],
     claims,
     generator: {
-      promptVersion: "copywriter-v8-buyer-hypothesis-lineage",
+      promptVersion: "copywriter-v9-conditional-first-screen-hook",
       ...(input.ownerContext?.length ? { ownerContextSources: input.ownerContext.map(({ artifactId, sourceId, sourceTitle, sha256, capturedAt, text, truncated }) => ({ artifactId, sourceId, sourceTitle, sha256, capturedAt, excerptCharacters: text.length, truncated })) } : {}),
       ...(input.buyerBrief ? { buyerBrief: {
         ...input.buyerBrief,
