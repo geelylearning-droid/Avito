@@ -853,7 +853,7 @@ test("copy critique receives the same Buyer Brief and ready lead-magnet assets a
       return [{
         angle: "FACT_FIRST",
         title: "Квартира 56 м²",
-        description: "Площадь квартиры — 56 м². Напишите в чат, отправим планировку с размерами в течение 10 минут.",
+        description: "Площадь квартиры — 56 м². За сопровождение сделки отвечает Анна Смирнова, персональный брокер. Напишите в чат, отправим планировку с размерами в течение 10 минут.",
         usedFactKeys: ["areaM2"],
       }];
     },
