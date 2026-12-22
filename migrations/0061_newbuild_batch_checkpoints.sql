@@ -26,7 +26,7 @@ CREATE INDEX IF NOT EXISTS newbuild_batch_runs_status_idx
 CREATE TABLE IF NOT EXISTS newbuild_batch_lot_checkpoints (
   batch_id text NOT NULL REFERENCES newbuild_batch_runs(batch_id) ON DELETE CASCADE,
   lot_id text NOT NULL CHECK (length(lot_id) BETWEEN 1 AND 160),
-  idempotency_key text NOT NULL UNIQUE CHECK (length(idempotency_key) BETWEEN 1 AND 1024),
+  idempotency_key text NOT NULL CHECK (length(idempotency_key) BETWEEN 1 AND 1024),
   status text NOT NULL CHECK (status IN ('PENDING','RUNNING','GENERATED','BLOCKED','FAILED')),
   content_version_ids jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(content_version_ids) = 'array'),
   error_message text,
@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS newbuild_batch_lot_checkpoints (
   completed_at timestamptz,
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (batch_id, lot_id),
+  UNIQUE (batch_id, idempotency_key),
   CHECK ((status IN ('GENERATED','BLOCKED') AND completed_at IS NOT NULL)
       OR status NOT IN ('GENERATED','BLOCKED'))
 );
