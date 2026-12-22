@@ -1038,10 +1038,13 @@ function passportRenderMappingRows(blocks){
  passportDocumentBlocks=items;
  passportRenderDocxTargetOptions();
  const choices=passportFactChoices.flatMap(choice=>passportSubjectsForScope(choice.scope).map(subject=>({value:choice.value+"|"+subject.id,label:choice.label+" — "+subject.label})));
+ const suggestionCounts=new Map();
+ items.forEach(item=>{if(item.suggestion){const key=item.suggestion.scope+"|"+item.suggestion.fieldKey;suggestionCounts.set(key,(suggestionCounts.get(key)||0)+1);}});
  passportMappingRows.innerHTML=items.map((item,index)=>{
   const suggestion=item.suggestion;
   const matchingSubjects=suggestion?passportSubjectsForScope(suggestion.scope):[];
-  const suggestedChoice=suggestion&&matchingSubjects.length===1?choices.find(choice=>choice.value===suggestion.scope+"|"+suggestion.fieldKey+"|"+matchingSubjects[0].id):undefined;
+  const suggestionIsUnique=suggestion&&suggestionCounts.get(suggestion.scope+"|"+suggestion.fieldKey)===1;
+  const suggestedChoice=suggestionIsUnique&&matchingSubjects.length===1?choices.find(choice=>choice.value===suggestion.scope+"|"+suggestion.fieldKey+"|"+matchingSubjects[0].id):undefined;
   const suggestionNote=suggestion?'<p class="hint">Предложение системы по подписи «'+esc(item.context)+'»: '+esc(suggestion.label)+'. '+(item.statusContext?'Статус источника: '+esc(item.statusContext)+'. ':"")+(suggestedChoice?"Проверьте выбранное сопоставление перед сохранением.":"Выберите точный корпус или квартиру — система не угадывает объект.")+'</p>':(item.context?'<p class="hint">Подпись строки: '+esc(item.context)+'</p>':"");
   const mappingControl=(item.isLabelCell||item.isUnitCell||item.isStatusCell)?'<p class="hint">'+(item.isUnitCell?'Единица измерения — контекст значения.':item.isStatusCell?'Статус источника — контекст, не факт.':'Подпись поля — только контекст, сопоставлять нужно значение.')+'</p>':'<select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'" data-unit="'+esc(item.unit||"")+'" data-unit-field-key="'+esc(item.suggestion?.fieldKey||"")+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'" '+(suggestedChoice?.value===choice.value?"selected":"")+'>'+esc(choice.label)+'</option>').join("")+'</select>';
   return '<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div>'+suggestionNote+'<p style="white-space:pre-wrap">'+esc(item.text)+'</p>'+mappingControl+'</article>';
