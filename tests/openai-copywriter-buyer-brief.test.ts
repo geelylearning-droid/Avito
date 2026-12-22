@@ -199,7 +199,7 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.deepEqual(payload.leadMagnetAssets, [asset]);
   assert.equal(payload.newBuild, true);
   assert.equal("buyerBrief" in payload, false, "the no-brief first-screen rule must not invent or require buyer priorities");
-  assert.match(request!.instructions, /If no Buyer Brief is supplied, or none of its priorities has a trusted fact basis, use the strongest practical verified feature instead/i);
+  assert.match(request!.instructions, /If no Buyer Brief is supplied, or none of its priorities has a trusted fact basis, use the strongest distinctive practical feature in allowedFacts/i);
   assert.deepEqual(payload.displayedCharacteristics, ["56 м²", "5 этаж"]);
   assert.match(request!.instructions, /Do not require a leadMagnetAssets entry for the presentation CTA/i);
   assert.match(request!.instructions, /Use attached asset metadata only to describe optional secondary services/i);
