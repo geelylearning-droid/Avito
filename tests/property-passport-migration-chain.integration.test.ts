@@ -101,6 +101,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
     assert.ok(expectedFiles.includes("0064_newbuild_batch_lease_expiry.sql"));
     assert.ok(expectedFiles.includes("0067_content_studio_agent_profile.sql"));
     assert.ok(expectedFiles.includes("0068_avito_conversations.sql"));
+    assert.ok(expectedFiles.includes("0069_avito_conversation_identifier_envelopes.sql"));
 
     const first = await runMigrations(url);
     assert.equal(first.code, 0, "fresh-database migration run failed:\n" + first.output);
@@ -175,6 +176,36 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         ...message,
         body: encryptAvitoValue(messageBody, encryptionKey, "test-k1"),
       }), "ALREADY_EXISTS", "same message retry must be idempotent despite fresh AES-GCM nonce");
+
+      const chatEnvelope = await pool.query<{ provider_chat_id_nonce: Buffer; provider_chat_id_auth_tag: Buffer; provider_chat_id_key_version: string }>(
+        "SELECT provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version FROM avito_conversations WHERE id=$1",
+        [conversationId],
+      );
+      assert.equal(chatEnvelope.rows[0]?.provider_chat_id_nonce.length, 12);
+      assert.equal(chatEnvelope.rows[0]?.provider_chat_id_auth_tag.length, 16);
+      assert.equal(chatEnvelope.rows[0]?.provider_chat_id_key_version, "test-k1");
+      const messageEnvelope = await pool.query<{ provider_message_id_nonce: Buffer; provider_message_id_auth_tag: Buffer; provider_message_id_key_version: string }>(
+        "SELECT provider_message_id_nonce,provider_message_id_auth_tag,provider_message_id_key_version FROM avito_conversation_messages WHERE id=$1",
+        [messageId],
+      );
+      assert.equal(messageEnvelope.rows[0]?.provider_message_id_nonce.length, 12);
+      assert.equal(messageEnvelope.rows[0]?.provider_message_id_auth_tag.length, 16);
+      assert.equal(messageEnvelope.rows[0]?.provider_message_id_key_version, "test-k1");
+
+      const leaseNow = "2026-12-23T10:00:00.000Z";
+      assert.equal(await conversationStore.claimSyncLease({
+        avitoAccountId: 123456, owner: "sync-run-a", now: leaseNow, expiresAt: "2026-12-23T10:05:00.000Z",
+      }), true);
+      assert.equal(await conversationStore.claimSyncLease({
+        avitoAccountId: 123456, owner: "sync-run-b", now: leaseNow, expiresAt: "2026-12-23T10:05:00.000Z",
+      }), false, "a concurrent sync owner must not steal an active lease");
+      assert.equal(await conversationStore.completeSync({
+        avitoAccountId: 123456, owner: "sync-run-a", completedAt: "2026-12-23T10:02:00.000Z",
+        lastObservedMessageAt: "2026-12-23T10:01:00.000Z",
+      }), true);
+      assert.equal(await conversationStore.claimSyncLease({
+        avitoAccountId: 123456, owner: "sync-run-b", now: "2026-12-23T10:03:00.000Z", expiresAt: "2026-12-23T10:08:00.000Z",
+      }), true, "a completed sync releases its lease");
       await assert.rejects(() => conversationStore.saveMessage({
         ...message, direction: "out",
       }), /conflicts with an existing stored message/);
