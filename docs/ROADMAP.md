@@ -391,10 +391,12 @@ Current integration-branch implementation includes purpose-built PostgreSQL conv
 
 **Conversation-specific event handler added on 2026-12-23:** the durable inbox worker can now invoke a handler that validates account/chat identity, fetches only the addressed chat through the read-only Messenger API, verifies that the webhook message is visible, and reuses the same encrypted conversation/message persistence as polling. Exact item IDs can resolve to internal listings through an injected resolver. CRM identity is still deliberately absent.
 
+**Queue reliability hardened on 2026-12-23:** the inbox worker now renews each active event lease, caps claims to configured concurrency, processes only the claimed bounded batch, and preserves retry/dead-letter behavior. The worker and conversation handler are independently testable; runtime scheduling/activation remains separate.
+
 Next gates, in order:
-1. Connect the durable inbox worker to the conversation handler with renewable per-event leases, bounded concurrency and safe retry/recovery.
+1. Compose the durable inbox worker with the conversation handler in a supervised processor; add health, graceful shutdown and recovery of expired leases.
 2. Add retention/deletion and encryption-key rotation/re-encryption procedures before long-term production storage.
-3. Add a scheduler/runtime lifecycle with health checks and safe restart/recovery; keep it disabled until an owner-authorized Avito account connection is available.
+3. Add a scheduler/runtime lifecycle with bounded concurrency and safe restart/recovery; keep it disabled until an owner-authorized Avito account connection is available.
 4. Build inbox/query HTTP APIs and operator UI over the existing storage read port and controlled decryption service; never expose raw provider IDs or decrypted bodies in logs.
 5. Only after CRM is ready, implement its explicit identity mapping contract through the future identity-link port. No CRM coupling is allowed before then.
 
