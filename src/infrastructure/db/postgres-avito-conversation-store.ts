@@ -98,6 +98,95 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
     }
     return "ALREADY_EXISTS";
   }
+  async listConversations(input: { avitoAccountId: number; limit: number; offset: number }): Promise<AvitoConversationRecord[]> {
+    if (!Number.isSafeInteger(input.avitoAccountId) || input.avitoAccountId <= 0 ||
+        !Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > 100 ||
+        !Number.isSafeInteger(input.offset) || input.offset < 0 || input.offset > 100_000) {
+      throw new Error("Avito conversation pagination is invalid");
+    }
+    const result = await this.pool.query<{
+      id:string; avito_account_id:string; provider_chat_ref_hash:string; provider_chat_id_ciphertext:Buffer;
+      provider_chat_id_nonce:Buffer|null; provider_chat_id_auth_tag:Buffer|null; provider_chat_id_key_version:string|null;
+      listing_id:string|null; listing_external_item_id:string|null; chat_type:string|null;
+      provider_created_at:string|null; provider_updated_at:string|null; last_message_at:string|null;
+    }>(
+      `SELECT id,avito_account_id::text,provider_chat_ref_hash,provider_chat_id_ciphertext,
+        provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version,
+        listing_id,listing_external_item_id,chat_type,provider_created_at::text,provider_updated_at::text,last_message_at::text
+       FROM avito_conversations WHERE avito_account_id=$1
+       ORDER BY last_message_at DESC NULLS LAST,updated_at DESC,id DESC LIMIT $2 OFFSET $3`,
+      [input.avitoAccountId,input.limit,input.offset],
+    );
+    return result.rows.map(row => {
+      if (!row.provider_chat_id_nonce || !row.provider_chat_id_auth_tag || !row.provider_chat_id_key_version) {
+        throw new Error("Stored Avito conversation has no decryptable provider ID envelope; re-sync is required");
+      }
+      return {
+        id:row.id,avitoAccountId:Number(row.avito_account_id),conversationRefHash:row.provider_chat_ref_hash,
+        providerChatId:{
+          ciphertext:row.provider_chat_id_ciphertext,nonce:row.provider_chat_id_nonce,
+          authTag:row.provider_chat_id_auth_tag,keyVersion:row.provider_chat_id_key_version,
+        },
+        ...(row.listing_id?{listingId:row.listing_id}:{}),
+        ...(row.listing_external_item_id?{listingExternalItemId:row.listing_external_item_id}:{}),
+        ...(row.chat_type?{chatType:row.chat_type}:{}),
+        ...(row.provider_created_at?{providerCreatedAt:row.provider_created_at}:{}),
+        ...(row.provider_updated_at?{providerUpdatedAt:row.provider_updated_at}:{}),
+        ...(row.last_message_at?{lastMessageAt:row.last_message_at}:{}),
+      };
+    });
+  }
+
+  async listMessages(input: { conversationId: string; limit: number; offset: number }): Promise<AvitoConversationMessageRecord[]> {
+    if (!input.conversationId.trim() || !Number.isSafeInteger(input.limit) || input.limit < 1 ||
+        input.limit > 100 || !Number.isSafeInteger(input.offset) || input.offset < 0 || input.offset > 100_000) {
+      throw new Error("Avito conversation message pagination is invalid");
+    }
+    const result = await this.pool.query<{
+      id:string; conversation_id:string; provider_message_ref_hash:string; provider_message_id_ciphertext:Buffer;
+      provider_message_id_nonce:Buffer|null; provider_message_id_auth_tag:Buffer|null; provider_message_id_key_version:string|null;
+      direction:"in"|"out"; content_type:string; occurred_at:string; body_ciphertext:Buffer|null;
+      body_nonce:Buffer|null; body_auth_tag:Buffer|null; body_fingerprint:string|null;
+      encryption_key_version:string|null; safe_metadata:Record<string,string|number|boolean|null>;
+    }>(
+      `SELECT id,conversation_id,provider_message_ref_hash,provider_message_id_ciphertext,
+        provider_message_id_nonce,provider_message_id_auth_tag,provider_message_id_key_version,
+        direction,content_type,occurred_at::text,body_ciphertext,body_nonce,body_auth_tag,
+        body_fingerprint,encryption_key_version,safe_metadata
+       FROM avito_conversation_messages WHERE conversation_id=$1
+       ORDER BY occurred_at DESC,id DESC LIMIT $2 OFFSET $3`,
+      [input.conversationId,input.limit,input.offset],
+    );
+    return result.rows.map(row => {
+      if (!row.provider_message_id_nonce || !row.provider_message_id_auth_tag || !row.provider_message_id_key_version) {
+        throw new Error("Stored Avito message has no decryptable provider ID envelope; re-sync is required");
+      }
+      const hasBody = row.body_ciphertext !== null;
+      if (hasBody && (!row.body_nonce || !row.body_auth_tag || !row.encryption_key_version || !row.body_fingerprint)) {
+        throw new Error("Stored Avito message body has an incomplete encryption envelope");
+      }
+      if (!hasBody && (row.body_nonce || row.body_auth_tag || row.encryption_key_version || row.body_fingerprint)) {
+        throw new Error("Stored Avito message body encryption metadata is inconsistent");
+      }
+      return {
+        id:row.id,conversationId:row.conversation_id,messageRefHash:row.provider_message_ref_hash,
+        providerMessageId:{
+          ciphertext:row.provider_message_id_ciphertext,nonce:row.provider_message_id_nonce,
+          authTag:row.provider_message_id_auth_tag,keyVersion:row.provider_message_id_key_version,
+        },
+        direction:row.direction,contentType:row.content_type,occurredAt:row.occurred_at,
+        ...(hasBody?{
+          body:{
+            ciphertext:row.body_ciphertext!,nonce:row.body_nonce!,authTag:row.body_auth_tag!,
+            keyVersion:row.encryption_key_version!,
+          },
+          bodyFingerprint:row.body_fingerprint!,
+        }:{}),
+        safeMetadata:row.safe_metadata??{},
+      };
+    });
+  }
+
   async startSyncRun(input: { id: string; avitoAccountId: number; startedAt: string }): Promise<void> {
     if (!input.id.trim() || !Number.isSafeInteger(input.avitoAccountId) || input.avitoAccountId <= 0 ||
         !Number.isFinite(Date.parse(input.startedAt))) {
