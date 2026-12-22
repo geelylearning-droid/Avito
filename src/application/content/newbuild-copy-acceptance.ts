@@ -118,9 +118,16 @@ function priceFactRepeatedInDescription(fact: VerifiedPropertyFact | undefined, 
   return new RegExp("(?<![\\d])" + millions + "\\s*(?:млн\\.?|миллион[а-яё]*)(?![\\p{L}])", "iu").test(description);
 }
 
+function normalizeLeadMagnetCopy(value: string): string {
+  return value.toLocaleLowerCase("ru").replace(/[«»„“"'.,:;!?()\\[\\]{}—–-]/gu, " ").replace(/\\s+/gu, " ").trim();
+}
+
 function assetMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
-  const title = asset.title.trim().toLocaleLowerCase("ru");
-  return title.length >= 3 && description.toLocaleLowerCase("ru").includes(title);
+  const copy = normalizeLeadMagnetCopy(description);
+  const title = normalizeLeadMagnetCopy(asset.title);
+  const buyerValue = normalizeLeadMagnetCopy(asset.deliverableSummary ?? "");
+  return title.length >= 3 && buyerValue.length >= 8 &&
+    copy.includes(title) && copy.includes(buyerValue);
 }
 
 export function evaluateNewBuildCopyAcceptance(input: {
@@ -327,14 +334,14 @@ export function evaluateNewBuildCopyAcceptance(input: {
       criterion: "LEAD_MAGNET",
       passed: selectedOfferPresent,
       evidence: selectedOfferPresent ? ["owner_selected_offer_named_in_final_cta:" + selectedAsset?.kind] : ["owner_selected_offer_not_named_in_final_cta"],
-      failure: "Если владелец выбрал материал, назовите именно его в одном финальном CTA. Не подменяйте выбранное предложение презентацией.",
+      failure: "Если владелец выбрал материал, назовите его точное название и конкретную пользу из настроек в одном финальном CTA. Не подменяйте выбранное предложение презентацией.",
     },
     {
       id: "L2_VALUE_AND_SLA",
       criterion: "LEAD_MAGNET",
       passed: ctaExactlyOne && ctaSpecific && ctaDescribesValue,
       evidence: [...(selectedOfferPresent ? ["owner_selected_offer:" + selectedAsset?.title] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
-      failure: "Оставьте один финальный CTA в чате Авито и назовите в нём выбранный владельцем материал; не обещайте другой файл или услугу.",
+      failure: "Оставьте один финальный CTA в чате Авито: назовите выбранный материал и передайте его настроенную пользу без добавления неподтверждённых обещаний.",
     },
     {
       id: "C1_CLAIMS_AND_LANGUAGE",
