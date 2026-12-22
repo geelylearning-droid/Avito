@@ -1724,12 +1724,15 @@ test("Case D Buyer Brief maps installed equipment and furniture concerns to exac
     buyerBrief: {
       audienceContext: "Семья ищет готовую квартиру для переезда без самостоятельного ремонта",
       primaryGoal: "Переехать в готовую квартиру",
+      hardRequirements: ["Проверить состав отделки"],
       concerns: ["Что именно установлено и остаётся в квартире"],
     },
   });
 
-  assert.deepEqual(report.buyerBrief.items[1]?.evidenceFactKeys, ["kitchenEquipment", "customFurniture"]);
+  assert.deepEqual(report.buyerBrief.items[1]?.evidenceFactKeys, ["finishMaterial"]);
   assert.equal(report.buyerBrief.items[1]?.evidenceStatus, "GROUNDED");
+  assert.deepEqual(report.buyerBrief.items[2]?.evidenceFactKeys, ["kitchenEquipment", "customFurniture"]);
+  assert.equal(report.buyerBrief.items[2]?.evidenceStatus, "GROUNDED");
   assert.deepEqual(report.buyerFit.relevantFactKeys, ["kitchenEquipment", "customFurniture"]);
   assert.deepEqual(report.buyerFit.expressedFactKeys, []);
   assert.deepEqual(report.buyerFit.notExpressedFactKeys, ["kitchenEquipment", "customFurniture"]);
