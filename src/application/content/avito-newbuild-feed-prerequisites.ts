@@ -39,6 +39,7 @@ export interface AvitoNewDevelopmentDirectoryMapping {
 }
 
 export interface AvitoAgencyRelationshipEvidence {
+  passportLotId: string;
   externalPropertyKey: string;
   relationship: AgencyPropertyRelationship;
   sourceKey: string;
@@ -117,7 +118,6 @@ export function evaluateAvitoNewBuildFeedPrerequisites(
     : undefined;
 
   if (!lot) blockers.push("selected_lot_missing");
-  if (lot && !nonEmpty(lot.externalPropertyKey)) blockers.push("lot_external_identity_missing");
   if (lot && !building) blockers.push("building_identity_missing");
 
   const mapping = input.directoryMapping;
@@ -147,7 +147,8 @@ export function evaluateAvitoNewBuildFeedPrerequisites(
     } else if (relationship.relationship === "UNVERIFIED") {
       blockers.push("agency_relationship_unverified");
     }
-    if (!lot?.externalPropertyKey || relationship.externalPropertyKey !== lot.externalPropertyKey) {
+    if (!nonEmpty(relationship.externalPropertyKey)) blockers.push("lot_external_identity_missing");
+    if (!lot || relationship.passportLotId !== lot.id) {
       blockers.push("agency_relationship_identity_mismatch");
     }
     if (!nonEmpty(relationship.sourceKey) || !nonEmpty(relationship.sourceRecordId) ||
