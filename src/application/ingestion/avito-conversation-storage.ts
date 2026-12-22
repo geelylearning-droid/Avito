@@ -94,7 +94,7 @@ export function decryptAvitoValue(value: EncryptedAvitoValue, key: Buffer, assoc
 }
 
 export function fingerprintAvitoBody(plaintext: string, key: Buffer): string {
-  if (key.length !== 32) throw new Error("Avito conversation encryption key must be 32 bytes");
+  if (key.length < 32) throw new Error("Avito message fingerprint HMAC key must contain at least 32 bytes");
   return createHmac("sha256", key).update("avito-message-body-v1:" + plaintext, "utf8").digest("hex");
 }
 
