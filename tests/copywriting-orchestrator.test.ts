@@ -16,6 +16,15 @@ test("orchestrator always selects the editorial core without running every speci
   assert.ok(!skills.includes("BUYER_JTBD"));
 });
 
+test("buyer-task skill also activates from audience or research context without a formal brief", () => {
+  const skills = resolveCopywritingSkills({
+    requiredAngles: ["FACT_FIRST"],
+    allowedFacts: { bedroomCount: 2 },
+    audience: "Покупатель, которому нужна отдельная спальня",
+  });
+  assert.ok(skills.includes("BUYER_JTBD"));
+});
+
 test("new-build plan adds narrative and mandatory presentation CTA skills", () => {
   const plan = buildCopywritingOrchestrationPlan({
     newBuild: true,
