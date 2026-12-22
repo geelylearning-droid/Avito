@@ -15,7 +15,9 @@ test("Content Studio exposes an authenticated 1–500 lot batch generation route
 test("batch generation reuses the passport-backed single-lot copywriter and pins the passport version", () => {
   assert.ok(source.includes("generateNewBuildBatch({"));
   assert.ok(source.includes("generateNewBuildVariantsFromLatestPassport(pinnedPassportStore, model"));
-  assert.ok(source.includes("getLatestVersion: async (passportId: string) => passportId === run.passportId ? latestPassport : undefined"));
+  assert.ok(source.includes("const pinnedPassport = await passportStore.getVersion(run.passportId, run.passportVersion)"));
+  assert.ok(source.includes("getLatestVersion: async (passportId: string) => passportId === run.passportId ? pinnedPassport : undefined"));
+  assert.ok(source.includes("Resume must load that exact historical version"));
   assert.ok(source.includes("claimLot: ({ lotId }) => batchStore.claimLot(batchId, lotId)"));
   assert.ok(source.includes("concurrency: 4"));
 });
