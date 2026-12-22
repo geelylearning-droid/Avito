@@ -143,6 +143,8 @@ export interface LotPassportSubject {
   id: string;
   buildingId: string;
   unitReference: string;
+  /** Stable property identity supplied by the inventory source; not an agency ownership claim. */
+  externalPropertyKey?: string;
 }
 
 export interface PassportMediaAsset {
