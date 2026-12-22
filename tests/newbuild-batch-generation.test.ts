@@ -34,7 +34,9 @@ test("batch generation runs unique lots independently with bounded concurrency",
   assert.equal(maximumActive, 2);
   assert.deepEqual(new Set(generated), new Set(["lot-1", "lot-2", "lot-3", "lot-4"]));
   assert.deepEqual(new Set(persisted), new Set(generated));
-  assert.deepEqual(result.results.map((item) => item.lotId), ["lot-1", "lot-2", "lot-1", "lot-3", "lot-4"]);
+  assert.deepEqual(result.results.map((item) => item.lotId), ["lot-1", "lot-1", "lot-2", "lot-3", "lot-4"]);
+  assert.equal(result.results[0]?.status, "GENERATED");
+  assert.equal(result.results[1]?.status, "SKIPPED_DUPLICATE_INPUT");
   assert.deepEqual(result.summary, {
     GENERATED: 3,
     BLOCKED: 1,
