@@ -654,6 +654,7 @@ test("fictional broker persona reaches the actual OpenAI request with anti-fabri
       brokerPersona,
     });
     assert.equal(variants.length, 1);
+    assert.equal(variants[0]?.strategyMap?.referencePattern, "CIAN_EXPERT");
   } finally {
     globalThis.fetch = originalFetch;
   }
