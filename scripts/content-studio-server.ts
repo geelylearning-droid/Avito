@@ -4168,21 +4168,24 @@ const server = createServer(async (req, res) => {
     }
 
     const requestUrl = new URL(req.url ?? "/", "http://localhost");
-    const batchStatusMatch = requestUrl.pathname.match(/^\/api\/property-passport\/batch-draft\/([0-9a-f-]{36})$/i);
-    if (req.method === "GET" && batchStatusMatch) {
-      if (!newBuildBatchStore) { sendJson(res, 503, { error: "Хранилище массовой генерации недоступно." }); return; }
-      const batchId = batchStatusMatch[1]!;
+    const batchResultsMatch = requestUrl.pathname.match(/^\/api\/property-passport\/batch-draft\/([0-9a-f-]{36})\/results$/i);
+    if (req.method === "GET" && batchResultsMatch) {
+      if (!newBuildBatchStore || !contentStore) { sendJson(res, 503, { error: "Хранилище результатов массовой генерации недоступно." }); return; }
+      const batchId = batchResultsMatch[1]!;
       const run = await newBuildBatchStore.getRun(batchId);
       if (!run) { sendJson(res, 404, { error: "Партия генерации не найдена." }); return; }
+      const requestedOffset = Number(requestUrl.searchParams.get("offset") ?? 0);
+      const requestedLimit = Number(requestUrl.searchParams.get("limit") ?? 20);
+      if (!Number.isSafeInteger(requestedOffset) || requestedOffset < 0 ||
+          !Number.isSafeInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 20) {
+        sendJson(res, 400, { error: "Допустимы offset от 0 и limit от 1 до 20." }); return;
+      }
       const checkpoints = await newBuildBatchStore.loadCheckpoints(batchId);
-      const counts = { PENDING: 0, RUNNING: 0, GENERATED: 0, BLOCKED: 0, FAILED: 0 };
-      for (const item of checkpoints) counts[item.status] += 1;
-      const contentVersionIds = checkpoints.flatMap((item) => item.contentVersionIds);
-      const contentVersions = contentStore && contentVersionIds.length
-        ? await contentStore.listBatchLotContentVersions(contentVersionIds)
-        : [];
+      const page = checkpoints.slice(requestedOffset, requestedOffset + requestedLimit);
+      const contentVersionIds = page.flatMap((item) => item.contentVersionIds);
+      const contentVersions = await contentStore.listBatchLotContentVersions(contentVersionIds);
       const versionsById = new Map(contentVersions.map((item) => [item.id, item]));
-      const results = checkpoints.map((item) => ({
+      const results = page.map((item) => ({
         lotId: item.lotId,
         status: item.status,
         ...(item.error ? { error: item.error } : {}),
@@ -4192,8 +4195,24 @@ const server = createServer(async (req, res) => {
           .filter((version): version is NonNullable<typeof version> => Boolean(version)),
       }));
       sendJson(res, 200, {
+        batchId, passportId: run.passportId, passportVersion: run.passportVersion,
+        offset: requestedOffset, limit: requestedLimit, totalCount: checkpoints.length, results,
+      });
+      return;
+    }
+
+    const batchStatusMatch = requestUrl.pathname.match(/^\/api\/property-passport\/batch-draft\/([0-9a-f-]{36})$/i);
+    if (req.method === "GET" && batchStatusMatch) {
+      if (!newBuildBatchStore) { sendJson(res, 503, { error: "Хранилище массовой генерации недоступно." }); return; }
+      const batchId = batchStatusMatch[1]!;
+      const run = await newBuildBatchStore.getRun(batchId);
+      if (!run) { sendJson(res, 404, { error: "Партия генерации не найдена." }); return; }
+      const checkpoints = await newBuildBatchStore.loadCheckpoints(batchId);
+      const counts = { PENDING: 0, RUNNING: 0, GENERATED: 0, BLOCKED: 0, FAILED: 0 };
+      for (const item of checkpoints) counts[item.status] += 1;
+      sendJson(res, 200, {
         batchId, status: run.status, passportId: run.passportId, passportVersion: run.passportVersion,
-        requestedCount: run.requestedCount, uniqueCount: run.uniqueCount, counts, checkpoints, results,
+        requestedCount: run.requestedCount, uniqueCount: run.uniqueCount, counts, checkpoints,
       });
       return;
     }
