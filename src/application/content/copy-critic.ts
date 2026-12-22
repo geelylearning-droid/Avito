@@ -164,11 +164,9 @@ function evaluateAngleConformance(
   let checks: AngleConformanceReport["checks"];
   let hasAngleEvidence = false;
   if (angle === "FACT_FIRST") {
-    const complex = findFact(["complex", "complexName"]);
     const rooms = findFact(["rooms", "roomCount"]);
     const area = findFact(["areaM2"]);
     const floor = findFact(["floor"]);
-    const complexInOpening = expressed(complex, opening);
     const areaInOpening = expressed(area, opening);
     const floorInOpening = expressed(floor, opening);
     const roomsInOpening = expressed(rooms, opening);
@@ -178,10 +176,9 @@ function evaluateAngleConformance(
       .filter((fact) => isTrustedAngleFact(fact) && !baselineKeys.has(fact.key) && expressed(fact, opening))
       .map((fact) => fact.key);
     const hasUsefulLotArgument = basicLotFactInOpening || distinctiveFactKeys.length > 0;
-    hasAngleEvidence = complexInOpening || hasUsefulLotArgument;
+    hasAngleEvidence = hasUsefulLotArgument;
     checks = [
-      { id: "COMPLEX_IN_OPENING", passed: complexInOpening, evidence: complexInOpening ? ["complex fact appears in first 200 characters"] : [], failure: "Вариант FACT_FIRST должен назвать ЖК в первом экране." },
-      { id: "LOT_ARGUMENT_IN_OPENING", passed: hasUsefulLotArgument, evidence: [...(basicLotFactInOpening ? ["a basic lot identifier appears in the opening"] : []), ...distinctiveFactKeys.map((key) => "fact:" + key)], failure: "В первом экране должен быть хотя бы один полезный факт о конкретном лоте или его отличии. Не нужно механически перечислять площадь и этаж одновременно." },
+      { id: "LOT_ARGUMENT_IN_OPENING", passed: hasUsefulLotArgument, evidence: [...(basicLotFactInOpening ? ["a basic lot identifier appears in the opening"] : []), ...distinctiveFactKeys.map((key) => "fact:" + key)], failure: "В первом экране должен быть хотя бы один полезный факт о конкретном лоте или его отличии. Название ЖК и цена уже выводятся в отдельных полях; не повторяйте их в описании." },
     ];
   } else if (angle === "LIFESTYLE") {
     // Total apartment area alone is not a lifestyle feature. Require a
