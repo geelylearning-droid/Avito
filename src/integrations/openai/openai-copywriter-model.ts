@@ -13,10 +13,10 @@ function buildOwnerSelectedLeadMagnetPolicy(input: { newBuild?: boolean; leadMag
   if (input.newBuild !== true) return "CTA POLICY: apply new-build lead-magnet rules only when the caller explicitly marks this as NEW_BUILD.";
   const selected = input.leadMagnetAssets?.[0];
   if (!selected) {
-    return "CTA POLICY — NEW_BUILD: no owner-selected deliverable is attached to this copy run. Do not invent or default to a ЖК presentation, video, plan, calculation or other material. End with one truthful, specific Avito-chat next step grounded in supplied property facts; do not claim that a file or service will be delivered.";
+    return "CTA POLICY — NEW_BUILD: no owner-selected deliverable is attached to this copy run. Do not invent or default to a ЖК presentation, video, plan, calculation or other material. Do not replace the required lead-magnet CTA with a generic chat invitation. Draft the property copy without a fabricated offer; acceptance must remain NOT_READY until the owner selects and attaches the intended deliverable in the passport. Never promise bank approval, a mortgage rate or eligibility without current source-backed terms.";
   }
   return "CTA POLICY — NEW_BUILD: the owner-selected primary lead magnet is " + JSON.stringify(selected.title) +
-    " (type: " + selected.kind + "; buyer deliverable: " + JSON.stringify(selected.deliverableSummary ?? "") + "). End with exactly one natural CTA in the built-in Avito chat that names this exact deliverable. Use only the supplied title and buyer-value summary; do not replace it with a presentation or another asset, invent contents, delivery timing, availability or fulfilment promises. Keep the configured personal broker paragraph before this final CTA. Do not add a competing offer.";
+    " (type: " + selected.kind + "; buyer deliverable: " + JSON.stringify(selected.deliverableSummary ?? "") + "). End with exactly one natural CTA in the built-in Avito chat that names this exact deliverable. Use only the supplied title and buyer-value summary; do not replace it with a presentation or another asset, invent contents, delivery timing, availability or fulfilment promises. Keep the configured personal broker paragraph before this final CTA. Do not add a competing offer. Mortgage calculations, approval and viewing require real source-backed terms and fulfilment; never promise bank approval, a rate or eligibility.";
 }
 
 export class OpenAICopywriterModel implements CopywriterModel {
