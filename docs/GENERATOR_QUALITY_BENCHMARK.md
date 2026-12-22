@@ -456,3 +456,18 @@ readiness. No live API call or spend is authorized.
 **Regression:** `tests/synthetic-content-studio-demo.test.ts` checks the six selected variants, the three withheld-angle reasons, first-screen grounding, CTA uniqueness, no total-area duplication and rejection of an unsupported investor LIFESTYLE re-review.
 
 **Evidence boundary:** this validates the deterministic synthetic demo and its alignment with the existing production angle selector only. It does not show that live OpenAI outputs will follow the prompt or score 9/10, and it does not establish conversion lift or publication readiness. No live model call was made.
+
+
+## Owner correction — buyer-first opening supersedes the earlier metrics contract (2026-12-22)
+
+The earlier benchmark notes required the ЖК name plus at least two of room count, total area and floor in the first 200 description characters. That requirement is now superseded. It encouraged the generator and its diagnostics to satisfy a parameter checklist even when the strongest reason to consider the lot was a different verified feature.
+
+The current contract is:
+
+- Identify the exact ЖК in the opening.
+- Lead with one strongest verified differentiator that matters to the supplied Buyer Brief; if there is no grounded brief match, use the strongest distinctive practical fact.
+- Include room format, total area or floor only when they help identify the offer or explain the differentiator. Do not force all available metrics into the first screen.
+- Keep the opening factual and concise when no distinctive fact exists.
+- Retain the separate requirement to support the buyer's stated priority with a trusted fact when such a priority is supplied.
+
+The prompt, FACT_FIRST critic and NEW_BUILD first-screen diagnostic were aligned to this rule. This is a correction to editorial logic, not evidence of improved live-model quality or conversion. The synthetic regression only verifies that a useful buyer-relevant fact can pass without an unnecessary area/floor list.
