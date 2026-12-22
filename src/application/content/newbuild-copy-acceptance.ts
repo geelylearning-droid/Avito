@@ -382,9 +382,9 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (genericHeading) blockers.push("generic_section_heading");
   if (!titleHasDistinctiveProof) blockers.push("title_missing_buyer_relevant_distinction");
   if (!ctaExactlyOne) blockers.push("cta_count_must_equal_one");
-  if (selectedAsset && !selectedOfferPresent) blockers.push("owner_selected_lead_magnet_missing_or_not_named");
+  if (!selectedAsset || !selectedOfferPresent) blockers.push("owner_selected_lead_magnet_missing_or_not_named");
   if (selectedAsset && !ctaSpecific) blockers.push("cta_not_specific");
-  // An attached presentation may provide more specific wording, but its file is owner-managed and is not required for the CTA.
+  // A new-build draft is not READY until the owner's selected deliverable is attached and named in its final CTA.
   if (distanceOnlyClaims.length) blockers.push("distance_without_walking_time");
   if (!factIntegrityPass) blockers.push("fact_integrity_not_pass");
 
