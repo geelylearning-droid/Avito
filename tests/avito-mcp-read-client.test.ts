@@ -76,3 +76,14 @@ test("Avito MCP read facade prefers structured content and rejects malformed pay
   });
   await assert.rejects(malformed.client.autoloadCategoryTree(), /non-JSON payload/);
 });
+
+test("Avito MCP read facade maps VAS price lookup to the documented item tool", async () => {
+  const { client, calls } = clientWith({
+    content: [{ type: "text", text: 'status=200\n[]' }],
+  });
+  assert.deepEqual(await client.vasPrices([11, 12], 123), []);
+  assert.deepEqual(calls, [{
+    name: "items_post_vas_prices",
+    args: { itemIds: [11, 12], userId: 123 },
+  }]);
+});
