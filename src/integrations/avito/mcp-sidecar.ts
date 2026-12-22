@@ -123,7 +123,7 @@ export class AvitoMcpSidecar {
     });
 
     this.child = child;
-    child.stderr.resume(); // Drain diagnostics; stdout is reserved for MCP JSON-RPC frames.
+    child.stderr?.resume(); // Drain diagnostics; stdout is reserved for MCP JSON-RPC frames.
     this.lines = createInterface({ input: child.stdout });
     this.lines.on("line", (line) => this.onLine(line));
     child.on("error", (error) => this.failAll(error));
