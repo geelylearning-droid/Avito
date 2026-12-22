@@ -65,7 +65,7 @@ Remaining constraints are explicit: name-only lookup returns `NEEDS_SOURCE_URL` 
 
 **Roadmap discipline:** do not recreate manual page-by-page assignment or build a second collector. Keep PR #348 isolated until reviewed. After this slice is merged or deliberately deferred, the next P0 is to use the existing passport-backed copywriter and synthetic quality benchmark to improve the finished NEW_BUILD listing outcome; do not call the live OpenAI API without explicit owner approval.
 
-The mandatory detailed ЖК presentation CTA is a fixed copywriting rule and must not depend on an attached presentation asset or readiness metadata. Missing asset metadata does not block generation, editing, saving or export. The owner prepares and delivers the presentation; the generator must not invent its contents or delivery timing. Mortgage calculation and viewing remain secondary optional offers.
+The owner selects one primary lead magnet for each exact lot in the passport. The generator and acceptance gate use that exact attached deliverable and buyer-benefit summary; they must not default to or substitute a ЖК presentation. Missing selection keeps the draft editable/exportable but NOT_READY. Never invent contents or delivery timing. Mortgage calculation and viewing are available only when selected/configured with a real fulfilment process.
 
 **Release state:** late MVP implementation with repository-level verification. Real browser/Android WebView usability, clipboard behavior, production database operations, live OpenAI quality, real-material operator acceptance, actual Avito placement and commercial impact remain unverified. Synthetic tests and green CI must never be described as proof of those outcomes.
 
