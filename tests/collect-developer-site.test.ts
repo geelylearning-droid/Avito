@@ -424,7 +424,7 @@ test("caller-supplied seed snapshots cannot bypass robots.txt", async () => {
       resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
       request: async url => {
         requested.push(url.pathname);
-        return { statusCode: 200, headers: { "content-type": "text/plain" }, body: "User-agent: AvitoContentStudio\\nDisallow: /blocked-project" };
+        return { statusCode: 200, headers: { "content-type": "text/plain" }, body: "User-agent: AvitoContentStudio\nDisallow: /blocked-project" };
       },
     },
   }), /robots\.txt disallows/i);
