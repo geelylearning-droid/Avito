@@ -32,10 +32,13 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
     };
     const firstStore = new PostgresNewBuildBatchStore(scoped);
     const run = await firstStore.createOrResumeRun(input);
+    const initialCheckpoints = await firstStore.loadCheckpoints(run.batchId);
+    const lotOneKey = initialCheckpoints.find((item) => item.lotId === "lot-1")?.idempotencyKey;
+    assert.ok(lotOneKey);
     await firstStore.markLotStarted(run.batchId, "lot-1");
     await firstStore.persistLotResult({
       batchId: run.batchId, lotId: "lot-1",
-      idempotencyKey: "unused-by-update", status: "GENERATED",
+      idempotencyKey: lotOneKey, status: "GENERATED",
       contentVersionIds: ["content-version-1", "content-version-2"],
     });
     await firstStore.markLotStarted(run.batchId, "lot-2");
@@ -52,7 +55,11 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
     assert.deepEqual(checkpoints[0]?.contentVersionIds, ["content-version-1", "content-version-2"]);
     assert.equal(checkpoints[1]?.status, "FAILED");
     assert.equal(checkpoints[1]?.error, "synthetic failure");
-    assert.equal(checkpoints[2]?.status, "FAILED"); // PENDING is retried by the batch orchestrator.
+    assert.equal(checkpoints[2]?.status, "PENDING");
+    assert.deepEqual(await restartedStore.loadResumeCheckpoints(run.batchId), [
+      { lotId: "lot-1", idempotencyKey: checkpoints[0]!.idempotencyKey, status: "GENERATED" },
+      { lotId: "lot-2", idempotencyKey: checkpoints[1]!.idempotencyKey, status: "FAILED" },
+    ]);
 
     const finalStatus = await restartedStore.finalizeRun(run.batchId);
     assert.equal(finalStatus, "PARTIAL");
