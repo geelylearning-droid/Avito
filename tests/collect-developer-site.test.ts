@@ -363,3 +363,39 @@ test("deduplicates the same discovered page across trailing-slash URL variants",
   assert.equal(new Set(result.artifacts.map(artifact => artifact.url)).size, 2);
   assert.equal(result.unassignedPages.length, 0);
 });
+
+test("collector skips robots-disallowed child HTML and editable documents", async () => {
+  const requested: string[] = [];
+  let id = 0;
+  const seedHtml = `<html><head><title>ЖК Речной парк</title></head><body>
+    <a href="/blocked">Подробнее о проекте</a>
+    <a href="/files/passport.docx">Паспорт проекта</a>
+  </body></html>`;
+  const result = await collectDeveloperSiteCandidates(`${origin}/project`, {
+    source: {
+      id: "robots-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A", title: "Synthetic official developer site", url: origin,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-22T12:00:00.000Z",
+    },
+    observedAt: "2026-12-22T12:00:00.000Z",
+    seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-robots" },
+    assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-robots" }),
+    createId: kind => `${kind}-robots-${++id}`,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async url => {
+        requested.push(url.pathname);
+        if (url.pathname === "/robots.txt") {
+          return { statusCode: 200, headers: { "content-type": "text/plain" }, body: "User-agent: AvitoContentStudio\\nDisallow: /blocked\\nDisallow: /files/" };
+        }
+        if (url.pathname === "/project") return { statusCode: 200, headers: { "content-type": "text/html" }, body: seedHtml };
+        throw new Error("Disallowed resource must not be fetched: " + url.pathname);
+      },
+    },
+  });
+  assert.deepEqual(result.pages.map(page => new URL(page.url).pathname), ["/project"]);
+  assert.equal(result.downloadedDocuments.length, 0);
+  assert.ok(result.skipped.some(item => item.url.endsWith("/blocked") && /robots\.txt disallows/i.test(item.reason)));
+  assert.ok(result.skipped.some(item => item.url.endsWith("/files/passport.docx") && /robots\.txt disallows/i.test(item.reason)));
+  assert.deepEqual(requested, ["/robots.txt", "/project"]);
+});
