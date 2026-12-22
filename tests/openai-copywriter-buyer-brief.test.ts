@@ -146,6 +146,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /EDITORIAL_REFERENCES, not performance winners/i);
     assert.match(request.instructions, /sequence of buyer decisions, not a pile of property facts/i);
     assert.match(request.instructions, /only when a real configured agent profile for this listing is supplied/i);
+    assert.match(request.instructions, /Keep the broker paragraph subordinate to the property argument and place it before the single final CTA/i);
     assert.match(request.instructions, /no owner-selected deliverable is attached to this copy run/i);
     assert.match(request.instructions, /draft the property copy without a fabricated offer/i);
     assert.match(request.instructions, /When input.newBuild is false, do not apply new-build-only CTA rules/i);
