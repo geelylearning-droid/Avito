@@ -2191,7 +2191,8 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
     },
   } : new OpenAICopywriterModel(apiKey!, modelName);
   const generationContext = run.generationContext;
-  const buyerBrief = parseBuyerBriefInput(generationContext);
+  const buyerBrief = isObject(generationContext.buyerBrief)
+    ? generationContext.buyerBrief as BuyerBriefInput : undefined;
   let performanceObservations: Awaited<ReturnType<PostgresListingConversionIntelligenceStore["loadRecent"]>> = [];
   try {
     performanceObservations = listingConversionIntelligenceStore
@@ -4196,7 +4197,7 @@ const server = createServer(async (req, res) => {
         const buyerBrief = parseBuyerBriefInput(raw);
         const generationContext = {
           audience: typeof raw.audience === "string" ? raw.audience.trim() : "",
-          ...(buyerBrief ? { ...buyerBrief } : {}),
+          buyerBrief: buyerBrief ?? null,
         };
         const generationContextHash = createHash("sha256").update(JSON.stringify(generationContext), "utf8").digest("hex");
         const passportStore = new PostgresPropertyPassportStore(pool);
