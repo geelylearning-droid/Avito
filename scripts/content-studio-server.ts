@@ -2214,13 +2214,23 @@ async function executeNewBuildBatch(batchId: string, raw: Record<string, unknown
         const batchLotIdempotencyKey = newBuildBatchIdempotencyKey(
           run.passportId, run.passportVersion, lotId, run.constructionStage, run.generationContextHash,
         );
-        const result = await generateNewBuildVariantsFromLatestPassport(pinnedPassportStore, model, {
-          passportId: run.passportId,
-          selectedLotId: lotId,
-          constructionStage: run.constructionStage,
-          ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
-          ...(buyerBrief ? { buyerBrief } : {}),
-        }, performanceObservations);
+        const heartbeat = setInterval(() => {
+          void batchStore.heartbeatLot(batchId, lotId).catch((error) => {
+            console.error("New-build batch lease refresh failed:", error);
+          });
+        }, 60_000);
+        let result: Awaited<ReturnType<typeof generateNewBuildVariantsFromLatestPassport>>;
+        try {
+          result = await generateNewBuildVariantsFromLatestPassport(pinnedPassportStore, model, {
+            passportId: run.passportId,
+            selectedLotId: lotId,
+            constructionStage: run.constructionStage,
+            ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
+            ...(buyerBrief ? { buyerBrief } : {}),
+          }, performanceObservations);
+        } finally {
+          clearInterval(heartbeat);
+        }
         if (result.status === "BLOCKED") return { result, contentVersionIds: [] as string[] };
         const saved = await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content, newBuildAcceptance }) => ({
           ...content,
