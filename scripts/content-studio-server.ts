@@ -155,7 +155,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <section class="result" id="passport-autointake" style="margin:0 0 16px;padding:16px">
       <div class="result-top"><strong>Автоматический сбор паспорта</strong><span class="verdict">Один ввод</span></div>
       <p class="hint" style="margin:0 0 12px">Вставьте публичную ссылку на страницу ЖК. Система попробует определить название и город по структурированным данным, создаст паспорт и соберёт безопасно доступные страницы. Если идентичность не подтверждается однозначно, паспорт не будет создан.</p>
-      <div class="field"><label for="passport-auto-seed-url">Название ЖК или ссылка на страницу проекта</label><input id="passport-auto-seed-url" type="text" maxlength="2000" placeholder="ЖК Речной парк или https://застройщик.рф/project/..." autocomplete="url"></div>
+      <div class="field"><label for="passport-auto-seed-url">Публичная ссылка на страницу ЖК или проекта</label><input id="passport-auto-seed-url" type="url" maxlength="2000" placeholder="https://застройщик.рф/project/..." autocomplete="url"></div>
       <button class="primary" id="passport-auto-intake-button" type="button">Найти данные и создать паспорт</button>
       <p class="hint" id="passport-auto-intake-status" aria-live="polite"></p>
     </section>
@@ -1629,7 +1629,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
 document.getElementById("passport-auto-intake-button").addEventListener("click",async()=>{
  const input=document.getElementById("passport-auto-seed-url"),button=document.getElementById("passport-auto-intake-button"),status=document.getElementById("passport-auto-intake-status");
  const seedUrl=input.value.trim();
- if(!seedUrl){status.textContent="Введите название ЖК или публичную ссылку на страницу проекта.";input.focus();return;}
+ if(!seedUrl){status.textContent="Вставьте публичную HTTP- или HTTPS-ссылку на страницу нужного ЖК. Поиск только по названию пока недоступен.";input.focus();return;}
  button.disabled=true;status.textContent="Проверяем страницу, определяем идентичность и собираем доступные сведения…";
  try{
   const response=await fetch("/api/property-passport/intake",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({seedUrl})});
