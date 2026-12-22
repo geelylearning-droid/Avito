@@ -2255,6 +2255,9 @@ async function executeNewBuildBatch(batchId: string, raw: Record<string, unknown
         idempotencyKey,
         status,
         contentVersionIds: result.contentVersionIds,
+        ...(status === "BLOCKED" ? {
+          errorMessage: result.result.issues.map((issue) => issue.code + ": " + issue.message).join("; "),
+        } : {}),
       }),
       recordFailure: ({ lotId, error }) => batchStore.recordLotFailure(batchId, lotId, error),
     });
