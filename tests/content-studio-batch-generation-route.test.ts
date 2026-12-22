@@ -24,11 +24,12 @@ test("batch content persistence is idempotent and checkpoints are written only a
   const workerStart = source.indexOf("async function executeNewBuildBatch");
   const workerEnd = source.indexOf("const server = createServer", workerStart);
   const worker = source.slice(workerStart, workerEnd);
-  assert.ok(worker.indexOf("await contentStore.saveDraft") < worker.indexOf("await contentStore.listBatchLotContentVersionIds"));
+  assert.ok(worker.includes("result.contentVersionIds = await contentStore.saveBatchDraftWithLease"));
   assert.ok(worker.includes("batchLotIdempotencyKey"));
-  assert.ok(source.includes("persistLot: ({ lotId, idempotencyKey, leaseToken, status, result }) =>"));
-  assert.ok(source.includes("return batchStore.persistLotResult({"));
-  assert.ok(source.includes("leaseToken,\n        status,"));
+  assert.ok(worker.includes("batchId,\n            lotId,\n            idempotencyKey,\n            leaseToken,"));
+  assert.ok(source.includes("persistLot: async ({ lotId, idempotencyKey, leaseToken, status, result }) =>"));
+  assert.ok(!worker.includes("await contentStore.saveDraft"), "batch content and checkpoint must use the fenced transaction");
+  assert.ok(!worker.includes("await contentStore.listBatchLotContentVersionIds"), "IDs are returned by the atomic save operation");
   assert.ok(worker.includes("await batchStore.finalizeRun(batchId)"));
 });
 
