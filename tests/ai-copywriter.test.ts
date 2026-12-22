@@ -1700,6 +1700,59 @@ test("shared pipeline accepts a context-only Buyer Brief without inventing a buy
 
 
 
+test("Case D forwards finished-interior evidence and the matching Buyer Brief to the existing generator", async () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const facts = [
+    { key: "areaM2", value: 134, provenance },
+    { key: "finishMaterial", value: "Инженерная доска из дуба", provenance },
+    { key: "kitchenEquipment", value: "Встроенная техника Miele", provenance },
+    { key: "customFurniture", value: "Шкафы и гардеробные по индивидуальному проекту", provenance },
+    { key: "masterBathroom", value: "Отдельная ванная при мастер-спальне", provenance },
+    { key: "complex.courtyard", value: "Ландшафтный парк на территории комплекса", provenance },
+    { key: "complex.park", value: "Парк Победы — 7 минут пешком", provenance },
+    { key: "unverifiedEquipment", value: "Не подтверждённая техника", provenance: { ...provenance, source: "ai" as const } },
+  ];
+  const buyerBrief = {
+    audienceContext: "Семья ищет готовую квартиру для переезда без самостоятельного ремонта",
+    primaryGoal: "Переехать в готовую квартиру с отдельными приватными зонами и общей семейной зоной",
+    hardRequirements: ["Готовая отделка", "Отдельные спальни"],
+    concerns: ["Что именно установлено и остаётся в квартире", "Нужно ли докупать встроенную технику"],
+  };
+  let received: Parameters<CopywriterModel["generate"]>[0] | undefined;
+  const model: CopywriterModel = {
+    async generate(input) {
+      received = input;
+      return [];
+    },
+  };
+
+  await generateCopyVariants(model, {
+    property,
+    facts,
+    buyerBrief,
+    audience: buyerBrief.audienceContext,
+    newBuild: true,
+    requiredAngles: ["FACT_FIRST"],
+  });
+
+  assert.deepEqual(received?.buyerBrief, buyerBrief);
+  assert.deepEqual(received?.allowedFacts, {
+    areaM2: 134,
+    finishMaterial: "Инженерная доска из дуба",
+    kitchenEquipment: "Встроенная техника Miele",
+    customFurniture: "Шкафы и гардеробные по индивидуальному проекту",
+    masterBathroom: "Отдельная ванная при мастер-спальне",
+    "complex.courtyard": "Ландшафтный парк на территории комплекса",
+    "complex.park": "Парк Победы — 7 минут пешком",
+  });
+  assert.equal(received?.newBuild, true);
+  assert.deepEqual(received?.requiredAngles, ["FACT_FIRST"]);
+});
+
 test("copy critic flags omitted verified complex and nearby-location narrative layers without blocking the draft", async () => {
   const provenance = {
     source: "operator" as const,
