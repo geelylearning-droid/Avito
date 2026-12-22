@@ -30,6 +30,7 @@ const complete: AvitoNewBuildFeedPrerequisitesInput = {
     evidenceReference: "avito-account:directory/building-1",
   },
   agencyRelationship: {
+    passportLotId: "lot-1",
     externalPropertyKey: "dev-lot-101",
     relationship: "EXCLUSIVE_MANDATE",
     sourceKey: "agency-inventory",
@@ -111,22 +112,21 @@ test("directory mapping must identify the selected building or an explicitly jus
 test("agency relationship must match the selected external property identity", () => {
   const report = evaluateAvitoNewBuildFeedPrerequisites({
     ...complete,
-    agencyRelationship: { ...complete.agencyRelationship!, externalPropertyKey: "different-lot" },
+    agencyRelationship: { ...complete.agencyRelationship!, passportLotId: "different-lot" },
   });
   assert.ok(report.blockers.includes("agency_relationship_identity_mismatch"));
 });
 
-test("missing selected lot or external property identity cannot pass", () => {
+test("missing selected lot or external source identity cannot pass", () => {
   const missingLot = evaluateAvitoNewBuildFeedPrerequisites({ ...complete, selectedLotId: "missing" });
   assert.ok(missingLot.blockers.includes("selected_lot_missing"));
-  assert.ok(missingLot.blockers.includes("building_identity_missing"));
+  assert.ok(missingLot.blockers.includes("agency_relationship_identity_mismatch"));
 
-  const noExternalKey = {
-    ...passport,
-    lots: [{ id: "lot-1", buildingId: "building-1", unitReference: "Кв. 101" }],
-  } as PropertyPassportDraft;
-  const report = evaluateAvitoNewBuildFeedPrerequisites({ ...complete, passport: noExternalKey });
-  assert.ok(report.blockers.includes("lot_external_identity_missing"));
+  const noExternalKey = evaluateAvitoNewBuildFeedPrerequisites({
+    ...complete,
+    agencyRelationship: { ...complete.agencyRelationship!, externalPropertyKey: "" },
+  });
+  assert.ok(noExternalKey.blockers.includes("lot_external_identity_missing"));
 });
 
 test("future or malformed evidence dates and invalid schema hashes block prerequisites", () => {
