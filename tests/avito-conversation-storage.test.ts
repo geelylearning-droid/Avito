@@ -19,6 +19,10 @@ test("Avito message payload encryption round-trips and uses a fresh nonce",()=>{
   assert.equal(fingerprintAvitoBody("same",key),fingerprintAvitoBody("same",key));
   assert.notEqual(fingerprintAvitoBody("same",key),fingerprintAvitoBody("different",key));
   assert.throws(()=>decryptAvitoValue(first,Buffer.alloc(32,1)));
+  const bound=encryptAvitoValue("private",key,"k1","conversation:1:message:2");
+  assert.equal(decryptAvitoValue(bound,key,"conversation:1:message:2"),"private");
+  assert.throws(()=>decryptAvitoValue(bound,key,"conversation:other:message:2"),
+    "authenticated encryption must reject ciphertext moved to another record");
 });
 
 test("conversation and message storage contracts reject invalid identities",()=>{
