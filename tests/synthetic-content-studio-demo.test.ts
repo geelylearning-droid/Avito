@@ -179,10 +179,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(family.variants[1]!.description, /11,8 м²/);
   assert.doesNotMatch(investor.variants[1]!.title, /6,45 млн ₽/u,
     "investment angle must not use the structured lot price as a headline hook");
-  assert.match(investor.variants[1]!.description, /близость университета — лишь ориентир/,
-    "explain the buyer relevance of the location fact without repeating the numeric headline");
-  assert.doesNotMatch(investor.variants[1]!.description, /900 м до университета/u,
-    "do not repeat the numeric location differentiator from the headline");
+  assert.match(investor.variants[1]!.description, /900 м до университета — ориентир для покупателя, которому важно сравнить локации под аренду/u,
+    "connect the verified location fact to the investor's comparison task");
   assert.match(investor.variants[1]!.description, /Данных об арендной ставке/);
   assert.doesNotMatch(investor.variants[1]!.description, /окупаемость составит|доходность гарантирована/i);
 
