@@ -24,12 +24,14 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
       "utf8",
     );
     await scoped.query(migration);
+    await scoped.query(await readFile(new URL("../migrations/0062_newbuild_batch_context_recovery.sql", import.meta.url), "utf8"));
 
     const input = {
       passportId: "passport-integration",
       passportVersion: 7,
       constructionStage: "UNDER_CONSTRUCTION" as const,
       generationContextHash: "a".repeat(64),
+      generationContext: { audience: "семья с детьми", buyerBrief: { primaryGoal: "переезд" } },
       selectedLotIds: ["lot-1", "lot-2", "lot-3"],
     };
     const firstStore = new PostgresNewBuildBatchStore(scoped);
@@ -63,6 +65,7 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
     const restartedStore = new PostgresNewBuildBatchStore(scoped);
     const resumed = await restartedStore.createOrResumeRun(input);
     assert.equal(resumed.batchId, run.batchId);
+    assert.deepEqual(resumed.generationContext, input.generationContext);
     const checkpoints = await restartedStore.loadCheckpoints(run.batchId);
     assert.deepEqual(checkpoints.map((item) => item.lotId), ["lot-1", "lot-2", "lot-3"]);
     assert.equal(checkpoints[0]?.status, "GENERATED");
@@ -102,12 +105,14 @@ test("PostgreSQL batch run idempotency is scoped to immutable input", {
       "utf8",
     );
     await scoped.query(migration);
+    await scoped.query(await readFile(new URL("../migrations/0062_newbuild_batch_context_recovery.sql", import.meta.url), "utf8"));
     const store = new PostgresNewBuildBatchStore(scoped);
     const base = {
       passportId: "passport-idempotency",
       passportVersion: 2,
       constructionStage: "PLANNED" as const,
       generationContextHash: "b".repeat(64),
+      generationContext: { audience: "первое" },
       selectedLotIds: ["lot-a", "lot-b"],
     };
     const first = await store.createOrResumeRun(base);
@@ -115,8 +120,10 @@ test("PostgreSQL batch run idempotency is scoped to immutable input", {
     assert.equal(again.batchId, first.batchId);
     const changed = await store.createOrResumeRun({ ...base, selectedLotIds: ["lot-a", "lot-c"] });
     assert.notEqual(changed.batchId, first.batchId);
-    const changedContext = await store.createOrResumeRun({ ...base, generationContextHash: "c".repeat(64) });
+    const changedContext = await store.createOrResumeRun({ ...base, generationContextHash: "c".repeat(64), generationContext: { audience: "другое" } });
     assert.notEqual(changedContext.batchId, first.batchId);
+    const changedContextPayload = await store.createOrResumeRun({ ...base, generationContext: { audience: "изменённый payload" } });
+    assert.notEqual(changedContextPayload.batchId, first.batchId);
   } finally {
     await scoped?.end();
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
@@ -138,6 +145,7 @@ test("batch migration prevents duplicate content versions after a persistence/ch
     await scoped.query("CREATE TABLE content_versions (id uuid PRIMARY KEY, generator jsonb NOT NULL DEFAULT '{}'::jsonb)");
     const migration = await readFile(new URL("../migrations/0061_newbuild_batch_checkpoints.sql", import.meta.url), "utf8");
     await scoped.query(migration);
+    await scoped.query(await readFile(new URL("../migrations/0062_newbuild_batch_context_recovery.sql", import.meta.url), "utf8"));
     const key = "lot-key";
     const firstVersionId = randomUUID();
     await scoped.query(
