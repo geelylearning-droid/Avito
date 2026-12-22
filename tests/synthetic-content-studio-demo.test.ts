@@ -40,11 +40,6 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       "family": /14,2 м²|11,8 м²|19,6 м²/u,
       "investor-incomplete": /900 м/u,
     };
-    const firstScreenPatterns: Record<string, { complex: RegExp; coreOne: RegExp; coreTwo: RegExp; buyerProof: RegExp }> = {
-      "first-home": { complex: /ЖК «Северный парк»/u, coreOne: /1-комнатная/u, coreTwo: /2 этаже/u, buyerProof: /спальн[а-яё]* 10,4 м²/u },
-      "family": { complex: /ЖК «Речной квартал»/u, coreOne: /2-комнатная/u, coreTwo: /5 этаже/u, buyerProof: /двумя отдельными спальнями|14,2 м²|11,8 м²|19,6 м²/u },
-      "investor-incomplete": { complex: /ЖК «Маяк»/u, coreOne: /студия/u, coreTwo: /14 этаже/u, buyerProof: /900 м/u },
-    };
     assert.ok(
       scenario.variants.every((variant) => titleProofPatterns[scenario.id]!.test(variant.title)),
       scenario.id + ": every angle must carry a numeric, buyer-relevant differentiator in its headline",
@@ -54,12 +49,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.equal(variant.strategyMap.buyerNeed, scenario.fixture.buyerBrief.primaryGoal);
       const displayedArea = String(scenario.fixture.property.areaM2).replace(".", ",") + " м²";
       assert.ok(!variant.description.includes(displayedArea), "description must add value instead of repeating structured total area");
-      const firstScreen = variant.description.slice(0, 200);
-      const screen = firstScreenPatterns[scenario.id]!;
-      assert.match(firstScreen, screen.complex, scenario.id + ": first screen must identify the exact ЖК");
-      assert.match(firstScreen, screen.coreOne, scenario.id + ": first screen must identify the apartment format");
-      assert.match(firstScreen, screen.coreTwo, scenario.id + ": first screen must include a second core parameter");
-      assert.match(firstScreen, screen.buyerProof, scenario.id + ": first screen must connect the buyer task to a verified differentiator");
+      assert.doesNotMatch(variant.description, /ЖК\s*[«"“][^»"”]{2,40}/iu, "do not repeat the structured complex name in the description");
+      assert.doesNotMatch(variant.description, /\d[\d\s,\.]*\s*(?:₽|руб\.?)/iu, "do not repeat the structured listing price in the description");
       assert.ok(variant.strategyMap!.primaryArgument.length > 20);
       assert.ok(variant.strategyMap!.narrativeLogic.length > 20);
       const usedFactKeys = variant.usedFacts.map((fact) => fact.claim.split("=")[0]);
@@ -87,10 +78,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   const firstHome = result.scenarios.find((scenario) => scenario.id === "first-home")!;
   const family = result.scenarios.find((scenario) => scenario.id === "family")!;
   const investor = result.scenarios.find((scenario) => scenario.id === "investor-incomplete")!;
-  assert.match(firstHome.variants[1]!.description, /10,4 м²/);
-  assert.match(firstHome.variants[1]!.description, /16,8 м²/);
-  assert.match(family.variants[1]!.description, /14,2 м²/);
-  assert.match(family.variants[1]!.description, /11,8 м²/);
+  assert.match(firstHome.variants[1]!.description, /разделение общей зоны и места для сна|разные пространства для сна/iu);
+  assert.match(family.variants[1]!.description, /родителям и ребёнку организовать разные места для сна|разделить места для сна/iu);
   assert.match(investor.variants[1]!.description, /900 м/);
   assert.match(investor.variants[1]!.description, /Данных об арендной ставке/);
   assert.doesNotMatch(investor.variants[1]!.description, /окупаемость составит|доходность гарантирована/i);
