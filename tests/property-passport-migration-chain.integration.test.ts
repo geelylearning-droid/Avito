@@ -92,6 +92,10 @@ test("full migration chain installs cleanly and passport registry is immutable/i
     assert.ok(expectedFiles.includes("0057_property_passport_fact_registry.sql"));
     assert.ok(expectedFiles.includes("0058_content_critic_feedback.sql"));
     assert.ok(expectedFiles.includes("0059_content_operator_reviews.sql"));
+    assert.ok(expectedFiles.includes("0061_newbuild_batch_checkpoints.sql"));
+    assert.ok(expectedFiles.includes("0062_newbuild_batch_context_recovery.sql"));
+    assert.ok(expectedFiles.includes("0063_newbuild_batch_lease_fencing.sql"));
+    assert.ok(expectedFiles.includes("0064_newbuild_batch_lease_expiry.sql"));
 
     const first = await runMigrations(url);
     assert.equal(first.code, 0, "fresh-database migration run failed:\n" + first.output);
@@ -122,6 +126,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "property_passport_media",
         "content_critic_feedback",
         "content_operator_reviews",
+        "newbuild_batch_runs",
+        "newbuild_batch_lot_checkpoints",
       ];
       const tables = await pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
@@ -130,6 +136,16 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       for (const table of requiredTables) {
         assert.ok(tableNames.has(table), "missing migrated passport table " + table);
       }
+
+      const batchContextColumn = await pool.query<{ column_name: string }>(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='newbuild_batch_runs' AND column_name='generation_context'",
+      );
+      assert.equal(batchContextColumn.rowCount, 1, "batch runs must persist generation context for process recovery");
+
+      const batchLeaseExpiryColumn = await pool.query<{ column_name: string }>(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='newbuild_batch_lot_checkpoints' AND column_name='lease_expires_at'",
+      );
+      assert.equal(batchLeaseExpiryColumn.rowCount, 1, "batch leases must persist explicit expiry independently of attempt start time");
 
       const views = await pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.views WHERE table_schema='public' AND table_name='property_passport_latest_facts'",
