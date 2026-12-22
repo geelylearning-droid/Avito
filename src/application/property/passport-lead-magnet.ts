@@ -21,6 +21,7 @@ export function readyLeadMagnetsFromPassportVersion(
   if (!selectedLot) return [];
   const artifacts = new Map(version.snapshot.artifacts.map((artifact) => [artifact.id, artifact]));
   const result: ReadyLeadMagnet[] = [];
+  const explicitlyPrimaryMediaIds = new Set<string>();
 
   for (const media of version.snapshot.media) {
     const appliesToSelectedLot = media.subjectScope === "COMPLEX"
@@ -53,16 +54,30 @@ export function readyLeadMagnetsFromPassportVersion(
     if (isOperationallyReadyLeadMagnet(asset, asOf) &&
         isLeadMagnetBoundToPassportVersion(asset, version)) {
       result.push(asset);
+      if (media.leadMagnet?.primary === true) explicitlyPrimaryMediaIds.add(media.id);
     }
   }
-  // Prefer the most specific applicable presentation: LOT, then BUILDING, then COMPLEX.
+  // An explicit owner selection wins over legacy attachments. For older
+  // snapshots without a primary flag, retain the established scope fallback.
   const scopePriority = (asset: ReadyLeadMagnet): number => {
     const mediaId = asset.operationalEvidence?.passportMediaId;
     const media = version.snapshot.media.find((item) => item.id === mediaId);
     return media?.subjectScope === "LOT" ? 3 : media?.subjectScope === "BUILDING" ? 2 : 1;
   };
-  return result.sort((left, right) =>
+  const explicitlySelected = result.filter((asset) =>
+    explicitlyPrimaryMediaIds.has(asset.operationalEvidence?.passportMediaId ?? ""),
+  );
+  const candidates = explicitlySelected.length
+    ? explicitlySelected
+    : result.filter((asset) => {
+        const media = version.snapshot.media.find((item) =>
+          item.id === asset.operationalEvidence?.passportMediaId,
+        );
+        return media?.leadMagnet?.primary !== false;
+      });
+  const selected = candidates.sort((left, right) =>
     scopePriority(right) - scopePriority(left) ||
     left.title.localeCompare(right.title, "ru") ||
     (left.operationalEvidence?.passportMediaId ?? "").localeCompare(right.operationalEvidence?.passportMediaId ?? ""));
+  return selected.slice(0, 1);
 }
