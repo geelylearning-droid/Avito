@@ -119,7 +119,6 @@ export class PostgresNewBuildBatchStore {
       if (run.passportId !== input.passportId.trim() || run.passportVersion !== input.passportVersion ||
           run.constructionStage !== input.constructionStage ||
           run.generationContextHash !== input.generationContextHash ||
-          JSON.stringify(run.generationContext) !== JSON.stringify(input.generationContext) ||
           JSON.stringify(run.selectedLotIds) !== JSON.stringify(input.selectedLotIds.map((id) => id.trim()))) {
         throw new Error("Batch idempotency key collision or immutable input mismatch.");
       }
