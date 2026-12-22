@@ -64,7 +64,7 @@ Transferable craft: engineering and equipment are tangible proof when specific; 
 Do not transfer: source apartment's 134 m², floor, building section, brands, materials, equipment, systems, furniture, complex services or any premium-class assertion.
 
 CROSS-REFERENCE DECISION LOGIC
-- Finished interior with confirmed material/equipment facts: use Sadovye Kvartaly and Prime Park methods; prioritize the strongest evidence, not every detail.
+- Finished interior with confirmed material/equipment facts: use Prime Park methods; prioritize the strongest evidence, not every detail. Sadovye Kvartaly is the unfinished-apartment reference, not a finished-interior archetype.
 - Unfinished or white-box with multi-level / outdoor-space facts: use Shagal method; describe potential honestly and preserve the current completion boundary.
 - Standard apartment with few differentiators: use concise mode; identify the lot, explain one practical verified feature and omit unsupported complex/location layers.
 - Rich passport with distinct lot, complex and location evidence: use layered mode, keeping those scopes separate.
