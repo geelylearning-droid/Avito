@@ -652,10 +652,22 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           url: "https://developer.example.org/robots.txt",
           statusCode: 200,
           contentType: "text/plain",
-          body: Buffer.from("User-agent: *\nAllow: /", "utf8"),
+          body: Buffer.from("User-agent: AvitoContentStudio\nDisallow: /blocked-project\nAllow: /", "utf8"),
           fetchedAt: new Date().toISOString(),
           expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
         });
+        const passportCountBeforeBlockedIntake = await pool.query("SELECT count(*)::int AS count FROM property_passport_versions");
+        const blockedIntakeResponse = await fetch(studioUrl + "/api/property-passport/intake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seedUrl: "https://developer.example.org/blocked-project" }),
+        });
+        assert.equal(blockedIntakeResponse.status, 422, "robots-disallowed seed must be rejected before passport creation");
+        const blockedIntakeBody = await blockedIntakeResponse.json() as { error?: string };
+        assert.match(blockedIntakeBody.error ?? "", /robots\.txt disallows/i);
+        const passportCountAfterBlockedIntake = await pool.query("SELECT count(*)::int AS count FROM property_passport_versions");
+        assert.equal(passportCountAfterBlockedIntake.rows[0]?.count, passportCountBeforeBlockedIntake.rows[0]?.count,
+          "robots-disallowed seed must not persist a passport version");
         for (const [url, html] of [[intakeSeedUrl, intakeSeedHtml], [intakeChildUrl, intakeChildHtml]] as const) {
           await researchStore.putResponse({
             url,
