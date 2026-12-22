@@ -7,6 +7,7 @@ import type { VerifiedPropertyFact } from "../src/application/content/content-en
 import { analyzeDescriptionIntelligence, type BuyerBriefInput } from "../src/application/content/description-intelligence.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
 import { runSyntheticContentStudioDemo, reviewSyntheticContentStudioEdit } from "../src/application/content/synthetic-content-studio-demo.js";
+import { runPassportBackedSyntheticFirstListing } from "../src/application/content/passport-backed-synthetic-first-listing.js";
 import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
 import type { CopyVariant, CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
@@ -139,6 +140,14 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
   </nav>
 </section>
 <section id="passport-workspace" style="margin:24px 0 0">
+   <section class="result" id="passport-synthetic-first-listing" style="margin:0 0 18px;padding:16px">
+     <div class="result-top"><strong>Быстрый просмотр полного процесса</strong><span class="verdict">Без API и базы данных</span></div>
+     <p class="hint">Показывает путь от паспорта ЖК и выбранной квартиры до проверенного объявления и DOCX. Используются только вымышленные данные. Это проверка работы системы, а не объявление реального объекта.</p>
+     <div class="result-actions"><button class="copy" id="passport-synthetic-run" type="button">Сформировать пример объявления</button><button class="copy" id="passport-synthetic-download" type="button" disabled>Скачать пример DOCX</button></div>
+     <p class="hint" id="passport-synthetic-status" aria-live="polite">Результат не сохраняется и не публикуется.</p>
+     <div id="passport-synthetic-result" hidden></div>
+   </section>
+
   <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
   <div class="panel" style="position:static;max-width:none">
     <p class="hint" style="margin-top:0">Основной сценарий — автоматический сбор по одной ссылке выше. Документы можно добавить позже для обогащения паспорта. Ручное создание оставлено только как резервный вариант.</p>
@@ -490,6 +499,39 @@ const financialCenterRefresh=document.getElementById("refresh-financial-center")
 let activeHistory=[];
 const labels={FACT_FIRST:"ФАКТЫ НА ПЕРВОМ МЕСТЕ",LIFESTYLE:"ОБРАЗ ЖИЗНИ",INVESTMENT:"ИНВЕСТИЦИОННЫЙ УГОЛ"};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+
+const passportSyntheticRun=document.getElementById("passport-synthetic-run");
+const passportSyntheticDownload=document.getElementById("passport-synthetic-download");
+const passportSyntheticStatus=document.getElementById("passport-synthetic-status");
+const passportSyntheticResult=document.getElementById("passport-synthetic-result");
+let passportSyntheticReady=false;
+passportSyntheticRun.addEventListener("click",async()=>{
+  passportSyntheticRun.disabled=true;passportSyntheticDownload.disabled=true;passportSyntheticReady=false;
+  passportSyntheticStatus.textContent="Формируем паспорт, выбираем квартиру, проверяем текст и готовим экспорт…";
+  passportSyntheticResult.hidden=true;passportSyntheticResult.innerHTML="";
+  try{
+    const response=await fetch("/api/passport-synthetic-first-listing",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+    const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось сформировать пример");
+    const variants=result.listing.variants||[];
+    passportSyntheticResult.innerHTML='<div class="photo-card" style="margin-top:12px"><strong>'+esc(result.label)+'</strong><p class="hint">Паспорт: '+esc(result.passport.id)+' · версия '+esc(String(result.passport.version))+' · статус '+esc(result.passport.status)+'</p><p class="hint">Выбранный лот: '+esc(result.selectedLotId)+' · фактов с происхождением: '+esc(String(result.factLineage.length))+'</p></div>'+
+      '<article class="result" style="margin-top:12px"><div class="results-head"><strong>Готовый черновик</strong><span class="status">'+esc(result.listing.complianceStatus)+'</span></div><h3>'+esc(result.listing.title)+'</h3><p style="white-space:pre-line">'+esc(result.listing.description)+'</p><p class="hint">Редакционный угол: '+esc(result.listing.angle)+' · проверено Copy Critic и New Build Acceptance.</p></article>'+
+      '<details class="result" style="margin-top:12px;padding:12px"><summary style="cursor:pointer;font-weight:700">Другие проверенные варианты ('+variants.length+')</summary>'+variants.map(v=>'<article style="padding:12px 0;border-bottom:1px solid #e7e9e3"><strong>'+esc(v.angle)+' · '+esc(v.complianceStatus)+'</strong><h3>'+esc(v.title)+'</h3><p style="white-space:pre-line">'+esc(v.description)+'</p></article>').join("")+'</details><p class="hint">'+esc(result.note)+'</p>';
+    passportSyntheticResult.hidden=false;passportSyntheticStatus.textContent="Пример сформирован. Он не сохранён и не опубликован.";passportSyntheticReady=true;passportSyntheticDownload.disabled=false;
+  }catch(error){passportSyntheticStatus.textContent=error instanceof Error?error.message:"Ошибка демонстрации";}
+  finally{passportSyntheticRun.disabled=false;}
+});
+passportSyntheticDownload.addEventListener("click",async()=>{
+  if(!passportSyntheticReady)return;passportSyntheticDownload.disabled=true;passportSyntheticStatus.textContent="Готовим DOCX…";
+  try{
+    const response=await fetch("/api/passport-synthetic-first-listing.docx",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+    if(!response.ok){const result=await response.json();throw new Error(result.error||"Не удалось скачать DOCX");}
+    const blob=await response.blob();const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download="synthetic-first-listing.docx";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    passportSyntheticStatus.textContent="DOCX сформирован. Не используйте синтетический файл для публикации.";
+  }catch(error){passportSyntheticStatus.textContent=error instanceof Error?error.message:"Ошибка экспорта";}
+  finally{passportSyntheticDownload.disabled=false;}
+});
 
 const syntheticDemoButton=document.getElementById("run-synthetic-demo");
 const syntheticDemoStatus=document.getElementById("synthetic-demo-status");
@@ -4162,6 +4204,29 @@ const server = createServer(async (req, res) => {
         res.end(document);
       } catch (error) {
         sendJson(res, 400, { error: error instanceof Error ? error.message : "Не удалось сформировать DOCX." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && (req.url === "/api/passport-synthetic-first-listing" || req.url === "/api/passport-synthetic-first-listing.docx")) {
+      if (!isLoopbackHost) { sendJson(res, 403, { error: "Синтетический сценарий доступен только на локальном loopback-сервере." }); return; }
+      await readBody(req, 1_000);
+      try {
+        const result = await runPassportBackedSyntheticFirstListing();
+        if (req.url.endsWith(".docx")) {
+          res.writeHead(200, {
+            "content-type": result.export.mimeType,
+            "content-disposition": 'attachment; filename="synthetic-first-listing.docx"',
+            "content-length": String(result.export.bytes.length),
+            "cache-control": "no-store",
+          });
+          res.end(result.export.bytes);
+        } else {
+          const { bytes: _bytes, ...exportMetadata } = result.export;
+          sendJson(res, 200, { ...result, export: exportMetadata });
+        }
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось выполнить синтетический сценарий." });
       }
       return;
     }
