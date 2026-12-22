@@ -1,0 +1,123 @@
+# Avito MCP reuse audit and integration direction
+
+**Reference repository:** [elchin92/avito-mcp](https://github.com/elchin92/avito-mcp)  
+**Reviewed source revision:** `047b21e6b787c88313255b86e44279f6eb5d1de0` (default branch `main`)  
+**Published package:** `avito-mcp@2.1.1`  
+**License:** MIT. Reuse, modification and commercial distribution are permitted subject to retaining the copyright/license notice and disclaimer in copies or substantial portions.
+
+## Decision
+
+Use Avito MCP as the primary implementation reference and preferred reusable Avito API integration layer. Do not design or implement API wrappers from scratch when a suitable, documented operation already exists there.
+
+Content Studio remains the product/application layer. It owns real-estate workflows, buyer qualification, copy generation, analytics interpretation, promotion decisions, approval policies, batch orchestration and durable business records. Avito MCP supplies the Avito-facing API operations and mature transport/tool infrastructure.
+
+Before replacing any existing adapter, prove the integration boundary with an offline MCP-client gateway and fixtures. Preserve the existing `AvitoPort`/application dependency direction; application modules must not depend directly on raw Avito JSON or MCP tool names.
+
+## What the reference contains
+
+The repository documents **148 tools across 18 Avito API specifications**:
+- 138 API-operation tools;
+- 3 local/convenience tools;
+- 7 meta/operations tools.
+
+There are 18 Swagger-backed domain modules plus local webhook/meta modules. Each API domain has a declarative TypeScript registration file; the bundled Swagger/OpenAPI documents are the upstream contract reference. `src/core/tool-factory.ts` centralizes request construction, validation, Profile_id injection, policy, dry-run, confirmation, idempotency, retries, cancellation and response formatting.
+
+### API domains and operation counts
+
+| Domain | Tools | Content Studio relevance |
+|---|---:|---|
+| Messenger | 13 | Core: buyer chats, message history, sending, images, read state, webhooks |
+| Items/listings | 11 | Core: listing inventory/details, price, views, contacts, statistics, spend |
+| Autoload | 17 | Core: category metadata, feeds, profile, uploads, reports, item-ID mapping |
+| Promotion | 7 | Core: promotion suggestions, forecasts, orders and status |
+| CPA | 11 | High: charged calls/chats, call recordings, balances and disputes |
+| CPA auction | 2 | High: read and update auction bids |
+| CPA target action | 5 | High: read/manage target-action promotion settings |
+| Calltracking | 3 | High: calls and recordings |
+| Account hierarchy | 5 | Useful: company employees, account/listing relationships |
+| Reviews | 4 | Useful: reputation monitoring and public replies |
+| Messenger discounts | 5 | Optional: discount offers in chats |
+| TRX promotion | 3 | Optional: promotion/commission operations; verify product applicability |
+| User/account | 3 | Useful: account identity, balance and operation history |
+| Authorization | 3 | Infrastructure only; keep secrets hidden |
+| Tariffs | 1 | Useful for account/product eligibility |
+| Orders | 12 | Mostly e-commerce logistics; not MVP |
+| Delivery | 31 | E-commerce logistics; not MVP |
+| Stock | 2 | E-commerce stock management; not MVP |
+
+The 45 Orders/Delivery/Stock tools are not part of the new-build real-estate MVP. Excluding them leaves 93 API operations plus 10 local/meta tools; this is a capability inventory, not a target to enable everything. Select by real-estate workflow and account entitlement.
+
+## Architecture worth reusing
+
+1. **Swagger → domain module → registry.** The OpenAPI specification is kept with the code; each domain exposes declarative operations through one shared factory. A registry change is small and new API coverage does not require a separate transport implementation.
+2. **Shared Avito client.** OAuth token lifecycle, Profile_id injection, bounded timeouts, retry rules, rate-limit observation/throttling, cancellation and structured error handling are centralized.
+3. **Risk classification.** Every tool is classified as `read`, `write`, `public`, `money` or `sensitive`. Read-only/guarded/full-access modes, allow/deny lists and tool visibility are separate from runtime confirmation.
+4. **Dry-run and action confirmation.** Mutations can produce previews and pending actions. Policy is re-evaluated at execution time.
+5. **Idempotency and uncertain-outcome handling.** A repeated key with identical arguments replays a result; a key reused with different arguments conflicts. If a mutation was dispatched but the response is lost, the operation is held for reconciliation instead of being blindly repeated.
+6. **Rate-limit state and observability.** The latest upstream rate-limit snapshots are visible to the operator.
+7. **Webhook receiver and event interface.** Messenger webhook events can trigger an external workflow. The reference implementation uses a bounded in-memory buffer and optional JSONL logging; it explicitly is not the durable source of truth.
+8. **Manifest, resources and workflow prompts.** The tool manifest, active configuration, pending actions, rate limits and webhook events are introspectable. Built-in prompts describe useful sequences such as daily reporting, unread-chat triage and promotion preparation.
+9. **Offline demo and contract tests.** The demo uses fictional data and no Avito network calls. The OpenAPI contract test compares registered tool paths and input schemas with bundled Swagger documents; separate tests cover transport, safety, confirmation, idempotency, rate limits, webhooks and protocol behavior.
+
+## Important boundaries — do not mistake tools for the product
+
+The reference README explicitly says the AI model is supplied by the MCP client and that automatic replies and scheduled reports require a separate agent or scheduler. MCP prompts are instructions for a client; they do not execute workflows by themselves.
+
+Therefore Avito MCP does **not** supply our real-estate decision algorithms:
+- it can read chats and send messages, but it does not implement our lead qualification, CRM stages, response policy or buyer-specific answer logic;
+- it can read statistics and costs, but it does not decide which listing has acceptable CPQL or conversion;
+- it can fetch promotion forecasts and change bids/orders, but it does not implement our portfolio budget optimizer or profitability policy;
+- it can publish/update feeds, but it does not create our ЖК passport, generate our copy, perform our editorial acceptance or decide what is ready to publish.
+
+Those capabilities belong in the existing Content Studio application/domain layers.
+
+Other explicit limits:
+- API method availability depends on the Avito account's permissions and OAuth scopes.
+- The offline demo proves the local MCP call path, not live-account entitlement or every endpoint's production behavior. The optional live smoke script is read-only and requires explicit production opt-in.
+- The two-call MCP confirmation flow is not, by itself, proof of human approval; the reference safety documentation says an agent with both calls can confirm its own action.
+- `dryRun` previews a mutation; it does not reserve an action or prove the live account is permitted to execute it.
+- Webhook buffering is not durable business-event storage.
+
+## Recommended integration into Content Studio
+
+### Preferred technical route
+
+First evaluate the published `avito-mcp@2.1.1` package as an internal stdio MCP sidecar, called only through a typed application gateway. This avoids copying 148 low-level handlers and gives us a clean upstream update path. The current application already targets Node.js 22.13+, compatible with the package's Node.js 22.12+ requirement.
+
+The application gateway should:
+- own the child-process/client lifecycle and health checks;
+- expose typed methods to application services, not arbitrary tool invocation to the UI or model;
+- use a strict per-capability allowlist and read-only mode for the first integration;
+- pass Avito credentials only through private process environment/configuration;
+- map MCP responses into our existing typed application contracts;
+- retain source IDs, timestamps, account identity, pagination completeness and error provenance;
+- never expose secrets, raw tokens or unnecessary buyer PII to generation prompts.
+
+If the sidecar boundary proves operationally unsuitable, the fallback is to vendor/adapt only the required MIT-licensed core/domain modules while retaining the license notice. Do not independently recreate their request pipeline.
+
+### Keep our existing product safeguards
+
+Do not replace the Content Studio's application-level execution and approval architecture with MCP's confirmation prompt alone. Our L3 approval, action plans, budget envelopes, concurrency-safe reservations, execution journal, reconciliation gates and uncertain-outcome handling remain authoritative. MCP's dry-run, idempotency and transport protections can be retained as a second technical layer where they do not conflict.
+
+Do not enable mutations merely because the MCP tool exists. Keep the existing operation evidence/entitlement gate until the agency account, OAuth scopes, endpoint behavior and reconciliation path are accepted.
+
+### Capability adoption order
+
+1. **Read-only foundation:** account identity; listing inventory/details; listing statistics and spend; current promotion settings/forecasts; Autoload category tree/fields/profile/reports. Replace duplicate low-level adapters only after parity tests.
+2. **Buyer conversations:** chat list/history and webhook ingestion. Persist events durably in our PostgreSQL model, deduplicate deliveries, associate chats with listings and CRM records, produce draft replies. Sending remains an approved action.
+3. **Listing operations:** feed/profile/report operations and listing status/price reads. Keep XML serialization, deterministic feed IDs, publication readiness and per-lot reconciliation in Content Studio.
+4. **Promotion control:** ingest bid/forecast/spend data into existing analytics and promotion modules; calculate decisions using our CPQL, cohort and portfolio rules; execute paid changes only after application preflight and approval; reconcile actual charges/results.
+5. **Account operations:** hierarchy, tariffs, reviews and relevant calltracking/CPA data where enabled by the agency account.
+6. **Optional domains:** messenger discounts and TRX promotion only after a concrete business use case. Do not import e-commerce orders, delivery or stock into the real-estate MVP.
+
+## Verification required before calling the integration ready
+
+- Offline gateway tests against a fake MCP server and the reference demo; zero Avito network calls.
+- Contract tests for each adopted tool name/schema and normalized application result.
+- Read-only capability acceptance with the agency account, only after explicit owner authorization.
+- Separate approval and reconciliation tests for each mutation class.
+- Webhook duplicate/retry/out-of-order tests and durable persistence.
+- Rate-limit, pagination, incomplete-data and account-permission tests.
+- CI, security scan and a documented rollback path.
+
+**Current status:** this is a source/architecture audit and an adoption decision. No package has been added, no live Avito API call has been made, no OpenAI API has been called, and no deployment/publication has occurred.
