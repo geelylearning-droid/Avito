@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { AvitoConversationStorage } from "./avito-conversation-storage.js";
-import { persistAvitoConversationHistory } from "./avito-conversation-ingestor.js";
+import { persistAvitoConversationPage } from "./avito-conversation-persistence-adapter.js";
 
 const PAGE_SIZE = 100;
 const MAX_OFFSET = 1000;
@@ -155,17 +155,28 @@ export class AvitoConversationSyncService {
               }
             }
             await renewLease();
-            const persisted = await persistAvitoConversationHistory(this.store, {
-              avitoAccountId: input.avitoAccountId,
+            const context = asRow(asRow(chatRow.context)?.value);
+            const rawExternalId = context?.id;
+            const externalItemId = typeof rawExternalId === "number" && Number.isSafeInteger(rawExternalId) && rawExternalId > 0
+              ? String(rawExternalId)
+              : typeof rawExternalId === "string" && /^\d+$/.test(rawExternalId) && Number.isSafeInteger(Number(rawExternalId)) && Number(rawExternalId) > 0
+                ? rawExternalId
+                : undefined;
+            const listingId = externalItemId ? this.options.resolveListing?.(externalItemId) : undefined;
+            const persisted = await persistAvitoConversationPage({
+              store: this.store,
+              config: {
+                avitoAccountId: input.avitoAccountId,
+                referenceHmacKey: input.hmacKey,
+                encryptionKey: input.encryptionKey,
+                encryptionKeyVersion: input.encryptionKeyVersion,
+              },
               chat,
               messages,
-              hmacKey: input.hmacKey,
-              encryptionKey: input.encryptionKey,
-              encryptionKeyVersion: input.encryptionKeyVersion,
-              resolveListing: this.options.resolveListing,
+              ...(externalItemId ? { listing: { externalItemId, ...(listingId ? { listingId } : {}) } } : {}),
             });
-            messagesInserted += persisted.messagesInserted;
-            messagesAlreadyPresent += persisted.messagesAlreadyPresent;
+            messagesInserted += persisted.insertedMessages;
+            messagesAlreadyPresent += persisted.existingMessages;
           } catch (error) {
             if (error instanceof Error && error.message.toLowerCase().includes("lease")) throw error;
             partial = true;
