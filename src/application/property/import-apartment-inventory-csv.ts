@@ -296,7 +296,7 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
           const number = parseNumber(cell, key, rowNumber, {
             integer: kind === "integer",
             positive: ["lot.total_area", "lot.kitchen_area", "lot.price"].includes(key),
-            max: key === "lot.rooms" ? 10 : key === "lot.floor" || key === "lot.floors_total" ? 200 : 10000,
+            max: key === "lot.rooms" ? 10 : key === "lot.floor" || key === "lot.floors_total" ? 200 : key === "lot.price" ? 1_000_000_000 : 10000,
           });
           if (number === undefined) continue;
           if (key === "lot.floor" && number < 1) throw new Error(`Строка ${rowNumber}: этаж должен быть положительным.`);
