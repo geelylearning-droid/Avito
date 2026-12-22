@@ -140,6 +140,18 @@ test("PostgreSQL batch run idempotency is scoped to immutable input", {
     assert.equal(fiveHundred.requestedCount, 500);
     assert.equal(fiveHundred.uniqueCount, 500);
     assert.equal((await store.loadCheckpoints(fiveHundred.batchId)).length, 500);
+
+    const duplicateInputRun = await store.createOrResumeRun({
+      ...base,
+      passportId: "passport-duplicate-input",
+      selectedLotIds: ["lot-b", "lot-a", "lot-b"],
+    });
+    assert.equal(duplicateInputRun.requestedCount, 3);
+    assert.equal(duplicateInputRun.uniqueCount, 2);
+    assert.deepEqual(
+      (await store.loadCheckpoints(duplicateInputRun.batchId)).map((item) => item.lotId),
+      ["lot-b", "lot-a"],
+    );
   } finally {
     await scoped?.end();
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
