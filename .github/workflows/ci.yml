@@ -51,6 +51,8 @@ jobs:
         run: npm install
       - name: Typecheck
         run: npm run typecheck
+      - name: Avito MCP sidecar offline health check
+        run: npm run avito:mcp:check
       - name: Tests
         if: always()
         run: npm test
