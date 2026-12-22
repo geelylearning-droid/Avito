@@ -14,7 +14,7 @@
 | PR | Purpose | Current disposition |
 |---|---|---|
 | [#369](https://github.com/geelylearning-droid/Avito/pull/369) | Consolidated durable batch generation route/UI and PostgreSQL recovery | Primary batch-generation implementation; draft/open, not merged |
-| [#379](https://github.com/geelylearning-droid/Avito/pull/379) | Integration candidate for inventory intake, durable batch generation, copywriting quality/orchestration, persisted responsible-agent profile and owner-selected lead-magnet handoff | Draft/open, latest verified head `17ed234`; CI 1,436 passed, 1 skipped, 0 failed; Security scan passed; no live runner, not merged/deployed |
+| [#379](https://github.com/geelylearning-droid/Avito/pull/379) | Integration candidate for inventory intake, durable batch generation, copywriting quality/orchestration, persisted responsible-agent profile and owner-selected lead-magnet handoff | Draft/open, latest verified code head `f171e89`; CI 1,438 passed, 1 skipped, 0 failed; latest-head Security scan pending; no live runner, not merged/deployed |
 | [#371](https://github.com/geelylearning-droid/Avito/pull/371) | Authenticated CSV/XLSX apartment inventory intake into the existing passport/lot model | Draft/open; CI and Security passed on verified PR head `7db7d7a1`; not merged/deployed |
 | [#364](https://github.com/geelylearning-droid/Avito/pull/364) | Earlier bounded batch orchestrator | Closed unmerged after its implementation was verified in #369 |
 | [#368](https://github.com/geelylearning-droid/Avito/pull/368) | Earlier durable checkpoint store, stacked on #364 | Closed unmerged; store/migrations/tests are represented and extended in #369 |
