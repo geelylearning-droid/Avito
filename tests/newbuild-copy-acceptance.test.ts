@@ -350,6 +350,7 @@ test("River Quarter family copy leads with a buyer-relevant layout fact without 
   const check = (id: string) => report.checks.find((item) => item.id === id)?.passed;
   assert.equal(check("H1_FIRST_SCREEN"), true, JSON.stringify(report.checks));
   assert.equal(check("H2_SEGMENT_HOOK"), true, JSON.stringify(report.checks));
+  assert.equal(check("J2_COPY_ALIGNS_WITH_JOB"), true, "concrete room-use scenarios should pass without a boilerplate «подойдёт» sentence");
   assert.equal(check("L1_READY_LEAD_MAGNET"), false, JSON.stringify(report.checks));
   assert.equal(check("L2_VALUE_AND_SLA"), false, JSON.stringify(report.checks));
   assert.equal(check("C1_CLAIMS_AND_LANGUAGE"), true, JSON.stringify(report.checks));
