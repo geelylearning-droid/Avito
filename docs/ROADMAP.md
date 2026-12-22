@@ -388,11 +388,10 @@ Owner decision: CRM is still being developed and is deliberately deferred. Compl
 Current integration-branch implementation includes purpose-built PostgreSQL conversation/message storage (migrations 0068–0070), AES-256-GCM encryption for provider IDs and message content, HMAC-scoped idempotency, exact listing association, per-account sync leases, durable sync-run counters, and an offline-testable read-only sync coordinator. No CRM table, `personKey`, lead event or inferred buyer identity is required.
 
 Next gates, in order:
-1. Complete storage read/query contracts for inbox and CRM consumers; enforce service-level decryption boundaries.
-2. Add retention/deletion and encryption-key rotation/re-encryption procedures before long-term production storage.
-3. Add provider pagination checkpoints and webhook receiver with durable event ingestion; bounded provider offsets must remain explicit and incomplete history must be marked PARTIAL.
-4. Add a scheduler/runtime lifecycle with health checks and safe restart/recovery; keep it disabled until an owner-authorized Avito account connection is available.
-5. Build inbox/query APIs and operator UI over the conversation store; never expose raw provider IDs or decrypted bodies in logs.
-6. Only after CRM is ready, implement its explicit identity mapping contract through the future identity-link port. No CRM coupling is allowed before then.
+1. Add retention/deletion and encryption-key rotation/re-encryption procedures before long-term production storage.
+2. Add provider pagination checkpoints and webhook receiver with durable event ingestion; bounded provider offsets must remain explicit and incomplete history must be marked PARTIAL.
+3. Add a scheduler/runtime lifecycle with health checks and safe restart/recovery; keep it disabled until an owner-authorized Avito account connection is available.
+4. Build inbox/query HTTP APIs and operator UI over the existing storage read port and controlled decryption service; never expose raw provider IDs or decrypted bodies in logs.
+5. Only after CRM is ready, implement its explicit identity mapping contract through the future identity-link port. No CRM coupling is allowed before then.
 
 No live Avito account call, CRM operation, outbound message, OpenAI API request, deployment or publication is part of this infrastructure milestone.
