@@ -155,7 +155,8 @@ class SyntheticPassportCopywriter implements CopywriterModel {
           supportingFactKeys: ["lot.layout"],
           objectionAddressed: null,
           narrativeLogic: "Сначала показать разделение личных и общих зон, затем обозначить персональное сопровождение и предложить подробную презентацию проекта.",
-          referencePattern: "CIAN_EXPERT",
+          referencePattern: "CONCISE_FACTUAL",
+          trustPattern: "CIAN_EXPERT",
         },
       },
       LIFESTYLE: {
