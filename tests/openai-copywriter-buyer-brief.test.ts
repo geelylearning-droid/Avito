@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
+import type { ComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
 
 test("passport Buyer Brief reaches the actual OpenAI request as distinct operator priorities", async () => {
   const originalFetch = globalThis.fetch;
@@ -601,7 +602,7 @@ test("configured broker persona reaches the OpenAI request and forbids invented 
 test("named nearby destinations in the passport marketing profile reach the actual copywriter request", async () => {
   const originalFetch = globalThis.fetch;
   let request: { instructions: string; input: string } | undefined;
-  const marketingProfile = {
+  const marketingProfile: ComplexMarketingProfile = {
     passportId: "passport-nearby",
     passportVersion: 4,
     complexId: "complex-1",
