@@ -17,8 +17,8 @@ Do not duplicate or overload those contracts. This diagnostic is specifically th
 1. **Selected unit identity:** the exact lot exists and has its stable external inventory key; its building belongs to the passport hierarchy.
 2. **Avito new-development directory mapping:** a non-empty Avito directory ID is linked to the exact selected building, or to the exact complex only when a reason for that fallback is explicitly recorded. The developer's building label or apartment key is not an Avito directory ID.
 3. **Agency relationship evidence:** an explicit non-UNVERIFIED relationship is linked to the selected lot's exact external key, source record, source key, observation time and evidence reference. This checks that evidence is supplied; it does not independently prove a legal mandate or ownership.
-4. **Seller account profile:** the Avito account profile check confirms that contact name and phone are configured. The diagnostic stores no personal contact values.
-5. **Official category schema snapshot:** source, category path/slug, retrieval time and SHA-256 are required before schema mapping begins.
+4. **Seller account profile:** the Avito account profile check confirms that contact name and phone are configured, with a timestamp and evidence reference. The diagnostic stores no personal contact values.
+5. **Official category schema snapshot:** source, category path/slug, retrieval time, SHA-256 and a traceable snapshot reference are required before schema mapping begins.
 6. **Passport structure:** BLOCKED passport structure blocks schema mapping; review-only items remain visible as warnings.
 
 ## Explicit non-claims
