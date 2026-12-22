@@ -18,7 +18,7 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
   try {
     await admin.query(`CREATE SCHEMA "${schema}"`);
     scoped = new Pool({ connectionString, max: 4, options: `-c search_path=${schema}` });
-    await scoped.query("CREATE TABLE content_versions (id text PRIMARY KEY, generator jsonb NOT NULL DEFAULT '{}'::jsonb)");
+    await scoped.query("CREATE TABLE content_versions (id uuid PRIMARY KEY, generator jsonb NOT NULL DEFAULT '{}'::jsonb)");
     const migration = await readFile(
       new URL("../migrations/0061_newbuild_batch_checkpoints.sql", import.meta.url),
       "utf8",
@@ -96,7 +96,7 @@ test("PostgreSQL batch run idempotency is scoped to immutable input", {
   try {
     await admin.query(`CREATE SCHEMA "${schema}"`);
     scoped = new Pool({ connectionString, max: 2, options: `-c search_path=${schema}` });
-    await scoped.query("CREATE TABLE content_versions (id text PRIMARY KEY, generator jsonb NOT NULL DEFAULT '{}'::jsonb)");
+    await scoped.query("CREATE TABLE content_versions (id uuid PRIMARY KEY, generator jsonb NOT NULL DEFAULT '{}'::jsonb)");
     const migration = await readFile(
       new URL("../migrations/0061_newbuild_batch_checkpoints.sql", import.meta.url),
       "utf8",
@@ -135,21 +135,22 @@ test("batch migration prevents duplicate content versions after a persistence/ch
   try {
     await admin.query(`CREATE SCHEMA "${schema}"`);
     scoped = new Pool({ connectionString, max: 2, options: `-c search_path=${schema}` });
-    await scoped.query("CREATE TABLE content_versions (id text PRIMARY KEY, generator jsonb NOT NULL DEFAULT '{}'::jsonb)");
+    await scoped.query("CREATE TABLE content_versions (id uuid PRIMARY KEY, generator jsonb NOT NULL DEFAULT '{}'::jsonb)");
     const migration = await readFile(new URL("../migrations/0061_newbuild_batch_checkpoints.sql", import.meta.url), "utf8");
     await scoped.query(migration);
     const key = "lot-key";
+    const firstVersionId = randomUUID();
     await scoped.query(
       "INSERT INTO content_versions(id,generator) VALUES($1,$2::jsonb) ON CONFLICT DO NOTHING",
-      ["version-1", JSON.stringify({ batchLotIdempotencyKey: key, angle: "FACT_FIRST" })],
+      [firstVersionId, JSON.stringify({ batchLotIdempotencyKey: key, angle: "FACT_FIRST" })],
     );
     const duplicate = await scoped.query(
       "INSERT INTO content_versions(id,generator) VALUES($1,$2::jsonb) ON CONFLICT DO NOTHING",
-      ["version-2", JSON.stringify({ batchLotIdempotencyKey: key, angle: "FACT_FIRST" })],
+      [randomUUID(), JSON.stringify({ batchLotIdempotencyKey: key, angle: "FACT_FIRST" })],
     );
     assert.equal(duplicate.rowCount, 0);
     const rows = await scoped.query("SELECT id FROM content_versions WHERE generator->>'batchLotIdempotencyKey'=$1", [key]);
-    assert.deepEqual(rows.rows.map((row) => row.id), ["version-1"]);
+    assert.deepEqual(rows.rows.map((row) => row.id), [firstVersionId]);
   } finally {
     await scoped?.end();
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
