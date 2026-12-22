@@ -129,6 +129,8 @@ Offline verification consists of:
 - `npm run avito:mcp:check`, which runs the installed package's `--health` command with credentials removed and confirms its read-only posture without contacting Avito;
 - CI runs this health check and the ordinary test suite.
 
-This is the transport/application boundary prototype, not yet a production account connection. The real Avito API is still not called; a fictional tool response is used only in the gateway tests. The next implementation step is to add typed application adapters for the first read capabilities (account/listings, Autoload schema/reports, and buyer-chat reads), preserving the current application interfaces and data provenance.
+The first typed application adapter is now added: `AvitoMcpInventorySource` maps `items_get_items_info` into the existing `InventorySource` contract, validates page metadata and listing IDs, preserves the raw listing record, and determines the end of pagination from the documented `per_page` contract. A regression test runs this path through the real stdio gateway using fictional inventory data. The existing direct Avito adapter is not replaced until parity and error-behavior checks are complete.
+
+This remains an offline integration prototype, not a production account connection. The real Avito API is still not called; a fictional tool response is used only in gateway tests. Next adapters: Autoload schema/reports and buyer-chat reads, followed by listing statistics, all preserving current application contracts and provenance.
 
 **Current status:** the package and offline gateway prototype are added on the integration branch. No live Avito API call has been made, no OpenAI API has been called, and no deployment/publication has occurred.
