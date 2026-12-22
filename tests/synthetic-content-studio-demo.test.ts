@@ -23,6 +23,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     }
     assert.match(scenario.fixture.label, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/);
     assert.ok(scenario.fixture.buyerBrief.primaryGoal.length > 20);
+    assert.equal(scenario.fixture.brokerProfile.name, "Анна Соколова");
+    assert.equal(scenario.fixture.brokerProfile.role, "брокер по новостройкам");
     const expectedAngles = scenario.id === "investor-incomplete"
       ? ["FACT_FIRST", "INVESTMENT"]
       : ["FACT_FIRST", "LIFESTYLE"];
@@ -57,6 +59,9 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       scenario.id + ": every angle must carry a numeric, buyer-relevant differentiator in its headline",
     );
     for (const variant of scenario.variants) {
+      assert.ok(variant.description.includes(scenario.fixture.brokerProfile.name), `${scenario.id}/${variant.angle}: name the responsible broker`);
+      assert.ok(variant.description.includes(scenario.fixture.brokerProfile.role), `${scenario.id}/${variant.angle}: state the broker role`);
+      assert.ok(variant.description.includes(scenario.fixture.brokerProfile.responsibility), `${scenario.id}/${variant.angle}: explain the broker's concrete responsibility`);
       const firstScreen = variant.description.slice(0, 200);
       assert.match(
         firstScreen,
