@@ -115,6 +115,8 @@ export function normalizeAvitoWebhookEvent(
   const conversationRefHash=createHmac("sha256",config.referenceHmacKey)
     .update("avito-conversation-v1:"+value.chat_id).digest("hex");
   const externalItemId=positiveInteger(value.item_id);
+  const providerEventAt=timestamp(envelope.timestamp,"delivery");
+  const messageCreatedAt=timestamp(value.created,"message creation");
   const payloadBytes=Buffer.byteLength(canonicalPayload,"utf8");
   if (payloadBytes>1_000_000) throw new Error("Avito webhook payload exceeds the 1 MB limit");
   const aad="avito-webhook-event:"+accountId+":"+eventRefHash;
@@ -127,8 +129,8 @@ export function normalizeAvitoWebhookEvent(
     payloadType:payload.type,
     ...(typeof value.type==="string"&&value.type.trim()?{messageType:value.type}:{}),
     ...(externalItemId?{externalItemId:String(externalItemId)}:{}),
-    ...(timestamp(envelope.timestamp,"delivery")?{providerEventAt:timestamp(envelope.timestamp,"delivery")}:{}),
-    ...(timestamp(value.created,"message creation")?{messageCreatedAt:timestamp(value.created,"message creation")}:{}),
+    ...(providerEventAt?{providerEventAt}:{}),
+    ...(messageCreatedAt?{messageCreatedAt}:{}),
     receivedAt,
     encryptedPayload:encryptAvitoValue(canonicalPayload,config.encryptionKey,config.encryptionKeyVersion,aad),
     attempts:0,
@@ -192,7 +194,10 @@ export class AvitoWebhookInboxWorker {
         if(completed) processed++; else leaseLost++;
       }catch{
         const failedAt=now().toISOString();
-        const plan=webhookRetryPlan({attempts:event.attempts,now:failedAt,maxAttempts:this.options.maxAttempts});
+        const plan=webhookRetryPlan({
+          attempts:event.attempts,now:failedAt,
+          ...(this.options.maxAttempts===undefined?{}:{maxAttempts:this.options.maxAttempts}),
+        });
         const released=await this.store.retry({
           id:event.id,owner:input.owner,failedAt,nextAttemptAt:plan.nextAttemptAt,
           errorCode:"WEBHOOK_HANDLER_FAILED",deadLetter:plan.status==="DEAD_LETTER",
