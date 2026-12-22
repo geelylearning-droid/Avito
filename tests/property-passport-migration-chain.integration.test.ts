@@ -102,6 +102,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
     assert.ok(expectedFiles.includes("0067_content_studio_agent_profile.sql"));
     assert.ok(expectedFiles.includes("0068_avito_conversations.sql"));
     assert.ok(expectedFiles.includes("0069_avito_conversation_identifier_envelopes.sql"));
+    assert.ok(expectedFiles.includes("0070_avito_conversation_identifier_envelope_constraints.sql"));
 
     const first = await runMigrations(url);
     assert.equal(first.code, 0, "fresh-database migration run failed:\n" + first.output);
@@ -184,6 +185,11 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal(chatEnvelope.rows[0]?.provider_chat_id_nonce.length, 12);
       assert.equal(chatEnvelope.rows[0]?.provider_chat_id_auth_tag.length, 16);
       assert.equal(chatEnvelope.rows[0]?.provider_chat_id_key_version, "test-k1");
+      await assert.rejects(
+        () => pool.query("UPDATE avito_conversations SET provider_chat_id_nonce=NULL WHERE id=$1", [conversationId]),
+        /check constraint/i,
+        "identifier encryption envelope must reject partially missing nonce/tag/version",
+      );
       const messageEnvelope = await pool.query<{ provider_message_id_nonce: Buffer; provider_message_id_auth_tag: Buffer; provider_message_id_key_version: string }>(
         "SELECT provider_message_id_nonce,provider_message_id_auth_tag,provider_message_id_key_version FROM avito_conversation_messages WHERE id=$1",
         [messageId],
@@ -191,6 +197,11 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal(messageEnvelope.rows[0]?.provider_message_id_nonce.length, 12);
       assert.equal(messageEnvelope.rows[0]?.provider_message_id_auth_tag.length, 16);
       assert.equal(messageEnvelope.rows[0]?.provider_message_id_key_version, "test-k1");
+      await assert.rejects(
+        () => pool.query("UPDATE avito_conversation_messages SET provider_message_id_auth_tag=NULL WHERE id=$1", [messageId]),
+        /check constraint/i,
+        "message identifier envelope must reject partial encryption metadata",
+      );
 
       const leaseNow = "2026-12-23T10:00:00.000Z";
       assert.equal(await conversationStore.claimSyncLease({
