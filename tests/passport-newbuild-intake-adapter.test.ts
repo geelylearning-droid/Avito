@@ -1703,3 +1703,61 @@ test("passport copywriter marketing profile uses only verified facts applicable 
   assert.equal(profileFactIds.includes("fact-unlinked-building-elevator"), false, "building facts need an explicit applicability relation");
   assert.equal(profileFactIds.includes("fact-other-lot-layout"), false, "other-lot facts must remain isolated");
 });
+
+
+test("passport copywriter turns applicable named walking destinations into buyer-specific marketing context", () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    schemaVersion: "1.1",
+    facts: [...snapshot.facts, {
+      id: "fact-complex-park",
+      factKey: "complex.park",
+      scope: "COMPLEX",
+      subjectId: "complex-1",
+      rawValue: "Парк Победы — 8 минут пешком",
+      normalizedValue: "Парк Победы — 8 минут пешком",
+      sourceId: "source-1",
+      evidenceId: "evidence-1",
+      status: "VERIFIED",
+      extractionMethod: "MANUAL",
+      confidence: 1,
+      observedAt: timestamp,
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+    applicability: [{
+      id: "applicability-park-lot-1",
+      factId: "fact-complex-park",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Маршрут к парку относится к локации выбранного жилого комплекса.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  });
+
+  const result = preparePassportNewBuildCopywriterInput({
+    version,
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+
+  assert.equal(result.status, "READY_TO_GENERATE", JSON.stringify(result.issues));
+  assert.equal(result.input?.facts.find((fact) => fact.key === "complex.park")?.value, "Парк Победы — 8 минут пешком");
+  const destination = result.input?.marketingProfile?.nearbyDestinations.find((item) => item.id === "passport-destination-fact-complex-park");
+  assert.deepEqual(destination, {
+    id: "passport-destination-fact-complex-park",
+    name: "Парк Победы",
+    category: "PARK",
+    walkingMinutes: 8,
+    routeBasis: "OWNER_SUPPLIED",
+    sourceFactIds: ["fact-complex-park"],
+  });
+  assert.ok(result.input?.marketingProfile?.advantages.some((item) =>
+    item.title === "Парк Победы — примерно 8 мин пешком" &&
+    item.supportingFactIds?.includes("fact-complex-park"),
+  ));
+  assert.equal(result.issues.some((issue) => issue.code === "passport_fact_key_not_mapped"), false);
+});
