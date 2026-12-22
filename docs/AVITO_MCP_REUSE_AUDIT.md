@@ -297,3 +297,16 @@ This is still not an active Avito subscription. The route does not register itse
 - `AvitoWebhookConversationWorker` composes the durable inbox worker with the exact-chat conversation handler. Decrypted payloads are passed directly to the handler; the runtime does not need to understand Avito envelope details.
 - `AvitoWebhookConversationScheduler` provides explicit-start, single-flight polling, bounded batch size, graceful stop/wait, and a health/status snapshot containing counts and a fixed error code only.
 - The scheduler is not instantiated or started by the Content Studio server yet. This keeps live Avito reads disabled until an authorized account connection and owner-approved activation are available.
+
+
+### Webhook ingress environment contract (not populated or activated)
+
+When the owner later authorizes webhook activation, the Content Studio process expects:
+
+- `AVITO_WEBHOOK_SECRET`: URL-safe random secret, at least 32 bytes; it becomes the final URL path segment and must never be logged.
+- `AVITO_WEBHOOK_PATH`: optional absolute path prefix; default `/avito/webhook`.
+- `AVITO_CONVERSATION_HMAC_KEY`: shared HMAC key (at least 32 bytes) used consistently by polling and webhook ingestion.
+- `AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64`: canonical Base64 encoding of exactly 32 random bytes for AES-256-GCM.
+- `AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION`: optional non-secret key version label; default `v1`.
+
+Setting the webhook secret without PostgreSQL or either cryptographic key fails startup. No values are committed to the repository. Before activation, the public HTTPS route and reverse-proxy access-log redaction must be verified; Avito subscription registration remains a separate, owner-approved operation.
