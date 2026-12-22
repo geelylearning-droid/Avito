@@ -4,6 +4,7 @@ import { createReviewedVariants, rankReviewedVariants, type ReviewedContent } fr
 import { analyzeDescriptionIntelligence } from "../src/application/content/description-intelligence.js";
 import { critiqueCopy, requiredNewBuildCopyAngles } from "../src/application/content/copy-critic.js";
 import { generateCopyVariants, type CopywriterModel } from "../src/application/content/ai-copywriter.js";
+import type { ComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
 
 const property = {
   id: "p1", propertyType: "apartment", status: "AVAILABLE",
