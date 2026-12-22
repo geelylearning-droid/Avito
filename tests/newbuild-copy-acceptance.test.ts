@@ -675,3 +675,25 @@ test("acceptance rejects multiple valid owner-selected lead magnets instead of c
   assert.ok(report.hardBlockers.includes("multiple_owner_selected_lead_magnets"));
   assert.notEqual(report.status, "READY");
 });
+
+
+test("new-build acceptance requires the configured personal broker identity and responsibility", () => {
+  const brokerPersona = {
+    fullName: "Анна Смирнова",
+    role: "персональный брокер",
+    responsibility: "сопровождение сделки",
+  };
+  const withoutBroker = evaluateNewBuildCopyAcceptance({
+    content: content("Отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Воронеж, Центральный район. Сдача — IV квартал 2027. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки."),
+    facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion, brokerPersona,
+  });
+  assert.equal(withoutBroker.checks.find((check) => check.id === "C3_PERSONAL_BROKER")?.passed, false);
+  assert.ok(withoutBroker.hardBlockers.includes("configured_broker_profile_missing_from_copy"));
+
+  const withBroker = evaluateNewBuildCopyAcceptance({
+    content: content("Отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Воронеж, Центральный район. Сдача — IV квартал 2027. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. За сопровождение сделки отвечает Анна Смирнова, персональный брокер. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки."),
+    facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion, brokerPersona,
+  });
+  assert.equal(withBroker.checks.find((check) => check.id === "C3_PERSONAL_BROKER")?.passed, true);
+  assert.ok(!withBroker.hardBlockers.includes("configured_broker_profile_missing_from_copy"));
+});
