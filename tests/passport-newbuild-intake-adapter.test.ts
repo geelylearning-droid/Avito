@@ -1807,3 +1807,140 @@ test("passport copywriter does not reinterpret an unspecified travel time as wal
   assert.equal(result.input?.marketingProfile?.advantages.some((item) => item.id === "destination-passport-destination-fact-complex-park-no-route"), false);
   assert.ok(result.input?.marketingProfile?.diagnostics.some((item) => item.code === "nearby_destination_missing_or_invalid_walk_metric"));
 });
+
+
+test("offline passport-to-single-lot pipeline carries owner offer, broker and narrative layers through critique and acceptance", async () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    schemaVersion: "1.1",
+    facts: [...snapshot.facts,
+      {
+        id: "fact-complex-courtyard",
+        factKey: "complex.courtyard",
+        scope: "COMPLEX",
+        subjectId: "complex-1",
+        rawValue: "Двор без машин",
+        normalizedValue: "Двор без машин",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        status: "VERIFIED",
+        extractionMethod: "DOCUMENT_PARSE",
+        confidence: 0.99,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+      {
+        id: "fact-complex-park",
+        factKey: "complex.park",
+        scope: "COMPLEX",
+        subjectId: "complex-1",
+        rawValue: "Парк Победы — 8 минут пешком",
+        normalizedValue: "Парк Победы — 8 минут пешком",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        status: "VERIFIED",
+        extractionMethod: "MANUAL",
+        confidence: 1,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+    ],
+    applicability: [
+      {
+        id: "applicability-courtyard-lot-1",
+        factId: "fact-complex-courtyard",
+        targetScope: "LOT",
+        targetSubjectIds: ["lot-1"],
+        evidenceId: "evidence-1",
+        rationale: "Двор относится ко всему проекту и выбранному корпусу.",
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+      {
+        id: "applicability-park-lot-1",
+        factId: "fact-complex-park",
+        targetScope: "LOT",
+        targetSubjectIds: ["lot-1"],
+        evidenceId: "evidence-1",
+        rationale: "Маршрут к парку относится к локации выбранного жилого комплекса.",
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+    ],
+    media: [...snapshot.media, {
+      id: "media-selected-presentation",
+      subjectScope: "LOT",
+      subjectId: "lot-1",
+      kind: "PRESENTATION",
+      sourceId: "source-1",
+      artifactId: "artifact-1",
+      rightsStatus: "CONFIRMED",
+      displayLabel: "Презентация ЖК",
+      leadMagnet: {
+        deliverableSummary: "презентацию с планировками и условиями покупки",
+        primary: true,
+        ownerId: "manager-1",
+        approvalStatus: "APPROVED",
+        approvedBy: "manager-1",
+        approvedAt: timestamp,
+        deliveryChannels: ["AVITO_CHAT"],
+      },
+    }],
+  });
+  const brokerPersona = {
+    fullName: "Анна Смирнова",
+    role: "персональный брокер",
+    responsibility: "сопровождение сделки",
+  };
+  let received: Parameters<CopywriterModel["generate"]>[0] | undefined;
+  const model: CopywriterModel = {
+    async generate(input) {
+      received = input;
+      return (input.requiredAngles ?? ["FACT_FIRST"]).map((angle) => ({
+        angle,
+        title: "42,6 м² и двор без машин",
+        description: "Квартира площадью 42,6 м². Двор без машин. Парк Победы — 8 минут пешком. За сопровождение сделки отвечает Анна Смирнова, персональный брокер. Напишите в чат Авито «ПРЕЗЕНТАЦИЯ» — отправлю «Презентация ЖК»: презентацию с планировками и условиями покупки.",
+        usedFactKeys: ["areaM2", "complex.courtyard", "complex.park"],
+        strategyMap: {
+          buyerNeed: "Оценить квартиру и окружение проекта",
+          primaryArgument: "Двор без машин и конкретный парк рядом с проектом",
+          supportingFactKeys: ["areaM2", "complex.courtyard", "complex.park"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала факты квартиры и дома, затем конкретная точка локации и персональное предложение",
+        },
+      }));
+    },
+  };
+  const result = await generateNewBuildVariantsFromLatestPassport(
+    { async getLatestVersion(passportId) { assert.equal(passportId, version.passportId); return version; } },
+    model,
+    {
+      passportId: version.passportId,
+      selectedLotId: "lot-1",
+      constructionStage: "UNDER_CONSTRUCTION",
+      buyerBrief: {
+        audienceContext: "Пара, выбирающая квартиру для собственного проживания",
+        primaryGoal: "Оценить квартиру и повседневное окружение проекта",
+      },
+      brokerPersona,
+    },
+  );
+
+  assert.equal(result.status, "READY_TO_GENERATE");
+  assert.ok(result.variants.length > 0);
+  assert.equal(received?.brokerPersona?.fullName, "Анна Смирнова");
+  assert.equal(received?.leadMagnetAssets?.length, 1);
+  assert.equal(received?.leadMagnetAssets?.[0]?.title, "Презентация ЖК");
+  assert.ok(received?.marketingProfile?.nearbyDestinations.some((item) => item.name === "Парк Победы" && item.walkingMinutes === 8));
+  for (const variant of result.variants) {
+    const issueCodes = variant.critique.issues.map((issue) => issue.code);
+    assert.equal(issueCodes.includes("narrative_complex_layer_missing"), false);
+    assert.equal(issueCodes.includes("narrative_location_layer_missing"), false);
+    assert.equal(variant.newBuildAcceptance?.checks.find((check) => check.id === "C3_PERSONAL_BROKER")?.passed, true);
+    assert.equal(variant.newBuildAcceptance?.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, true);
+    assert.equal(variant.newBuildAcceptance?.checks.find((check) => check.id === "L2_VALUE_AND_SLA")?.passed, true);
+  }
+});
