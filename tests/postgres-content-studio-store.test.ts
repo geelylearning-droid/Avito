@@ -3,6 +3,126 @@ import test from "node:test";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import type { ContentVersion, Property } from "../src/domain/model.js";
 
+test("batch content version lookup handles 1,500 IDs with one ordered UUID-array parameter", async () => {
+  const ids = Array.from({ length: 1500 }, (_, index) =>
+    "00000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"));
+  let capturedSql = "";
+  let capturedParams: unknown[] | undefined;
+  const db = {
+    async query(sql: string, params?: unknown[]) {
+      capturedSql = sql;
+      capturedParams = params;
+      return { rows: ids.map((id) => ({
+        id, title: "Заголовок " + id, description: "Описание", compliance_status: "PASSED",
+        generator: { batchVariantRank: 0 }, claims: [],
+      })) };
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresContentStudioStore(db);
+  const versions = await store.listBatchLotContentVersions(ids);
+  assert.equal(versions.length, 1500);
+  assert.match(capturedSql, /unnest\(\$1::uuid\[\]\) WITH ORDINALITY/);
+  assert.match(capturedSql, /ORDER BY requested\.position/);
+  assert.equal(capturedParams?.length, 1, "all IDs must be sent as one UUID-array bind parameter");
+  assert.deepEqual(capturedParams?.[0], ids);
+  assert.equal(versions[0]?.id, ids[0]);
+  assert.equal(versions.at(-1)?.id, ids.at(-1));
+});
+
+test("batch lot content version IDs are ordered by explicit variant rank, not insert timestamp", async () => {
+  let capturedSql = "";
+  const db = {
+    async query(sql: string) {
+      capturedSql = sql;
+      return { rows: [{ id: "primary" }, { id: "secondary" }, { id: "third" }] };
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresContentStudioStore(db);
+  assert.deepEqual(await store.listBatchLotContentVersionIds("batch-lot-key"), ["primary", "secondary", "third"]);
+  assert.match(capturedSql, /ORDER BY \(generator->>'batchVariantRank'\)::integer NULLS LAST,created_at,id/);
+});
+
+test("batch draft content and generated checkpoint commit in one lease-fenced transaction", async () => {
+  const calls: Array<{ sql: string; params?: unknown[] }> = [];
+  const ids = [
+    "11111111-1111-4111-8111-111111111111",
+    "22222222-2222-4222-8222-222222222222",
+    "33333333-3333-4333-8333-333333333333",
+  ];
+  const client = {
+    async query(sql: string, params?: unknown[]) {
+      calls.push({ sql, params });
+      if (sql.includes("SELECT 1 FROM newbuild_batch_lot_checkpoints")) return { rows: [{ "?column?": 1 }], rowCount: 1 };
+      if (sql.includes("SELECT id FROM content_versions WHERE generator")) return { rows: ids.map((id) => ({ id })), rowCount: 3 };
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  };
+  const db = {
+    async query(sql: string, params?: unknown[]) { calls.push({ sql, params }); return { rows: [], rowCount: 0 }; },
+    async connect() { return client; },
+  };
+  const store = new PostgresContentStudioStore(db);
+  const property = {
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", propertyType: "apartment", status: "UNKNOWN",
+    features: [], advantages: [], disadvantages: [], infrastructureFacts: [], transportFacts: [],
+    targetAudiences: [], provenance: {}, createdAt: "2026-12-22T10:00:00.000Z", updatedAt: "2026-12-22T10:00:00.000Z",
+  } as Property;
+  const versions = ids.map((id, index) => ({
+    id, propertyId: property.id, title: "Вариант " + index, description: "Описание варианта " + index,
+    sellingPoints: [], claims: [], complianceStatus: "PASSED" as const,
+    generator: { batchLotIdempotencyKey: "passport:1:lot-1:PLANNED:context", angle: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"][index], batchVariantRank: index },
+    createdAt: "2026-12-22T10:01:00.000Z",
+  })) as ContentVersion[];
+
+  const persistedIds = await store.saveBatchDraftWithLease({
+    property, versions, batchId: "batch-1", lotId: "lot-1",
+    idempotencyKey: "passport:1:lot-1:PLANNED:context", leaseToken: "lease-1",
+  });
+  assert.deepEqual(persistedIds, ids);
+  const sql = calls.map((call) => call.sql);
+  assert.equal(sql[0], "BEGIN");
+  assert.match(sql[1] ?? "", /SELECT 1 FROM newbuild_batch_lot_checkpoints/);
+  assert.match(sql[1] ?? "", /lease_token=\$4/);
+  assert.match(sql[1] ?? "", /FOR UPDATE/);
+  assert.ok(sql.findIndex((query) => query.includes("INSERT INTO properties")) > 1);
+  assert.ok(sql.findIndex((query) => query.includes("INSERT INTO content_versions")) > 1);
+  assert.ok(sql.findIndex((query) => query.includes("UPDATE newbuild_batch_lot_checkpoints")) > 1);
+  assert.equal(sql.at(-1), "COMMIT");
+  const checkpoint = calls.find((call) => call.sql.includes("UPDATE newbuild_batch_lot_checkpoints"));
+  assert.match(checkpoint?.sql ?? "", /status='GENERATED'/);
+  assert.match(checkpoint?.sql ?? "", /lease_token=NULL/);
+});
+
+test("batch draft persistence rolls back before writing content when its lease is stale", async () => {
+  const calls: string[] = [];
+  const client = {
+    async query(sql: string) {
+      calls.push(sql);
+      if (sql.includes("SELECT 1 FROM newbuild_batch_lot_checkpoints")) return { rows: [], rowCount: 0 };
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  };
+  const db = {
+    async query(sql: string) { calls.push(sql); return { rows: [], rowCount: 0 }; },
+    async connect() { return client; },
+  };
+  const store = new PostgresContentStudioStore(db);
+  const property = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" } as Property;
+  await assert.rejects(() => store.saveBatchDraftWithLease({
+    property, versions: [], batchId: "batch-1", lotId: "lot-1",
+    idempotencyKey: "lot-key", leaseToken: "stale-lease",
+  }), /lease expired or is no longer owned/);
+  assert.equal(calls[0], "BEGIN");
+  assert.match(calls[1] ?? "", /SELECT 1 FROM newbuild_batch_lot_checkpoints/);
+  assert.equal(calls.at(-1), "ROLLBACK");
+  assert.ok(!calls.some((query) => query.includes("INSERT INTO properties")));
+  assert.ok(!calls.some((query) => query.includes("INSERT INTO content_versions")));
+});
+
 test("content studio saves property and all generated variants in one transaction", async () => {
   const calls: Array<{ sql: string; params?: unknown[] }> = [];
   const client = {
