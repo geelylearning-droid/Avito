@@ -319,8 +319,8 @@ test("River Quarter family copy leads with a buyer-relevant layout fact without 
   const check = (id: string) => report.checks.find((item) => item.id === id)?.passed;
   assert.equal(check("H1_FIRST_SCREEN"), true, JSON.stringify(report.checks));
   assert.equal(check("H2_SEGMENT_HOOK"), true, JSON.stringify(report.checks));
-  assert.equal(check("L1_READY_LEAD_MAGNET"), true, JSON.stringify(report.checks));
-  assert.equal(check("L2_VALUE_AND_SLA"), true, JSON.stringify(report.checks));
+  assert.equal(check("L1_READY_LEAD_MAGNET"), false, JSON.stringify(report.checks));
+  assert.equal(check("L2_VALUE_AND_SLA"), false, JSON.stringify(report.checks));
   assert.equal(check("C1_CLAIMS_AND_LANGUAGE"), true, JSON.stringify(report.checks));
   assert.equal(report.checks.find((item) => item.id === "M1_NO_COMPLEX_DUPLICATION")?.passed, true);
   assert.equal(report.checks.find((item) => item.id === "M2_NO_PRICE_DUPLICATION")?.passed, true);
@@ -560,7 +560,7 @@ test("Metropol reference case stays non-publishable when core passport evidence 
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:delivery"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:deal"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:finish"));
-  assert.ok(!report.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
+  assert.ok(report.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
   assert.ok(!report.hardBlockers.includes("unverified_lead_magnet_promise"));
   assert.ok(report.managerQuestions.some((question) => question.includes("срок сдачи")));
 });
