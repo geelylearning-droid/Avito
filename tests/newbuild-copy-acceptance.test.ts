@@ -246,7 +246,7 @@ test("River Quarter family copy leads with a buyer-relevant layout fact without 
     fact("kitchenAreaM2", 19.6),
     fact("storage", "Кладовая предусмотрена"),
     fact("courtyard", "Двор без автомобилей"),
-    fact("finishComposition", "White-box"),
+    fact("finishType", "White-box"),
     fact("priceRubles", 12400000),
     fact("delivery", "IV квартал 2027"),
   ];
