@@ -334,7 +334,7 @@ export function preparePassportNewBuildCopywriterInput(
     updatedAt: version.createdAt,
   };
   // Select one offer before generation; do not make the model or manager choose from a menu.
-  const leadMagnetAssets = readyLeadMagnetsFromPassportVersion(version, input.selectedLotId).slice(0, 1);
+  const leadMagnetAssets = readyLeadMagnetsFromPassportVersion(version, input.selectedLotId);
   const copywriterInput: CopywriterInput = {
     property,
     facts,
