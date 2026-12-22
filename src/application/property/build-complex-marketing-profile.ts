@@ -306,7 +306,8 @@ export function buildComplexMarketingProfile(
     });
   }
   const nearbyDestinations = [...(options.nearbyDestinations ?? [])];
-  const factsById = new Map(passport.facts.map((fact) => [fact.id, fact]));
+  const factsById = new Map<string, PassportFactObservation>();
+  for (const fact of passport.facts) factsById.set(fact.id, fact);
   for (const destination of nearbyDestinations) {
     const advantage = destinationAdvantage(destination, factsById);
     if (advantage) advantageMap.set(advantage.id, advantage);
