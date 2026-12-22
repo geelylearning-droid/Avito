@@ -49,7 +49,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       "investor-incomplete": {
         FACT_FIRST: /для покупателя, который сравнивает локации, расстояние до университета — 900 м/iu,
         LIFESTYLE: /близость университета — один из параметров сравнения/iu,
-        INVESTMENT: /для покупателя, который сравнивает локации, 900 м до университета в ЖК «Маяк» — лишь ориентир/iu,
+        INVESTMENT: /Без данных об аренде и расходах окупаемость не оценить/iu,
       },
     };
     assert.ok(
