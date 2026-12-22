@@ -345,7 +345,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (availableLocationFact && !locationExpressed) blockers.push("walking_location_fact_missing_from_copy");
   if (missingPaymentInputs.length) blockers.push("monthly_payment_missing_required_inputs");
   if (/[?？]/u.test(opening)) blockers.push("rhetorical_question_in_hook");
-  if (coreParametersInOpening < 2) blockers.push("fewer_than_two_core_parameters_in_first_200_chars");
+  if (!hasBasicUnitIdentifier && !distinctiveLotFactInOpening) blockers.push("lot_argument_missing_from_first_screen");
   if (!complex || !factExpressed(complex, opening)) blockers.push("complex_missing_from_first_screen");
   if (phoneSolicitation) blockers.push("phone_solicitation");
   if (servicePhrases) blockers.push("service_text_in_description");
