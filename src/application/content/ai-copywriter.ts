@@ -8,6 +8,14 @@ import type { ComplexMarketingProfile } from "../property/build-complex-marketin
 import type { PassportSourceAuthority, PassportSourceKind, EvidenceClass } from "../../domain/property-passport.js";
 import { isVerifiedFactExpressedInText } from "./semantic-intelligence.js";
 
+export interface BrokerProfile {
+  /** Fictional or owner-supplied person responsible for this exact listing request. */
+  name: string;
+  role: string;
+  /** Concrete buyer-facing work the named broker personally takes responsibility for. */
+  responsibility: string;
+}
+
 export interface OwnerContextMaterial {
   artifactId: string; sourceId: string; sourceTitle: string;
   sourceKind: PassportSourceKind; sourceAuthority: PassportSourceAuthority; evidenceClass: EvidenceClass;
@@ -74,6 +82,8 @@ export interface CopywriterInput {
   requiredAngles?: CopyVariant["angle"][];
   /** Owner-supplied research and prior material; context only, never admissible property evidence. */
   ownerContext?: readonly OwnerContextMaterial[];
+  /** Named responsible broker; service context only, never property evidence. */
+  brokerProfile?: BrokerProfile;
   /** Segment-matched historical conversion hypotheses; observational only, never property evidence. */
   performanceContext?: CopywriterPerformanceContext;
 }
@@ -94,6 +104,7 @@ export interface CopywriterModel {
     /** Exact values shown in structured listing characteristics for overlap review. */
     displayedCharacteristics?: readonly string[];
     ownerContext?: readonly OwnerContextMaterial[];
+    brokerProfile?: BrokerProfile;
     performanceContext?: CopywriterPerformanceContext;
   }): Promise<CopyVariant[]>;
 }
@@ -188,6 +199,7 @@ export async function generateCopyVariants(
     ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets.map(({ kind, title, ready, approved, deliverable, deliverySla, deliverableSummary }) => ({ kind, title, ready, approved, deliverable, ...(deliverySla ? { deliverySla } : {}), ...(deliverableSummary ? { deliverableSummary } : {}) })) } : {}),
     ...(input.displayedCharacteristics?.length ? { displayedCharacteristics: input.displayedCharacteristics } : {}),
     ...(input.ownerContext?.length ? { ownerContext: input.ownerContext } : {}),
+    ...(input.brokerProfile ? { brokerProfile: input.brokerProfile } : {}),
     ...(input.performanceContext ? { performanceContext: input.performanceContext } : {}),
   });
   return generated.filter((variant) => requiredAngles.includes(variant.angle));
