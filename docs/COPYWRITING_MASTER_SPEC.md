@@ -8,7 +8,7 @@ Produce a decision-useful, fact-grounded real-estate listing that helps the righ
 
 ## Authority and precedence
 1. Verified facts for the exact lot, building, complex and location, with their provenance and scope.
-2. Explicit operator-supplied Buyer Brief and owner-selected offer/lead magnet.
+2. Explicit operator-supplied Buyer Brief; for NEW_BUILD, the mandatory owner-managed detailed ЖК presentation CTA.
 3. Platform field contract and structured attributes already visible to the buyer.
 4. This specification and the selected specialist skills.
 5. Editorial references as craft examples only; never as property evidence.
@@ -25,7 +25,7 @@ If instructions conflict, preserve factual integrity, field separation, explicit
 - Never repeat the exact complex name or listing price in description when the platform displays them in separate structured fields. Avoid repeating any structured characteristic unless its practical interpretation adds genuinely new information.
 - Build a coherent narrative, not a fixed sequence of headings. Use only layers supported by evidence: lot/layout and practical use; building/complex environment; wider location; transaction/finish details; material limitations.
 - The headline and description must work together without mechanically repeating each other. The first screen needs a concrete, buyer-relevant reason to continue.
-- For NEW_BUILD selling listings, use the exact lead magnet selected by the owner for the selected passport subject. Include one final, natural Avito-chat CTA naming that deliverable and explaining only the supplied buyer value. Never default to a ЖК presentation or substitute another asset. Do not invent delivery timing, contents, availability or fulfilment promises. If no offer is selected, do not fabricate one; retain a truthful property-specific next step and surface the missing offer as an editorial diagnostic, not a publication-permission gate.
+- For NEW_BUILD selling listings, the detailed presentation of the advertised ЖК is the mandatory primary lead magnet. Include exactly one final, natural Avito-chat CTA offering it. The owner prepares and delivers the presentation; an attached file is optional and does not gate drafting, editing, saving or export. If a presentation asset is attached, use only its supplied title and buyer-benefit summary. Do not invent contents, file availability or delivery timing. Mortgage calculation, developer catalogue, video, floor-plan material and viewing are secondary and may not replace the presentation CTA or create a competing primary action.
 - Personal broker identity and responsibility are trust elements only when a real configured agent profile is supplied. Never use placeholders or fabricate a person.
 - Keep the text natural, concise and mobile-readable. Remove filler, clichés, generic hype and AI-sounding transitions.
 - If evidence is insufficient, narrow the argument or surface the missing fact internally. Do not pad the text.
