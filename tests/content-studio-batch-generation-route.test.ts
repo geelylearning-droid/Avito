@@ -20,6 +20,12 @@ test("batch generation reuses the passport-backed single-lot copywriter and pins
   assert.ok(source.includes("Resume must load that exact historical version"));
   assert.ok(source.includes("claimLot: ({ lotId }) => batchStore.claimLot(batchId, lotId)"));
   assert.ok(source.includes("concurrency: 4"));
+  const workerStart = source.indexOf("async function executeNewBuildBatch");
+  const workerEnd = source.indexOf("function startNewBuildBatchWorker", workerStart);
+  const worker = source.slice(workerStart, workerEnd);
+  assert.ok(worker.includes("...(brokerPersona ? { brokerPersona } : {})"), "batch passes the captured broker profile into every lot");
+  assert.ok(worker.includes("leadMagnetAttestations: [...(result.input?.leadMagnetAssets ?? [])]"), "batch persists the exact selected lead-magnet evidence per lot");
+  assert.ok(worker.includes("newBuildAcceptance"), "batch persists the same editorial diagnostic as single-lot generation");
 });
 
 test("batch content persistence is idempotent and checkpoints are written only after content save", () => {
