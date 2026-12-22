@@ -198,7 +198,9 @@ export interface ContentVersion {
       objectionAddressed: string | null;
       narrativeLogic: string;
       /** Selected source-derived narrative/trust mechanism; never a source of property facts. */
-      referencePattern?: "SADOVYE_KVARTALY" | "SHAGAL" | "PRIME_PARK" | "CIAN_EXPERT" | "CONCISE_FACTUAL";
+      referencePattern?: "SADOVYE_KVARTALY" | "SHAGAL" | "PRIME_PARK" | "CONCISE_FACTUAL";
+      /** Optional adviser/trust layer, separate from the property's editorial archetype. */
+      trustPattern?: "CIAN_EXPERT";
       /** Provisional buyer-task hypothesis with traceable source/fact references; never a reported buyer need. */
       buyerHypothesis?: {
         statement: string;
