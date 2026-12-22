@@ -646,6 +646,7 @@ test("fictional broker persona reaches the actual OpenAI request with anti-fabri
       allowedFacts: { layout: "кухня-гостиная и две отдельные спальни" },
       requiredAngles: ["FACT_FIRST"],
       newBuild: true,
+      buyerBrief: { primaryGoal: "Разделить общую зону и личные комнаты" },
       brokerPersona,
     });
     assert.equal(variants.length, 1);
