@@ -118,7 +118,8 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /REFERENCE-DRIVEN EDITORIAL LOGIC/i);
     assert.match(request.instructions, /ACTIVE CONTENT STUDIO MVP PRECEDENCE/i);
     assert.match(request.instructions, /acceptance reports and completeness checks do not prevent draft creation, saving, editing or manual export/i);
-    assert.match(request.instructions, /batch orchestrator marks a lot BLOCKED unless every returned variant is READY/i);
+    assert.match(request.instructions, /they do not determine whether the batch worker records a lot as GENERATED or BLOCKED/i);
+    assert.doesNotMatch(request.instructions, /batch orchestrator marks a lot BLOCKED unless every returned variant is READY/i);
     assert.match(request.instructions, /no owner-selected deliverable is attached to this copy run/i);
     assert.match(request.instructions, /CTA POLICY — NEW_BUILD: no owner-selected deliverable is attached/i);
     assert.equal((request.instructions.match(/CTA POLICY/g) ?? []).length, 1);
