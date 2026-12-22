@@ -25,7 +25,13 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     });
   }) as typeof fetch;
 
+  const brokerProfile = {
+    name: "Анна Соколова",
+    role: "брокер по новостройкам",
+    responsibility: "лично разберу планировку под ваш запрос",
+  };
   const common = {
+    brokerProfile,
     allowedFacts: { complex: "ЖК Пример", areaM2: 42.6, availability: "AVAILABLE" },
     maxTitleLength: 50,
     requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as ("FACT_FIRST" | "LIFESTYLE" | "INVESTMENT")[],
@@ -82,13 +88,15 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
   }
 
   assert.equal(requests.length, 2);
-  const firstInput = JSON.parse(requests[0]!.input) as { allowedFacts: Record<string, string | number>; buyerBrief: typeof firstBrief };
-  const secondInput = JSON.parse(requests[1]!.input) as { allowedFacts: Record<string, string | number>; buyerBrief: typeof secondBrief };
+  const firstInput = JSON.parse(requests[0]!.input) as { allowedFacts: Record<string, string | number>; buyerBrief: typeof firstBrief; brokerProfile: typeof brokerProfile };
+  const secondInput = JSON.parse(requests[1]!.input) as { allowedFacts: Record<string, string | number>; buyerBrief: typeof secondBrief; brokerProfile: typeof brokerProfile };
 
   assert.deepEqual(firstInput.allowedFacts, common.allowedFacts);
   assert.deepEqual(secondInput.allowedFacts, common.allowedFacts);
   assert.deepEqual(firstInput.buyerBrief, firstBrief);
+  assert.deepEqual(firstInput.brokerProfile, brokerProfile);
   assert.deepEqual(secondInput.buyerBrief, secondBrief);
+  assert.deepEqual(secondInput.brokerProfile, brokerProfile);
   assert.notEqual(requests[0]!.input, requests[1]!.input);
 
   for (const request of requests) {
@@ -127,6 +135,8 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /The complex layer describes the environment belonging to the project; the location layer describes the wider district/i);
     assert.match(request.instructions, /EDITORIAL_REFERENCES, not performance winners/i);
     assert.match(request.instructions, /sequence of buyer decisions, not a pile of property facts/i);
+    assert.match(request.instructions, /when brokerProfile is supplied, use its exact name and role/i);
+    assert.match(request.instructions, /brokerProfile is service\/person context, not property evidence/i);
     assert.match(request.instructions, /named person accepts responsibility for this exact lot/i);
     assert.match(request.instructions, /tangible intermediate information product/i);
     assert.match(request.instructions, /Do not condition this CTA on an attached asset, passport version, approval flag or delivery SLA/i);
