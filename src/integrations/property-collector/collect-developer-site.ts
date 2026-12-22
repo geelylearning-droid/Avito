@@ -97,6 +97,9 @@ export async function collectDeveloperSiteCandidates(
     robotsCache: options.fetchOptions?.robotsCache ?? new Map<string, { checkedAt: number; body: string | null }>(),
   };
   const seed = options.seedPageSnapshot ?? await fetchPublicHtml(seedUrl, fetchOptions);
+  if (validatePublicHttpUrl(seed.finalUrl).origin !== registeredOrigin) {
+    throw new Error("Seed response must remain within the registered developer source origin.");
+  }
   // A caller-supplied snapshot is reusable only after the same robots check as a
   // network fetch; do not let snapshot injection bypass the source-access policy.
   await assertRobotsTxtAllows(seedUrl, fetchOptions);
