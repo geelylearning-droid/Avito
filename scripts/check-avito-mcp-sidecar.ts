@@ -59,10 +59,12 @@ try {
       required?: unknown;
       properties?: Record<string, unknown>;
     } | undefined;
-    if (!schema || !Array.isArray(schema.required) || !schema.properties) {
+    if (!schema || (schema.required !== undefined && !Array.isArray(schema.required)) || !schema.properties) {
       throw new Error(`Pinned avito-mcp tool has no usable input schema: ${name}`);
     }
-    const actualRequired = new Set(schema.required.filter((value): value is string => typeof value === "string"));
+    // JSON Schema omits "required" when every argument is optional.
+    const actualRequired = new Set((Array.isArray(schema.required) ? schema.required : [])
+      .filter((value): value is string => typeof value === "string"));
     const actualProperties = new Set(Object.keys(schema.properties));
     const missingRequired = required.filter((key) => !actualRequired.has(key));
     const missingProperties = properties.filter((key) => !actualProperties.has(key));
