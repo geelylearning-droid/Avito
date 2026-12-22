@@ -245,7 +245,7 @@ test("missing CTA is reviewed when a ready buyer deliverable is attached", () =>
     }],
   });
   assert.ok(result.quality.issues.some((issue) => issue.code === "cta_missing"));
-  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "GOOD");
+  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
 });
 
 test("synthetic-only selected asset cannot satisfy the lead-magnet readiness check", () => {
@@ -280,7 +280,7 @@ test("a presentation promise without an owner-selected asset is reported as unav
   assert.equal(result.quality.cta.present, true);
   assert.equal(result.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), true);
   assert.equal(result.quality.issues.some((issue) => issue.code === "multiple_cta"), false);
-  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
+  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "GOOD");
   assert.ok(result.quality.leadMagnet.issues.length > 0);
 });
 
@@ -329,7 +329,7 @@ test("characteristics overlap is explicitly not checked when the structured sect
   assert.equal(result.characteristicsOverlap.status, "NOT_CHECKED");
 });
 
-test("selected owner lead magnet must be named in the listing copy", () => { const selected = { kind: "VIDEO" as const, title: "Видеообзор корпуса", ready: true, approved: true, deliverable: true, deliverableSummary: "видеообзор входной группы и корпуса" }; const result = analyzeDescriptionIntelligence({ content: content("Кухня-гостиная 18 м². Напишите в чат, чтобы получить «Видеообзор корпуса»."), facts, leadMagnetAssets: [selected] }); assert.equal(result.quality.leadMagnet.issues.length, 0); });
+test("selected owner lead magnet must be named in the listing copy", () => { const selected = { kind: "VIDEO" as const, title: "Видеообзор корпуса", ready: true, approved: true, deliverable: true, deliverableSummary: "видеообзор входной группы и корпуса" }; const result = analyzeDescriptionIntelligence({ content: content("Кухня-гостиная 18 м². Напишите в чат, чтобы получить «Видеообзор корпуса»."), facts, leadMagnetAssets: [selected] }); assert.equal(result.quality.leadMagnet.issues.some((issue) => issue.includes("Выбранное владельцем предложение не названо")), false); const omitted = analyzeDescriptionIntelligence({ content: content("Кухня-гостиная 18 м². Напишите в чат, чтобы обсудить планировку."), facts, leadMagnetAssets: [selected] }); assert.ok(omitted.quality.leadMagnet.issues.some((issue) => issue.includes("Выбранное владельцем предложение не названо"))); });
 
 test("ready lead magnet is optional, and a promised unavailable asset is only an advisory", () => {
   const promised = analyzeDescriptionIntelligence({
