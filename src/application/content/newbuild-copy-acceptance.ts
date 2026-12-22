@@ -184,8 +184,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
     ["PRESENTATION", "PAYMENT_CALCULATION", "VIDEO", "FLOOR_PLAN", "NEIGHBORHOOD_GUIDE", "OTHER"].includes(asset.kind));
   // Exactly one valid owner-selected offer must reach the gate. Array order is
   // not an owner decision and must never resolve an ambiguous selection.
-  const selectedAsset = readyAssets.length === 1 ? readyAssets[0] : undefined;
-  const multipleSelectedAssets = readyAssets.length > 1;
+  const selectedAsset = input.leadMagnetAssets?.length === 1 && readyAssets.length === 1 ? readyAssets[0] : undefined;
+  const multipleSelectedAssets = (input.leadMagnetAssets?.length ?? 0) > 1;
   // If the owner supplied an optional delivery timeframe, exclude it from
   // property-fact numeric matching so it is not mistaken for a walking-time claim.
   const integrityContent = selectedAsset?.deliverySla
