@@ -37,6 +37,7 @@ export interface AvitoConversationStorage {
   saveConversation(record: AvitoConversationRecord): Promise<void>;
   saveMessage(record: AvitoConversationMessageRecord): Promise<"INSERTED" | "ALREADY_EXISTS">;
   claimSyncLease(input: { avitoAccountId: number; owner: string; now: string; expiresAt: string }): Promise<boolean>;
+  renewSyncLease(input: { avitoAccountId: number; owner: string; now: string; expiresAt: string }): Promise<boolean>;
   completeSync(input: { avitoAccountId: number; owner: string; completedAt: string; lastObservedMessageAt?: string }): Promise<boolean>;
   failSync(input: { avitoAccountId: number; owner: string; failedAt: string; errorCode: string }): Promise<boolean>;
   startSyncRun(input: { id: string; avitoAccountId: number; startedAt: string }): Promise<void>;
