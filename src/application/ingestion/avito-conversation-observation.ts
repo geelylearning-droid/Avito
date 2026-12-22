@@ -50,9 +50,12 @@ export function normalizeAvitoMessageObservation(
   if (listing?.externalItemId !== undefined) required(listing.externalItemId, "external listing ID");
   if (hmacKey.length < 32) throw new Error("Conversation reference HMAC key must contain at least 32 characters");
 
+  const conversationRefHash = hashAvitoConversationReference(chatId, hmacKey);
   return {
-    conversationRefHash: hashAvitoConversationReference(chatId, hmacKey),
-    messageRefHash: createHmac("sha256", hmacKey).update("avito-message-v1:" + row.id).digest("hex"),
+    conversationRefHash,
+    messageRefHash: createHmac("sha256", hmacKey)
+      .update("avito-message-v1:" + conversationRefHash + ":" + row.id)
+      .digest("hex"),
     ...(listing?.listingId ? { listingId: listing.listingId } : {}),
     ...(listing?.externalItemId ? { listingExternalItemId: listing.externalItemId } : {}),
     direction: row.direction,
