@@ -39,7 +39,7 @@ test("Avito MCP inventory adapter uses the API page count to detect the final pa
   });
   const page = await source.readPage(2);
   assert.equal(page.isLastPage, true);
-  assert.equal(page.items[0].externalItemId, "456");
+  assert.equal(page.items[0]?.externalItemId, "456");
 });
 
 test("Avito MCP inventory adapter rejects malformed pagination and item identities", async () => {
