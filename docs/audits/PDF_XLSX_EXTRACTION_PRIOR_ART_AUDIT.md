@@ -1,7 +1,7 @@
 # Prior-art audit — PDF and XLSX passport ingestion
 
 **Review date:** 2026-12-22  
-**Decision:** PDF text extraction remains deferred. XLSX parser selection and the first bounded inventory-ingestion slice are implemented as a draft candidate in PR #371; they are CI/Security verified on code-bearing head `0b8f687639b55470924a67bcd471dea81f855d3b`, but not merged or deployed. OCR remains a separate later slice.
+**Decision:** PDF text extraction remains deferred. XLSX parser selection and the first bounded inventory-ingestion slice are implemented as a draft candidate in PR #371; they are CI/Security verified on code-bearing head `d04c1450b5f711b10f6813f1f0350f8c9500fba1`, but not merged or deployed. OCR remains a separate later slice.
 
 ## Existing project boundary to reuse
 
@@ -60,7 +60,7 @@
 1. Accept only `.xlsx` initially; reject legacy `.xls`, macro-enabled `.xlsm`, encrypted and unsupported containers.
 2. Preflight ZIP central directory before decompression: input bytes, entry count, per-entry and total uncompressed bytes, compression ratio, duplicate names, path safety, encryption, ZIP64 policy, local-header bounds and required OOXML parts.
 3. Never extract archive entries to a filesystem path. Read only the allowlisted workbook parts required for shared strings, workbook/sheet relationships, styles and selected worksheets.
-4. Bound sheet count, rows, columns, total cells, shared-string count/length, XML depth and parsing time/memory. Reject external relationships and embedded objects.
+4. Bound sheet count, rows, columns, total cells, shared-string count/length, XML depth (64 levels / 100,000 elements per XML part) and parsing time/memory. Reject external relationships and embedded objects.
 5. Preserve workbook/sheet name, sheet order, row and cell coordinates, raw cell type, formula text, cached/displayed value, number format and source artifact hash. Never execute formulas or calculate values.
 6. Keep formulas and cached/displayed values separate; flag stale/missing cached results for review rather than silently computing them.
 7. Emit ordered sheet/row/cell blocks with stable locators such as `sheet[1]/row[14]/cell[C]`. Explicit operator mapping remains required before creating CANDIDATE passport facts.
@@ -69,8 +69,8 @@
 ## Implemented XLSX slice — PR #371
 
 - **Parser dependency:** exact pin `saxen@12.1.0`, MIT, zero runtime dependencies, Node >=20.12. Its strict SAX interface is used only inside an isolated worker. The package source and API were inspected; the npm metadata reports the zero-dependency package and current release. No `read-excel-file`, `unzipper-esm`, ExcelJS or SheetJS dependency was added.
-- **ZIP handling:** application-owned central-directory preflight plus Node `zlib.inflateRawSync`; no archive entries are written to disk. The worker verifies local/central headers, CRC, size and data descriptors; rejects ZIP64, encryption, unsupported flags/methods, duplicate/path-unsafe entries, overlapping entries, external relationships, macros, unsupported OOXML parts and decompression bombs.
-- **Resource limits:** 5 MiB input, 400 ZIP entries, 8 MiB per entry, 25 MiB total decompressed bytes, 100:1 maximum compression ratio, 10 sheets, 1,000 physical rows, 40 columns, 20,000 cells per sheet, 20,000 shared strings (4,000 characters each), 8 MiB per XML part, 10-second worker timeout and bounded worker memory.
+- **ZIP handling:** application-owned central-directory preflight plus Node `zlib.inflateRawSync`; no archive entries are written to disk. The worker verifies local/central headers, CRC and size; rejects ZIP64, encryption, data-descriptor ZIP entries, unsupported flags/methods, duplicate/path-unsafe entries, overlapping entries, external relationships, macros, unsupported OOXML parts and decompression bombs.
+- **Resource limits:** 5 MiB input, 400 ZIP entries, 8 MiB per entry, 25 MiB total decompressed bytes, 100:1 maximum compression ratio, 10 sheets, 1,000 physical rows, 40 columns, 20,000 cells per sheet, 20,000 shared strings (4,000 characters each), 8 MiB per XML part, 64 XML nesting levels / 100,000 elements per part, 10-second worker timeout and bounded worker memory.
 - **OOXML projection:** reads workbook relationships, visible worksheet order/names, shared strings, styles and cell values. The first visible worksheet is imported; additional visible/hidden sheets are explicitly reported as not imported. Legacy `.xls`, `.xlsm`, external links, embedded objects, formulas without cached values and unsupported parts are rejected or skipped with an actionable warning.
 - **Formula policy:** formulas are never executed. When a cached value exists, the formula is retained as the fact's `rawValue`, the cached value is normalized as the candidate value, and a freshness warning is emitted. A formula without a cached value creates no fact. Number format and exact worksheet/row/cell coordinate are retained in the evidence locator.
 - **Passport integration:** XLSX and CSV use the same lot identity, validation, versioning and immutable raw-artifact persistence path. XLSX original bytes, SHA-256, uploader and media type are stored. All imported facts remain CANDIDATE. Migration `0066_property_passport_xlsx_inventory_artifacts.sql` widens the existing upload-artifact media-type constraint without replacing the prior migration.
