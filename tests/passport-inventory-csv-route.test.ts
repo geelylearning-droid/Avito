@@ -41,6 +41,8 @@ test("inventory import UI exposes CSV/XLSX upload and warns that rows do not pro
   assert.ok(server.includes('accept=".csv,.xlsx'));
   assert.ok(server.includes("не подтверждает право агентства на продажу"));
   assert.ok(server.includes("подтверждены владельцем загрузки"));
+  assert.ok(server.includes("автор, дата и исходные ячейки сохраняются"));
+  assert.ok(server.includes("Введите публичную ссылку на страницу ЖК или проекта."));
   assert.ok(!server.includes("Все импортированные факты имеют статус «кандидат»"));
   assert.ok(server.includes("/inventory-file"));
 });
