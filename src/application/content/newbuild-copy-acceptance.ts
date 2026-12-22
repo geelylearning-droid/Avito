@@ -98,6 +98,16 @@ function factExpressed(fact: VerifiedPropertyFact | undefined, text: string): bo
   const normalizedText = text.replace(/[\s\u00a0]/g, "").replace(/,/g, ".");
   return normalizedText.includes(normalizedValue);
 }
+function priceRepeatedInDescription(fact: VerifiedPropertyFact | undefined, description: string): boolean {
+  if (!fact) return false;
+  if (factExpressed(fact, description)) return true;
+  const raw = String(fact.value).replace(/[\\s\\u00a0]/g, "").replace(",", ".");
+  const amount = Number(raw);
+  if (!Number.isFinite(amount) || amount < 1_000_000) return false;
+  const millions = (amount / 1_000_000).toFixed(2).replace(/\\.?0+$/u, "").replace(".", "[,.]");
+  return new RegExp(millions + "\\\\s*(?:млн\\\\.?|миллион[а-яё]*)", "iu").test(description);
+}
+
 function assetMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
   const text = description.toLocaleLowerCase("ru");
   if (asset.kind === "PRESENTATION") return /презентац/i.test(text);
@@ -209,6 +219,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const dealExpressed = factExpressed(required.get("deal"), description);
   const finishExpressed = factExpressed(required.get("finish"), description);
   const priceExpressed = factExpressed(required.get("price"), description);
+  const complexRepeatedInDescription = factExpressed(complex, description);
+  const priceRepeatedInDescription = priceRepeatedInDescription(required.get("price"), description);
   const locationExpressed = ["school", "kindergarten", "stop"]
     .some((key) => factExpressed(required.get(key), description));
   const availableLocationFact = ["school", "kindergarten", "stop"].some((key) => !!required.get(key));
@@ -253,6 +265,20 @@ export function evaluateNewBuildCopyAcceptance(input: {
         ...(opening.includes("?") ? ["opening_question"] : []),
       ],
       failure: "В заголовке нужно одно конкретное подтверждённое отличие, важное выбранному покупателю. Первый экран должен дать хотя бы один полезный факт о лоте или его отличии; не повторяйте название ЖК, цену и характеристики, которые уже показаны в структурированных полях объявления. Не используйте пустые эпитеты, фальшивую срочность и кликбейт.",
+    },
+    {
+      id: "M1_NO_COMPLEX_DUPLICATION",
+      criterion: "COMPLIANCE",
+      passed: !complexRepeatedInDescription,
+      evidence: complexRepeatedInDescription ? ["complex name is already present in the structured complex field"] : [],
+      failure: "Уберите повтор названия ЖК: оно уже отображается в отдельном поле объявления.",
+    },
+    {
+      id: "M2_NO_PRICE_DUPLICATION",
+      criterion: "COMPLIANCE",
+      passed: !priceRepeatedInDescription,
+      evidence: priceRepeatedInDescription ? ["listing price is already present in the structured price field"] : [],
+      failure: "Уберите цену из описания: она уже отображается в отдельном поле объявления.",
     },
     {
       id: "H2_SEGMENT_HOOK",
@@ -335,6 +361,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
     },
   ];
 
+  if (complexRepeatedInDescription) blockers.push("complex_repeated_in_description");
+  if (priceRepeatedInDescription) blockers.push("price_repeated_in_description");
   if (required.get("delivery") && !deliveryExpressed) blockers.push("delivery_missing_from_copy");
   if (required.get("deal") && !dealExpressed) blockers.push("deal_missing_from_copy");
   if (required.get("finish") && !finishExpressed) blockers.push("finish_missing_from_copy");
