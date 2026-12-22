@@ -430,3 +430,25 @@ test("caller-supplied seed snapshots cannot bypass robots.txt", async () => {
   }), /robots\.txt disallows/i);
   assert.deepEqual(requested, ["/robots.txt"]);
 });
+
+
+test("rejects a caller-supplied seed snapshot from outside the registered origin", async () => {
+  const seedHtml = "<html><head><title>ЖК Речной парк</title></head><body></body></html>";
+  await assert.rejects(() => collectDeveloperSiteCandidates(`${origin}/project`, {
+    source: {
+      id: "cross-origin-snapshot-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A", title: "Synthetic official developer site", url: origin,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-22T12:00:00.000Z",
+    },
+    observedAt: "2026-12-22T12:00:00.000Z",
+    seedPageSnapshot: {
+      finalUrl: "https://other-developer.example.net/project",
+      body: seedHtml,
+      bodyBytes: new Uint8Array(Buffer.from(seedHtml)),
+      contentType: "text/html",
+    },
+    seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-cross-origin" },
+    assignPage: () => undefined,
+    createId: kind => kind + "-cross-origin",
+  }), /registered developer source origin/i);
+});
