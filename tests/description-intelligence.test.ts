@@ -367,6 +367,18 @@ test("description avoids repeating facts already shown in structured characteris
     displayedCharacteristics: ["33,2   м²"],
   });
   assert.equal(normalizedWhitespace.characteristicsOverlap.status, "REVIEW");
+
+  const titleRepeat = analyzeDescriptionIntelligence({
+    content: {
+      ...content("Подойдёт для спокойной повседневной жизни. Напишите в чат."),
+      title: "Квартира 56 м² на 7 этаже",
+    },
+    facts,
+    displayedCharacteristics: ["56 м²", "7 этаж"],
+  });
+  assert.equal(titleRepeat.characteristicsOverlap.status, "REVIEW");
+  assert.deepEqual(titleRepeat.characteristicsOverlap.repeatedCharacteristics, ["56 м²", "7 этаж"]);
+  assert.ok(titleRepeat.quality.issues.some((issue) => issue.code === "characteristics_description_overlap"));
 });
 
 test("characteristics overlap is explicitly not checked when the structured section is absent", () => {
