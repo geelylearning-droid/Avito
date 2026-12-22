@@ -27,6 +27,11 @@ test("Autoload publication and status operations remain fail-closed before accou
     assert.throws(() => requireExecutableOperation(operation), /not executable/);
   }
   assert.equal(AVITO_OPERATIONS.autoloadUpload.mutation, true);
+  assert.equal(AVITO_OPERATIONS.autoloadUploads.operationId, "getUploads");
+  assert.equal(AVITO_OPERATIONS.autoloadCurrent.operationId, "getCurrentUpload");
+  assert.equal(AVITO_OPERATIONS.autoloadCurrentItems.operationId, "getCurrentUploadItems");
+  assert.equal(AVITO_OPERATIONS.autoloadLastSuccessful.operationId, "getLastSuccessfulUpload");
+  assert.equal(AVITO_OPERATIONS.autoloadLastSuccessfulItems.operationId, "getLastSuccessfulUploadItems");
   assert.equal(AVITO_OPERATIONS.autoloadCurrent.mutation, false);
   assert.equal(AVITO_OPERATIONS.autoloadUploads.path, "/autoload/v4/uploads");
   assert.equal(AVITO_OPERATIONS.autoloadCurrent.path, "/autoload/v4/uploads/current");
