@@ -90,7 +90,12 @@ export async function collectDeveloperSiteCandidates(
   if (registeredOrigin !== seedOrigin) {
     throw new Error("Seed URL must belong to the registered developer source origin.");
   }
-  const fetchOptions = { ...options.fetchOptions, allowedOrigins: [registeredOrigin] };
+  const fetchOptions = {
+    ...options.fetchOptions,
+    allowedOrigins: [registeredOrigin],
+    respectRobotsTxt: true,
+    robotsCache: options.fetchOptions?.robotsCache ?? new Map<string, { checkedAt: number; body: string | null }>(),
+  };
   const seed = options.seedPageSnapshot ?? await fetchPublicHtml(seedUrl, fetchOptions);
   const discovered = discoverRelevantPages(seed.body, seed.finalUrl, { maxCandidates: 40 });
   const seenDiscoveredPageUrls = new Set([normalizedDiscoveredPageUrl(seed.finalUrl)]);
