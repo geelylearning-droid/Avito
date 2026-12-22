@@ -314,7 +314,7 @@ test("passport approval is not exposed as an operator step; legacy endpoint rema
 });
 
 
-test("passport lead-magnet handoff uses the exact bound artifact without separate approval", () => {
+test("passport lead-magnet handoff uses the exact bound artifact when explicitly selected", () => {
   const now = "2026-12-19T12:00:00.000Z";
   const version: PropertyPassportVersion = {
     id: "passport-v2-approved", passportId: "passport-1", version: 2, status: "APPROVED",
@@ -332,7 +332,7 @@ test("passport lead-magnet handoff uses the exact bound artifact without separat
         sourceId: "source-1", artifactId: "artifact-1", rightsStatus: "CONFIRMED",
         rightsConfirmedBy: "manager-1", rightsConfirmedAt: now, displayLabel: "Презентация ЖК",
         leadMagnet: {
-          ownerId: "sales-team", approvalStatus: "APPROVED", approvedBy: "manager-1", approvedAt: now, validUntil: "2099-12-31T23:59:59.000Z",
+          primary: true, ownerId: "sales-team", approvalStatus: "APPROVED", approvedBy: "manager-1", approvedAt: now, validUntil: "2099-12-31T23:59:59.000Z",
           deliveryChannels: ["AVITO_CHAT"], primary: true, deliverableSummary: "Презентация проекта с планировками и условиями покупки.",
           primary: true,
           sla: { duration: "30 минут", confirmedBy: "manager-1", confirmedAt: now, processRef: "SOP-AVITO-CHAT-01" },
