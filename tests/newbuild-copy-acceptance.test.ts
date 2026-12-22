@@ -646,3 +646,19 @@ test("headline number must quantify the buyer-relevant differentiator itself", (
   );
   assert.ok(report.hardBlockers.includes("title_missing_buyer_relevant_distinction"));
 });
+
+
+test("acceptance rejects multiple valid owner-selected lead magnets instead of choosing by array order", () => {
+  const description = "Квартира с отдельной спальней 13,1 м² и кухней-гостиной 18,2 м². Воронеж, Центральный район. Сдача — IV квартал 2027. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат — отправлю «Подробная презентация ЖК»: планировки и условия покупки.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content(description, "Пара, которой нужна отдельная спальня"),
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief,
+    leadMagnetAssets: [leadMagnetAssets[0]!, leadMagnetAssets[0]!],
+    passportVersion,
+  });
+  assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
+  assert.ok(report.hardBlockers.includes("multiple_owner_selected_lead_magnets"));
+  assert.notEqual(report.status, "READY");
+});
