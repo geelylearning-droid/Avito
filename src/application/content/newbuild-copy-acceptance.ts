@@ -101,11 +101,11 @@ function factExpressed(fact: VerifiedPropertyFact | undefined, text: string): bo
 function priceRepeatedInDescription(fact: VerifiedPropertyFact | undefined, description: string): boolean {
   if (!fact) return false;
   if (factExpressed(fact, description)) return true;
-  const raw = String(fact.value).replace(/[\\s\\u00a0]/g, "").replace(",", ".");
+  const raw = String(fact.value).replace(/[\s\u00a0]/g, "").replace(",", ".");
   const amount = Number(raw);
   if (!Number.isFinite(amount) || amount < 1_000_000) return false;
-  const millions = (amount / 1_000_000).toFixed(2).replace(/\\.?0+$/u, "").replace(".", "[,.]");
-  return new RegExp(millions + "\\\\s*(?:млн\\\\.?|миллион[а-яё]*)", "iu").test(description);
+  const millions = (amount / 1_000_000).toFixed(2).replace(/\.?0+$/u, "").replace(".", "[,.]");
+  return new RegExp(millions + "\\s*(?:млн\\.?|миллион[а-яё]*)", "iu").test(description);
 }
 
 function assetMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
