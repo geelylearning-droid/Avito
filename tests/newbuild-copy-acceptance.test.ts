@@ -168,6 +168,21 @@ test("acceptance validates the exact owner-selected video offer instead of forci
   });
   assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, true);
 });
+test("a lead-magnet title alone is insufficient without its configured buyer deliverable", () => {
+  const titleOnly = "Квартира с отдельной спальней 13,1 м² и кухней-гостиной 18,2 м². Напишите в чат — отправлю «Подробная презентация ЖК».";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content(titleOnly),
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief,
+    leadMagnetAssets,
+    passportVersion,
+  });
+  assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
+  assert.equal(report.checks.find((check) => check.id === "L2_VALUE_AND_SLA")?.passed, false);
+  assert.ok(report.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
+});
+
 test("without an owner-selected asset, acceptance reports the missing offer without inventing a fallback", () => {
   const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат, чтобы уточнить, подходит ли IV квартал 2027 для вашего плана переезда.";
   const report = evaluateNewBuildCopyAcceptance({
