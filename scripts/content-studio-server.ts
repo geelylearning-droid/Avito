@@ -2376,7 +2376,6 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
           generator: {
             ...content.generator,
             agentProfileConfigured: !!brokerPersona,
-            publicationReady: !!brokerPersona && newBuildAcceptance?.status === "READY",
             ...(brokerPersona ? { brokerPersona } : {}),
             provider: fixtureMode ? "test" : "openai",
             model: fixtureMode ? "fixture" : modelName,
