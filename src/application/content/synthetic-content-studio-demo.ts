@@ -2,10 +2,9 @@ import type { Property } from "../../domain/model.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import type { CopyVariant, CopywriterModel } from "./ai-copywriter.js";
 import { createReviewedVariants } from "./content-pipeline.js";
-import { critiqueCopy } from "./copy-critic.js";
+import { critiqueCopy, requiredNewBuildCopyAngles } from "./copy-critic.js";
 import { evaluateNewBuildCopyAcceptance } from "./newbuild-copy-acceptance.js";
 import { buildSyntheticFirstReply } from "./synthetic-first-reply.js";
-import { requiredNewBuildCopyAngles } from "./copy-critic.js";
 
 const observedAt = "2026-12-19T00:00:00.000Z";
 const provenance = {
