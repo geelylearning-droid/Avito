@@ -386,7 +386,7 @@ test("collector skips robots-disallowed child HTML and editable documents", asyn
       request: async url => {
         requested.push(url.pathname);
         if (url.pathname === "/robots.txt") {
-          return { statusCode: 200, headers: { "content-type": "text/plain" }, body: "User-agent: AvitoContentStudio\\nDisallow: /blocked\\nDisallow: /files/" };
+          return { statusCode: 200, headers: { "content-type": "text/plain" }, body: "User-agent: AvitoContentStudio\nDisallow: /blocked\nDisallow: /files/" };
         }
         if (url.pathname === "/project") return { statusCode: 200, headers: { "content-type": "text/html" }, body: seedHtml };
         throw new Error("Disallowed resource must not be fetched: " + url.pathname);
