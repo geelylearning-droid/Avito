@@ -294,7 +294,7 @@ export function critiqueCopy(
       facts.find((fact) => fact.key === item.factKey && String(fact.value) === String(item.value));
     const projectCharacteristics = profile.characteristics.filter((item) =>
       (item.scope === "COMPLEX" || item.scope === "BUILDING") &&
-      ["ARCHITECTURE", "COURTYARD", "ON_SITE_INFRASTRUCTURE", "PRODUCT_CONCEPT", "GREEN_SPACE", "PARKING", "RESIDENTIAL_PRODUCT"].includes(item.category),
+      ["ARCHITECTURE", "COURTYARD", "ON_SITE_INFRASTRUCTURE", "PRODUCT_CONCEPT", "PARKING", "RESIDENTIAL_PRODUCT"].includes(item.category),
     );
     const projectLayerUsed = projectCharacteristics.some((item) => {
       const fact = factForCharacteristic(item);
