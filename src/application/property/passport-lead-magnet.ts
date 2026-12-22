@@ -45,8 +45,9 @@ export function readyLeadMagnetsFromPassportVersion(
     // Record the owner's explicit selection before readiness checks. If that
     // exact selected asset is unavailable, never fall back to another offer.
     if (media.leadMagnet.primary === true) explicitlyPrimaryMediaIds.add(media.id);
+    const title = media.displayLabel?.trim();
     const summary = media.leadMagnet.deliverableSummary?.trim();
-    if (!summary || !media.artifactId) continue;
+    if (!title || !summary || !media.artifactId) continue;
     const artifact = artifacts.get(media.artifactId);
     if (!artifact) continue;
     const assetLocator = artifact.storageRef ?? artifact.url ?? "artifact:" + artifact.id;
@@ -56,7 +57,7 @@ export function readyLeadMagnetsFromPassportVersion(
         : media.kind === "OTHER" && /гид[^.!?\n]{0,30}район|инфраструктурн[^.!?\n]{0,20}гайд/i.test((media.displayLabel ?? "") + " " + summary)
           ? "NEIGHBORHOOD_GUIDE"
           : kindByMediaKind[media.kind],
-      title: media.displayLabel?.trim() || "Подробная презентация ЖК",
+      title,
       ready: true,
       approved: true,
       deliverable: true,
