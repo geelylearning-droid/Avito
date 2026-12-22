@@ -217,7 +217,7 @@ test("PostgreSQL batch worker lease heartbeat prevents reclaim until the lease e
       [run.batchId, "lot-lease"],
     );
     await store.heartbeatLot(run.batchId, "lot-lease", firstLease);
-    assert.equal(await competingStore.claimLot(run.batchId, "lot-lease"), false);
+    assert.equal(await competingStore.claimLot(run.batchId, "lot-lease"), null);
 
     // Once the heartbeat has stopped and the lease expires, exactly one worker may reclaim it.
     await scoped.query(
@@ -230,6 +230,11 @@ test("PostgreSQL batch worker lease heartbeat prevents reclaim until the lease e
     ]);
     assert.equal(reclaimed.filter((claim) => typeof claim === "string").length, 1);
     assert.equal(reclaimed.filter((claim) => claim === null).length, 1);
+    const newLease = reclaimed.find((claim): claim is string => typeof claim === "string");
+    assert.ok(newLease);
+    assert.notEqual(newLease, firstLease);
+    await assert.rejects(() => store.heartbeatLot(run.batchId, "lot-lease", firstLease), /lease/);
+    await store.heartbeatLot(run.batchId, "lot-lease", newLease);
   } finally {
     await scoped?.end();
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
