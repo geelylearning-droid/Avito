@@ -36,7 +36,40 @@ Source: `skills/avito-api/references/VERIFIED_CONTRACTS.md`, derived from the bu
 | GET | `/autoload/v4/uploads/last_successful` | Exact path recorded; read disabled |
 | GET | `/autoload/v4/uploads/last_successful/items` | Exact path recorded; read disabled |
 
-The snapshot summary records these paths but this repository does not currently contain the full request/response schema for the v4 operations, their auth details, pagination fields, or response item identifiers. Do not write a parser from guessed fields.
+The project snapshot records the paths, and a separately inspected public OpenAPI mirror exposes the v4 schemas and parameters. The mirror is secondary evidence, not the authoritative Avito-hosted artifact; the project must pin a verified source snapshot before enabling a parser. The concrete shape below is therefore suitable for contract planning and fixture design, but still requires confirmation against the current Avito-hosted specification and an authorized account response.
+
+### v4 response contract observed in the public OpenAPI mirror
+
+**Upload summary** (`UploadAutoloadV4`):
+- Required: `upload_id` (integer), `stats`, `events`, `feed_urls`.
+- Optional/nullable fields include `source`, `started_at`, `status`.
+- `status` values documented: `processing`, `success`, `success_warning`, `error`.
+- `feed_urls` is an array of `{ name, url }`; do not assume one URL.
+- `stats` contains total `count` and a nested section tree. The `successful` section count is useful, but a successful upload can still contain item-level failures represented in other sections.
+
+**Item result** (`UploadItemAutoloadV4`):
+- Required: `ad_id` (the feed XML `Id`), `section: { slug, title }`, `messages`.
+- Optional/nullable: `avito_id`, `avito_status`, `avito_date_end`, `feed_name`, `url`.
+- `avito_status` examples/enumeration: `active`, `old`, `blocked`, `rejected`, `archived`, `removed`.
+- Each message carries `code`, `title`, `description`, `type`, `updated_at`; types include `error`, `warning`, `alarm`, `info`.
+- The stable reconciliation key is the feed's `Id` ↔ response `ad_id`, not Avito's numeric `avito_id`.
+
+**Pagination and filters**:
+- `GET /autoload/v4/uploads`: `perPage` default 10, max 50, min 1; `page` default 1, min 1; optional RFC3339 `dateFrom`, `dateTo`. Response contains `uploads` and `meta { page, pages, perPage, total }`.
+- `GET .../current/items` and `GET .../last_successful/items`: optional `query` (one or more feed `Id` values, comma or pipe separated), `sections` (comma-separated section slugs), `perPage` default 20, max 100, min 1; `page` default 1, min 1. Response contains `items` and the same pagination metadata.
+- `GET .../current` and `GET .../last_successful` return one upload summary, not paginated item details.
+
+**Lifecycle semantics with architectural impact**:
+- `current` means the latest upload that has processed at least one feed item; it can still be changing while processing.
+- `last_successful` means the latest completed upload that processed all feed items. Its result may lag while Avito is deciding completion; a 404 means no matching upload exists.
+- v4 item details are exposed only for the current upload and the last successfully completed upload. The API does not expose arbitrary historical item detail by `upload_id`.
+- Therefore the application must immediately capture and persist all pages of item details after each upload, compare `upload_id` before/after pagination, and detect if a new upload replaced the current/last-successful view mid-sync. Never assume a later fetch can reconstruct an old batch.
+- Keep a local immutable per-upload item snapshot. If another feed run is launched before details are captured, the previous run's item-level detail may become unavailable through v4.
+
+**Authentication evidence**:
+- The endpoint parameters require an `Authorization: Bearer ACCESS_TOKEN` header in the inspected OpenAPI mirror.
+- The public mirror does not declare a specific OAuth scope for these Autoload report operations. Do not invent a scope or infer that an existing `items:info` scope grants Autoload access. Confirm the account's authorization mode and entitlement with Avito's current documentation and an authorized account.
+- The API documents 400/403/404/429/500/503 error responses for v4 reads. Treat 404 for current/last-successful as a potentially normal absence; treat 403 as an access/entitlement issue; respect documented rate limits and do not infer retryability from status alone.
 
 ### Secondary implementation reference: elchin92/avito-mcp
 
@@ -50,11 +83,12 @@ Useful source files:
 - `src/core/idempotency.ts`
 - `src/core/policy.ts`
 
-The secondary Swagger describes:
-- `GET/POST /autoload/v2/profile` for a multi-feed profile (`feeds_data`);
-- `POST /autoload/v1/upload` with no body; it launches processing of the URL already stored in the profile;
+The secondary Swagger and the current public reference describe:
+- `GET/POST /autoload/v2/profile` for a multi-feed profile (`feeds_data`); the profile schema must be checked before any update because it can replace settings;
+- `POST /autoload/v1/upload` with no body; it launches processing of the URL(s) already stored in the profile;
 - `GET /autoload/v1/user-docs/tree` and `GET /autoload/v1/user-docs/node/{node_slug}/fields` for category metadata;
-- older v2/v3 report and ID-mapping methods.
+- v4 upload history and item-level status endpoints listed above.
+- The public docs describe the upload launch as limited to one call per hour. This limit must be treated as a hard serialization constraint until confirmed otherwise.
 
 Important limitations:
 - The same secondary Swagger marks v1 profile methods deprecated.
@@ -100,7 +134,7 @@ This is intentional. A path-only reference is not sufficient to make an API oper
 Import the current official Autoload OpenAPI/reference material into the repository and capture, for each operation:
 
 - exact operation ID, HTTP method and path;
-- authentication scheme and required OAuth scopes/credential mode;
+- authentication scheme and required OAuth scopes/credential mode (Autoload scope is not declared in the inspected mirror);
 - path, query and header parameters;
 - complete request and response schemas;
 - pagination and maximum page size;
@@ -150,7 +184,17 @@ No real upload occurs in automated tests.
 | Duplicate source `Id` | Block feed before upload |
 | A source lot is removed from the next feed | Do not assume it is safely deleted/deactivated; require an explicit verified lifecycle rule |
 
-The UI must distinguish `GENERATED`, `VALIDATED`, `APPROVED`, `SUBMITTED`, `PROCESSING`, `PUBLISHED`, `REJECTED`, `UNCERTAIN` and `FAILED`. The exact mapping from Avito response values is defined only after the current v4 schema is imported.
+The UI must distinguish `GENERATED`, `VALIDATED`, `APPROVED`, `SUBMITTED`, `PROCESSING`, `PUBLISHED`, `REJECTED`, `UNCERTAIN` and `FAILED`. Map Avito's upload-level `status`, item `section.slug`, item `avito_status` and `messages` separately; do not collapse them into one status. For example, upload-level `success_warning` is not proof that every item published, and an item can have a null `avito_id` while rejected. Preserve the raw Avito fields for later re-mapping.
+
+**Race-safe v4 reconciliation algorithm**:
+1. After launch, poll `current` until it refers to the intended upload (or an explicit timeout/uncertain state is reached); do not infer acceptance from the POST response alone.
+2. Read every page of `current/items`, persisting each page transactionally with the observed `upload_id`.
+3. Re-read `current` after pagination. If its `upload_id` changed, mark the snapshot inconsistent and reconcile again; never mix pages from two upload runs.
+4. Once completion is reported, read `last_successful` and confirm its `upload_id` matches the run being finalized.
+5. Read and persist all pages of `last_successful/items`, again checking the upload ID before and after the paginated read where available.
+6. If a later run supersedes the current/last-successful window before details are captured, preserve an explicit incomplete/unknown state rather than inventing missing item outcomes.
+
+Because v4 does not provide item details for arbitrary historical `upload_id`, the status-sync worker is time-sensitive and must serialize upload launches and complete item snapshotting before the next permitted launch.
 
 ## 8. Authorized account acceptance checklist
 
@@ -173,8 +217,8 @@ No account acceptance has been run as part of this branch.
 
 ## 9. Delivery sequence
 
-1. **This branch:** pin the known paths and fail-closed registry behavior; document missing contract fields and acceptance.
-2. **Next:** import official current v4 OpenAPI schemas and add fixture-based contract tests.
+1. **This branch:** pin the known paths and fail-closed registry behavior; document the v4 shapes and critical item-history limitation using secondary OpenAPI evidence.
+2. **Next:** pin the current Avito-hosted OpenAPI artifact and diff it against the inspected mirror; add sanitized fixtures and schema/contract tests for v4 pagination, status and item results.
 3. Implement read-only v4 status adapter using the existing OAuth/request layer; keep it disabled until the read acceptance passes.
 4. Implement deterministic XML builder and category validation.
 5. Implement immutable feed hosting and feed-hash approval.
