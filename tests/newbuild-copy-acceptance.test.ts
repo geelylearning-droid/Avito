@@ -696,4 +696,11 @@ test("new-build acceptance requires the configured personal broker identity and 
   });
   assert.equal(withBroker.checks.find((check) => check.id === "C3_PERSONAL_BROKER")?.passed, true);
   assert.ok(!withBroker.hardBlockers.includes("configured_broker_profile_missing_from_copy"));
+
+  const splitBrokerDetails = evaluateNewBuildCopyAcceptance({
+    content: content("Отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Воронеж, Центральный район. Сдача — IV квартал 2027. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. За сопровождение сделки отвечает Анна Смирнова.\n\nПерсональный брокер. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки."),
+    facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion, brokerPersona,
+  });
+  assert.equal(splitBrokerDetails.checks.find((check) => check.id === "C3_PERSONAL_BROKER")?.passed, false);
+  assert.ok(splitBrokerDetails.hardBlockers.includes("configured_broker_profile_missing_from_copy"));
 });
