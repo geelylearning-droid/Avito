@@ -1175,7 +1175,8 @@ function passportRenderNewBuildAcceptance(report,angleReport){
  }).join("");
  const blockers=(report?.hardBlockers||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
  const questions=(report?.managerQuestions||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
- return '<details data-new-build-acceptance style="margin-top:10px"><summary>'+(report?'Редакторские подсказки (по желанию): '+esc(String(report.score))+'/10':'Подсказки по углу продажи')+'</summary>'+
+ const hasGuidance=!!(report&&(report.hardBlockers?.length||report.managerQuestions?.length||report.checks?.some(check=>!check.passed))||angleReport?.checks?.some(check=>!check.passed));
+ return '<details data-new-build-acceptance style="margin-top:10px"'+(hasGuidance?' open':"")+'><summary>'+(report?'Редакторская оценка и что улучшить: '+esc(String(report.score))+'/10':'Подсказки по углу продажи')+'</summary>'+
   (criteria?'<p><strong>Критерии</strong></p><ul>'+criteria+'</ul>':'')+
   (blockers?'<p><strong>Что можно улучшить</strong></p><ul>'+blockers+'</ul>':'')+
   (questions?'<p><strong>Что уточнить</strong></p><ul>'+questions+'</ul>':'')+
@@ -1193,8 +1194,8 @@ function passportRenderCopyVariant(variant,saved,context={}){
  const issues=variant.critique?.issues||[];
 
  const issueSummary=issues.length
-  ?'<p class="hint">Редакторские заметки можно открыть по желанию.</p>'
-  :"";
+  ?'<p class="hint" data-editorial-issue-summary><strong>Найдено редакторских замечаний: '+issues.length+'.</strong> Ниже раскрыты причина и конкретное предлагаемое исправление. Это подсказки, не запрет на сохранение или экспорт.</p>'
+  :'<p class="hint" data-editorial-issue-summary>Редактор не нашёл замечаний в этой проверке. Это не гарантия фактической точности или готовности к публикации.</p>';
  return '<article class="result" data-export-saved-title="'+esc(variant.title)+'" data-export-saved-description="'+esc(variant.description)+'" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'" data-passport-id="'+esc(context.passportId||"")+'" data-passport-version="'+esc(context.passportVersion||"")+'" data-selected-lot-id="'+esc(context.selectedLotId||"")+'" data-construction-stage="'+esc(context.constructionStage||"")+'">'+
   '<div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div>'+
   '<div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div>'+
@@ -1211,7 +1212,7 @@ function passportRenderCopyVariant(variant,saved,context={}){
   '<div data-passport-edit-issue-summary>'+issueSummary+'</div>'+
   '<details><summary>Все использованные факты и источники ('+facts.length+')</summary>'+
   facts.map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance?.source||"источник не указан")+' · '+esc(item.provenance?.sourceRecordId||item.provenance?.evidenceReference||"ссылка на источник не указана")+'</p>').join("")+'</details>'+
-  '<details><summary>Редакторские заметки ('+issues.length+')</summary><ul class="issues">'+renderCriticIssues(variant.critique,saved)+'</ul></details>'+
+  '<details'+(issues.length?' open':"")+'><summary>Редакторские замечания и способы исправления ('+issues.length+')</summary><ul class="issues">'+renderCriticIssues(variant.critique,saved)+'</ul></details>'+
   passportRenderNewBuildAcceptance(variant.newBuildAcceptance,variant.critique?.angleConformance)+
 
   '</article>';
