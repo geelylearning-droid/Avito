@@ -12,6 +12,20 @@ test("Content Studio exposes an authenticated 1–500 lot batch generation route
   assert.ok(source.includes("newBuildBatchStore.loadCheckpoints"));
 });
 
+ort assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+
+test("Content Studio exposes an authenticated 1–500 lot batch generation route", () => {
+  assert.ok(source.includes('requestUrl.pathname === "/api/property-passport/batch-draft"'));
+  assert.ok(source.includes("raw.selectedLotIds.length > 500"));
+  assert.ok(source.includes('requestUrl.pathname.match(/^\\/api\\/property-passport\\/batch-draft\\/'));
+  assert.ok(source.includes("newBuildBatchStore.createOrResumeRun"));
+  assert.ok(source.includes("newBuildBatchStore.loadCheckpoints"));
+});
+
 test("batch generation reuses the passport-backed single-lot copywriter and pins the passport version", () => {
   assert.ok(source.includes("generateNewBuildBatch({"));
   assert.ok(source.includes("generateNewBuildVariantsFromLatestPassport(pinnedPassportStore, model"));
@@ -113,13 +127,17 @@ test("batch generation refuses new runs and pauses recovery when no model creden
   assert.match(startup, /recovery paused until OPENAI_API_KEY is configured/);
 });
 
-test("batch CSV export includes only primary listings that pass the persisted READY gate", () => {
+test("batch CSV export includes every persisted generated draft regardless of editorial acceptance", () => {
   assert.ok(source.includes("const batchExportMatch = requestUrl.pathname.match"));
   assert.ok(source.includes("/export\\.csv"));
   assert.ok(source.includes("buildNewBuildBatchCsvExport"));
   assert.ok(source.includes("getVersion(run.passportId, run.passportVersion)"));
   assert.ok(source.includes('"Content-Type": "text/csv; charset=utf-8"'));
-  assert.ok(source.includes("X-Content-Studio-Excluded-Count"));
+  assert.ok(source.includes("X-Content-Studio-Exported-Count"));
   assert.ok(source.includes("data-batch-export"));
-  assert.ok(source.includes("Скачать CSV готовых объявлений"));
+  assert.ok(source.includes("Скачать CSV черновиков"));
+  const exportStart = source.indexOf("const batchExportMatch");
+  const exportEnd = source.indexOf("const batchResultsMatch", exportStart);
+  const exportRoute = source.slice(exportStart, exportEnd);
+  assert.ok(!exportRoute.includes("newBuildAcceptance?.status === \\"READY\\""), "editorial acceptance must not block export");
 });
