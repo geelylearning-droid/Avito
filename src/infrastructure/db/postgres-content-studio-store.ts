@@ -45,6 +45,73 @@ export class PostgresContentStudioStore {
     } finally { client.release(); }
   }
 
+  /** Saves a batch lot's content and completes its checkpoint under one fenced transaction. */
+  async saveBatchDraftWithLease(input: {
+    property: Property;
+    versions: readonly ContentVersion[];
+    batchId: string;
+    lotId: string;
+    idempotencyKey: string;
+    leaseToken: string;
+  }): Promise<string[]> {
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      const lease = await client.query(
+        `SELECT 1 FROM newbuild_batch_lot_checkpoints
+         WHERE batch_id=$1 AND lot_id=$2 AND idempotency_key=$3 AND status='RUNNING'
+           AND lease_token=$4 AND started_at >= now() - interval '30 minutes'
+         FOR UPDATE`,
+        [input.batchId, input.lotId, input.idempotencyKey, input.leaseToken],
+      );
+      if (lease.rowCount !== 1) throw new Error("Batch lease expired or is no longer owned; generated content was not saved.");
+      const property = input.property;
+      await client.query(
+        `INSERT INTO properties(id,property_type,status,complex_name,address,rooms,area_m2,floor,floors_total,price_kopecks,source_payload,created_at,updated_at)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$12)
+         ON CONFLICT(id) DO UPDATE SET property_type=EXCLUDED.property_type,status=EXCLUDED.status,
+         complex_name=EXCLUDED.complex_name,address=EXCLUDED.address,rooms=EXCLUDED.rooms,area_m2=EXCLUDED.area_m2,
+         floor=EXCLUDED.floor,floors_total=EXCLUDED.floors_total,price_kopecks=EXCLUDED.price_kopecks,
+         source_payload=EXCLUDED.source_payload,updated_at=EXCLUDED.updated_at`,
+        [property.id,property.propertyType,property.status,property.complex ?? null,property.address ?? null,
+         property.rooms ?? null,property.areaM2 ?? null,property.floor ?? null,property.floorsTotal ?? null,
+         property.priceKopecks ?? null,JSON.stringify({kitchenAreaM2:property.kitchenAreaM2,features:property.features,
+         advantages:property.advantages,disadvantages:property.disadvantages,transportFacts:property.transportFacts,
+         infrastructureFacts:property.infrastructureFacts,targetAudiences:property.targetAudiences,provenance:property.provenance}),
+         property.createdAt],
+      );
+      for (const version of input.versions) {
+        await client.query(
+          `INSERT INTO content_versions(id,property_id,listing_id,title,description,audience,selling_points,claims,generator,compliance_status,created_at)
+           VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11) ON CONFLICT DO NOTHING`,
+          [version.id,version.propertyId,version.listingId ?? null,version.title,version.description,version.audience ?? null,
+           JSON.stringify(version.sellingPoints),JSON.stringify(version.claims),JSON.stringify(version.generator ?? {}),
+           version.complianceStatus,version.createdAt],
+        );
+      }
+      const ids = await client.query(
+        `SELECT id FROM content_versions WHERE generator->>'batchLotIdempotencyKey'=$1
+         ORDER BY (generator->>'batchVariantRank')::integer NULLS LAST,created_at,id`,
+        [input.idempotencyKey],
+      );
+      const contentVersionIds = ids.rows.map((row) => String(row.id));
+      if (contentVersionIds.length < input.versions.length) throw new Error("Not all batch content versions were persisted.");
+      const completed = await client.query(
+        `UPDATE newbuild_batch_lot_checkpoints
+         SET status='GENERATED',content_version_ids=$5::jsonb,error_message=NULL,lease_token=NULL,
+             completed_at=now(),updated_at=now()
+         WHERE batch_id=$1 AND lot_id=$2 AND idempotency_key=$3 AND status='RUNNING' AND lease_token=$4`,
+        [input.batchId,input.lotId,input.idempotencyKey,input.leaseToken,JSON.stringify(contentVersionIds)],
+      );
+      if (completed.rowCount !== 1) throw new Error("Batch lease ownership changed before checkpoint completion.");
+      await client.query("COMMIT");
+      return contentVersionIds;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally { client.release(); }
+  }
+
   async listBatchLotContentVersionIds(idempotencyKey: string): Promise<string[]> {
     const result = await this.db.query(
       `SELECT id FROM content_versions
