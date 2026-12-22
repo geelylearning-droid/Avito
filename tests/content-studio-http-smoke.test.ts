@@ -79,7 +79,7 @@ test("Content Studio serves the synthetic generation and edit/re-review flow ove
     assert.equal(generated.saved, false);
     assert.equal(generated.published, false);
     assert.deepEqual(generated.variants.map((variant) => variant.angle), [
-      "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
+      "FACT_FIRST", "LIFESTYLE",
     ]);
     assert.ok(generated.variants.every((variant) => variant.title && variant.description));
     assert.ok(generated.variants.every((variant) => variant.complianceStatus !== "BLOCKED"));
