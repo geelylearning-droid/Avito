@@ -507,7 +507,7 @@ test("missing buyer offer does not stop or mark a new-build copy not ready", asy
   assert.equal("leadMagnetAssets" in payload, false, "the no-offer case must reach the model without a fabricated asset");
   assert.match(request!.instructions, /mandatory primary lead magnet/i);
   assert.match(request!.instructions, /No presentation file or asset metadata is attached/i);
-  assert.match(request!.instructions, /missing presentation file does not remove the CTA/i);
+  assert.match(request!.instructions, /this does not remove the presentation CTA/i);
   assert.equal((request!.instructions.match(/CTA POLICY/g) ?? []).length, 1);
   assert.doesNotMatch(request!.instructions, /Do not treat a bare CTA as a lead magnet/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
