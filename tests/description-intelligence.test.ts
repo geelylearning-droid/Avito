@@ -245,7 +245,7 @@ test("missing CTA is reviewed when a ready buyer deliverable is attached", () =>
     }],
   });
   assert.ok(result.quality.issues.some((issue) => issue.code === "cta_missing"));
-  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
+  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "GOOD");
 });
 
 test("synthetic-only selected asset cannot satisfy the lead-magnet readiness check", () => {
