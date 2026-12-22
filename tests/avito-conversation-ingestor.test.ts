@@ -70,12 +70,12 @@ test("persists chat and message metadata with encrypted identifiers and content,
   const conversation = [...store.conversations.values()][0]!;
   assert.equal(conversation.listingId, "listing-uuid");
   assert.equal(conversation.listingExternalItemId, "987654");
-  assert.equal(decryptAvitoValue(conversation.providerChatId, encryptionKey), "provider-chat-42");
+  assert.equal(decryptAvitoValue(conversation.providerChatId, encryptionKey, `avito-chat:321:${conversation.conversationRefHash}`), "provider-chat-42");
   assert.equal("crmPersonMatch" in conversation, false);
   const records = [...store.messages.values()];
-  assert.equal(decryptAvitoValue(records[0]!.providerMessageId, encryptionKey), "provider-message-1");
+  assert.equal(decryptAvitoValue(records[0]!.providerMessageId, encryptionKey, `avito-message-id:${records[0]!.conversationId}:${records[0]!.messageRefHash}`), "provider-message-1");
   const encryptedBody = records[0]!.body!;
-  assert.equal(JSON.parse(decryptAvitoValue(encryptedBody, encryptionKey)).text, "My phone is +7 900 000-00-00");
+  assert.equal(JSON.parse(decryptAvitoValue(encryptedBody, encryptionKey, `avito-message-body:${records[0]!.conversationId}:${records[0]!.messageRefHash}`)).text, "My phone is +7 900 000-00-00");
   assert.equal(records[0]!.safeMetadata?.isRead, true);
   assert.equal(JSON.stringify(conversation).includes("provider-chat-42"), false);
   assert.equal(JSON.stringify(records).includes("provider-message-1"), false);
