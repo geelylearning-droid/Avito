@@ -220,7 +220,7 @@ export async function runPassportBackedSyntheticFirstListing() {
   if (variants.length === 0) throw new Error("Synthetic passport produced no reviewed listing variants.");
   const primary = variants[0]!;
   const docx = buildListingDocx({
-    title: primary.content.title,
+    title: "СИНТЕТИЧЕСКИЕ ДАННЫЕ — НЕ ДЛЯ ПУБЛИКАЦИИ · " + primary.content.title,
     description: primary.content.description,
     displayedCharacteristics: prepared.input.displayedCharacteristics ?? [],
   });
