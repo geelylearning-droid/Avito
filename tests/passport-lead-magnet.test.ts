@@ -107,7 +107,7 @@ test("ambiguous multiple primary offers at the same scope fail closed", () => {
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(version, "lot-1", at), []);
 });
 
-test("conflicting primary offers across complex and lot scopes fail closed instead of preferring the lot", () => {
+test("explicit lot-level primary offer overrides an explicit complex-level default", () => {
   const base = passport();
   const complexSelected = { ...base.snapshot.media[0]!, leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: true } };
   const lotSelected = {
@@ -127,7 +127,9 @@ test("conflicting primary offers across complex and lot scopes fail closed inste
       artifacts: [...base.snapshot.artifacts, { ...base.snapshot.artifacts[0]!, id: "artifact-lot-selected", storageRef: "artifact:lot-selected" }],
     },
   } as unknown as PropertyPassportVersion;
-  assert.deepEqual(readyLeadMagnetsFromPassportVersion(version, "lot-1", at), []);
+  const selected = readyLeadMagnetsFromPassportVersion(version, "lot-1", at);
+  assert.equal(selected.length, 1);
+  assert.equal(selected[0]?.operationalEvidence?.passportMediaId, "media-lot-selected");
 });
 
 test("explicit owner selection overrides legacy and less-specific presentation candidates", () => {
