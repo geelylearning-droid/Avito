@@ -192,8 +192,9 @@ function safeId(input: ImportInventoryCsvInput, kind: Parameters<ImportInventory
 }
 
 /**
- * Imports a developer/owner-provided CSV as unreviewed passport observations.
- * It does not assert agency ownership, exclusive mandate or portfolio completeness.
+ * An authenticated owner upload is an explicit operator confirmation of the
+ * supplied inventory values. Original file and cell evidence remain immutable;
+ * this does not assert agency ownership, exclusive mandate or portfolio completeness.
  */
 function importApartmentInventoryParsed(
   input: ImportInventoryCsvInput,
@@ -261,7 +262,8 @@ function importApartmentInventoryParsed(
     // Replace unreviewed candidate observations for this exact lot/key; historical snapshots retain prior values.
     for (let i = 0; i < facts.length; i += 1) {
       const prior = facts[i]!;
-      if (prior.scope === "LOT" && prior.subjectId === lotId && prior.factKey === key && prior.status === "CANDIDATE") {
+      if (prior.scope === "LOT" && prior.subjectId === lotId && prior.factKey === key &&
+          (prior.status === "CANDIDATE" || prior.status === "OPERATOR_CONFIRMED")) {
         // Preserve the prior source/evidence as an explicit stale observation in this new snapshot.
         facts[i] = { ...prior, status: "STALE" };
       }
@@ -275,8 +277,12 @@ function importApartmentInventoryParsed(
     });
     facts.push({
       id: factId, factKey: key, scope: "LOT", subjectId: lotId, rawValue, normalizedValue: value,
-      ...(unit ? { unit } : {}), sourceId, evidenceId, status: "CANDIDATE", extractionMethod: "FIELD_MAPPING",
+      ...(unit ? { unit } : {}), sourceId, evidenceId, status: "OPERATOR_CONFIRMED", extractionMethod: "FIELD_MAPPING",
       confidence: 1, observedAt: input.capturedAt,
+      reviewedBy: input.uploadedBy, reviewedAt: input.capturedAt,
+      ...(key === "lot.price" || key === "lot.availability"
+        ? { checkedAt: input.capturedAt, checkedBy: input.uploadedBy, checkEvidenceId: evidenceId }
+        : {}),
     });
   };
 
