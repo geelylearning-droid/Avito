@@ -5,6 +5,7 @@ import test from "node:test";
 const server = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
 const store = readFileSync(new URL("../src/infrastructure/db/postgres-property-passport-store.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../migrations/0065_property_passport_csv_inventory_artifacts.sql", import.meta.url), "utf8");
+const originalUploadMigration = readFileSync(new URL("../migrations/0056_property_passport_upload_artifacts.sql", import.meta.url), "utf8");
 
 test("CSV inventory import endpoint is behind authentication and requires an exact passport version", () => {
   const authGate = server.indexOf("if (authConfigured && !isValidBasicAuth");
@@ -27,7 +28,7 @@ test("passport artifact store verifies and persists immutable CSV bytes", () => 
   assert.ok(store.includes('expectedExtension = isDocx ? ".docx" : ".csv"'));
   assert.ok(store.includes("item.bytes,"));
   assert.ok(migration.includes("'text/csv'"));
-  assert.ok(migration.includes("reject_property_passport_mutation"));
+  assert.ok(originalUploadMigration.includes("reject_property_passport_mutation"), "the original upload table remains immutable");
 });
 
 test("inventory import UI exposes CSV upload and warns that rows do not prove agency rights", () => {
