@@ -142,7 +142,7 @@ This is intentional. A path-only reference is not sufficient to make an API oper
 Import the current official Autoload OpenAPI/reference material into the repository and capture, for each operation:
 
 - exact operation ID, HTTP method and path;
-- authentication scheme and required OAuth scopes/credential mode (Autoload scope is not declared in the inspected mirror);
+- authentication scheme and required OAuth scopes/credential mode (the mirror exposes `autoload:reports` under AuthorizationCode, but endpoint-level security binding remains unclear);
 - path, query and header parameters;
 - complete request and response schemas;
 - pagination and maximum page size;
