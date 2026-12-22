@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { AvitoConversationStorage } from "./avito-conversation-storage.js";
-import { persistAvitoConversationPage } from "./avito-conversation-persistence-adapter.js";
+import {
+  avitoConversationReferenceHash,
+  avitoConversationStorageId,
+  avitoMessageReferenceHash,
+  persistAvitoConversationPage,
+} from "./avito-conversation-persistence-adapter.js";
 
 const PAGE_SIZE = 100;
 const MAX_OFFSET = 1000;
@@ -130,7 +135,15 @@ export class AvitoConversationSyncService {
           }
 
           try {
+            // The upstream messages endpoint is newest-first. Stop at the first
+            // previously persisted message, so each scheduled run only ingests
+            // the new head of the conversation instead of replaying its history.
+            const chatRefHash = avitoConversationReferenceHash(chatRow.id, input.hmacKey);
+            const conversationId = avitoConversationStorageId(input.avitoAccountId, chatRefHash);
+            const knownMessages = await this.store.listMessages({ conversationId, limit: 100, offset: 0 });
+            const knownMessageHashes = new Set(knownMessages.map(message => message.messageRefHash));
             const messages: unknown[] = [];
+            let overlapFound = false;
             for (let messageOffset = 0; messageOffset <= MAX_OFFSET; messageOffset += PAGE_SIZE) {
               await renewLease();
               const page = extractMessages(await this.client.chatMessages({
@@ -138,7 +151,6 @@ export class AvitoConversationSyncService {
                 ...(input.userId === undefined ? {} : { userId: input.userId }),
               }));
               messagesReceived += page.length;
-              messages.push(...page);
               for (const rawMessage of page) {
                 const message = asRow(rawMessage);
                 if (typeof message?.created === "number" && Number.isSafeInteger(message.created) && message.created > 0) {
@@ -147,8 +159,16 @@ export class AvitoConversationSyncService {
                     lastObservedMessageAt = observedAt;
                   }
                 }
+                if (typeof message?.id === "string" && message.id.trim()) {
+                  const messageHash = avitoMessageReferenceHash(chatRefHash, message.id, input.hmacKey);
+                  if (knownMessageHashes.has(messageHash)) {
+                    overlapFound = true;
+                    break;
+                  }
+                }
+                messages.push(rawMessage);
               }
-              if (page.length < PAGE_SIZE) break;
+              if (overlapFound || page.length < PAGE_SIZE) break;
               if (messageOffset === MAX_OFFSET) {
                 partial = true;
                 partialErrorCode ??= "MESSAGE_HISTORY_LIMIT_REACHED";
