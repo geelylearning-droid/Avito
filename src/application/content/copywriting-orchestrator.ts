@@ -20,17 +20,17 @@ interface SkillDefinition {
 }
 
 const CORE_SKILLS: readonly SkillDefinition[] = [
-  { id: "FACT_GOVERNANCE", instruction: "FACT GOVERNANCE: Use only supplied trusted facts. Preserve exact lot/building/complex/location scope. Keep reported statements, observed actions, interpretations and hypotheses separate. Unsupported facts and buyer needs remain unknown." },
-  { id: "REFERENCE_CRAFT", instruction: "REFERENCE CRAFT: Treat supplied references as examples of craft, not templates or evidence. Extract the reason an information block works, then adapt only the useful principle to this property's evidence. Never copy wording, facts, names or identities." },
-  { id: "HEADLINE", instruction: "HEADLINE: Select one concrete verified differentiator relevant to the buyer's task. A number alone is not a benefit. The title and description opening must complement one another, not duplicate one another or structured fields." },
+  { id: "FACT_GOVERNANCE", instruction: "FACT GOVERNANCE: Apply the canonical evidence, provenance and scope rules in the base editorial contract above. Do not create a second fact policy." },
+  { id: "REFERENCE_CRAFT", instruction: "REFERENCE CRAFT: Apply the supplied EDITORIAL REFERENCE LIBRARY and REFERENCE-DRIVEN EDITORIAL LOGIC below. Transfer editorial decisions only; reference facts and identities are never listing facts." },
+  { id: "HEADLINE", instruction: "HEADLINE: Apply the canonical title and first-screen rules above and the ANGLE STRATEGY below. Select one buyer-relevant verified differentiator without duplicating structured fields." },
   { id: "TRUST_AND_AGENT", instruction: "TRUST AND AGENT: Include a named personal broker only when a real configured agent profile for this listing is supplied. Use only verified name, role and responsibility. Never invent identity, company, credentials, personal promises or response times. If no profile exists, omit the broker block; the system must not claim the copy is fully personalized." },
-  { id: "EDITORIAL_FINISH", instruction: "EDITORIAL FINISH: Edit the whole listing as one coherent text. Put the main buyer-relevant point first; explain practical use with concrete verbs; remove filler, clichés, repetition, generic adjectives and AI transitions. Do not force a fixed paragraph count or template." },
+  { id: "EDITORIAL_FINISH", instruction: "EDITORIAL FINISH: Apply the editorial pass defined above: make the argument coherent, explain practical use with concrete verbs, remove filler and repetition, and avoid a fixed paragraph template." },
 ];
 
 const CONDITIONAL_SKILLS: readonly SkillDefinition[] = [
-  { id: "BUYER_JTBD", instruction: "BUYER / JTBD: Use the explicit Buyer Brief before segment hypotheses. Choose one primary job and one relevant concern. Map each public argument to exact facts. Treat unconfirmed segment selection as a private hypothesis, never as a public buyer fact." },
-  { id: "NARRATIVE_ARCHITECTURE", instruction: "NARRATIVE ARCHITECTURE: Choose the order from the property's strongest evidence. Possible layers include layout and daily use, building/complex environment, wider location, finish and transaction terms. Include only layers with evidence. Every paragraph must add a distinct decision-useful layer." },
-  { id: "NEW_BUILD_OFFER", instruction: "NEW_BUILD OFFER: End with exactly one specific Avito-chat CTA offering the detailed presentation of this ЖК. This owner-selected offer is mandatory for new-build selling listings even if no presentation file is attached. Do not invent presentation contents, delivery timing or operational readiness." },
+  { id: "BUYER_JTBD", instruction: "BUYER / JTBD: Apply CANONICAL BUYER / ICP / JTBD SYNTHESIS above. Explicit Buyer Brief priorities outrank segment hypotheses; public arguments still require exact supporting facts." },
+  { id: "NARRATIVE_ARCHITECTURE", instruction: "NARRATIVE ARCHITECTURE: Apply the evidence-density and layer-selection rules in the reference library. Use only supported lot, building/complex, wider-location, finish or transaction layers; each paragraph must add a distinct decision-useful point." },
+  { id: "NEW_BUILD_OFFER", instruction: "NEW_BUILD OFFER: Apply the canonical CTA POLICY (Avito-first) above. End new-build selling copy with exactly one Avito-chat CTA for the owner-selected detailed ЖК presentation; never invent its contents or delivery timing." },
 ];
 
 export interface CopywritingOrchestrationInput {
@@ -69,7 +69,6 @@ export function buildCopywritingOrchestrationPlan(input: CopywritingOrchestratio
   const definitions = new Map([...CORE_SKILLS, ...CONDITIONAL_SKILLS].map((skill) => [skill.id, skill]));
   const ordered = resolveCopywritingSkills(input).map((id) => definitions.get(id)).filter((skill): skill is SkillDefinition => !!skill);
   const fieldRules = [
-    "FIELD SEPARATION: The platform's structured fields are already visible to the buyer. Never repeat the exact complex name or listing price in description. Do not repeat displayed characteristics unless the practical interpretation adds genuinely new information.",
     input.displayedCharacteristics?.length
       ? "Already displayed structured characteristics: " + input.displayedCharacteristics.join("; ") + ". Avoid restating these values."
       : "Assume structured fields may display property type, room count, area, floor, price and complex; do not restate them mechanically.",
