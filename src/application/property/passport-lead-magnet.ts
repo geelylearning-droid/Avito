@@ -83,9 +83,12 @@ export function readyLeadMagnetsFromPassportVersion(
     const media = version.snapshot.media.find((item) => item.id === mediaId);
     return media?.subjectScope === "LOT" ? 3 : media?.subjectScope === "BUILDING" ? 2 : 1;
   };
-  const selectedMediaId = [...explicitlyPrimaryMediaIds].sort((leftId, rightId) =>
-    scopePriority(rightId) - scopePriority(leftId) || leftId.localeCompare(rightId))[0];
-  if (!selectedMediaId) return [];
+  const primaryMediaIds = [...explicitlyPrimaryMediaIds];
+  if (primaryMediaIds.length === 0) return [];
+  const highestPriority = Math.max(...primaryMediaIds.map(scopePriority));
+  const highestPriorityIds = primaryMediaIds.filter((mediaId) => scopePriority(mediaId) === highestPriority);
+  if (highestPriorityIds.length !== 1) return [];
+  const selectedMediaId = highestPriorityIds[0]!;
   const selected = result.find((asset) =>
     asset.operationalEvidence?.passportMediaId === selectedMediaId);
   return selected ? [selected] : [];
