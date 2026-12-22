@@ -281,6 +281,8 @@ async function fetchPublicHtmlInternal(
           resolveHost,
           request,
           acceptedContentTypes: ["text/plain", "text/html", "application/octet-stream"],
+          researchStore: options.researchStore,
+          cacheTtlMs: robotsCacheTtlMs,
           onNetworkFetch: options.onNetworkFetch,
         }, true);
         robotsBody = robots.body;
