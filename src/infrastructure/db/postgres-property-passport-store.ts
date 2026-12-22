@@ -425,7 +425,9 @@ export class PostgresPropertyPassportStore {
         const expectedExtension = isDocx ? ".docx" : ".csv";
         if (!fileName || !fileName.toLowerCase().endsWith(expectedExtension) ||
             !uploadedBy || uploadedBy.length > 160) {
-          throw new Error(`${expectedExtension.toUpperCase()} uploads require a safe filename and an authenticated uploader ID.`);
+          throw new Error(isDocx
+            ? "DOCX uploads require a safe .docx filename and an authenticated uploader ID."
+            : "CSV uploads require a safe .csv filename and an authenticated uploader ID.");
         }
         return { artifact, bytes, kind: isDocx ? "DOCX" as const : "CSV" as const, fileName, uploadedBy };
       }
