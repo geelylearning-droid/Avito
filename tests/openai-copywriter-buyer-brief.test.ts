@@ -560,15 +560,15 @@ test("configured broker persona reaches the OpenAI request and forbids invented 
       output_text: JSON.stringify({
         variants: [{
           angle: "FACT_FIRST",
-          title: "Квартира с отдельной спальней",
-          description: "За сопровождение покупки квартиры отвечает Никита Иванов, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито.",
-          usedFactKeys: [],
+          title: "Квартира 42 м² с отдельной спальней",
+          description: "Площадь квартиры — 42 м². За сопровождение покупки квартиры отвечает Никита Иванов, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито.",
+          usedFactKeys: ["areaM2"],
           strategyMap: {
             buyerNeed: null,
             primaryArgument: "Персональный контакт по покупке",
-            supportingFactKeys: [],
+            supportingFactKeys: ["areaM2"],
             objectionAddressed: null,
-            narrativeLogic: "Сначала назвать ответственного специалиста, затем предложить презентацию",
+            narrativeLogic: "Сначала назвать подтверждённую площадь, затем ответственного специалиста и презентацию",
           },
         }],
       }),
@@ -577,7 +577,7 @@ test("configured broker persona reaches the OpenAI request and forbids invented 
   try {
     const model = new OpenAICopywriterModel("test-api-key", "test-model");
     const variants = await model.generate({
-      allowedFacts: {},
+      allowedFacts: { areaM2: 42 },
       requiredAngles: ["FACT_FIRST"],
       newBuild: true,
       brokerPersona: persona,
