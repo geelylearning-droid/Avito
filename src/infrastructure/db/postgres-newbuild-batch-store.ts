@@ -125,11 +125,11 @@ export class PostgresNewBuildBatchStore {
 
   async loadCheckpoints(batchId: string): Promise<NewBuildBatchLotCheckpoint[]> {
     const result = await this.pool.query(
-      `SELECT lot_id,idempotency_key,status,error_message,content_version_ids,attempt_count
-       FROM newbuild_batch_lot_checkpoints WHERE batch_id=$1 ORDER BY
-       array_position((SELECT array_agg(value) FROM jsonb_array_elements_text(
+      `SELECT item.lot_id,item.idempotency_key,item.status,item.error_message,item.content_version_ids,item.attempt_count
+       FROM newbuild_batch_lot_checkpoints item WHERE item.batch_id=$1 ORDER BY
+       (SELECT ids.ordinality FROM jsonb_array_elements_text(
          (SELECT selected_lot_ids FROM newbuild_batch_runs WHERE batch_id=$1)
-       ) value),lot_id),lot_id`,
+       ) WITH ORDINALITY AS ids(value, ordinality) WHERE ids.value=item.lot_id),item.lot_id`,
       [batchId],
     );
     return result.rows.map((row) => ({
