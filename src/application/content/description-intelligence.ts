@@ -939,10 +939,10 @@ function analyzeQuality(
     ? [...new Set(ownerSelectedOfferKinds)]
     : [...new Set(detectedLeadMagnetKinds.filter((kind) => !(kind === "FLOOR_PLAN" && presentationContainsFloorPlan)))];
   const readyAssets = assets.filter((asset) => isOperationallyReadyLeadMagnet(asset));
-  // Every non-presentation deliverable must be attached and operationally ready.
-  // Presentation is owner-managed, but it is still selected explicitly in the passport.
+  // Secondary non-presentation deliverables must be attached and operationally ready.
+  // The detailed ЖК presentation is owner-managed; its mandatory CTA does not require an attached file.
   const leadMagnetIssues = proposedLeadMagnetKinds
-    .filter((kind) => !readyAssets.some((asset) => asset.kind === kind))
+    .filter((kind) => kind !== "PRESENTATION" && !readyAssets.some((asset) => asset.kind === kind))
     .map((kind) => "В тексте обещан материал типа " + kind + ", но нет подтверждённого готового и доступного файла.");
 
   const words = description.match(/[\p{L}\p{N}]+/gu) ?? [];
