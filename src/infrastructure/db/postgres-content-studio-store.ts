@@ -55,6 +55,39 @@ export class PostgresContentStudioStore {
     return result.rows.map((row) => String(row.id));
   }
 
+  async listBatchLotContentVersions(contentVersionIds: readonly string[]): Promise<Array<{
+    id: string;
+    title: string;
+    description: string;
+    angle?: string;
+    complianceStatus: ContentVersion["complianceStatus"];
+    displayedCharacteristics: string[];
+  }>> {
+    const ids = [...new Set(contentVersionIds.filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))];
+    if (!ids.length) return [];
+    const result = await this.db.query(
+      `SELECT cv.id,cv.title,cv.description,cv.compliance_status,cv.generator
+       FROM unnest($1::uuid[]) WITH ORDINALITY AS requested(id,position)
+       INNER JOIN content_versions cv ON cv.id=requested.id
+       ORDER BY requested.position`,
+      [ids],
+    );
+    return result.rows.map((row) => {
+      const generator = row.generator && typeof row.generator === "object" && !Array.isArray(row.generator)
+        ? row.generator as Record<string, unknown> : {};
+      return {
+        id: String(row.id),
+        title: String(row.title ?? ""),
+        description: String(row.description ?? ""),
+        ...(typeof generator.angle === "string" ? { angle: generator.angle } : {}),
+        complianceStatus: String(row.compliance_status) as ContentVersion["complianceStatus"],
+        displayedCharacteristics: Array.isArray(generator.displayedCharacteristics)
+          ? generator.displayedCharacteristics.filter((item): item is string => typeof item === "string")
+          : [],
+      };
+    });
+  }
+
   async getObject(id: string): Promise<Record<string, unknown> | undefined> {
     const r = await this.db.query("SELECT * FROM properties WHERE id=$1",[id]);
     const x = r.rows[0];
