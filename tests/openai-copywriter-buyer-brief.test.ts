@@ -97,6 +97,11 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /COPYWRITING ORCHESTRATOR — MASTER SPEC 1\.0/i);
     assert.match(request.instructions, /FACT GOVERNANCE:/i);
     assert.match(request.instructions, /REFERENCE CRAFT:/i);
+    assert.match(request.instructions, /Prime Park-specific editorial structure/i);
+    assert.match(request.instructions, /building\/complex environment; wider location/i);
+    assert.match(request.instructions, /named responsible broker and personal next step/i);
+    assert.doesNotMatch(request.instructions, /REFERENCE: SADOVYE_KVARTALY — FINISHED PREMIUM APARTMENT/i);
+
     assert.match(request.instructions, /BUYER \/ JTBD:/i);
     assert.match(request.instructions, /EDITORIAL FINISH:/i);
     assert.doesNotMatch(request.instructions, /COPYWRITER ORCHESTRATION — ONE EDITORIAL SYSTEM/i);
