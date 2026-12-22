@@ -87,6 +87,9 @@ test("Avito webhook event identity is stable across JSON key order and detects e
   const second=normalizeAvitoWebhookEvent(reordered,cryptoConfig,"2026-12-23T10:01:00.000Z")!;
   assert.equal(first.eventRefHash,second.eventRefHash);
   assert.equal(first.payloadFingerprint,second.payloadFingerprint);
+  const inbox=new MemoryWebhookInbox();
+  assert.equal(await inbox.accept(first),"ACCEPTED");
+  assert.equal(await inbox.accept(second),"DUPLICATE");
   const conflict=normalizeAvitoWebhookEvent({...payload,payload:{...payload.payload,value:{...payload.payload.value,content:{text:"changed"}}}},cryptoConfig)!;
   assert.equal(first.eventRefHash,conflict.eventRefHash);
   assert.notEqual(first.payloadFingerprint,conflict.payloadFingerprint);
@@ -130,6 +133,21 @@ test("webhook worker decrypts and processes accepted events, then acknowledges t
   assert.deepEqual(seen,payload);
   assert.deepEqual(result,{claimed:1,processed:1,retried:0,deadLettered:0,leaseLost:0});
   assert.equal([...store.events.values()][0]?.status,"PROCESSED");
+});
+
+test("webhook worker moves exhausted events to dead letter",async()=>{
+  const store=new MemoryWebhookInbox();
+  const event=normalizeAvitoWebhookEvent(payload,cryptoConfig,"2026-12-23T10:00:00.000Z")!;
+  await store.accept(event);
+  const worker=new AvitoWebhookInboxWorker(store,cryptoConfig.encryptionKey,{
+    now:()=>new Date("2026-12-23T10:00:01.000Z"),maxAttempts:1,
+  });
+  const result=await worker.processBatch({
+    owner:"123e4567-e89b-42d3-a456-426614174000",limit:10,
+    async handle(){throw new Error("synthetic handler failure");},
+  });
+  assert.equal(result.deadLettered,1);
+  assert.equal([...store.events.values()][0]?.status,"DEAD_LETTER");
 });
 
 test("webhook worker retries handler failures without persisting exception text or PII",async()=>{
