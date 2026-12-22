@@ -243,3 +243,11 @@ Not yet complete / not to be represented as production-ready:
 - Provider message content is encrypted as a whole JSON content object; downstream consumers must decrypt only in a controlled service boundary and must never pass raw content directly into a model.
 - The upstream chats/messages API uses bounded offset pagination (0–1000). A saturated final page is marked PARTIAL; this implementation does not claim complete archival history beyond provider pagination limits.
 - No live Avito account call, CRM integration, outbound reply, or OpenAI API request was performed.
+
+
+### Incremental message-history synchronization — 2026-12-23
+
+- The sync coordinator uses the upstream newest-first message ordering and compares HMAC-derived provider message references against the newest 100 locally persisted messages for the conversation.
+- It fetches pages until the first persisted overlap, then persists only messages newer than that overlap. Repeated runs therefore avoid rewriting/re-encrypting the full conversation history.
+- The provider API caps the offset at 1000. A conversation with more than the accessible history window remains a bounded/partial import; the sync reports `MESSAGE_HISTORY_LIMIT_REACHED` instead of claiming complete history.
+- This remains read-only ingestion. No webhook registration, chat read-state mutation, outbound message, CRM match or OpenAI API call is involved.
