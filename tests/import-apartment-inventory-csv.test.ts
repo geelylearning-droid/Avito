@@ -74,8 +74,11 @@ test("re-import resolves existing lots by stable external key and updates candid
   assert.equal(second.updatedLots, 1);
   assert.equal(second.passport.lots.length, 1);
   assert.equal(second.passport.lots[0]?.externalPropertyKey, "developer-1");
-  assert.equal(second.passport.facts.filter((fact) => fact.factKey === "lot.total_area" && fact.status === "CANDIDATE").length, 1);
-  assert.equal(second.passport.facts.find((fact) => fact.factKey === "lot.total_area")?.normalizedValue, 47);
+  const areaFacts = second.passport.facts.filter((fact) => fact.factKey === "lot.total_area");
+  assert.equal(areaFacts.filter((fact) => fact.status === "CANDIDATE").length, 1);
+  assert.equal(areaFacts.filter((fact) => fact.status === "STALE").length, 1);
+  assert.equal(areaFacts.find((fact) => fact.status === "CANDIDATE")?.normalizedValue, 47);
+  assert.equal(areaFacts.find((fact) => fact.status === "STALE")?.normalizedValue, 45);
 });
 
 test("identical file hash is idempotent and does not append another artifact", () => {
