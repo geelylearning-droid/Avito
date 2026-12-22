@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { hashAvitoConversationReference } from "../src/application/content/lead-magnet-delivery-evidence.js";
 import {
   AvitoWebhookInboxWorker,
   decryptAvitoWebhookPayload,
@@ -65,7 +66,7 @@ test("Avito webhook normalization encrypts the original envelope and exposes onl
   assert.equal(event.payloadType,"message");
   assert.equal(event.messageType,"text");
   assert.equal(event.externalItemId,"777");
-  assert.equal(event.conversationRefHash.length,64);
+  assert.equal(event.conversationRefHash,hashAvitoConversationReference("private-chat-id",cryptoConfig.referenceHmacKey));
   assert.equal(event.eventRefHash.length,64);
   assert.equal(event.providerEventAt,"2026-09-21T14:16:40.000Z");
   assert.equal(event.messageCreatedAt,"2026-09-21T14:16:30.000Z");
