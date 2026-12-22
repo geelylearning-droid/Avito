@@ -596,3 +596,87 @@ test("configured broker persona reaches the OpenAI request and forbids invented 
   assert.match(request!.instructions, /Do not invent biography, experience, credentials, awards/i);
   assert.match(request!.instructions, /If brokerPersona is absent, do not invent a name/i);
 });
+
+
+test("named nearby destinations in the passport marketing profile reach the actual copywriter request", async () => {
+  const originalFetch = globalThis.fetch;
+  let request: { instructions: string; input: string } | undefined;
+  const marketingProfile = {
+    passportId: "passport-nearby",
+    passportVersion: 4,
+    complexId: "complex-1",
+    complexName: "ЖК Пример",
+    city: "Воронеж",
+    productSummary: "ЖК Пример · Воронеж",
+    characteristics: [{
+      id: "characteristic-park",
+      factKey: "complex.park",
+      value: "Парк Победы — 8 минут пешком",
+      category: "GREEN_SPACE",
+      scope: "COMPLEX",
+      subjectId: "complex-1",
+      sourceFactId: "fact-park",
+      sourceId: "source-owner",
+      evidenceId: "evidence-park",
+      sourceTitle: "Материалы владельца",
+    }],
+    advantages: [{
+      id: "destination-passport-destination-fact-park",
+      title: "Парк Победы — примерно 8 мин пешком",
+      explanation: "Парк Победы: примерно 8 мин пешком от проекта.",
+      buyerRelevance: "Конкретная точка для прогулок вне территории ЖК.",
+      useCases: ["ACTIVE_LIFESTYLE"],
+      supportingCharacteristicIds: [],
+      supportingFactIds: ["fact-park"],
+      strength: "DIRECT",
+    }],
+    nearbyDestinations: [{
+      id: "passport-destination-fact-park",
+      name: "Парк Победы",
+      category: "PARK",
+      walkingMinutes: 8,
+      routeBasis: "OWNER_SUPPLIED",
+      sourceFactIds: ["fact-park"],
+    }],
+    positioning: [],
+    uspHypotheses: [],
+    diagnostics: [],
+  };
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [{
+          angle: "FACT_FIRST",
+          title: "Парк Победы — 8 минут пешком",
+          description: "Парк Победы находится в 8 минутах пешком от ЖК.",
+          usedFactKeys: ["complex.park"],
+          strategyMap: {
+            buyerNeed: null,
+            primaryArgument: "Рядом есть конкретная точка для прогулок",
+            supportingFactKeys: ["complex.park"],
+            objectionAddressed: null,
+            narrativeLogic: "Сначала показать конкретное место, затем объяснить его сценарий использования",
+          },
+        }],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    await model.generate({
+      allowedFacts: { "complex.park": "Парк Победы — 8 минут пешком" },
+      requiredAngles: ["FACT_FIRST"],
+      newBuild: true,
+      marketingProfile,
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assert.ok(request);
+  const payload = JSON.parse(request!.input) as { marketingProfile: typeof marketingProfile };
+  assert.deepEqual(payload.marketingProfile, marketingProfile);
+  assert.match(request!.instructions, /PROJECT MARKETING PROFILE — DERIVED EDITORIAL CONTEXT/i);
+});
