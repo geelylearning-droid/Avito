@@ -35,7 +35,11 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
     const initialCheckpoints = await firstStore.loadCheckpoints(run.batchId);
     const lotOneKey = initialCheckpoints.find((item) => item.lotId === "lot-1")?.idempotencyKey;
     assert.ok(lotOneKey);
-    await firstStore.markLotStarted(run.batchId, "lot-1");
+    const claims = await Promise.all([
+      firstStore.claimLot(run.batchId, "lot-1"),
+      new PostgresNewBuildBatchStore(scoped).claimLot(run.batchId, "lot-1"),
+    ]);
+    assert.deepEqual(claims.sort(), [false, true]);
     await firstStore.persistLotResult({
       batchId: run.batchId, lotId: "lot-1",
       idempotencyKey: lotOneKey, status: "GENERATED",
