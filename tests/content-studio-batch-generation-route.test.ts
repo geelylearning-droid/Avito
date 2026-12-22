@@ -12,20 +12,6 @@ test("Content Studio exposes an authenticated 1–500 lot batch generation route
   assert.ok(source.includes("newBuildBatchStore.loadCheckpoints"));
 });
 
-ort assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import test from "node:test";
-
-const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
-
-test("Content Studio exposes an authenticated 1–500 lot batch generation route", () => {
-  assert.ok(source.includes('requestUrl.pathname === "/api/property-passport/batch-draft"'));
-  assert.ok(source.includes("raw.selectedLotIds.length > 500"));
-  assert.ok(source.includes('requestUrl.pathname.match(/^\\/api\\/property-passport\\/batch-draft\\/'));
-  assert.ok(source.includes("newBuildBatchStore.createOrResumeRun"));
-  assert.ok(source.includes("newBuildBatchStore.loadCheckpoints"));
-});
-
 test("batch generation reuses the passport-backed single-lot copywriter and pins the passport version", () => {
   assert.ok(source.includes("generateNewBuildBatch({"));
   assert.ok(source.includes("generateNewBuildVariantsFromLatestPassport(pinnedPassportStore, model"));
