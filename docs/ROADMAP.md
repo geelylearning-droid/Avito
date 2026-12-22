@@ -1,6 +1,14 @@
 # Roadmap — Content Studio MVP
 
 > **Requirements map:** [MVP requirements, implementation inventory and research decisions](MVP_REQUIREMENTS_MAP.md) is the working decomposition for the owner journey. It separates required outcomes from existing code, GitHub research candidates and deferred scope. Update it when a requirement or implementation status materially changes.
+## Owner direction — reuse Avito MCP as the integration reference
+
+The owner directed that [elchin92/avito-mcp](https://github.com/elchin92/avito-mcp) be treated as the primary reference for Avito platform capabilities, rather than designing duplicate API wrappers from scratch. Its MIT-licensed source has 148 MCP tools (138 Swagger-backed API operations plus 10 local/meta tools) across buyer messaging, listings, analytics, promotion, Autoload, account operations and adjacent APIs.
+
+The architecture audit and adoption plan are in [Avito MCP reuse audit](AVITO_MCP_REUSE_AUDIT.md). Preferred first route: evaluate the published MCP package as an internal stdio sidecar behind a typed application gateway; fallback only if necessary is to adapt/vendor the relevant MIT modules. Keep Content Studio's real-estate workflows, analytics/CPQL algorithms, buyer-response logic, L3 approval, budget controls and durable business records in our application layer. The MCP project is an API/tool layer, not an autonomous CRM or promotion agent.
+
+First adoption slice is offline/read-only: prove the gateway with fake MCP fixtures/demo, then connect listing inventory/statistics, Autoload schema/report reads and buyer-chat reads. No live Avito API calls, mutation, publishing, OpenAI API calls, merge or deployment without explicit owner approval. Do not treat the existence of an MCP tool as proof that the agency account has the corresponding permission.
+
 ## Active execution checkpoint — 2026-12-22
 
 **Last verified code-bearing main baseline (before documentation-only checkpoint commits):** 71c8fa482b2f11d26ae790804b29b145150795e1. Its CI [50798753037](https://github.com/geelylearning-droid/Avito/actions/runs/50798753037) and Security scan [50798752983](https://github.com/geelylearning-droid/Avito/actions/runs/50798752983) both completed successfully on this exact SHA. This is the latest verified main checkpoint; it is not the latest feature implementation.
