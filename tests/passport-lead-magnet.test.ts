@@ -92,6 +92,21 @@ test("superseded passport snapshots cannot supply a presentation offer", () => {
 });
 
 
+test("ambiguous multiple primary offers at the same scope fail closed", () => {
+  const base = passport();
+  const first = { ...base.snapshot.media[0]!, leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: true } };
+  const second = { ...first, id: "media-second-primary", artifactId: "artifact-second-primary", displayLabel: "Второй выбранный материал" };
+  const version = {
+    ...base,
+    snapshot: {
+      ...base.snapshot,
+      media: [first, second],
+      artifacts: [...base.snapshot.artifacts, { ...base.snapshot.artifacts[0]!, id: "artifact-second-primary", storageRef: "artifact:artifact-second-primary" }],
+    },
+  } as unknown as PropertyPassportVersion;
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(version, "lot-1", at), []);
+});
+
 test("explicit owner selection overrides legacy and less-specific presentation candidates", () => {
   const base = passport();
   const legacyMedia = { ...base.snapshot.media[0]!, leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: false } };
