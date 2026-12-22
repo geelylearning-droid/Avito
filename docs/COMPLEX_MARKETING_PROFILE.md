@@ -103,9 +103,11 @@ Attach supporting fact/evidence IDs and limitations. Prefer specific proof over 
 
 ### 5.2 Lead magnets and CTA
 
-The primary new-build offer is the detailed ЖК presentation, with the canonical final CTA defined by the copywriting skill. The passport may describe buyer relevance and the value of the presentation, but must not invent its contents, availability metadata or delivery time.
+For NEW_BUILD, the primary offer is exactly the asset explicitly selected by the owner for the selected passport subject and immutable passport version. It may be a presentation, video, floor plan, payment calculation, neighborhood guide or another supported deliverable. Presentation is one option, never a system default. Listing Studio must not choose an arbitrary attachment, replace an unavailable selected asset, or fall back to a generic chat invitation.
 
-Mortgage comparison/calculation/approval is a secondary offer only when current terms, eligibility and a real fulfilment process are supplied. Viewing is offered only when a real booking process/availability exists. Other lead magnets require an actual asset and fulfilment owner/process. Record the buyer question, value exchanged for contact and fulfilment dependencies; do not promise unavailable services.
+The selected asset must be attached to the passport with a concrete buyer-deliverable summary and a usable artifact reference. The copywriter receives exactly one selected asset; the final CTA names its configured title and buyer value in Avito chat, without inventing contents, channels, availability or delivery time. If no valid selected asset reaches the copywriter, a draft may still be generated and exported, but New Build Acceptance must remain NOT_READY and must report the missing offer.
+
+Mortgage comparison/calculation/approval and viewing may be offered only when the exact deliverable or service has a real, current fulfilment process and the required source-backed terms. Record the buyer question, value exchanged for contact and fulfilment dependencies; do not promise unavailable services.
 
 Rank positioning directions by product fit, distinctiveness and strength of supporting information. Do not claim market demand, conversion, superiority or uniqueness without supplied evidence. “USP” means a grounded, differentiated value proposition hypothesis, not a proven market monopoly.
 
