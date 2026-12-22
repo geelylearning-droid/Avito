@@ -70,7 +70,7 @@ function post(url:string,path:string,body:string):Promise<{status:number;body:st
 test("Avito webhook path secret comparison accepts only exact configured secret",()=>{
   assert.equal(avitoWebhookSecretsMatch(secret,secret),true);
   assert.equal(avitoWebhookSecretsMatch(secret+"x",secret),false);
-  assert.equal(avitoWebhookSecretsMatch("",""),true);
+  assert.equal(avitoWebhookSecretsMatch("",secret),false);
 });
 
 test("valid webhook is durably accepted before HTTP 200 and duplicate deliveries are idempotent",async()=>{
