@@ -55,6 +55,20 @@ test("prefers an exact-lot presentation over a complex-level presentation", () =
   assert.equal(assets[0]?.operationalEvidence?.passportMediaId, "media-lot");
 });
 
+test("document payment calculations and other-kind neighborhood guides retain their declared lead-magnet types", () => {
+  const payment = readyLeadMagnetsFromPassportVersion(passport("DRAFT", {
+    kind: "DOCUMENT",
+    displayLabel: "Расчёт платежа",
+  }), "lot-1", at);
+  assert.equal(payment[0]?.kind, "PAYMENT_CALCULATION");
+  const guide = readyLeadMagnetsFromPassportVersion(passport("DRAFT", {
+    kind: "OTHER",
+    displayLabel: "Гид по району",
+    leadMagnet: { deliverableSummary: "Гид по району с проверенными объектами инфраструктуры", primary: true },
+  }), "lot-1", at);
+  assert.equal(guide[0]?.kind, "NEIGHBORHOOD_GUIDE");
+});
+
 test("superseded passport snapshots cannot supply a presentation offer", () => {
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("SUPERSEDED"), "lot-1", at), []);
 });
