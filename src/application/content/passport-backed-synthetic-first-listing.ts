@@ -50,7 +50,6 @@ export function createSyntheticFirstListingPassport(): PropertyPassportVersion {
   const facts: PassportFactObservation[] = [
     makeFact({ id: "fact-complex-name", key: "complex.name", scope: "COMPLEX", subjectId: COMPLEX_ID, value: "ЖК «Северный сад»", evidenceId: "evidence-complex-name" }),
     makeFact({ id: "fact-building-floors", key: "building.floors_total", scope: "BUILDING", subjectId: BUILDING_ID, value: 18, evidenceId: "evidence-building-floors" }),
-    makeFact({ id: "fact-building-handover", key: "building.handover", scope: "BUILDING", subjectId: BUILDING_ID, value: "I квартал 2028 года", evidenceId: "evidence-building-handover" }),
     makeFact({ id: "fact-lot-type", key: "lot.property_type", scope: "LOT", subjectId: LOT_ID, value: "apartment", evidenceId: "evidence-lot-type" }),
     makeFact({ id: "fact-lot-rooms", key: "lot.rooms", scope: "LOT", subjectId: LOT_ID, value: 2, evidenceId: "evidence-lot-rooms" }),
     makeFact({ id: "fact-lot-area", key: "lot.total_area", scope: "LOT", subjectId: LOT_ID, value: 54.6, evidenceId: "evidence-lot-area" }),
@@ -114,16 +113,6 @@ export function createSyntheticFirstListingPassport(): PropertyPassportVersion {
         reviewedBy: OWNER,
         reviewedAt: AS_OF,
       },
-      {
-        id: "applicability-building-handover-to-lot",
-        factId: "fact-building-handover",
-        targetScope: "LOT",
-        targetSubjectIds: [LOT_ID],
-        evidenceId: "evidence-building-handover",
-        rationale: "Срок ввода корпуса относится к выбранной квартире этого корпуса.",
-        reviewedBy: OWNER,
-        reviewedAt: AS_OF,
-      },
     ],
     media: [{
       id: "synthetic-owner-selected-presentation",
@@ -158,8 +147,8 @@ class SyntheticPassportCopywriter implements CopywriterModel {
       FACT_FIRST: {
         angle: "FACT_FIRST",
         title: "Две отдельные спальни в ЖК «Северный сад»",
-        description: "В ЖК «Северный сад» планировка объединяет кухню-гостиную и две отдельные спальни — личные комнаты не приходится совмещать с общей зоной. Срок ввода корпуса по синтетическим данным — I квартал 2028 года. Запросите подробную презентацию ЖК в чате Авито.",
-        usedFactKeys: ["complex", "layout", "deliveryDate"],
+        description: "В ЖК «Северный сад» планировка объединяет кухню-гостиную и две отдельные спальни — личные комнаты не приходится совмещать с общей зоной. Запросите подробную презентацию ЖК в чате Авито.",
+        usedFactKeys: ["complex", "layout"],
         strategyMap: {
           buyerNeed: "Разделить личные комнаты и общее пространство семьи.",
           primaryArgument: "Две отдельные спальни отделены от общей кухни-гостиной.",
