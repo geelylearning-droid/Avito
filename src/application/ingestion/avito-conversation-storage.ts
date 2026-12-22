@@ -85,7 +85,10 @@ export function validateAvitoConversationRecord(record: AvitoConversationRecord)
     throw new Error("Avito conversation identity is invalid");
   }
   if (!/^[a-f0-9]{64}$/i.test(record.conversationRefHash)) throw new Error("Conversation reference hash is invalid");
-  if (record.providerChatId.ciphertext.length === 0) throw new Error("Encrypted provider chat ID is required");
+  if (record.providerChatId.ciphertext.length === 0 || record.providerChatId.nonce.length !== 12 ||
+      record.providerChatId.authTag.length !== 16 || !record.providerChatId.keyVersion.trim()) {
+    throw new Error("Encrypted provider chat ID envelope is incomplete");
+  }
   for (const [field, value] of Object.entries({
     providerCreatedAt: record.providerCreatedAt,
     providerUpdatedAt: record.providerUpdatedAt,
@@ -98,13 +101,29 @@ export function validateAvitoConversationRecord(record: AvitoConversationRecord)
 export function validateAvitoConversationMessageRecord(record: AvitoConversationMessageRecord): void {
   if (!record.id.trim() || !record.conversationId.trim()) throw new Error("Avito message identity is required");
   if (!/^[a-f0-9]{64}$/i.test(record.messageRefHash)) throw new Error("Message reference hash is invalid");
-  if (!record.providerMessageId.ciphertext.length) throw new Error("Encrypted provider message ID is required");
+  if (!record.providerMessageId.ciphertext.length || record.providerMessageId.nonce.length !== 12 ||
+      record.providerMessageId.authTag.length !== 16 || !record.providerMessageId.keyVersion.trim()) {
+    throw new Error("Encrypted provider message ID envelope is incomplete");
+  }
   if (record.direction !== "in" && record.direction !== "out") throw new Error("Message direction is invalid");
   if (!record.contentType.trim() || !Number.isFinite(Date.parse(record.occurredAt))) {
     throw new Error("Message content type and valid timestamp are required");
   }
-  if (record.body && (!record.body.ciphertext.length || !record.body.keyVersion.trim())) {
+  if (record.body && (!record.body.ciphertext.length || record.body.nonce.length !== 12 ||
+      record.body.authTag.length !== 16 || !record.body.keyVersion.trim())) {
     throw new Error("Message body encryption envelope is incomplete");
+  }
+  if (record.body && !/^[a-f0-9]{64}$/i.test(record.bodyFingerprint ?? "")) {
+    throw new Error("Encrypted message body requires a keyed fingerprint");
+  }
+  if (!record.body && record.bodyFingerprint !== undefined) {
+    throw new Error("Message body fingerprint cannot exist without an encrypted body");
+  }
+  for (const [key, value] of Object.entries(record.safeMetadata ?? {})) {
+    if (!/^[a-z][a-zA-Z0-9_]{0,63}$/.test(key) ||
+        !(value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean")) {
+      throw new Error("Message safe metadata contains an invalid field");
+    }
   }
 }
 
