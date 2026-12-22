@@ -118,3 +118,20 @@ test("batch rejects invalid sizes, concurrency and blank lot IDs", async () => {
   await assert.rejects(() => generateNewBuildBatch({ ...base, selectedLotIds: [" "] }), /non-empty/);
   await assert.rejects(() => generateNewBuildBatch({ ...base, selectedLotIds: Array.from({ length: 501 }, (_, i) => "lot-" + i) }), /between 1 and 500/);
 });
+
+test("a throwing blocked-result predicate does not persist a lot reported as failed", async () => {
+  let persisted = 0;
+  const result = await generateNewBuildBatch({
+    passportId: "passport-4",
+    passportVersion: 1,
+    constructionStage: "PLANNED",
+    selectedLotIds: ["lot-1"],
+    generateLot: async () => ({ title: "draft" }),
+    persistLot: async () => { persisted += 1; },
+    isBlocked: () => { throw new Error("classifier unavailable"); },
+  });
+
+  assert.equal(persisted, 0);
+  assert.equal(result.results[0]?.status, "FAILED");
+  assert.equal(result.results[0]?.error, "classifier unavailable");
+});
