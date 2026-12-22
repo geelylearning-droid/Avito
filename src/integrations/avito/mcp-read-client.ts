@@ -116,6 +116,13 @@ export class AvitoMcpReadClient {
     });
   }
 
+  chatDetails(chatId: string, userId?: number): Promise<unknown> {
+    return this.read("messenger_get_chat_by_id_v2", {
+      chat_id: chatId,
+      ...(userId === undefined ? {} : { user_id: userId }),
+    });
+  }
+
   chatMessages(input: {
     chatId: string;
     limit?: number;
