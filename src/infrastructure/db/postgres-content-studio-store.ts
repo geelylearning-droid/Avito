@@ -62,11 +62,14 @@ export class PostgresContentStudioStore {
     angle?: string;
     complianceStatus: ContentVersion["complianceStatus"];
     displayedCharacteristics: string[];
+    claims: ContentVersion["claims"];
+    strategyMap?: Record<string, unknown>;
+    newBuildAcceptance?: Record<string, unknown>;
   }>> {
     const ids = [...new Set(contentVersionIds.filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))];
     if (!ids.length) return [];
     const result = await this.db.query(
-      `SELECT cv.id,cv.title,cv.description,cv.compliance_status,cv.generator
+      `SELECT cv.id,cv.title,cv.description,cv.compliance_status,cv.generator,cv.claims
        FROM unnest($1::uuid[]) WITH ORDINALITY AS requested(id,position)
        INNER JOIN content_versions cv ON cv.id=requested.id
        ORDER BY requested.position`,
@@ -84,6 +87,11 @@ export class PostgresContentStudioStore {
         displayedCharacteristics: Array.isArray(generator.displayedCharacteristics)
           ? generator.displayedCharacteristics.filter((item): item is string => typeof item === "string")
           : [],
+        claims: Array.isArray(row.claims) ? row.claims as ContentVersion["claims"] : [],
+        ...(generator.strategyMap && typeof generator.strategyMap === "object" && !Array.isArray(generator.strategyMap)
+          ? { strategyMap: generator.strategyMap as Record<string, unknown> } : {}),
+        ...(generator.newBuildAcceptance && typeof generator.newBuildAcceptance === "object" && !Array.isArray(generator.newBuildAcceptance)
+          ? { newBuildAcceptance: generator.newBuildAcceptance as Record<string, unknown> } : {}),
       };
     });
   }
