@@ -83,7 +83,7 @@ test("re-import resolves existing lots by stable external key and updates owner-
   const areaFacts = second.passport.facts.filter((fact) => fact.factKey === "lot.total_area");
   assert.equal(areaFacts.filter((fact) => fact.status === "OPERATOR_CONFIRMED").length, 1);
   assert.equal(areaFacts.filter((fact) => fact.status === "STALE").length, 1);
-  assert.equal(areaFacts.find((fact) => fact.status === "CANDIDATE")?.normalizedValue, 47);
+  assert.equal(areaFacts.find((fact) => fact.status === "OPERATOR_CONFIRMED")?.normalizedValue, 47);
   assert.equal(areaFacts.find((fact) => fact.status === "STALE")?.normalizedValue, 45);
 });
 
