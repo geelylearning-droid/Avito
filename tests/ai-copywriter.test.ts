@@ -76,6 +76,7 @@ test("explicit new-build classification and displayed characteristics reach the 
     property,
     facts: [],
     newBuild: true,
+    buyerBrief: { primaryGoal: "Найти квартиру для собственного проживания" },
     displayedCharacteristics,
     requiredAngles: ["FACT_FIRST"],
   });
