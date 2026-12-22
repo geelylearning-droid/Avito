@@ -354,13 +354,13 @@ test("an owner-selected lead magnet is named in the final CTA, not merely in the
     facts,
     leadMagnetAssets: [asset],
   });
-  assert.ok(bodyOnly.quality.leadMagnet.issues.some((issue) => issue.message.includes("Выбранное владельцем предложение не названо")));
+  assert.ok(bodyOnly.quality.leadMagnet.issues.some((issue) => issue.includes("Выбранное владельцем предложение не названо")));
   const inFinalCta = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите в чат — отправлю «Видеообзор корпуса»."),
     facts,
     leadMagnetAssets: [asset],
   });
-  assert.ok(!inFinalCta.quality.leadMagnet.issues.some((issue) => issue.message.includes("Выбранное владельцем предложение не названо")));
+  assert.ok(!inFinalCta.quality.leadMagnet.issues.some((issue) => issue.includes("Выбранное владельцем предложение не названо")));
 });
 
 test("unmatched numeric claims require review; unsupported declared claims block", () => {
