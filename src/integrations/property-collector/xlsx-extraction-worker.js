@@ -87,7 +87,7 @@ function unzipAllowedParts(input) {
     const localOffset = bytes.readUInt32LE(cursor + 42);
     const end = cursor + 46 + nameLength + extraLength + commentLength;
     if (end > cdOffset + cdSize) fail("central directory entry exceeds its bounds");
-    if ((flags & 0x0001) !== 0 || (flags & ~0x080e) !== 0) fail("encrypted or unsupported ZIP flags");
+    if ((flags & 0x0001) !== 0 || (flags & 0x0008) !== 0 || (flags & ~0x0806) !== 0) fail("encrypted, data-descriptor or unsupported ZIP flags");
     if (diskStart !== 0) fail("multi-disk entry is not supported");
     if (compressed === 0xffffffff || uncompressed === 0xffffffff || localOffset === 0xffffffff) fail("ZIP64 entry is not supported");
     if (method !== 0 && method !== 8) fail("only stored and deflate ZIP entries are supported");
@@ -110,11 +110,9 @@ function unzipAllowedParts(input) {
     const dataStart = localOffset + 30 + localNameLength + localExtraLength;
     const dataEnd = dataStart + compressed;
     if (dataStart > cdOffset || dataEnd > cdOffset) fail("compressed entry data is outside archive bounds");
-    if ((flags & 0x0008) === 0) {
-      if (bytes.readUInt32LE(localOffset + 14) !== crc ||
-          bytes.readUInt32LE(localOffset + 18) !== compressed ||
-          bytes.readUInt32LE(localOffset + 22) !== uncompressed) fail("local ZIP size or CRC metadata disagrees");
-    }
+    if (bytes.readUInt32LE(localOffset + 14) !== crc ||
+        bytes.readUInt32LE(localOffset + 18) !== compressed ||
+        bytes.readUInt32LE(localOffset + 22) !== uncompressed) fail("local ZIP size or CRC metadata disagrees");
     let rangeEnd = dataEnd;
     if ((flags & 0x0008) !== 0) {
       let descriptorOffset = dataEnd;
@@ -164,13 +162,25 @@ function xmlText(bytes, partName) {
 function parseXml(xml, partName, handlers) {
   const parser = new Parser();
   let firstError;
+  let depth = 0;
+  let elementCount = 0;
   parser.on("error", (error) => { firstError ??= error; });
   parser.on("warn", (warning) => { firstError ??= new Error(String(warning)); });
-  parser.on("openTag", (name, getAttributes) => handlers.open?.(name, getAttributes?.() ?? {}));
-  parser.on("closeTag", (name) => handlers.close?.(name));
+  parser.on("openTag", (name, getAttributes) => {
+    depth += 1;
+    elementCount += 1;
+    if (depth > 64) fail("XML nesting exceeds 64 levels in " + partName);
+    if (elementCount > 100_000) fail("XML element count exceeds 100000 in " + partName);
+    handlers.open?.(name, getAttributes?.() ?? {});
+  });
+  parser.on("closeTag", (name) => {
+    handlers.close?.(name);
+    depth -= 1;
+    if (depth < 0) fail("XML element nesting is invalid in " + partName);
+  });
   parser.on("text", (value, decode) => handlers.text?.(typeof decode === "function" ? decode(value) : value));
   const result = parser.parse(xml);
-  if (firstError || result) fail("malformed XML in " + partName + ": " + String(firstError ?? result));
+  if (firstError || result || depth !== 0) fail("malformed XML in " + partName + ": " + String(firstError ?? result ?? "unbalanced element nesting"));
 }
 
 function parseRelationships(xml, partName) {
