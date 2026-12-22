@@ -30,34 +30,29 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
     const result = await this.pool.query(
       `INSERT INTO avito_conversations(
         id,avito_account_id,provider_chat_ref_hash,provider_chat_id_ciphertext,
-        provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version,listing_id,listing_external_item_id,chat_type,provider_created_at,provider_updated_at,last_message_at
+        provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version,
+        listing_id,listing_external_item_id,chat_type,provider_created_at,provider_updated_at,last_message_at
       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
-      ON CONFLICT (avito_account_id,provider_chat_ref_hash) DO NOTHING
+      ON CONFLICT (avito_account_id,provider_chat_ref_hash) DO UPDATE SET
+        listing_id=COALESCE(avito_conversations.listing_id,EXCLUDED.listing_id),
+        listing_external_item_id=COALESCE(avito_conversations.listing_external_item_id,EXCLUDED.listing_external_item_id),
+        chat_type=COALESCE(avito_conversations.chat_type,EXCLUDED.chat_type),
+        provider_created_at=COALESCE(avito_conversations.provider_created_at,EXCLUDED.provider_created_at),
+        provider_updated_at=GREATEST(avito_conversations.provider_updated_at,EXCLUDED.provider_updated_at),
+        last_message_at=GREATEST(avito_conversations.last_message_at,EXCLUDED.last_message_at),
+        updated_at=now()
+      WHERE avito_conversations.id=EXCLUDED.id
+        AND (avito_conversations.listing_id IS NULL OR EXCLUDED.listing_id IS NULL OR avito_conversations.listing_id=EXCLUDED.listing_id)
+        AND (avito_conversations.listing_external_item_id IS NULL OR EXCLUDED.listing_external_item_id IS NULL
+          OR avito_conversations.listing_external_item_id=EXCLUDED.listing_external_item_id)
       RETURNING id`,
       [record.id,record.avitoAccountId,record.conversationRefHash,record.providerChatId.ciphertext,
         record.providerChatId.nonce,record.providerChatId.authTag,record.providerChatId.keyVersion,
         record.listingId??null,record.listingExternalItemId??null,record.chatType??null,
         record.providerCreatedAt??null,record.providerUpdatedAt??null,record.lastMessageAt??null],
     );
-    if ((result.rowCount ?? 0) === 1) return;
-
-    const existing = await this.pool.query<{
-      id:string; listing_id:string|null; listing_external_item_id:string|null; chat_type:string|null;
-      provider_created_at:string|null; provider_updated_at:string|null;
-    }>(
-      `SELECT id,listing_id,listing_external_item_id,chat_type,
-        provider_created_at::text,provider_updated_at::text
-       FROM avito_conversations WHERE avito_account_id=$1 AND provider_chat_ref_hash=$2`,
-      [record.avitoAccountId,record.conversationRefHash],
-    );
-    const row=existing.rows[0];
-    if (!row || row.id!==record.id ||
-      row.listing_id!==(record.listingId??null) ||
-      row.listing_external_item_id!==(record.listingExternalItemId??null) ||
-      row.chat_type!==(record.chatType??null) ||
-      (row.provider_created_at ? Date.parse(row.provider_created_at) : null)!==(record.providerCreatedAt ? Date.parse(record.providerCreatedAt) : null) ||
-      (row.provider_updated_at ? Date.parse(row.provider_updated_at) : null)!==(record.providerUpdatedAt ? Date.parse(record.providerUpdatedAt) : null)) {
-      throw new Error("Avito conversation identity conflicts with an existing stored conversation");
+    if ((result.rowCount ?? 0) !== 1) {
+      throw new Error("Avito conversation identity or listing association conflicts with an existing stored conversation");
     }
   }
 
@@ -104,3 +99,57 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
     return "ALREADY_EXISTS";
   }
 }
+  async claimSyncLease(input: { avitoAccountId: number; owner: string; now: string; expiresAt: string }): Promise<boolean> {
+    if (!Number.isSafeInteger(input.avitoAccountId) || input.avitoAccountId <= 0 ||
+        !input.owner.trim() || !Number.isFinite(Date.parse(input.now)) ||
+        !Number.isFinite(Date.parse(input.expiresAt)) || Date.parse(input.expiresAt) <= Date.parse(input.now)) {
+      throw new Error("Avito conversation sync lease input is invalid");
+    }
+    const result = await this.pool.query(
+      `INSERT INTO avito_conversation_sync_state(avito_account_id,lease_owner,lease_expires_at,updated_at)
+       VALUES($1,$2,$4,$3)
+       ON CONFLICT (avito_account_id) DO UPDATE SET
+         lease_owner=EXCLUDED.lease_owner,lease_expires_at=EXCLUDED.lease_expires_at,updated_at=EXCLUDED.updated_at
+       WHERE avito_conversation_sync_state.lease_expires_at IS NULL
+          OR avito_conversation_sync_state.lease_expires_at <= EXCLUDED.updated_at
+          OR avito_conversation_sync_state.lease_owner=EXCLUDED.lease_owner
+       RETURNING avito_account_id`,
+      [input.avitoAccountId,input.owner,input.now,input.expiresAt],
+    );
+    return (result.rowCount ?? 0) === 1;
+  }
+
+  async completeSync(input: { avitoAccountId: number; owner: string; completedAt: string; lastObservedMessageAt?: string }): Promise<boolean> {
+    if (!input.owner.trim() || !Number.isFinite(Date.parse(input.completedAt)) ||
+        (input.lastObservedMessageAt !== undefined && !Number.isFinite(Date.parse(input.lastObservedMessageAt)))) {
+      throw new Error("Avito conversation sync completion is invalid");
+    }
+    const result = await this.pool.query(
+      `UPDATE avito_conversation_sync_state SET
+         last_successful_sync_at=$3,
+         last_observed_message_at=CASE WHEN $4::timestamptz IS NULL THEN last_observed_message_at
+           ELSE GREATEST(last_observed_message_at,$4::timestamptz) END,
+         lease_owner=NULL,lease_expires_at=NULL,consecutive_failures=0,last_error_code=NULL,updated_at=$3
+       WHERE avito_account_id=$1 AND lease_owner=$2 AND lease_expires_at >= $3
+       RETURNING avito_account_id`,
+      [input.avitoAccountId,input.owner,input.completedAt,input.lastObservedMessageAt??null],
+    );
+    return (result.rowCount ?? 0) === 1;
+  }
+
+  async failSync(input: { avitoAccountId: number; owner: string; failedAt: string; errorCode: string }): Promise<boolean> {
+    if (!input.owner.trim() || !Number.isFinite(Date.parse(input.failedAt)) ||
+        !/^[A-Z0-9_]{1,64}$/.test(input.errorCode)) {
+      throw new Error("Avito conversation sync failure is invalid");
+    }
+    const result = await this.pool.query(
+      `UPDATE avito_conversation_sync_state SET
+         lease_owner=NULL,lease_expires_at=NULL,consecutive_failures=consecutive_failures+1,
+         last_error_code=$4,updated_at=$3
+       WHERE avito_account_id=$1 AND lease_owner=$2
+       RETURNING avito_account_id`,
+      [input.avitoAccountId,input.owner,input.failedAt,input.errorCode],
+    );
+    return (result.rowCount ?? 0) === 1;
+  }
+
