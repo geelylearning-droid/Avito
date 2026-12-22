@@ -1923,7 +1923,7 @@ document.getElementById("passport-inventory-csv-import").addEventListener("click
   const warningHtml=(data.warnings||[]).map(item=>"<li>"+esc(item)+"</li>").join("");
   report.innerHTML="<strong>Импорт завершён.</strong> Добавлено/обновлено квартир: "+esc(data.importedRows)+"; новых корпусов: "+esc(data.createdBuildings)+"; новых квартир: "+esc(data.createdLots)+"; обновлено: "+esc(data.updatedLots)+"; пропущено строк: "+esc(data.skippedRows)+
    (errorHtml?"<ul class='issues'>"+errorHtml+"</ul>":"")+(warningHtml?"<ul class='issues'>"+warningHtml+"</ul>":"")+
-   "<p>Все импортированные факты имеют статус «кандидат» и требуют проверки. Право агентства на продажу не выводится из файла.</p>";
+   "<p>Импортированные значения подтверждены владельцем загрузки и доступны генератору. Автор, дата и исходные ячейки сохранены; для цены и наличия дата загрузки фиксируется как дата проверки. Файл не подтверждает право агентства на продажу.</p>";
   passportStatus.textContent="Квартирный реестр сохранён в новой версии паспорта v"+data.version.version+".";
  }catch(error){report.textContent=error instanceof Error?error.message:"Ошибка импорта квартир.";}
  finally{button.disabled=false;}
