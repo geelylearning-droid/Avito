@@ -43,7 +43,9 @@ export function makeXlsxFixture(options: { externalRelationship?: boolean; macro
   const sharedStrings = `<?xml version="1.0"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="6" uniqueCount="6"><si><t>Корпус</t></si><si><t>Квартира</t></si><si><t>Площадь</t></si><si><r><t>Це</t></r><r><t>на</t></r></si><si><t>Корпус 1</t></si><si><t>101</t></si></sst>`;
   const styles = `<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0 ₽"/></numFmts><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="164"/></cellXfs></styleSheet>`;
   let sheet1 = `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c><c r="D1" t="s"><v>3</v></c></row><row r="2"><c r="A2" t="s"><v>4</v></c><c r="B2" t="s"><v>5</v></c><c r="C2"><v>42.5</v></c><c r="D2" s="1"><f>SUM(10000000,500000)</f><v>10500000</v></c></row><row r="3"><c r="A3" t="s"><v>4</v></c><c r="B3"><v>102</v></c><c r="C3"><v>39.2</v></c><c r="D3"><f>10000000+500000</f></c></row></sheetData></worksheet>`;
-  if (options.malformedWorksheet) sheet1 = `<worksheet><sheetData>`;\n  if (options.oversizedCell) sheet1 = sheet1.replace(`r="D1"`, `r="AO1"`);\n  const sheet2 = `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Другой лист</t></is></c></row></sheetData></worksheet>`;
+  if (options.malformedWorksheet) sheet1 = `<worksheet><sheetData>`;
+  if (options.oversizedCell) sheet1 = sheet1.replace(`r="D1"`, `r="AO1"`);
+  const sheet2 = `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Другой лист</t></is></c></row></sheetData></worksheet>`;
   return makeStoredZip([
     { name: "[Content_Types].xml", content: contentTypes },
     { name: "_rels/.rels", content: rootRels },
