@@ -688,6 +688,7 @@ test("three mocked synthetic listing scenarios preserve distinct property refere
         layout: "кухня-гостиная, мастер-спальня и отдельная детская",
       },
       supportingKeys: ["complex", "finishMaterials", "furnishing"],
+      buyerProof: "не хотите собирать интерьер с нуля",
       buyerBrief: {
         audienceContext: "Пара, которая выбирает готовую квартиру и не хочет самостоятельно комплектовать интерьер",
         primaryGoal: "Оценить состав готовой отделки и комплектации до просмотра",
@@ -714,6 +715,7 @@ test("three mocked synthetic listing scenarios preserve distinct property refere
         layout: "общая зона на первом уровне, спальни на втором",
       },
       supportingKeys: ["complex", "levels", "layout", "terrace", "finishStatus"],
+      buyerProof: "разделяет общие и приватные помещения",
       buyerBrief: {
         audienceContext: "Семья, которой важно разделить общую и приватную части дома",
         primaryGoal: "Сопоставить вертикальное зонирование и частное открытое пространство с планом жизни семьи",
@@ -739,6 +741,7 @@ test("three mocked synthetic listing scenarios preserve distinct property refere
         equipment: "встроенная техника перечислена в спецификации",
       },
       supportingKeys: ["complex", "ventilation", "climate", "equipment"],
+      buyerProof: "сравнивает инженерное оснащение",
       buyerBrief: {
         audienceContext: "Покупатель сравнивает квартиры по инженерному оснащению и составу установленного оборудования",
         primaryGoal: "Сравнить инженерные системы и установленное оборудование до выбора квартиры",
@@ -795,6 +798,8 @@ test("three mocked synthetic listing scenarios preserve distinct property refere
       assert.deepEqual(variants[0]?.strategyMap?.supportingFactKeys, scenario.supportingKeys, scenario.name);
       assert.ok(variants[0]?.description.endsWith("Запросите подробную презентацию ЖК в чате Авито."), scenario.name);
       assert.ok(variants[0]?.description.includes(scenario.persona.fullName), scenario.name);
+      assert.ok(variants[0]?.description.includes(scenario.buyerProof), scenario.name + ": buyer-specific proof missing");
+      assert.doesNotMatch(variants[0]!.title + variants[0]!.description, /комфортная жизнь|идеальное место|уникальное предложение|всё для жизни/iu, scenario.name + ": generic baseline language leaked into target copy");
     }
   } finally {
     globalThis.fetch = originalFetch;
