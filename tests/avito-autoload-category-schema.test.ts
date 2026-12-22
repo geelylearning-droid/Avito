@@ -137,4 +137,12 @@ test("resolves exact Avito category breadcrumbs and rejects ambiguous or guessed
   assert.throws(() => resolveAvitoAutoloadCategorySlug(tree, ["Квартиры"]), AvitoIntegrationError);
   assert.equal(resolveAvitoAutoloadCategorySlug(tree, ["Недвижимость", "Квартиры"]), "flats");
   assert.throws(() => resolveAvitoAutoloadCategorySlug(tree, ["Недвижимость", "Новостройки"]), AvitoIntegrationError);
+
+  const duplicateTree = parseAvitoAutoloadCategoryTree({
+    categories: [
+      { name: "Недвижимость", slug: "realty-a", nested: [{ flats: [{ name: "Квартиры", slug: "flats-a" }] }] },
+      { name: "Недвижимость", slug: "realty-b", nested: [{ flats: [{ name: "Квартиры", slug: "flats-b" }] }] },
+    ],
+  });
+  assert.throws(() => resolveAvitoAutoloadCategorySlug(duplicateTree, ["Недвижимость", "Квартиры"]), AvitoIntegrationError);
 });
