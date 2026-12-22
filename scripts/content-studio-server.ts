@@ -4042,6 +4042,70 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    const requestUrl = new URL(req.url ?? "/", "http://localhost");
+    const batchStatusMatch = requestUrl.pathname.match(/^\/api\/property-passport\/batch-draft\/([0-9a-f-]{36})$/i);
+    if (req.method === "GET" && batchStatusMatch) {
+      if (!newBuildBatchStore) { sendJson(res, 503, { error: "Хранилище массовой генерации недоступно." }); return; }
+      const batchId = batchStatusMatch[1]!;
+      const run = await newBuildBatchStore.getRun(batchId);
+      if (!run) { sendJson(res, 404, { error: "Партия генерации не найдена." }); return; }
+      const checkpoints = await newBuildBatchStore.loadCheckpoints(batchId);
+      const counts = { PENDING: 0, RUNNING: 0, GENERATED: 0, BLOCKED: 0, FAILED: 0 };
+      for (const item of checkpoints) counts[item.status] += 1;
+      sendJson(res, 200, { batchId, status: run.status, requestedCount: run.requestedCount, uniqueCount: run.uniqueCount, counts, checkpoints });
+      return;
+    }
+
+    if (req.method === "POST" && requestUrl.pathname === "/api/property-passport/batch-draft") {
+      if (!newBuildBatchStore || !pool) { sendJson(res, 503, { error: "Хранилище массовой генерации недоступно." }); return; }
+      const raw = await readBody(req, 100_000);
+      if (!isObject(raw) ||
+          typeof raw.passportId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.passportId) ||
+          !Number.isSafeInteger(raw.expectedPassportVersion) || Number(raw.expectedPassportVersion) < 1 ||
+          !Array.isArray(raw.selectedLotIds) || raw.selectedLotIds.length < 1 || raw.selectedLotIds.length > 500 ||
+          raw.selectedLotIds.some((id) => typeof id !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(id)) ||
+          !["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(String(raw.constructionStage)) ||
+          (raw.audience !== undefined && (typeof raw.audience !== "string" || raw.audience.length > 500))) {
+        sendJson(res, 400, { error: "Передайте паспорт, его версию, 1–500 корректных ID квартир и стадию строительства." }); return;
+      }
+      try {
+        parseBuyerBriefInput(raw);
+        const passportStore = new PostgresPropertyPassportStore(pool);
+        const latestPassport = await passportStore.getLatestVersion(raw.passportId);
+        if (!latestPassport || latestPassport.version !== Number(raw.expectedPassportVersion)) {
+          sendJson(res, 409, { error: "Паспорт изменился. Обновите рабочее пространство перед массовой генерацией.", status: "PASSPORT_VERSION_STALE" });
+          return;
+        }
+        const run = await newBuildBatchStore.createOrResumeRun({
+          passportId: raw.passportId,
+          passportVersion: Number(raw.expectedPassportVersion),
+          constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
+          selectedLotIds: raw.selectedLotIds as string[],
+        });
+        if (!activeNewBuildBatches.has(run.batchId)) {
+          activeNewBuildBatches.add(run.batchId);
+          void executeNewBuildBatch(run.batchId, raw).catch(async (error) => {
+            const message = error instanceof Error ? error.message : String(error);
+            try {
+              for (const checkpoint of await newBuildBatchStore.loadCheckpoints(run.batchId)) {
+                if (checkpoint.status !== "GENERATED" && checkpoint.status !== "BLOCKED") {
+                  await newBuildBatchStore.recordLotFailure(run.batchId, checkpoint.lotId, message);
+                }
+              }
+              await newBuildBatchStore.finalizeRun(run.batchId);
+            } catch (checkpointError) {
+              console.error("New-build batch checkpoint failure:", checkpointError);
+            }
+            console.error("New-build batch failed:", error);
+          }).finally(() => activeNewBuildBatches.delete(run.batchId));
+        }
+        sendJson(res, 202, { batchId: run.batchId, status: "RUNNING", resumed: run.status !== "QUEUED", requestedCount: run.requestedCount, uniqueCount: run.uniqueCount });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось запустить массовую генерацию." });
+      }
+      return;
+    }
+
     if (req.method === "POST" && req.url === "/api/property-passport/draft") {
       const fixtureMode = process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production";
       if (!apiKey && !fixtureMode) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
