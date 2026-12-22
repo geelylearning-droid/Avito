@@ -3744,7 +3744,7 @@ const server = createServer(async (req, res) => {
         sendJson(res, 409, { error: "Паспорт изменился после выбора файла. Обновите рабочее пространство и повторите импорт." }); return;
       }
       try {
-        const result = importApartmentInventoryCsv({
+        const importInput = {
           passport: latest.snapshot,
           versionNumber: latest.version + 1,
           fileName: raw.fileName,
