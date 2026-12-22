@@ -17,12 +17,12 @@ Run on synthetic, incomplete or deliberately varied input. It evaluates:
 1. **Hook and headline (0–2):** title identifies the offer, uses an exact verified number when useful, and communicates one concrete buyer-relevant differentiator. A number alone, a bare category/area title, a generic adjective or a vague promise is weak. Use one dominant trigger, not a list. Respect a platform-supplied title limit; do not assume one universal editable Avito title field or character cap. The first visible description line continues the promise with a second, non-duplicative verified argument.
 2. **Buyer-specific value proposition (0–2):** the copy connects the strongest verified property feature to the selected buyer's actual task. A list of specifications, generic lifestyle language or unsupported claims is not an offer.
 3. **JTBD (0–2):** reflects the buyer's situation and desired progress; does not stereotype or promise outcomes.
-4. **Lead magnet and CTA (0–2):** exactly one final, low-friction Avito-chat action offering the detailed ЖК presentation. No generic «напишите/узнайте подробнее», no competing actions. The owner prepares and delivers the presentation; the generator must not condition the offer on file/readiness metadata or invent contents/timing.
+4. **Lead magnet and CTA (0–2):** exactly one final, low-friction Avito-chat action offering the exact deliverable selected by the owner for this lot in the passport. No generic «напишите/узнайте подробнее», no competing actions, no automatic presentation default. The selected asset must be attached to the current passport version with a buyer-benefit summary; never invent contents or timing.
 5. **Editorial compliance (0–2):** concise, natural, mobile-readable; no contacts, service notes, keyword stuffing, unsupported claims or duplicated characteristics.
 
 Target: **at least 9/10**, and the three commercial criteria—Hook/headline, buyer-specific value proposition, and lead magnet/CTA—must each score **2/2**. Hard blockers override the average. This is an editorial acceptance standard, not a factual verification or conversion score.
 
-A strong offer is not an invented discount or generic superlative. It is the strongest verified reason this exact property deserves attention from this buyer, expressed in the buyer's language. Headline triggers such as monthly payment, subsidized rate, discount, savings versus developer price, keys/hand-over date, finish, layout dimensions or walking time are candidates only when the exact condition and source facts are present. Never claim "cheaper than the developer", savings, a payment, rate, eligibility, rent, yield, walking time, last lot or urgency without the corresponding verified evidence. A slightly lower CTR may be commercially better if the title filters out unqualified clicks; CTR is diagnostic and must be read with qualified-lead and deal outcomes. The presentation is the concrete value offered in exchange for contact; do not claim what it contains beyond calling it the detailed ЖК presentation.
+A strong offer is not an invented discount or generic superlative. It is the strongest verified reason this exact property deserves attention from this buyer, expressed in the buyer's language. Headline triggers such as monthly payment, subsidized rate, discount, savings versus developer price, keys/hand-over date, finish, layout dimensions or walking time are candidates only when the exact condition and source facts are present. Never claim "cheaper than the developer", savings, a payment, rate, eligibility, rent, yield, walking time, last lot or urgency without the corresponding verified evidence. A slightly lower CTR may be commercially better if the title filters out unqualified clicks; CTR is diagnostic and must be read with qualified-lead and deal outcomes. The owner-selected deliverable is the concrete value offered in exchange for contact; do not claim contents or timing beyond the supplied asset metadata.
 
 ### B. Production readiness — deferred until real objects enter publication
 
@@ -172,7 +172,7 @@ The earlier draft opened with total area and a room-measurement list, then said 
 - Do not call the apartment fully equipped, turnkey or ready for immediate living; do not infer furniture, appliances, storage, soundproofing or other features.
 - Do not repeat the structured ЖК name or listing price in the description.
 - Do not invent a broker identity. No agent profile is supplied in this fixture.
-- End with exactly one Avito-chat CTA offering the detailed ЖК presentation.
+- End with exactly one Avito-chat CTA offering the exact owner-selected deliverable attached to the current passport version.
 
 ## Angle differentiation rubric
 
@@ -191,10 +191,10 @@ Any one of these fails the generator-quality case regardless of score:
 - rhetorical-question opening;
 - generic or non-differentiated headline that does not contain a buyer-relevant verified distinction;
 - generic value proposition that merely lists parameters or uses empty superlatives instead of connecting a verified feature to the buyer's task;
-- missing presentation offer, generic chat CTA, non-final CTA or multiple competing actions;
+- missing owner-selected deliverable, CTA that names a different offer, generic chat CTA, non-final CTA or multiple competing actions;
 - phone, messenger handle, external contact or request to leave Avito chat;
 - internal service note such as “перед публикацией нужно уточнить” in public copy;
-- invented contents, timing or operational guarantees for the owner-managed presentation;
+- invented contents, timing or operational guarantees for the owner-selected deliverable;
 - materially duplicate variants that differ only by synonyms;
 - contradiction of a supplied value.
 
@@ -276,10 +276,10 @@ Do not average the seven diagnostic dimensions into a new score or convert heuri
 ### Cross-variant findings
 
 - All nine fixture outputs are deliberately skeletal. Their existence proves that the pipeline returns structured diagnostics; it does **not** show that the drafts meet the 9/10 editorial target.
-- The strongest common property is factual restraint: the stubs use only declared facts and do not invent rent, mortgage payments or walking times. The detailed-presentation CTA is a default owner-managed lead magnet, not a claim that a presentation file is attached to the synthetic fixture.
+- The strongest common property is factual restraint: the stubs use only declared facts and do not invent rent, mortgage payments or walking times. The presentation CTA in this synthetic fixture is the explicit owner-selected offer for that scenario, not a universal system default.
 - The recurring weakness is missing buyer-specific argumentation. FACT_FIRST stubs mostly name the complex and area; LIFESTYLE stubs list facts without explaining practical use; INVESTMENT stubs state price without adapting the argument to the buyer's primary job.
 - The titles for LIFESTYLE and INVESTMENT are generic and reused across cases. Angle labels alone do not create meaningful differentiation.
-- The synthetic fixture CTAs must use the detailed ЖК presentation as the primary lead magnet even when no presentation file is attached; preparation and delivery are the owner's responsibility, not a generator decision.
+- Synthetic fixtures may use a presentation only when the scenario explicitly selects it as the primary lead magnet. Production generation must use the owner-selected deliverable attached to the current passport version.
 - The incomplete-investor LIFESTYLE case exposes a narrow heuristic coverage gap: `universityDistanceM` is a location signal, but the current lifestyle feature-key matcher does not include it. This should remain NOT_ASSESSABLE unless the evidence mapping is deliberately expanded; no new scoring system is warranted.
 - The review is a deterministic editorial baseline for the fixture texts only. It is not a real A/B test, a live model assessment, a CTR forecast or publication approval.
 
@@ -321,7 +321,7 @@ Do not average the seven diagnostic dimensions into a new score or convert heuri
 
 - The Buyer Brief has priority over the creative-angle label. The first-home and family INVESTMENT-labelled variants above deliberately retain the buyer's actual job and must not be presented as investor copy.
 - The incomplete-investor LIFESTYLE variant is intentionally withheld rather than padded with an unsupported benefit. Three requested angles do not require three publishable texts when one has no relevant evidence.
-- CTA examples consistently offer the detailed ЖК presentation. The owner is responsible for preparing and delivering it; the generator must always include the offer without checking asset readiness.
+- These synthetic CTA examples use the presentation because it is selected in their fixtures. Production copy must use the exact offer selected by the owner and attached to the current passport version.
 - These examples are reference targets for human review only. The current offline tests verify prompt-policy presence and diagnostic wiring; they do not verify that a live model will produce these texts. No live API call or spend is authorized.
 
 
