@@ -33,22 +33,22 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     const titleProofPatterns: Record<string, RegExp> = {
       "first-home": /10,4 м²|16,8 м²/u,
       "family": /14,2 м²|11,8 м²|19,6 м²/u,
-      "investor-incomplete": /900 м|26,8 м²/u,
+      "investor-incomplete": /900 м/u,
     };
     const firstScreenProofPatterns: Record<string, Record<string, RegExp>> = {
       "first-home": {
-        FACT_FIRST: /кухня-гостиная\s*[—-]?\s*16,8 м²/iu,
+        FACT_FIRST: /кухня-гостиная 16,8 м² — место для готовки и отдыха/iu,
         LIFESTYLE: /Отдельная спальня 10,4 м² подойдёт паре/iu,
         INVESTMENT: /Отдельная спальня — 10,4 м²/u,
       },
       "family": {
-        FACT_FIRST: /кухня-гостиная 19,6 м²/iu,
-        LIFESTYLE: /Кухня-гостиная 19,6 м² подойдёт семье/iu,
+        FACT_FIRST: /Кухня-гостиная 19,6 м² остаётся общей зоной/iu,
+        LIFESTYLE: /Кухня-гостиная подойдёт семье/iu,
         INVESTMENT: /Две спальни — 14,2 и 11,8 м²/u,
       },
       "investor-incomplete": {
-        FACT_FIRST: /студия 26,8 м² на 14 этаже/u,
-        LIFESTYLE: /Площадь лота — 26,8 м²/u,
+        FACT_FIRST: /расстояние до университета — ориентир/iu,
+        LIFESTYLE: /близость университета — один из параметров сравнения/iu,
         INVESTMENT: /900 м до университета — ориентир для сравнения локаций/iu,
       },
     };
@@ -66,11 +66,20 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.ok(variant.strategyMap);
       assert.equal(variant.strategyMap.buyerNeed, scenario.fixture.buyerBrief.primaryGoal);
       const displayedArea = String(scenario.fixture.property.areaM2).replace(".", ",") + " м²";
-      assert.ok(firstScreen.includes(displayedArea), `${scenario.id}/${variant.angle}: first screen must orient the buyer with exact area ${displayedArea}; got: ${firstScreen}`);
-      assert.ok(firstScreen.includes(`${scenario.fixture.property.floor} этаже`), "first screen must include the exact floor");
+      const publicCopy = `${variant.title}\n${variant.description}`;
+      assert.doesNotMatch(publicCopy, new RegExp(displayedArea.replace(/[.*+?^${}()|[\]\\]/g, "\\      assert.ok(firstScreen.includes(displayedArea), `${scenario.id}/${variant.angle}: first screen must orient the buyer with exact area ${displayedArea}; got: ${firstScreen}`);
+      assert.ok(firstScreen.includes(`${scenario.fixture.property.floor} этаже`), "first screen must include the exact floor");"), "u"),
+        `${scenario.id}/${variant.angle}: total area is already a structured characteristic`);
+      assert.doesNotMatch(publicCopy, new RegExp(`${scenario.fixture.property.floor}\\s*(?:этаж|этаже)`, "iu"),
+        `${scenario.id}/${variant.angle}: floor is already a structured characteristic`);
+      assert.doesNotMatch(publicCopy, /(?:1-комнатная|2-комнатная|студия)/iu,
+        `${scenario.id}/${variant.angle}: room format is already a structured characteristic`);
+      assert.doesNotMatch(publicCopy, /черновая отделка|white-box/iu,
+        `${scenario.id}/${variant.angle}: finish is already a structured characteristic`);
+      assert.equal(variant.critique.intelligence.characteristicsOverlap.status, "PASS",
+        `${scenario.id}/${variant.angle}: public copy must not repeat displayed characteristics`);
       assert.ok(firstScreen.includes(scenario.id === "first-home" ? "ЖК «Северный парк»" : scenario.id === "family" ? "ЖК «Речной квартал»" : "ЖК «Маяк»"),
         "first screen must identify the exact complex");
-      assert.ok(!variant.description.slice(200).includes(displayedArea), "do not mechanically repeat structured area after the first screen");
       assert.ok(variant.strategyMap!.primaryArgument.length > 20);
       assert.ok(variant.strategyMap!.narrativeLogic.length > 20);
       assert.doesNotMatch(variant.strategyMap!.primaryArgument, /\\d[\\d\\s,.]*\\s*(?:₽|руб(?:лей|ля)?|млн\\s*₽)/iu,
@@ -154,8 +163,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(firstHome.variants[1]!.description, /10,4 м²/);
   assert.match(firstHome.variants[1]!.description, /кухн[а-яё-]*гостин[а-яё]*/iu,
     "the LIFESTYLE opening must add the separate-bedroom fact to the title's shared-space argument");
-  assert.match(firstHome.variants[1]!.description, /кухня-гостиная 16,8 м² — место для готовки и отдыха/iu);
-  assert.match(family.variants[1]!.description, /Кухня-гостиная 19,6 м² подойдёт семье, которой важно организовать общее пространство/iu);
+  assert.match(firstHome.variants[1]!.description, /кухня-гостиная остаётся местом для готовки и отдыха/iu);
+  assert.match(family.variants[1]!.description, /Кухня-гостиная подойдёт семье, которой важно организовать общее пространство/iu);
   assert.match(investor.variants[0]!.title, /900 м до университета/u,
     "investor FACT_FIRST should foreground the exact location input without claiming demand");
   assert.match(investor.variants[0]!.description, /не доказательств[оа] арендного спроса|не доказывает арендный спрос/u);
@@ -169,7 +178,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(family.variants[1]!.description, /11,8 м²/);
   assert.doesNotMatch(investor.variants[1]!.title, /6,45 млн ₽/u,
     "investment angle must not use the structured lot price as a headline hook");
-  assert.match(investor.variants[1]!.description, /900 м/,
+  assert.match(investor.variants[1]!.description, /близость университета/,
     "keep the exact university distance as a secondary location input, without converting it into a demand claim");
   assert.match(investor.variants[1]!.description, /Данных об арендной ставке/);
   assert.doesNotMatch(investor.variants[1]!.description, /окупаемость составит|доходность гарантирована/i);
