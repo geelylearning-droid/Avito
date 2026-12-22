@@ -269,31 +269,9 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
       const rowKey = `${normalizeHeader(buildingName)}::${normalizeHeader(unitReference)}`;
       if (seenRows.has(rowKey)) throw new Error("Повторяется сочетание корпуса и номера квартиры в файле.");
       seenRows.add(rowKey);
-      let building = buildings.find((item) => item.name.trim().toLocaleLowerCase("ru-RU") === buildingName.toLocaleLowerCase("ru-RU"));
-      if (!building) {
-        const id = safeId(input, "building", usedIds);
-        building = { id, complexId: input.passport.complex.id, name: buildingName };
-        buildings.push(building); createdBuildings += 1;
-      }
-      const externalId = readCell(row, columns.externalId);
-      const existing = lots.find((item) =>
-        item.buildingId === building!.id &&
-        ((externalId && (item as typeof item & { externalPropertyKey?: string }).externalPropertyKey === externalId) ||
-          item.unitReference.trim().toLocaleLowerCase("ru-RU") === unitReference.toLocaleLowerCase("ru-RU")));
-      let lotId: string;
-      if (existing) {
-        lotId = existing.id; updatedLots += 1;
-      } else {
-        lotId = safeId(input, "lot", usedIds);
-        lots.push({
-          id: lotId, buildingId: building.id, unitReference,
-          ...(externalId ? { externalPropertyKey: externalId } : {}),
-        } as typeof lots[number]);
-        createdLots += 1;
-      }
-      importedLotIds.add(lotId);
 
-      const values: Array<[keyof InventoryCsvColumnMap, string, string, "number" | "integer" | "text"]> = [
+      const values: Array<{ key: string; value: string | number; unit: string; columnIndex: number }> = [];
+      const definitions: Array<[keyof InventoryCsvColumnMap, string, string, "number" | "integer" | "text"]> = [
         ["propertyType", "lot.property_type", "тип", "text"],
         ["rooms", "lot.rooms", "комнаты", "integer"],
         ["area", "lot.total_area", "м²", "number"],
@@ -303,7 +281,7 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
         ["price", "lot.price", "RUB", "number"],
         ["availability", "lot.availability", "статус", "text"],
       ];
-      for (const [column, key, unit, kind] of values) {
+      for (const [column, key, unit, kind] of definitions) {
         const cell = readCell(row, columns[column]);
         if (cell === undefined) continue;
         let value: string | number;
@@ -321,8 +299,39 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
           if (key === "lot.floors_total" && number < 1) throw new Error(`Строка ${rowNumber}: этажность должна быть положительной.`);
           value = number;
         }
-        addFact(lotId, key, value, unit, rowNumber, columns[column]!);
+        values.push({ key, value, unit, columnIndex: columns[column]! });
       }
+
+      const buildingNameKey = buildingName.trim().toLocaleLowerCase("ru-RU");
+      let building = buildings.find((item) => item.name.trim().toLocaleLowerCase("ru-RU") === buildingNameKey);
+      if (!building) {
+        const id = safeId(input, "building", usedIds);
+        building = { id, complexId: input.passport.complex.id, name: buildingName };
+        buildings.push(building); createdBuildings += 1;
+      }
+      const externalId = readCell(row, columns.externalId);
+      const existing = lots.find((item) =>
+        item.buildingId === building!.id &&
+        ((externalId && item.externalPropertyKey === externalId) ||
+          item.unitReference.trim().toLocaleLowerCase("ru-RU") === unitReference.toLocaleLowerCase("ru-RU")));
+      let lotId: string;
+      if (existing) {
+        lotId = existing.id;
+        if (externalId && existing.externalPropertyKey && existing.externalPropertyKey !== externalId) {
+          throw new Error("Внешний ID квартиры не совпадает с ранее сохранённым ID.");
+        }
+        if (externalId && !existing.externalPropertyKey) {
+          const lotIndex = lots.findIndex((item) => item.id === existing.id);
+          lots[lotIndex] = { ...existing, externalPropertyKey: externalId };
+        }
+        updatedLots += 1;
+      } else {
+        lotId = safeId(input, "lot", usedIds);
+        lots.push({ id: lotId, buildingId: building.id, unitReference, ...(externalId ? { externalPropertyKey: externalId } : {}) });
+        createdLots += 1;
+      }
+      importedLotIds.add(lotId);
+      for (const value of values) addFact(lotId, value.key, value.value, value.unit, rowNumber, value.columnIndex);
     } catch (error) {
       errors.push({ row: rowNumber, code: "row_invalid", message: error instanceof Error ? error.message : "Не удалось обработать строку." });
     }
