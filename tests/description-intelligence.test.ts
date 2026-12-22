@@ -355,12 +355,19 @@ test("an owner-selected lead magnet is named in the final CTA, not merely in the
     leadMagnetAssets: [asset],
   });
   assert.ok(bodyOnly.quality.leadMagnet.issues.some((issue) => issue.includes("Выбранное владельцем предложение не названо")));
-  const inFinalCta = analyzeDescriptionIntelligence({
+  const titleOnly = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите в чат — отправлю «Видеообзор корпуса»."),
     facts,
     leadMagnetAssets: [asset],
   });
-  assert.ok(!inFinalCta.quality.leadMagnet.issues.some((issue) => issue.includes("Выбранное владельцем предложение не названо")));
+  assert.ok(!titleOnly.quality.leadMagnet.issues.some((issue) => issue.includes("Выбранное владельцем предложение не названо")));
+  assert.ok(titleOnly.quality.leadMagnet.issues.some((issue) => issue.includes("не объяснена его настроенная польза")));
+  const inFinalCta = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите в чат — отправлю «Видеообзор корпуса» с обзором входной группы и корпуса."),
+    facts,
+    leadMagnetAssets: [asset],
+  });
+  assert.equal(inFinalCta.quality.leadMagnet.issues.length, 0, "the final CTA names the selected asset and its configured buyer value");
 });
 
 test("unmatched numeric claims require review; unsupported declared claims block", () => {
