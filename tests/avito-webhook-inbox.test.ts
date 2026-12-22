@@ -45,6 +45,12 @@ class MemoryWebhookInbox implements AvitoWebhookInboxStore {
     }
     return ready;
   }
+  async renew(input:{id:string;owner:string;now:string;leaseExpiresAt:string}):Promise<boolean>{
+    const event=[...this.events.values()].find(e=>e.id===input.id);
+    if(!event||event.status!=="PROCESSING"||event.leaseOwner!==input.owner||
+      Date.parse(event.leaseExpiresAt??"")<=Date.parse(input.now))return false;
+    event.leaseExpiresAt=input.leaseExpiresAt;return true;
+  }
   async complete(input:{id:string;owner:string;processedAt:string}):Promise<boolean>{
     const event=[...this.events.values()].find(e=>e.id===input.id);
     if(!event||event.status!=="PROCESSING"||event.leaseOwner!==input.owner) return false;
@@ -149,6 +155,24 @@ test("webhook worker moves exhausted events to dead letter",async()=>{
   });
   assert.equal(result.deadLettered,1);
   assert.equal([...store.events.values()][0]?.status,"DEAD_LETTER");
+});
+
+test("webhook worker renews long-running event leases and respects bounded concurrency",async()=>{
+  const store=new MemoryWebhookInbox();
+  const first=normalizeAvitoWebhookEvent({...payload,id:"webhook-lease-1"},cryptoConfig,"2026-12-23T10:00:00.000Z")!;
+  const second=normalizeAvitoWebhookEvent({...payload,id:"webhook-lease-2"},cryptoConfig,"2026-12-23T10:00:00.000Z")!;
+  await store.accept(first);await store.accept(second);
+  const worker=new AvitoWebhookInboxWorker(store,cryptoConfig.encryptionKey,{
+    now:()=>new Date("2026-12-23T10:00:01.000Z"),leaseMs:1_000,concurrency:1,
+  });
+  const result=await worker.processBatch({
+    owner:"123e4567-e89b-42d3-a456-426614174000",limit:10,
+    async handle(){await new Promise(resolve=>setTimeout(resolve,450));},
+  });
+  assert.equal(result.claimed,1);
+  assert.equal(result.processed,1);
+  assert.equal([...store.events.values()].filter(e=>e.status==="PENDING").length,1);
+  assert.equal([...store.events.values()].filter(e=>e.status==="PROCESSED").length,1);
 });
 
 test("webhook worker retries handler failures without persisting exception text or PII",async()=>{
