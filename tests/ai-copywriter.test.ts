@@ -33,7 +33,7 @@ test("copy critique receives the same Buyer Brief and ready lead-magnet assets a
     { key: "areaM2", value: 56, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
   ];
   const brokerPersona = { fullName: "Анна Смирнова", role: "персональный брокер", responsibility: "сопровождение сделки" };
-  const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief, leadMagnetAssets: [asset], brokerPersona });
+  const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief, newBuild: true, leadMagnetAssets: [asset], brokerPersona });
   assert.equal(reviewed?.critique.intelligence.buyerBrief.supplied, true);
   assert.equal(reviewed?.critique.intelligence.quality.leadMagnet.readyAssetCount, 1);
   assert.equal(reviewed?.newBuildAcceptance?.checks.find((check) => check.id === "C3_PERSONAL_BROKER")?.passed, true, "the configured broker profile must reach acceptance through the content pipeline");
