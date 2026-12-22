@@ -324,3 +324,48 @@ This closes the repository-verifiable prompt-alignment slice only. The fixture t
 
 
 **Current next action — Passport Builder research:** implement the one-input name/URL path using approved source adapters, bounded safe discovery and evidence-preserving extraction; then extend the existing Complex Marketing Profile with evidence-linked buyer/JTBD, pains/objections and hooks. Reuse the current passport store, immutable versions and copywriter hand-off. Do not add paid APIs, live model calls, a second profile store or a parallel agent framework. Browser/operator acceptance and live-model copy quality remain separate deferred validations.
+
+---
+
+## Owner decision — bulk publication without current Avito API access (2026-12-22)
+
+**This section supersedes earlier MVP wording that treated manual copy/export as the terminal publication workflow.** Manual export remains a temporary fallback and useful test seam; the product target remains bulk publication of 300–500 distinct apartment listings for the owner's own agency account.
+
+### Product outcome
+
+One operator action should take an inventory batch through:
+
+Inventory import → existing passport/inventory records → existing single-lot copywriter → durable batch generation → per-lot QA → versioned Avito feed → feed hosting → authorized Autoload intake → per-lot outcome reconciliation.
+
+Reuse canonical lot, passport, provenance and content-version records. Do not create a parallel inventory store, generator, critic, publication state hidden in files, or a second analytics engine.
+
+### Access constraint and design decision
+
+The owner currently has no Avito API credentials or registered company/account access. Do not assume API, Autoload, tariff eligibility, category permissions or OAuth scopes are available. Do not bypass Avito access controls, automate the consumer UI as a substitute for authorized integration, borrow third-party credentials, or claim publication success without platform confirmation.
+
+Build and test the platform-independent preparation pipeline now. Keep Avito transport behind an adapter boundary:
+- **No-access mode:** generate and validate a candidate feed, expose an exportable artifact and validation report. Clearly show prepared / not submitted / not published.
+- **Authorized Autoload mode (later):** after the agency account has the required product access, use the official feed/profile/upload flow. API upload and v4 report synchronization are optional capabilities gated by verified account authorization.
+- **Manual export:** temporary operational fallback, not the north-star or reason to stop bulk preparation.
+
+### Revised implementation order
+
+1. **Batch generation integration (P0):** complete PR #364's bounded 1–500-lot orchestration by wiring it to the existing passport-backed single-lot generation route and UI. Add durable PostgreSQL checkpoints and restart-safe resume; caller-supplied previous results alone are not durable. Preserve independent lot facts, exact passport version/stage, immutable content lineage and deterministic result ordering. Fix classifier/persistence ordering hazards before integration.
+2. **Inventory import (P0):** inspect existing DOCX/RTF/manual intake and property inventory contracts first. Add CSV/XLSX only where no existing parser covers the required source format. Map columns into existing inventory/passport fields, retain source row/column provenance, validate 1–500 lots, stable source IDs, duplicates, required fields and partial row errors. Preview only ambiguous mappings; do not force field-by-field re-entry.
+3. **Feed contract and builder (P0):** verify the current official Avito XML schema/category field requirements when available. Implement one deterministic XML serializer and validator using canonical lot/content records. Require stable listing IDs, correct structured fields, escaped XML, photo URLs, per-lot diagnostics, feed version/hash and immutable artifact identity. Do not invent category fields. Synthetic contracts must be labelled provisional until official account/category acceptance.
+4. **Feed hosting (P0 after builder):** serve immutable feed versions from a stable HTTPS read-only endpoint or approved object storage. Do not expose admin routes, secrets, passport internals or ephemeral local disk. Feed and image URLs must be reachable by the platform; access tokens must be scoped and safely rotatable.
+5. **Autoload adapter and profile acceptance (P1, access-gated):** retain PR #365's fail-closed v4 read adapter as reference; verify official OpenAPI, OAuth grant/scopes, current profile contract, account/category eligibility, upload limits and profile overwrite behavior before enabling writes. Reuse existing OAuth/config/operation registry/execution safety and PostgreSQL; do not import the MCP server or its runtime/dependencies.
+6. **Publication reconciliation (P1, access-gated):** persist each upload run and item outcome in PostgreSQL; use current official report endpoints; reconcile unknown outcomes before retrying; retain remote IDs, errors and timestamps. Upload acceptance is not proof every item published.
+7. **Operator surface (P0 alongside 1–4):** one batch action, progress, resumable state, per-lot generated/blocked/failed/feed-invalid/published/rejected states and actionable errors. Human intervention only for exceptions and explicit external publication approval.
+8. **Scale acceptance:** offline tests at 1, 3 and 500 lots; duplicate IDs; partial generation; process restart; idempotent retry; malformed rows; XML escaping/schema validation; image/feed URL reachability; unknown remote outcome; partial platform rejection. Only after access exists, run a small authorized live pilot before increasing batch size.
+
+### Immediate execution focus
+
+Do not start with OAuth changes or another MCP audit. First inspect and complete the existing batch-generation path, then implement the smallest end-to-end offline slice: inventory rows → existing generation → durable results → feed artifact. Keep all work on feature branches/PRs; no merge to main, production migration, deployment, paid API/model call or live Avito mutation without explicit owner approval.
+
+### Status truth
+
+- PR #364: isolated batch primitive; not yet route/UI integrated and does not provide durable database checkpoints by itself.
+- PR #365: fail-closed Autoload v4 status adapter; no XML builder, feed hosting, upload mutation or verified account authorization.
+- Avito MCP audit: reference only; direct package integration rejected due to runtime/dependency mismatch and missing importer/feed builder.
+- No current Avito account acceptance or live publication has been performed.
