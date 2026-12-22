@@ -139,11 +139,14 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /must differ in the buyer argument and information order/i);
     assert.match(request.instructions, /different opening argument/i);
     assert.match(request.instructions, /FIELD SEPARATION/i);
+    assert.match(request.instructions, /Never repeat the listing price in the description/i);
+    assert.match(request.instructions, /Never repeat the exact complex name in the description/i);
+    assert.match(request.instructions, /do not restate them unless interpreting a fact adds a genuinely new practical explanation/i);
     assert.match(request.instructions, /Buyer Brief outranks the requested creative angle/i);
     assert.match(request.instructions, /must not turn the offer into an investment thesis/i);
     assert.match(request.instructions, /avoid empty CTAs such as/i);
     assert.match(request.instructions, /first description sentence must add a distinct supported reason/i);
-    assert.match(request.instructions, /first 200 characters answer two buyer questions: what exact ЖК is this, and what is the strongest verified reason to consider this particular lot/i);
+    assert.match(request.instructions, /first 200 characters answer one buyer question: what is the strongest verified reason to consider this particular lot/i);
     assert.match(request.instructions, /Do not force all available parameters into the opening/i);
     assert.match(request.instructions, /lead with one concrete differentiator that supports the supplied Buyer Brief/i);
     assert.doesNotMatch(request.instructions, /include at least two available core unit parameters/i);
