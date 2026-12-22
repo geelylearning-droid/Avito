@@ -2291,7 +2291,7 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
           ...(buyerBrief ? { buyerBrief } : {}),
         }, performanceObservations);
         if (result.status === "BLOCKED") return { result, contentVersionIds: [] as string[] };
-        const saved = await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content, newBuildAcceptance }, batchVariantRank) => ({
+        const versions = result.variants.map(({ angle, content, newBuildAcceptance }, batchVariantRank) => ({
           ...content,
           generator: {
             ...content.generator,
@@ -2310,28 +2310,29 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
             ...(buyerBrief ? { buyerBrief } : {}),
             ...(newBuildAcceptance ? { newBuildAcceptance } : {}),
           },
-        })));
-        if (!saved) throw new Error("Generated content was not persisted; the lot cannot be marked complete.");
-        const contentVersionIds = await contentStore.listBatchLotContentVersionIds(batchLotIdempotencyKey);
-        if (contentVersionIds.length < result.variants.length) {
-          throw new Error("Not all idempotent content versions could be recovered after persistence.");
-        }
-        return { result, contentVersionIds };
+        }));
+        return { result, contentVersionIds: [] as string[], property: result.input!.property, versions };
       },
       isBlocked: (value) => value.result.status === "BLOCKED",
-      persistLot: ({ lotId, idempotencyKey, leaseToken, status, result }) => {
+      persistLot: async ({ lotId, idempotencyKey, leaseToken, status, result }) => {
         if (!leaseToken) throw new Error("Batch worker lease token is missing.");
-        return batchStore.persistLotResult({
-        batchId,
-        lotId,
-        idempotencyKey,
-        leaseToken,
-        status,
-        contentVersionIds: result.contentVersionIds,
-        ...(status === "BLOCKED" ? {
+        if (status === "GENERATED") {
+          if (!result.property || !result.versions?.length) throw new Error("Generated batch draft is missing its persistence payload.");
+          result.contentVersionIds = await contentStore.saveBatchDraftWithLease({
+            property: result.property,
+            versions: result.versions,
+            batchId,
+            lotId,
+            idempotencyKey,
+            leaseToken,
+          });
+          return;
+        }
+        await batchStore.persistLotResult({
+          batchId, lotId, idempotencyKey, leaseToken, status,
+          contentVersionIds: [],
           errorMessage: result.result.issues.map((issue) => issue.code + ": " + issue.message).join("; "),
-        } : {}),
-      });
+        });
       },
       recordFailure: ({ lotId, leaseToken, error }) => {
         if (!leaseToken) throw new Error("Batch worker lease token is missing.");
