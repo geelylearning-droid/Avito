@@ -77,7 +77,7 @@ test("Avito webhook normalization encrypts the original envelope and exposes onl
   assert.throws(()=>decryptAvitoWebhookPayload(event,Buffer.alloc(32,7)));
 });
 
-test("Avito webhook event identity is stable across JSON key order and detects event-ID payload conflicts",()=>{
+test("Avito webhook event identity is stable across JSON key order and detects event-ID payload conflicts",async()=>{
   const first=normalizeAvitoWebhookEvent(payload,cryptoConfig,"2026-12-23T10:00:00.000Z")!;
   const reordered={
     payload:{value:{content:{text:"Buyer phone +7 900 000-00-00"},created:1790000190,id:"private-message-id",
