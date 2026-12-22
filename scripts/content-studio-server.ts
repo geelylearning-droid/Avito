@@ -4177,7 +4177,24 @@ const server = createServer(async (req, res) => {
       const checkpoints = await newBuildBatchStore.loadCheckpoints(batchId);
       const counts = { PENDING: 0, RUNNING: 0, GENERATED: 0, BLOCKED: 0, FAILED: 0 };
       for (const item of checkpoints) counts[item.status] += 1;
-      sendJson(res, 200, { batchId, status: run.status, requestedCount: run.requestedCount, uniqueCount: run.uniqueCount, counts, checkpoints });
+      const contentVersionIds = checkpoints.flatMap((item) => item.contentVersionIds);
+      const contentVersions = contentStore && contentVersionIds.length
+        ? await contentStore.listBatchLotContentVersions(contentVersionIds)
+        : [];
+      const versionsById = new Map(contentVersions.map((item) => [item.id, item]));
+      const results = checkpoints.map((item) => ({
+        lotId: item.lotId,
+        status: item.status,
+        ...(item.error ? { error: item.error } : {}),
+        attemptCount: item.attemptCount,
+        variants: item.contentVersionIds
+          .map((id) => versionsById.get(id))
+          .filter((version): version is NonNullable<typeof version> => Boolean(version)),
+      }));
+      sendJson(res, 200, {
+        batchId, status: run.status, passportId: run.passportId, passportVersion: run.passportVersion,
+        requestedCount: run.requestedCount, uniqueCount: run.uniqueCount, counts, checkpoints, results,
+      });
       return;
     }
 
