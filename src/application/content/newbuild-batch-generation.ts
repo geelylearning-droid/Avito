@@ -66,8 +66,9 @@ export function newBuildBatchIdempotencyKey(
   passportVersion: number,
   lotId: string,
   constructionStage: string,
+  generationContextHash = "",
 ): string {
-  return [passportId, passportVersion, lotId, constructionStage]
+  return [passportId, passportVersion, lotId, constructionStage, generationContextHash]
     .map((part) => encodeURIComponent(String(part).trim()))
     .join(":");
 }
@@ -103,7 +104,7 @@ export async function generateNewBuildBatch<TResult>(
     if (seen.has(lotId)) {
       duplicateResults.push({
         lotId,
-        idempotencyKey: newBuildBatchIdempotencyKey(input.passportId, input.passportVersion, lotId, input.constructionStage),
+        idempotencyKey: newBuildBatchIdempotencyKey(input.passportId, input.passportVersion, lotId, input.constructionStage, input.generationContextHash),
         status: "SKIPPED_DUPLICATE_INPUT",
       });
       continue;
