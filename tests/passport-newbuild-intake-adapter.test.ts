@@ -1522,6 +1522,7 @@ test("owner-attached presentation reaches the copywriter without approval workfl
         rightsStatus: "UNKNOWN" as const,
         displayLabel: "Презентация ЖК с планировками",
         leadMagnet: {
+          primary: true,
           deliverableSummary: "Готовая презентация с планировками и условиями покупки",
           primary: true,
         },
