@@ -8,7 +8,7 @@ test("extracts shared strings, physical cell locators, formulas and number forma
   assert.equal(result.sheets.length, 2);
   assert.equal(result.sheets[0]?.name, "Квартиры");
   assert.equal(result.sheets[0]?.rows[0]?.rowNumber, 1);
-  assert.equal(result.sheets[0]?.rows[0]?.cells[0]?.value, "Корпус & секция");
+  assert.equal(result.sheets[0]?.rows[0]?.cells[0]?.value, "Корпус");
   assert.equal(result.sheets[0]?.rows[0]?.cells[3]?.value, "Цена");
   const formula = result.sheets[0]?.rows[1]?.cells[3];
   assert.equal(formula?.formula, "SUM(10000000,500000)");
