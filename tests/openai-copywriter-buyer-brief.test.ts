@@ -666,7 +666,7 @@ test("fictional broker persona reaches the actual OpenAI request with anti-fabri
   assert.match(request!.instructions, /Do not invent biography, years of experience, credentials, awards/i);
   assert.match(request!.instructions, /If brokerPersona is absent, do not invent a name/i);
   assert.match(request!.instructions, /mandatory detailed ЖК presentation CTA remains the single final action/i);
-  assert.match(request!.instructions, /trustPattern \\(CIAN_EXPERT only when a supplied brokerPersona is naturally integrated/i);
+  assert.match(request!.instructions, /trustPattern \(CIAN_EXPERT only when a supplied brokerPersona is naturally integrated/i);
   assert.match(request!.instructions, /referencePattern \(one property narrative mechanism selected from SADOVYE_KVARTALY, SHAGAL, PRIME_PARK, CONCISE_FACTUAL/i);
 });
 
