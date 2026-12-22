@@ -319,7 +319,7 @@ function normalizeCharacteristicText(value: string): string {
     .trim();
 }
 function analyzeCharacteristicsOverlap(
-  description: string,
+  copyText: string,
   displayedCharacteristics: readonly string[] | undefined,
 ): CharacteristicsOverlapReport {
   if (!displayedCharacteristics?.length) {
@@ -329,13 +329,13 @@ function analyzeCharacteristicsOverlap(
       limitation: "Структурированные характеристики объявления не переданы; проверка пересечений не выполнялась.",
     };
   }
-  const normalizedDescription = normalizeCharacteristicText(description);
+  const normalizedCopyText = normalizeCharacteristicText(copyText);
   const repeatedCharacteristics = [...new Set(displayedCharacteristics
     .map((item) => item.trim())
     .filter((item) => item.length >= 3)
     .filter((item) => {
       const normalized = normalizeCharacteristicText(item);
-      return normalized.length >= 3 && normalizedDescription.includes(normalized);
+      return normalized.length >= 3 && normalizedCopyText.includes(normalized);
     }))];
   return {
     status: repeatedCharacteristics.length ? "REVIEW" : "PASS",
@@ -1178,16 +1178,16 @@ export function analyzeDescriptionIntelligence(input: {
   const factIntegrity = analyzeFactIntegrity(input.content, input.facts);
   const baseValidation = validateContent(input.content, input.facts);
   const characteristicsOverlap = analyzeCharacteristicsOverlap(
-    input.content.description,
+    input.content.title + "\\n" + input.content.description,
     input.displayedCharacteristics,
   );
   if (characteristicsOverlap.status === "REVIEW") {
     quality.issues.push({
-      code: "characteristics_description_overlap",
+      code: "characteristics_copy_overlap",
       severity: "REVIEW",
-      message: "Описание повторяет сведения из блока характеристик: " +
+      message: "Заголовок или описание повторяет сведения из блока характеристик: " +
         characteristicsOverlap.repeatedCharacteristics.join("; ") +
-        ". Удалите повтор или добавьте самостоятельную практическую ценность, не переписывая характеристику.",
+        ". Удалите повтор из заголовка/описания или добавьте самостоятельную практическую ценность, не переписывая характеристику.",
     });
   }
   if (semantic.unsupportedTerms.length) {
