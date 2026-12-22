@@ -603,3 +603,17 @@ The three target descriptions are now the response fixtures in the mocked model-
 - generic filler phrases do not leak into the target examples.
 
 This makes the **reference target** more concrete and protects its fact lineage. It still does not measure live-model output: the mocked transport returns authored target text. It also does not establish a 9/10 acceptance score, human buyer preference, lead quality or conversion. The existing production acceptance gate and fact-integrity diagnostics remain the evaluation tools; no second scoring system is introduced.
+
+
+## P1.49 — Default angle selection follows the Buyer Brief (2026-12-22)
+
+A review of the shared generation pipeline found a strategy-selection defect: when callers did not explicitly pass `requiredAngles`, `generateCopyVariants` requested all three angles even for a supplied new-build Buyer Brief whose primary goal was owner-occupation. The downstream critic could flag an investment/buyer mismatch, but the generator still spent a variant slot producing an angle that did not serve that buyer.
+
+**Correction:** when `newBuild=true`, a Buyer Brief is present, and the caller has not explicitly overridden `requiredAngles`, the shared generator now derives angles from the existing `requiredNewBuildCopyAngles` evidence rules:
+- first-home owner-occupier: FACT_FIRST + LIFESTYLE when a trusted functional layout fact exists; no INVESTMENT angle;
+- family owner-occupier: FACT_FIRST + LIFESTYLE when room/layout evidence exists; no INVESTMENT angle;
+- buyer explicitly considering rental/investment: FACT_FIRST + INVESTMENT when a trusted entry-price fact exists; LIFESTYLE is not fabricated from a bare university-distance fact.
+
+Explicit `requiredAngles` remains authoritative. Non-new-build calls and calls without a Buyer Brief retain the prior default behavior, avoiding an unrelated behavior change.
+
+The existing three-case offline pipeline regression now asserts the derived angle list reaches the model request and that any extra angle returned by a misbehaving model is filtered before review. It checks two variants for each owner-occupier case and two for the incomplete investor case. This is a deterministic selection/contract test; the model response remains mocked, and it does not prove live model copy quality.
