@@ -339,28 +339,40 @@ function importApartmentInventoryParsed(
       if (externalId && seenExternalIds.has(externalId)) throw new Error("Повторяется внешний ID квартиры в файле.");
       if (externalId) seenExternalIds.add(externalId);
       const buildingNameKey = buildingName.trim().toLocaleLowerCase("ru-RU");
-      let building = buildings.find((item) => item.name.trim().toLocaleLowerCase("ru-RU") === buildingNameKey);
+      const existingBuilding = buildings.find((item) => item.name.trim().toLocaleLowerCase("ru-RU") === buildingNameKey);
+      const externalMatches = externalId ? lots.filter((item) => item.externalPropertyKey === externalId) : [];
+      if (externalMatches.length > 1) throw new Error("В паспорте несколько квартир с одинаковым внешним ID; требуется ручное сопоставление.");
+      const locationMatches = existingBuilding
+        ? lots.filter((item) => item.buildingId === existingBuilding.id &&
+            item.unitReference.trim().toLocaleLowerCase("ru-RU") === unitReference.toLocaleLowerCase("ru-RU"))
+        : [];
+      if (locationMatches.length > 1) throw new Error("В паспорте несколько квартир с таким корпусом и номером; требуется ручное сопоставление.");
+      if (externalMatches.length === 1 && locationMatches.length === 1 &&
+          externalMatches[0]!.id !== locationMatches[0]!.id) {
+        throw new Error("Внешний ID и сочетание корпуса/квартиры указывают на разные объекты.");
+      }
+      const existing = externalMatches[0] ?? locationMatches[0];
+      if (existing && externalMatches.length === 1 &&
+          (!existingBuilding || existing.buildingId !== existingBuilding.id ||
+            existing.unitReference.trim().toLocaleLowerCase("ru-RU") !== unitReference.toLocaleLowerCase("ru-RU"))) {
+        throw new Error("Внешний ID уже связан с другой квартирой. Автоматическое перемещение квартиры запрещено.");
+      }
+      if (existing && externalId && existing.externalPropertyKey && existing.externalPropertyKey !== externalId) {
+        throw new Error("Внешний ID квартиры не совпадает с ранее сохранённым ID.");
+      }
+      let building = existingBuilding;
       if (!building) {
+        if (existing) throw new Error("Нельзя автоматически перенести существующую квартиру в новый корпус.");
         const id = safeId(input, "building", usedIds);
         building = { id, complexId: input.passport.complex.id, name: buildingName };
         buildings.push(building); createdBuildings += 1;
       }
-      const existing = lots.find((item) =>
-        (externalId && item.externalPropertyKey === externalId) ||
-        (item.buildingId === building!.id &&
-          item.unitReference.trim().toLocaleLowerCase("ru-RU") === unitReference.toLocaleLowerCase("ru-RU")));
       let lotId: string;
       if (existing) {
         lotId = existing.id;
-        if (externalId && existing.externalPropertyKey && existing.externalPropertyKey !== externalId) {
-          throw new Error("Внешний ID квартиры не совпадает с ранее сохранённым ID.");
-        }
-        if (externalId || existing.buildingId !== building.id || existing.unitReference !== unitReference) {
+        if (externalId && !existing.externalPropertyKey) {
           const lotIndex = lots.findIndex((item) => item.id === existing.id);
-          lots[lotIndex] = {
-            ...existing, buildingId: building.id, unitReference,
-            ...(externalId ? { externalPropertyKey: externalId } : {}),
-          };
+          lots[lotIndex] = { ...existing, externalPropertyKey: externalId };
         }
         updatedLots += 1;
       } else {
