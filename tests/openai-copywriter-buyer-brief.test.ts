@@ -663,6 +663,7 @@ test("fictional broker persona reaches the actual OpenAI request with anti-fabri
   const payload = JSON.parse(request!.input) as { brokerPersona: typeof brokerPersona };
   assert.deepEqual(payload.brokerPersona, brokerPersona);
   assert.match(request!.instructions, /when brokerPersona is supplied, use that exact fictional or owner-supplied identity naturally/i);
+  assert.match(request!.instructions, /without gendered pronouns or guessed grammatical gender/i);
   assert.match(request!.instructions, /Do not invent biography, years of experience, credentials, awards/i);
   assert.match(request!.instructions, /If brokerPersona is absent, do not invent a name/i);
   assert.match(request!.instructions, /mandatory detailed ЖК presentation CTA remains the single final action/i);
