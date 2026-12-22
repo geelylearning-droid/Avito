@@ -16,6 +16,7 @@ import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywri
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { exactPhotoHash, findExactDuplicates } from "../src/application/media/photo-intelligence.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
+import { PostgresAgentProfileStore } from "../src/infrastructure/db/postgres-agent-profile-store.js";
 import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/postgres-listing-content-assignment-store.js";
 import { buildCompetitorSnapshot } from "../src/application/competitive-intelligence/competitor-url.js";
 import { PostgresCompetitorObservationStore } from "../src/infrastructure/db/postgres-competitor-observation-store.js";
@@ -90,6 +91,7 @@ const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
 const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
+const agentProfileStore = pool ? new PostgresAgentProfileStore(pool) : undefined;
 const newBuildBatchStore = pool ? new PostgresNewBuildBatchStore(pool) : undefined;
 const activeNewBuildBatches = new Set<string>();
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
@@ -125,6 +127,14 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 @media(max-width:850px){.layout{grid-template-columns:1fr}.panel{position:static}.shell{padding:22px 14px 50px}h1{font-size:28px}header{margin-bottom:24px}}
 </style></head><body><main class="shell">
 <header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header>
+<section id="agent-profile-panel" class="photo-panel" style="margin:0 0 16px">
+  <h2>Профиль ответственного агента</h2>
+  <p>Заполните один раз. Имя и ответственность будут автоматически использоваться в объявлениях. Не указывайте телефон и личные контакты.</p>
+  <div class="twocol"><div class="field"><label for="agent-profile-name">Имя и фамилия</label><input id="agent-profile-name" maxlength="120" autocomplete="name" placeholder="Например, Никита Иванов"></div><div class="field"><label for="agent-profile-role">Роль</label><input id="agent-profile-role" maxlength="120" placeholder="Например, специалист по новостройкам"></div></div>
+  <div class="field"><label for="agent-profile-company">Агентство / компания (необязательно)</label><input id="agent-profile-company" maxlength="160" placeholder="Название агентства"></div>
+  <div class="field"><label for="agent-profile-responsibility">За что отвечает агент в сделке</label><textarea id="agent-profile-responsibility" maxlength="240" placeholder="Например, подбор квартиры и сопровождение покупки"></textarea></div>
+  <div class="result-actions"><button class="copy" id="agent-profile-save" type="button">Сохранить профиль</button><span class="muted" id="agent-profile-status" aria-live="polite">Загружаем профиль…</span></div>
+</section>
 <section id="newbuild-workflow-intro" class="photo-panel" style="margin:0 0 16px">
   <h1 style="margin:0 0 8px">Подготовка объявления о новостройке</h1>
   <p class="sub" style="margin:0 0 8px">Основной рабочий процесс: паспорт объекта → работа с фактами → генерация и редактура объявления. Используйте подтверждённые сведения; неподтверждённые факты не попадут в текст.</p>
@@ -481,6 +491,11 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </main>
 <script>
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
+const agentProfileFields={fullName:document.getElementById("agent-profile-name"),role:document.getElementById("agent-profile-role"),companyName:document.getElementById("agent-profile-company"),responsibility:document.getElementById("agent-profile-responsibility")};
+const agentProfileStatus=document.getElementById("agent-profile-status"),agentProfileSave=document.getElementById("agent-profile-save");
+async function loadAgentProfile(){try{const r=await fetch("/api/agent-profile",{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось загрузить профиль");const p=d.profile;if(p){agentProfileFields.fullName.value=p.fullName||"";agentProfileFields.role.value=p.role||"";agentProfileFields.companyName.value=p.companyName||"";agentProfileFields.responsibility.value=p.responsibility||"";agentProfileStatus.textContent="Профиль сохранён · обновлён "+new Date(p.updatedAt).toLocaleString("ru-RU");}else{agentProfileStatus.textContent="Профиль не заполнен. Черновики можно создавать, но они не будут готовы к публикации.";}}catch(e){agentProfileStatus.textContent=e.message||"Профиль недоступен";}}
+agentProfileSave.addEventListener("click",async()=>{agentProfileSave.disabled=true;agentProfileStatus.textContent="Сохраняем…";try{const r=await fetch("/api/agent-profile",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({fullName:agentProfileFields.fullName.value,role:agentProfileFields.role.value,companyName:agentProfileFields.companyName.value,responsibility:agentProfileFields.responsibility.value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось сохранить профиль");agentProfileStatus.textContent="Профиль сохранён · "+new Date(d.profile.updatedAt).toLocaleString("ru-RU");}catch(e){agentProfileStatus.textContent=e.message||"Ошибка сохранения";}finally{agentProfileSave.disabled=false;}});
+void loadAgentProfile();
 let seriesDraftHistoryKey="",seriesDraftHistory=[];
 const photoFiles=document.getElementById("photo-files"),photoButton=document.getElementById("analyze-photos"),photoResults=document.getElementById("photo-results"),photoNotice=document.getElementById("photo-notice");
 const marketTypeSelect=document.getElementById("market-type"),newBuildFields=document.getElementById("newbuild-fields"),newBuildMediaPanel=document.getElementById("newbuild-media-panel"),newBuildReview=document.getElementById("newbuild-review");
@@ -2441,6 +2456,18 @@ const server = createServer(async (req, res) => {
         "cache-control": "no-store",
       });
       res.end("Требуется авторизация");
+      return;
+    }
+    if (req.method === "GET" && req.url === "/api/agent-profile") {
+      if (!agentProfileStore) { sendJson(res, 503, { error: "Для хранения профиля настройте DATABASE_URL и примените миграцию 0067." }); return; }
+      sendJson(res, 200, { profile: await agentProfileStore.get() ?? null });
+      return;
+    }
+    if (req.method === "PUT" && req.url === "/api/agent-profile") {
+      if (!agentProfileStore) { sendJson(res, 503, { error: "Для хранения профиля настройте DATABASE_URL и примените миграцию 0067." }); return; }
+      const raw = await readBody(req, 10_000);
+      try { sendJson(res, 200, { profile: await agentProfileStore.save(raw) }); }
+      catch (error) { sendJson(res, 400, { error: error instanceof Error ? error.message : "Не удалось сохранить профиль." }); }
       return;
     }
     if (req.method === "GET" && req.url === "/") {
