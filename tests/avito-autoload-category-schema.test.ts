@@ -46,6 +46,11 @@ test("parses XML field tags, allowed values and conditional dependencies", () =>
       content: [{
         field_type: "select", data_type: "integer", required: true, required_by_dependency: false,
         values: [{ value: "1" }, { value: "2" }],
+        values_link_json: "https://api.avito.ru/autoload/catalog/rooms.json",
+        values_link_xml: "https://api.avito.ru/autoload/catalog/rooms.xml",
+        is_catalog: true, name_in_catalog: "rooms", values_range: { min: 1, max: 5 },
+        dependencies_text: ["Показывать для квартир"],
+        warnings: [{ title: "Уточнение", content: "Значение зависит от категории" }],
         dependencies: [{ action: "visible", clause: "and", pairs: [{ clause: "value", source_field_tag: "Category", values: ["Квартиры"] }] }],
       }],
     }, {
@@ -57,6 +62,11 @@ test("parses XML field tags, allowed values and conditional dependencies", () =>
   assert.equal(schema.fields[0]?.content[0]?.required, true);
   assert.equal(schema.fields[0]?.content[0]?.values.length, 2);
   assert.equal(schema.fields[0]?.content[0]?.dependencies.length, 1);
+  assert.equal(schema.fields[0]?.content[0]?.valuesLinkJson, "https://api.avito.ru/autoload/catalog/rooms.json");
+  assert.equal(schema.fields[0]?.content[0]?.valuesLinkXml, "https://api.avito.ru/autoload/catalog/rooms.xml");
+  assert.equal(schema.fields[0]?.content[0]?.isCatalog, true);
+  assert.equal(schema.fields[0]?.content[0]?.valuesRange?.max, 5);
+  assert.equal(schema.fields[0]?.content[0]?.warnings.length, 1);
   assert.equal(schema.fields[1]?.feedFormats.includes("xml"), false);
   assert.equal(schema.fields[1]?.children[0]?.tag, "SubField");
   assert.equal(schema.fields[1]?.children[0]?.feedFormats.includes("xml"), true);
