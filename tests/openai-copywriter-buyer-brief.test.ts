@@ -141,12 +141,12 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /The complex layer describes the environment belonging to the project; the location layer describes the wider district/i);
     assert.match(request.instructions, /EDITORIAL_REFERENCES, not performance winners/i);
     assert.match(request.instructions, /sequence of buyer decisions, not a pile of property facts/i);
-    assert.match(request.instructions, /named person accepts responsibility for this exact lot/i);
-    assert.match(request.instructions, /tangible intermediate information product/i);
+    assert.match(request.instructions, /only when a real configured agent profile for this listing is supplied/i);
+    assert.match(request.instructions, /The detailed ЖК presentation is always the primary lead magnet/i);
     assert.match(request.instructions, /Do not condition this CTA on an attached asset, passport version, approval flag or delivery SLA/i);
     assert.match(request.instructions, /When input.newBuild is false, do not apply new-build-only CTA rules/i);
     assert.match(request.instructions, /The canonical NEW_BUILD CTA policy above is the only source of presentation-offer rules/i);
-    assert.match(request.instructions, /exact lot → practical use → honest limitations → building\/complex → location/i);
+    assert.match(request.instructions, /Then move through distinct layers: apartment and its room-use logic; building\/complex environment; wider location/i);
     assert.match(request.instructions, /ANGLE STRATEGY/i);
     assert.match(request.instructions, /must differ in the buyer argument and information order/i);
     assert.match(request.instructions, /different opening argument/i);
