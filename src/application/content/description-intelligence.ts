@@ -74,10 +74,13 @@ export function isLeadMagnetBoundToPassportVersion(
   const media = version.snapshot.media.find((item) => item.id === evidence.passportMediaId);
   const artifact = version.snapshot.artifacts.find((item) => item.id === evidence.passportArtifactId);
   const source = artifact && version.snapshot.sources.find((item) => item.id === artifact.sourceId);
+  const mediaLabelAndSummary = ((media?.displayLabel ?? "") + " " + (media?.leadMagnet?.deliverableSummary ?? "")).toLocaleLowerCase("ru");
   const mediaLeadMagnetKind = media?.kind === "PRESENTATION" ? "PRESENTATION"
     : media?.kind === "VIDEO" ? "VIDEO"
       : media?.kind === "UNIT_PLAN" || media?.kind === "MASTER_PLAN" ? "FLOOR_PLAN"
-        : "OTHER";
+        : media?.kind === "DOCUMENT" && /расч[её]т[^.!?\n]{0,40}платеж/.test(mediaLabelAndSummary) ? "PAYMENT_CALCULATION"
+          : media?.kind === "OTHER" && /гид[^.!?\n]{0,30}район|инфраструктурн[^.!?\n]{0,20}гайд/.test(mediaLabelAndSummary) ? "NEIGHBORHOOD_GUIDE"
+            : "OTHER";
   if (!media || !artifact || !source || mediaLeadMagnetKind !== asset.kind || media.artifactId !== artifact.id ||
       media.leadMagnet?.deliverableSummary !== asset.deliverableSummary ||
       media.sourceId !== artifact.sourceId ||
@@ -932,8 +935,9 @@ function analyzeQuality(
   // a component of that presentation, not a second independently promised asset.
   const presentationContainsFloorPlan = detectedLeadMagnetKinds.includes("PRESENTATION") &&
     /презентац[а-яё]*[^.!?\n]{0,100}(?:планировк[а-яё]*|схем[а-яё]* квартиры)/i.test(description);
+  const ctaText = ctaSentences.join(" ");
   const ownerSelectedOfferKinds = assets
-    .filter((asset) => asset.title.trim().length >= 3 && description.toLocaleLowerCase("ru").includes(asset.title.trim().toLocaleLowerCase("ru")))
+    .filter((asset) => asset.title.trim().length >= 3 && ctaText.toLocaleLowerCase("ru").includes(asset.title.trim().toLocaleLowerCase("ru")))
     .map((asset) => asset.kind);
   const proposedLeadMagnetKinds = ownerSelectedOfferKinds.length
     ? [...new Set(ownerSelectedOfferKinds)]
