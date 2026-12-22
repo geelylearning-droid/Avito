@@ -232,6 +232,60 @@ function requestPinned(
   });
 }
 
+/**
+ * Checks a public URL against the origin's robots.txt. Only an explicit HTTP
+ * 404 is treated as an absent policy; all other retrieval failures fail closed.
+ * The optional cache is intended to be shared for one bounded intake.
+ */
+export async function assertRobotsTxtAllows(
+  input: string,
+  options: SafeHtmlFetchOptions = {},
+): Promise<void> {
+  const target = validatePublicHttpUrl(input);
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const resolveHost = options.resolveHost ?? resolvePublicHost;
+  const request = options.request ?? requestPinned;
+  const now = options.now ?? (() => new Date());
+  const robotsCache = options.robotsCache ?? new Map<string, { checkedAt: number; body: string | null }>();
+  const cacheTtlMs = options.robotsCacheTtlMs ?? 5 * 60 * 1000;
+  if (!Number.isSafeInteger(cacheTtlMs) || cacheTtlMs < 0) {
+    throw new Error("robots.txt cache TTL must be a non-negative safe integer.");
+  }
+
+  const cached = robotsCache.get(target.origin);
+  let body: string | null;
+  if (cached && now().getTime() - cached.checkedAt <= cacheTtlMs) {
+    body = cached.body;
+  } else {
+    try {
+      const robots = await fetchPublicHtmlInternal(new URL("/robots.txt", target.origin).toString(), {
+        timeoutMs: Math.min(timeoutMs, 8_000),
+        maxBytes: 128 * 1024,
+        maxRedirects: 2,
+        hostLimiter: options.hostLimiter,
+        allowedOrigins: [target.origin],
+        resolveHost,
+        request,
+        acceptedContentTypes: ["text/plain", "text/html", "application/octet-stream"],
+        researchStore: options.researchStore,
+        cacheTtlMs,
+      }, true);
+      body = robots.body;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!message.includes("HTTP 404")) {
+        throw new Error("robots.txt could not be verified; collection is blocked: " + message);
+      }
+      body = null;
+    }
+    robotsCache.set(target.origin, { checkedAt: now().getTime(), body });
+  }
+
+  if (body === null) return;
+  const decision = evaluateRobotsPolicy(body, target, options.robotsUserAgent ?? "AvitoContentStudio");
+  if (!decision.allowed) throw new Error("robots.txt disallows this resource; collection is blocked: " + decision.reason);
+}
+
 async function fetchPublicHtmlInternal(
   input: string,
   options: SafeHtmlFetchOptions = {},
@@ -258,49 +312,9 @@ async function fetchPublicHtmlInternal(
     throw new Error("Requested URL is outside the configured allowed origins.");
   }
 
-  const robotsCache = options.robotsCache ?? new Map<string, { checkedAt: number; body: string | null }>();
-  const robotsCacheTtlMs = options.robotsCacheTtlMs ?? 5 * 60 * 1000;
-  if (!Number.isSafeInteger(robotsCacheTtlMs) || robotsCacheTtlMs < 0) {
-    throw new Error("robots.txt cache TTL must be a non-negative safe integer.");
+  if (options.respectRobotsTxt && !skipRobotsCheck) {
+    await assertRobotsTxtAllows(currentUrl.toString(), options);
   }
-  const assertRobotsAllowed = async (target: URL): Promise<void> => {
-    if (!options.respectRobotsTxt || skipRobotsCheck) return;
-    const cacheKey = target.origin;
-    const cachedPolicy = robotsCache.get(cacheKey);
-    let robotsBody: string | null;
-    if (cachedPolicy && now().getTime() - cachedPolicy.checkedAt <= robotsCacheTtlMs) {
-      robotsBody = cachedPolicy.body;
-    } else {
-      try {
-        const robots = await fetchPublicHtmlInternal(new URL("/robots.txt", target.origin).toString(), {
-          timeoutMs: Math.min(timeoutMs, 8_000),
-          maxBytes: 128 * 1024,
-          maxRedirects: 2,
-          hostLimiter: options.hostLimiter,
-          allowedOrigins: [target.origin],
-          resolveHost,
-          request,
-          acceptedContentTypes: ["text/plain", "text/html", "application/octet-stream"],
-          researchStore: options.researchStore,
-          cacheTtlMs: robotsCacheTtlMs,
-          onNetworkFetch: options.onNetworkFetch,
-        }, true);
-        robotsBody = robots.body;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (!message.includes("HTTP 404")) {
-          throw new Error("robots.txt could not be verified; collection is blocked: " + message);
-        }
-        robotsBody = null;
-      }
-      robotsCache.set(cacheKey, { checkedAt: now().getTime(), body: robotsBody });
-    }
-    if (robotsBody === null) return;
-    const decision = evaluateRobotsPolicy(robotsBody, target, options.robotsUserAgent ?? "AvitoContentStudio");
-    if (!decision.allowed) throw new Error("robots.txt disallows this resource; collection is blocked: " + decision.reason);
-  };
-
-  await assertRobotsAllowed(currentUrl);
   let staleCached: Awaited<ReturnType<PostgresPropertyResearchStore["getFreshResponse"]>> = null;
   if (options.researchStore) {
     const cached = await options.researchStore.getFreshResponse(currentUrl.toString());
@@ -386,7 +400,7 @@ async function fetchPublicHtmlInternal(
         if (allowedOrigins && !allowedOrigins.includes(nextUrl.origin)) {
           throw new Error("Redirect target is outside the configured allowed origins.");
         }
-        await assertRobotsAllowed(nextUrl);
+        if (options.respectRobotsTxt && !skipRobotsCheck) await assertRobotsTxtAllows(nextUrl.toString(), options);
         currentUrl = nextUrl;
         continue;
       }
