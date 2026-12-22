@@ -2226,9 +2226,11 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
   const run = await batchStore.getRun(batchId);
   if (!run) throw new Error("Batch run not found.");
   const passportStore = new PostgresPropertyPassportStore(pool);
-  const latestPassport = await passportStore.getLatestVersion(run.passportId);
-  if (!latestPassport || latestPassport.version !== run.passportVersion) {
-    throw new Error("Версия паспорта изменилась. Создайте новую партию на актуальной версии.");
+  // A durable batch is bound to the immutable snapshot captured at creation.
+  // Resume must load that exact historical version even if a newer passport exists.
+  const pinnedPassport = await passportStore.getVersion(run.passportId, run.passportVersion);
+  if (!pinnedPassport) {
+    throw new Error("Зафиксированная версия паспорта для партии не найдена.");
   }
   const fixtureMode = process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production";
   if (!apiKey && !fixtureMode) throw new Error("На сервере не задан OPENAI_API_KEY");
@@ -2257,7 +2259,7 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
   // Pin every lot to the exact passport snapshot captured for this batch.
   const leaseHeartbeats = new Map<string, ReturnType<typeof setInterval>>();
   const pinnedPassportStore = {
-    getLatestVersion: async (passportId: string) => passportId === run.passportId ? latestPassport : undefined,
+    getLatestVersion: async (passportId: string) => passportId === run.passportId ? pinnedPassport : undefined,
     ...(passportStore.getUploadArtifact
       ? { getUploadArtifact: passportStore.getUploadArtifact.bind(passportStore) }
       : {}),
