@@ -55,7 +55,7 @@ import { buildComplexMarketingProfile } from "../src/application/property/build-
 import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
 import { addPassportFact } from "../src/application/property/add-passport-fact.js";
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
-import { importApartmentInventoryCsv } from "../src/application/property/import-apartment-inventory-csv.js";
+import { importApartmentInventoryCsv, importApartmentInventoryXlsx } from "../src/application/property/import-apartment-inventory-csv.js";
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
 import { extractRtfDocument } from "../src/integrations/property-collector/rtf-document-extractor.js";
