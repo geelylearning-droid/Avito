@@ -1,0 +1,120 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  generateNewBuildBatch,
+  newBuildBatchIdempotencyKey,
+} from "../src/application/content/newbuild-batch-generation.js";
+
+test("batch generation runs unique lots independently with bounded concurrency", async () => {
+  let active = 0;
+  let maximumActive = 0;
+  const generated: string[] = [];
+  const persisted: string[] = [];
+
+  const result = await generateNewBuildBatch({
+    passportId: "passport-1",
+    passportVersion: 3,
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1", "lot-2", "lot-1", "lot-3", "lot-4"],
+    concurrency: 2,
+    generateLot: async (lotId) => {
+      active += 1;
+      maximumActive = Math.max(maximumActive, active);
+      await new Promise((resolve) => setTimeout(resolve, lotId === "lot-1" ? 8 : 2));
+      generated.push(lotId);
+      active -= 1;
+      return { lotId, status: lotId === "lot-4" ? "BLOCKED" : "READY" };
+    },
+    persistLot: async ({ lotId }) => { persisted.push(lotId); },
+    isBlocked: (value) => value.status === "BLOCKED",
+  });
+
+  assert.equal(result.requestedCount, 5);
+  assert.equal(result.uniqueCount, 4);
+  assert.equal(maximumActive, 2);
+  assert.deepEqual(new Set(generated), new Set(["lot-1", "lot-2", "lot-3", "lot-4"]));
+  assert.deepEqual(new Set(persisted), new Set(generated));
+  assert.deepEqual(result.results.map((item) => item.lotId), ["lot-1", "lot-1", "lot-2", "lot-3", "lot-4"]);
+  assert.equal(result.results[0]?.status, "GENERATED");
+  assert.equal(result.results[1]?.status, "SKIPPED_DUPLICATE_INPUT");
+  assert.deepEqual(result.summary, {
+    GENERATED: 3,
+    BLOCKED: 1,
+    FAILED: 0,
+    SKIPPED_ALREADY_COMPLETED: 0,
+    SKIPPED_DUPLICATE_INPUT: 1,
+  });
+});
+
+test("resume skips persisted successes and blocked results, but retries failures", async () => {
+  const passportId = "passport-2";
+  const passportVersion = 4;
+  const constructionStage = "COMMISSIONED";
+  const checkpoint = (lotId: string, status: "GENERATED" | "BLOCKED" | "FAILED") => ({
+    lotId,
+    status,
+    idempotencyKey: newBuildBatchIdempotencyKey(passportId, passportVersion, lotId, constructionStage),
+  });
+  const called: string[] = [];
+
+  const result = await generateNewBuildBatch({
+    passportId,
+    passportVersion,
+    constructionStage,
+    selectedLotIds: ["lot-1", "lot-2", "lot-3"],
+    previousResults: [
+      checkpoint("lot-1", "GENERATED"),
+      checkpoint("lot-2", "BLOCKED"),
+      checkpoint("lot-3", "FAILED"),
+    ],
+    generateLot: async (lotId) => {
+      called.push(lotId);
+      return { lotId };
+    },
+    persistLot: async () => {},
+  });
+
+  assert.deepEqual(called, ["lot-3"]);
+  assert.deepEqual(result.summary, {
+    GENERATED: 1,
+    BLOCKED: 0,
+    FAILED: 0,
+    SKIPPED_ALREADY_COMPLETED: 2,
+    SKIPPED_DUPLICATE_INPUT: 0,
+  });
+});
+
+test("a lot is not complete if persistence fails; failure remains retryable", async () => {
+  const result = await generateNewBuildBatch({
+    passportId: "passport-3",
+    passportVersion: 1,
+    constructionStage: "PLANNED",
+    selectedLotIds: ["lot-1"],
+    generateLot: async () => ({ title: "draft" }),
+    persistLot: async () => { throw new Error("database unavailable"); },
+  });
+
+  assert.equal(result.results[0]?.status, "FAILED");
+  assert.equal(result.results[0]?.error, "database unavailable");
+});
+
+test("idempotency key changes when passport version or lot changes", () => {
+  const base = newBuildBatchIdempotencyKey("passport", 1, "lot-1", "PLANNED");
+  assert.notEqual(base, newBuildBatchIdempotencyKey("passport", 2, "lot-1", "PLANNED"));
+  assert.notEqual(base, newBuildBatchIdempotencyKey("passport", 1, "lot-2", "PLANNED"));
+  assert.notEqual(base, newBuildBatchIdempotencyKey("passport", 1, "lot-1", "COMMISSIONED"));
+});
+
+test("batch rejects invalid sizes, concurrency and blank lot IDs", async () => {
+  const base = {
+    passportId: "passport",
+    passportVersion: 1,
+    constructionStage: "PLANNED",
+    generateLot: async () => ({}),
+    persistLot: async () => {},
+  };
+  await assert.rejects(() => generateNewBuildBatch({ ...base, selectedLotIds: [] }), /between 1 and 500/);
+  await assert.rejects(() => generateNewBuildBatch({ ...base, selectedLotIds: ["lot"], concurrency: 9 }), /concurrency/);
+  await assert.rejects(() => generateNewBuildBatch({ ...base, selectedLotIds: [" "] }), /non-empty/);
+  await assert.rejects(() => generateNewBuildBatch({ ...base, selectedLotIds: Array.from({ length: 501 }, (_, i) => "lot-" + i) }), /between 1 and 500/);
+});
