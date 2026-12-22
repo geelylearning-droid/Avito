@@ -153,3 +153,18 @@ test("imports XLSX inventory through the same passport model and retains formula
   assert.ok(result.warnings.some((warning) => warning.includes("первый лист")));
   assert.ok(result.warnings.some((warning) => warning.includes("не содержит сохранённого результата")));
 });
+
+
+test("invalid rows do not reserve lot or external identities against later valid rows", () => {
+  const duplicateLocation = run("building,unit,rooms\nA,1,invalid\nA,1,2");
+  assert.equal(duplicateLocation.importedRows, 1);
+  assert.equal(duplicateLocation.skippedRows, 1);
+  assert.deepEqual(duplicateLocation.passport.lots.map((lot) => lot.unitReference), ["1"]);
+  assert.equal(duplicateLocation.passport.facts.find((fact) => fact.factKey === "lot.rooms")?.normalizedValue, 2);
+
+  const duplicateExternal = run("building,unit,external_id,rooms\nA,1,developer-1,invalid\nA,2,developer-1,2");
+  assert.equal(duplicateExternal.importedRows, 1);
+  assert.equal(duplicateExternal.skippedRows, 1);
+  assert.deepEqual(duplicateExternal.passport.lots.map((lot) => lot.unitReference), ["2"]);
+  assert.equal(duplicateExternal.passport.lots[0]?.externalPropertyKey, "developer-1");
+});
