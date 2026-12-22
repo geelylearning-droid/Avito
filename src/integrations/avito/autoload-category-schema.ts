@@ -209,11 +209,12 @@ export function resolveAvitoAutoloadCategorySlug(
   if (!path.length || path.some((part) => !part)) {
     return fail("An exact non-empty Avito category path is required");
   }
-  let matches: AvitoAutoloadCategory[] = [...categories];
+  let currentLevel: readonly AvitoAutoloadCategory[] = categories;
+  let matches: AvitoAutoloadCategory[] = [];
   for (const segment of path) {
-    matches = matches.flatMap((node) => node.name === segment ? [node] : node.children)
-      .filter((node) => node.name === segment);
+    matches = currentLevel.filter((node) => node.name === segment);
     if (!matches.length) return fail("Avito category path was not found: " + path.join(" / "));
+    currentLevel = matches.flatMap((node) => node.children);
   }
   if (matches.length !== 1 || !matches[0]?.slug) {
     return fail("Avito category path is ambiguous or has no retrievable slug: " + path.join(" / "));
