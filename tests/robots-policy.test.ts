@@ -52,3 +52,14 @@ test("empty Disallow is ignored and missing matching rules allow access", () => 
   assert.equal(evaluateRobotsPolicy("User-agent: *\nDisallow:\n", new URL("https://example.org/")).allowed, true);
   assert.equal(evaluateRobotsPolicy("User-agent: OtherBot\nDisallow: /\n", new URL("https://example.org/")).allowed, true);
 });
+
+
+test("selects the most-specific matching user-agent product token", () => {
+  const body = `User-agent: Avito
+Disallow: /
+
+User-agent: AvitoContentStudio
+Allow: /
+`;
+  assert.equal(evaluateRobotsPolicy(body, new URL("https://example.org/public")).allowed, true);
+});
