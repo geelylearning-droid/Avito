@@ -74,6 +74,7 @@ import type { InventoryPage, InventorySource } from "../../application/ingestion
 import {
   parseAvitoAutoloadCategoryFields,
   parseAvitoAutoloadCategoryTree,
+  resolveAvitoAutoloadCategorySlug,
   type AvitoAutoloadCategory,
   type AvitoAutoloadCategoryFields,
 } from "./autoload-category-schema.js";
@@ -356,6 +357,12 @@ export class AvitoReadOnlyApi implements InventorySource {
       { method: "GET" },
     );
     return parseAvitoAutoloadCategoryFields(raw, slug);
+  }
+
+  async autoloadCategoryFieldsByPath(exactPath: readonly string[]): Promise<AvitoAutoloadCategoryFields> {
+    const categories = await this.autoloadCategoryTree();
+    const slug = resolveAvitoAutoloadCategorySlug(categories, exactPath);
+    return this.autoloadCategoryFields(slug);
   }
 
 
