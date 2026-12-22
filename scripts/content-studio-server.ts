@@ -2283,6 +2283,26 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
   }
 }
 
+
+function startNewBuildBatchWorker(batchId: string): void {
+  if (!newBuildBatchStore || activeNewBuildBatches.has(batchId)) return;
+  activeNewBuildBatches.add(batchId);
+  void executeNewBuildBatch(batchId).catch(async (error) => {
+    const message = error instanceof Error ? error.message : String(error);
+    try {
+      for (const checkpoint of await newBuildBatchStore!.loadCheckpoints(batchId)) {
+        if (checkpoint.status !== "GENERATED" && checkpoint.status !== "BLOCKED") {
+          await newBuildBatchStore!.recordLotFailure(batchId, checkpoint.lotId, message);
+        }
+      }
+      await newBuildBatchStore!.finalizeRun(batchId);
+    } catch (checkpointError) {
+      console.error("New-build batch checkpoint failure:", checkpointError);
+    }
+    console.error("New-build batch failed:", error);
+  }).finally(() => activeNewBuildBatches.delete(batchId));
+}
+
 const server = createServer(async (req, res) => {
   res.setHeader("x-content-type-options", "nosniff");
   res.setHeader("x-frame-options", "DENY");
@@ -4193,23 +4213,7 @@ const server = createServer(async (req, res) => {
           generationContext,
           selectedLotIds: raw.selectedLotIds as string[],
         });
-        if (!activeNewBuildBatches.has(run.batchId)) {
-          activeNewBuildBatches.add(run.batchId);
-          void executeNewBuildBatch(run.batchId).catch(async (error) => {
-            const message = error instanceof Error ? error.message : String(error);
-            try {
-              for (const checkpoint of await newBuildBatchStore.loadCheckpoints(run.batchId)) {
-                if (checkpoint.status !== "GENERATED" && checkpoint.status !== "BLOCKED") {
-                  await newBuildBatchStore.recordLotFailure(run.batchId, checkpoint.lotId, message);
-                }
-              }
-              await newBuildBatchStore.finalizeRun(run.batchId);
-            } catch (checkpointError) {
-              console.error("New-build batch checkpoint failure:", checkpointError);
-            }
-            console.error("New-build batch failed:", error);
-          }).finally(() => activeNewBuildBatches.delete(run.batchId));
-        }
+        startNewBuildBatchWorker(run.batchId);
         sendJson(res, 202, { batchId: run.batchId, status: "RUNNING", resumed: run.status !== "QUEUED", requestedCount: run.requestedCount, uniqueCount: run.uniqueCount });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось запустить массовую генерацию." });
@@ -4686,6 +4690,16 @@ const server = createServer(async (req, res) => {
 });
 server.listen(port, host, () => {
   process.stdout.write("Content Studio: http://" + host + ":" + port + "\n");
+  if (newBuildBatchStore) {
+    const recover = () => {
+      void newBuildBatchStore.listRecoverableRuns(200)
+        .then((runs) => runs.forEach((run) => startNewBuildBatchWorker(run.batchId)))
+        .catch((error) => console.error("New-build batch recovery scan failed:", error));
+    };
+    recover();
+    const recoveryTimer = setInterval(recover, 60_000);
+    recoveryTimer.unref();
+  }
   if (authConfigured) process.stdout.write("Content Studio access authentication: enabled\n");
   if (!apiKey) process.stdout.write("Set OPENAI_API_KEY to enable generation.\n");
 });
