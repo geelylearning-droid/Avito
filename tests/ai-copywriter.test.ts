@@ -921,6 +921,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
   const cases = [
     {
       name: "first-home compact apartment",
+      expectedAngles: ["FACT_FIRST", "LIFESTYLE"] as const,
       buyerBrief: {
         audienceContext: "Покупатель впервые приобретает собственную квартиру вместо аренды",
         primaryGoal: "Найти компактную квартиру с отдельной спальней в пределах бюджета",
@@ -939,6 +940,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
     },
     {
       name: "family room separation",
+      expectedAngles: ["FACT_FIRST", "LIFESTYLE"] as const,
       buyerBrief: {
         audienceContext: "Семья с одним ребёнком переезжает из однокомнатной квартиры",
         primaryGoal: "Получить отдельные спальни и общее пространство",
@@ -959,6 +961,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
     },
     {
       name: "incomplete investor intent",
+      expectedAngles: ["FACT_FIRST", "INVESTMENT"] as const,
       buyerBrief: {
         audienceContext: "Покупатель сравнивает небольшие квартиры для возможной сдачи в аренду",
         primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа",
@@ -1023,8 +1026,8 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
 
     assert.deepEqual(received?.buyerBrief, scenario.buyerBrief, scenario.name);
     assert.deepEqual(received?.allowedFacts, allowedFacts, scenario.name);
-    assert.deepEqual(received?.requiredAngles, ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"], scenario.name);
-    assert.deepEqual(reviewed.map((item) => item.angle), ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"], scenario.name);
+    assert.deepEqual(received?.requiredAngles, scenario.expectedAngles, scenario.name);
+    assert.deepEqual(reviewed.map((item) => item.angle), scenario.expectedAngles, scenario.name);
     assert.equal(new Set(reviewed.map((item) => item.content.title)).size, 3, scenario.name);
     assert.ok(reviewed.every((item) => item.newBuildAcceptance?.status === "NEEDS_DATA"), scenario.name);
     assert.ok(reviewed.every((item) => item.content.complianceStatus !== "BLOCKED"), scenario.name + ": missing publication-readiness data must not block a draft");
@@ -1047,11 +1050,11 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
 
     assert.deepEqual(
       reviewed.map((item) => item.content.claims.map((claim) => claim.claim)),
-      [
-        [`complexName=${allowedFacts.complexName}`, `areaM2=${allowedFacts.areaM2}`],
-        scenario.lifestyleKeys.map((key) => `${key}=${allowedFacts[key]}`),
-        [`priceRubles=${allowedFacts.priceRubles}`],
-      ],
+      scenario.expectedAngles.map((angle) => angle === "FACT_FIRST"
+        ? [`complexName=${allowedFacts.complexName}`, `areaM2=${allowedFacts.areaM2}`]
+        : angle === "LIFESTYLE"
+          ? scenario.lifestyleKeys.map((key) => `${key}=${allowedFacts[key]}`)
+          : [`priceRubles=${allowedFacts.priceRubles}`]),
       scenario.name,
     );
   }
