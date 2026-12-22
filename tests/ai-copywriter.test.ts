@@ -1028,7 +1028,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
     assert.deepEqual(received?.allowedFacts, allowedFacts, scenario.name);
     assert.deepEqual(received?.requiredAngles, scenario.expectedAngles, scenario.name);
     assert.deepEqual(reviewed.map((item) => item.angle), scenario.expectedAngles, scenario.name);
-    assert.equal(new Set(reviewed.map((item) => item.content.title)).size, 3, scenario.name);
+    assert.equal(new Set(reviewed.map((item) => item.content.title)).size, scenario.expectedAngles.length, scenario.name);
     assert.ok(reviewed.every((item) => item.newBuildAcceptance?.status === "NEEDS_DATA"), scenario.name);
     assert.ok(reviewed.every((item) => item.content.complianceStatus !== "BLOCKED"), scenario.name + ": missing publication-readiness data must not block a draft");
     assert.ok(reviewed.every((item) => item.critique.verdict !== "BLOCK"), scenario.name);
