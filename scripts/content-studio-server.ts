@@ -57,6 +57,7 @@ import { buildComplexMarketingProfile } from "../src/application/property/build-
 import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
 import { addPassportFact } from "../src/application/property/add-passport-fact.js";
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
+import { importApartmentInventoryCsv } from "../src/application/property/import-apartment-inventory-csv.js";
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
 import { extractRtfDocument } from "../src/integrations/property-collector/rtf-document-extractor.js";
@@ -3980,6 +3981,71 @@ const server = createServer(async (req, res) => {
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось обработать документ." });
+      }
+      return;
+    }
+
+    const passportInventoryCsvMatch = req.method === "POST"
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/inventory-csv$/.exec(req.url ?? "")
+      : null;
+    if (passportInventoryCsvMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Для импорта квартир настройте DATABASE_URL и примените миграции." }); return; }
+      const raw = await readBody(req, 7_100_000);
+      if (!isObject(raw) || typeof raw.fileName !== "string" || typeof raw.contentBase64 !== "string" ||
+          !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
+          raw.contentBase64.length > 7_000_000 ||
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64)) {
+        sendJson(res, 400, { error: "Передайте CSV-файл и корректный expectedVersion." }); return;
+      }
+      const bytes = Buffer.from(raw.contentBase64, "base64");
+      if (bytes.length < 1 || bytes.length > 5 * 1024 * 1024 || bytes.toString("base64") !== raw.contentBase64) {
+        sendJson(res, 400, { error: "CSV должен занимать от 1 байта до 5 МБ." }); return;
+      }
+      const store = new PostgresPropertyPassportStore(pool);
+      const latest = await store.getLatestVersion(passportInventoryCsvMatch[1]!);
+      if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      if (latest.version !== Number(raw.expectedVersion)) {
+        sendJson(res, 409, { error: "Паспорт изменился после выбора файла. Обновите рабочее пространство и повторите импорт." }); return;
+      }
+      try {
+        const result = importApartmentInventoryCsv({
+          passport: latest.snapshot,
+          versionNumber: latest.version + 1,
+          fileName: raw.fileName,
+          uploadedBy: accessUsername,
+          bytes,
+          capturedAt: new Date().toISOString(),
+          createId: () => randomUUID(),
+        });
+        if (result.duplicateFile) {
+          sendJson(res, 200, {
+            duplicateFile: true, passportId: latest.passportId, version: latest.version,
+            artifactId: result.artifactId, sha256: result.sha256, warnings: result.warnings,
+          });
+          return;
+        }
+        const persistence = await store.saveVersion({
+          version: result.version,
+          rawArtifacts: [{ artifactId: result.artifactId, content: bytes, fileName: raw.fileName, uploadedBy: accessUsername }],
+        });
+        sendJson(res, 201, {
+          passportId: result.passport.passportId,
+          passport: result.passport,
+          version: { id: result.version.id, version: result.version.version, status: result.version.status },
+          artifactId: result.artifactId,
+          sha256: result.sha256,
+          importedRows: result.importedRows,
+          createdBuildings: result.createdBuildings,
+          createdLots: result.createdLots,
+          updatedLots: result.updatedLots,
+          skippedRows: result.skippedRows,
+          warnings: result.warnings,
+          errors: result.errors,
+          persistence,
+          validation: validatePropertyPassportDraft(result.passport),
+        });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось импортировать квартиры из CSV." });
       }
       return;
     }
