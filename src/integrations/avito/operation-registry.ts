@@ -103,11 +103,12 @@ export const AVITO_OPERATIONS = {
     evidence: "CONFIRMED_EXACT", method: "POST", path: "/autoload/v1/upload",
     mutation: true, financial: false, executable: false,
   },
-  // Autoload paths are present in the bundled official OpenAPI snapshot.
-  // Keep reads disabled until auth mode, response schemas and account/category
-  // entitlement are captured in an acceptance fixture.
+  // v4 operation IDs and response contracts are documented in the audit.
+  // The endpoint mirror shows Bearer auth but no explicit OAuth scope.
+  // Keep reads disabled until the Avito-hosted spec and account entitlement
+  // are confirmed with an authorized account.
   autoloadUploads: {
-    capability: "autoload_uploads", evidence: "CONFIRMED_EXACT",
+    capability: "autoload_uploads", operationId: "getUploads", evidence: "CONFIRMED_EXACT",
     method: "GET", path: "/autoload/v4/uploads",
     mutation: false, financial: false, executable: false,
   },
@@ -117,17 +118,17 @@ export const AVITO_OPERATIONS = {
     mutation: false, financial: false, executable: false,
   },
   autoloadCurrentItems: {
-    capability: "autoload_current_items", evidence: "CONFIRMED_EXACT",
+    capability: "autoload_current_items", operationId: "getCurrentUploadItems", evidence: "CONFIRMED_EXACT",
     method: "GET", path: "/autoload/v4/uploads/current/items",
     mutation: false, financial: false, executable: false,
   },
   autoloadLastSuccessful: {
-    capability: "autoload_last_successful", evidence: "CONFIRMED_EXACT",
+    capability: "autoload_last_successful", operationId: "getLastSuccessfulUpload", evidence: "CONFIRMED_EXACT",
     method: "GET", path: "/autoload/v4/uploads/last_successful",
     mutation: false, financial: false, executable: false,
   },
   autoloadLastSuccessfulItems: {
-    capability: "autoload_last_successful_items", evidence: "CONFIRMED_EXACT",
+    capability: "autoload_last_successful_items", operationId: "getLastSuccessfulUploadItems", evidence: "CONFIRMED_EXACT",
     method: "GET", path: "/autoload/v4/uploads/last_successful/items",
     mutation: false, financial: false, executable: false,
   },
