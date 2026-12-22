@@ -5,15 +5,14 @@ import {
   type AvitoAutoloadCategory,
   type AvitoAutoloadCategoryFields,
 } from "./autoload-category-schema.js";
-import type { AvitoMcpSidecar } from "./mcp-sidecar.js";
+import type { AvitoMcpReadClient } from "./mcp-read-client.js";
 
 /** Read-only category metadata adapter backed by the reference MCP tools. */
 export class AvitoMcpAutoloadSchemaSource {
-  constructor(private readonly sidecar: Pick<AvitoMcpSidecar, "callReadTool">) {}
+  constructor(private readonly avito: Pick<AvitoMcpReadClient, "autoloadCategoryTree" | "autoloadCategoryFields">) {}
 
   async autoloadCategoryTree(): Promise<AvitoAutoloadCategory[]> {
-    const result = await this.sidecar.callReadTool("autoload_user_docs_tree");
-    return parseAvitoAutoloadCategoryTree(result.structuredContent);
+    return parseAvitoAutoloadCategoryTree(await this.avito.autoloadCategoryTree());
   }
 
   async autoloadCategoryFields(nodeSlug: string): Promise<AvitoAutoloadCategoryFields> {
@@ -21,10 +20,10 @@ export class AvitoMcpAutoloadSchemaSource {
     if (!normalized || normalized.length > 200) {
       throw new Error("Avito Autoload category slug must be a non-empty string of at most 200 characters");
     }
-    const result = await this.sidecar.callReadTool("autoload_user_docs_node_fields", {
-      node_slug: normalized,
-    });
-    return parseAvitoAutoloadCategoryFields(result.structuredContent, normalized);
+    return parseAvitoAutoloadCategoryFields(
+      await this.avito.autoloadCategoryFields(normalized),
+      normalized,
+    );
   }
 
   async autoloadCategoryFieldsByPath(
