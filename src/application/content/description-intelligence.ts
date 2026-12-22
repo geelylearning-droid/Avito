@@ -935,10 +935,9 @@ function analyzeQuality(
   const ownerSelectedOfferKinds = assets
     .filter((asset) => asset.title.trim().length >= 3 && description.toLocaleLowerCase("ru").includes(asset.title.trim().toLocaleLowerCase("ru")))
     .map((asset) => asset.kind);
-  const proposedLeadMagnetKinds = [...new Set([
-    ...detectedLeadMagnetKinds.filter((kind) => !(kind === "FLOOR_PLAN" && presentationContainsFloorPlan)),
-    ...ownerSelectedOfferKinds,
-  ])];
+  const proposedLeadMagnetKinds = ownerSelectedOfferKinds.length
+    ? [...new Set(ownerSelectedOfferKinds)]
+    : [...new Set(detectedLeadMagnetKinds.filter((kind) => !(kind === "FLOOR_PLAN" && presentationContainsFloorPlan)))];
   const readyAssets = assets.filter((asset) => isOperationallyReadyLeadMagnet(asset));
   // Every non-presentation deliverable must be attached and operationally ready.
   // Presentation is owner-managed, but it is still selected explicitly in the passport.
