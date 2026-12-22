@@ -28,6 +28,7 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
       passportId: "passport-integration",
       passportVersion: 7,
       constructionStage: "UNDER_CONSTRUCTION" as const,
+      generationContextHash: "a".repeat(64),
       selectedLotIds: ["lot-1", "lot-2", "lot-3"],
     };
     const firstStore = new PostgresNewBuildBatchStore(scoped);
@@ -94,6 +95,7 @@ test("PostgreSQL batch run idempotency is scoped to immutable input", {
       passportId: "passport-idempotency",
       passportVersion: 2,
       constructionStage: "PLANNED" as const,
+      generationContextHash: "b".repeat(64),
       selectedLotIds: ["lot-a", "lot-b"],
     };
     const first = await store.createOrResumeRun(base);
@@ -101,6 +103,8 @@ test("PostgreSQL batch run idempotency is scoped to immutable input", {
     assert.equal(again.batchId, first.batchId);
     const changed = await store.createOrResumeRun({ ...base, selectedLotIds: ["lot-a", "lot-c"] });
     assert.notEqual(changed.batchId, first.batchId);
+    const changedContext = await store.createOrResumeRun({ ...base, generationContextHash: "c".repeat(64) });
+    assert.notEqual(changedContext.batchId, first.batchId);
   } finally {
     await scoped?.end();
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
