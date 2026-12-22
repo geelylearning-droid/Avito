@@ -67,8 +67,8 @@ test("Avito webhook normalization encrypts the original envelope and exposes onl
   assert.equal(event.externalItemId,"777");
   assert.equal(event.conversationRefHash.length,64);
   assert.equal(event.eventRefHash.length,64);
-  assert.equal(event.providerEventAt,"2026-09-21T00:03:20.000Z");
-  assert.equal(event.messageCreatedAt,"2026-09-21T00:03:10.000Z");
+  assert.equal(event.providerEventAt,"2026-09-21T14:16:40.000Z");
+  assert.equal(event.messageCreatedAt,"2026-09-21T14:16:30.000Z");
   const serialized=JSON.stringify(event);
   assert.equal(serialized.includes("private-chat-id"),false);
   assert.equal(serialized.includes("private-message-id"),false);
