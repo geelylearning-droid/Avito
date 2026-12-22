@@ -1523,6 +1523,7 @@ test("owner-attached presentation reaches the copywriter without approval workfl
         displayLabel: "Презентация ЖК с планировками",
         leadMagnet: {
           deliverableSummary: "Готовая презентация с планировками и условиями покупки",
+          primary: true,
         },
       }],
       applicability: [{
