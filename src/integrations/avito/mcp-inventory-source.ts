@@ -1,6 +1,6 @@
 import type { InventoryPage, InventorySource } from "../../application/ingestion/inventory-sync.js";
 import { AvitoIntegrationError } from "./types.js";
-import type { AvitoMcpSidecar } from "./mcp-sidecar.js";
+import type { AvitoMcpReadClient } from "./mcp-read-client.js";
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -13,21 +13,17 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
  * The application remains unaware of MCP tool names and raw protocol frames.
  */
 export class AvitoMcpInventorySource implements InventorySource {
-  constructor(private readonly sidecar: Pick<AvitoMcpSidecar, "callReadTool">) {}
+  constructor(private readonly avito: Pick<AvitoMcpReadClient, "listListings">) {}
 
   async readPage(page: number): Promise<InventoryPage> {
     if (!Number.isSafeInteger(page) || page < 1) {
       throw new AvitoIntegrationError("Avito inventory page must be a positive safe integer", "CONTRACT");
     }
 
-    const result = await this.sidecar.callReadTool("items_get_items_info", {
-      page,
-      per_page: 100,
-    });
-    const body = asRecord(result.structuredContent);
+    const body = asRecord(await this.avito.listListings({ page, perPage: 100 }));
     const meta = asRecord(body?.meta);
     if (!body || !meta || !Array.isArray(body.resources) ||
-        meta.page !== page || meta.per_page !== 100 || body.resources.length > 100) {
+        !Number.isSafeInteger(meta.pages) || (meta.pages as number) < page) {
       throw new AvitoIntegrationError("Invalid Avito MCP inventory page response", "CONTRACT");
     }
 
@@ -43,12 +39,6 @@ export class AvitoMcpInventorySource implements InventorySource {
       };
     });
 
-    return {
-      items,
-      page,
-      // Avito's list response exposes page/per_page, not a total page count.
-      // A short page is the only deterministic end marker in this contract.
-      isLastPage: items.length < 100,
-    };
+    return { items, page, isLastPage: page >= (meta.pages as number) };
   }
 }
