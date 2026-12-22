@@ -1,0 +1,200 @@
+import { createHash, randomUUID } from "node:crypto";
+import type { NewBuildBatchCheckpoint } from "../../application/content/newbuild-batch-generation.js";
+
+interface QueryResult {
+  rows: Array<Record<string, unknown>>;
+  rowCount?: number | null;
+}
+interface DbClient {
+  query(sql: string, params?: unknown[]): Promise<QueryResult>;
+  release(): void;
+}
+interface DbPool {
+  query(sql: string, params?: unknown[]): Promise<QueryResult>;
+  connect(): Promise<DbClient>;
+}
+
+export interface CreateNewBuildBatchRunInput {
+  passportId: string;
+  passportVersion: number;
+  constructionStage: "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN";
+  selectedLotIds: readonly string[];
+}
+export interface NewBuildBatchRun {
+  batchId: string;
+  passportId: string;
+  passportVersion: number;
+  constructionStage: CreateNewBuildBatchRunInput["constructionStage"];
+  selectedLotIds: string[];
+  status: "QUEUED" | "RUNNING" | "PARTIAL" | "COMPLETED" | "FAILED";
+  createdAt: string;
+  updatedAt: string;
+}
+export interface NewBuildBatchLotCheckpoint extends NewBuildBatchCheckpoint {
+  error?: string;
+  contentVersionIds: string[];
+  attemptCount: number;
+}
+export interface PersistNewBuildBatchLotInput {
+  batchId: string;
+  lotId: string;
+  idempotencyKey: string;
+  status: "GENERATED" | "BLOCKED";
+  contentVersionIds?: readonly string[];
+}
+function iso(value: unknown): string {
+  const date = value instanceof Date ? value : new Date(String(value));
+  if (!Number.isFinite(date.getTime())) throw new Error("Database returned an invalid batch timestamp.");
+  return date.toISOString();
+}
+function rowToRun(row: Record<string, unknown>): NewBuildBatchRun {
+  return {
+    batchId: String(row.batch_id),
+    passportId: String(row.passport_id),
+    passportVersion: Number(row.passport_version),
+    constructionStage: String(row.construction_stage) as NewBuildBatchRun["constructionStage"],
+    selectedLotIds: Array.isArray(row.selected_lot_ids) ? row.selected_lot_ids.map(String) : [],
+    status: String(row.status) as NewBuildBatchRun["status"],
+    createdAt: iso(row.created_at),
+    updatedAt: iso(row.updated_at),
+  };
+}
+function batchIdempotencyKey(input: CreateNewBuildBatchRunInput): string {
+  const canonical = JSON.stringify({
+    passportId: input.passportId.trim(),
+    passportVersion: input.passportVersion,
+    constructionStage: input.constructionStage,
+    selectedLotIds: input.selectedLotIds.map((id) => id.trim()),
+  });
+  return createHash("sha256").update(canonical, "utf8").digest("hex");
+}
+
+/**
+ * PostgreSQL-backed durable checkpoints for the existing batch orchestrator.
+ * It stores operational state and references only; generated content remains in
+ * the canonical Content Studio content_versions table.
+ */
+export class PostgresNewBuildBatchStore {
+  constructor(private readonly pool: DbPool) {}
+
+  async createOrResumeRun(input: CreateNewBuildBatchRunInput): Promise<NewBuildBatchRun> {
+    if (!input.passportId.trim()) throw new Error("passportId is required");
+    if (!Number.isInteger(input.passportVersion) || input.passportVersion < 1) throw new Error("passportVersion must be positive");
+    if (!input.selectedLotIds.length || input.selectedLotIds.length > 500) throw new Error("Batch must contain 1–500 lots");
+    const uniqueIds = [...new Set(input.selectedLotIds.map((id) => id.trim()))];
+    if (uniqueIds.some((id) => !id || id.length > 160)) throw new Error("Lot IDs must contain 1–160 characters");
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const key = batchIdempotencyKey(input);
+      const inserted = await client.query(
+        `INSERT INTO newbuild_batch_runs
+          (batch_id,idempotency_key,passport_id,passport_version,construction_stage,selected_lot_ids,status,requested_count,unique_count)
+         VALUES ($1,$2,$3,$4,$5,$6::jsonb,'QUEUED',$7,$8)
+         ON CONFLICT (idempotency_key) DO UPDATE SET updated_at=now()
+         RETURNING *`,
+        [randomUUID(), key, input.passportId.trim(), input.passportVersion, input.constructionStage,
+          JSON.stringify(input.selectedLotIds.map((id) => id.trim())), input.selectedLotIds.length, uniqueIds.length],
+      );
+      const row = inserted.rows[0];
+      if (!row) throw new Error("Could not create or resume the batch run.");
+      const run = rowToRun(row);
+      if (run.passportId !== input.passportId.trim() || run.passportVersion !== input.passportVersion ||
+          run.constructionStage !== input.constructionStage ||
+          JSON.stringify(run.selectedLotIds) !== JSON.stringify(input.selectedLotIds.map((id) => id.trim()))) {
+        throw new Error("Batch idempotency key collision or immutable input mismatch.");
+      }
+      for (const lotId of uniqueIds) {
+        const idempotencyKey = [run.passportId, run.passportVersion, lotId, run.constructionStage]
+          .map((part) => encodeURIComponent(String(part).trim())).join(":");
+        await client.query(
+          `INSERT INTO newbuild_batch_lot_checkpoints(batch_id,lot_id,idempotency_key,status)
+           VALUES($1,$2,$3,'PENDING') ON CONFLICT(batch_id,lot_id) DO NOTHING`,
+          [run.batchId, lotId, idempotencyKey],
+        );
+      }
+      await client.query("COMMIT");
+      return run;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async loadCheckpoints(batchId: string): Promise<NewBuildBatchLotCheckpoint[]> {
+    const result = await this.pool.query(
+      `SELECT lot_id,idempotency_key,status,error_message,content_version_ids,attempt_count
+       FROM newbuild_batch_lot_checkpoints WHERE batch_id=$1 ORDER BY
+       array_position((SELECT array_agg(value) FROM jsonb_array_elements_text(
+         (SELECT selected_lot_ids FROM newbuild_batch_runs WHERE batch_id=$1)
+       ) value),lot_id),lot_id`,
+      [batchId],
+    );
+    return result.rows.map((row) => ({
+      lotId: String(row.lot_id),
+      idempotencyKey: String(row.idempotency_key),
+      status: ["GENERATED","BLOCKED","FAILED"].includes(String(row.status))
+        ? String(row.status) as NewBuildBatchLotCheckpoint["status"]
+        : "FAILED",
+      ...(typeof row.error_message === "string" && row.error_message ? { error: row.error_message } : {}),
+      contentVersionIds: Array.isArray(row.content_version_ids) ? row.content_version_ids.map(String) : [],
+      attemptCount: Number(row.attempt_count ?? 0),
+    }));
+  }
+
+  async markLotStarted(batchId: string, lotId: string): Promise<void> {
+    await this.pool.query(
+      `UPDATE newbuild_batch_lot_checkpoints
+       SET status='RUNNING',attempt_count=attempt_count+1,started_at=now(),completed_at=NULL,
+           error_message=NULL,updated_at=now()
+       WHERE batch_id=$1 AND lot_id=$2 AND status NOT IN ('GENERATED','BLOCKED')`,
+      [batchId, lotId],
+    );
+    await this.pool.query(
+      "UPDATE newbuild_batch_runs SET status='RUNNING',updated_at=now(),completed_at=NULL WHERE batch_id=$1",
+      [batchId],
+    );
+  }
+
+  async persistLotResult(input: PersistNewBuildBatchLotInput): Promise<void> {
+    await this.pool.query(
+      `UPDATE newbuild_batch_lot_checkpoints
+       SET status=$3,content_version_ids=$4::jsonb,error_message=NULL,completed_at=now(),updated_at=now()
+       WHERE batch_id=$1 AND lot_id=$2`,
+      [input.batchId, input.lotId, input.status, JSON.stringify(input.contentVersionIds ?? [])],
+    );
+  }
+
+  async recordLotFailure(batchId: string, lotId: string, error: string): Promise<void> {
+    await this.pool.query(
+      `UPDATE newbuild_batch_lot_checkpoints
+       SET status='FAILED',error_message=$3,completed_at=NULL,updated_at=now()
+       WHERE batch_id=$1 AND lot_id=$2`,
+      [batchId, lotId, error.slice(0, 4000)],
+    );
+  }
+
+  async finalizeRun(batchId: string): Promise<NewBuildBatchRun["status"]> {
+    const result = await this.pool.query(
+      `UPDATE newbuild_batch_runs run SET
+         status=CASE
+           WHEN NOT EXISTS (SELECT 1 FROM newbuild_batch_lot_checkpoints item WHERE item.batch_id=run.batch_id AND item.status IN ('PENDING','RUNNING'))
+             AND NOT EXISTS (SELECT 1 FROM newbuild_batch_lot_checkpoints item WHERE item.batch_id=run.batch_id AND item.status='FAILED')
+             THEN 'COMPLETED'
+           WHEN EXISTS (SELECT 1 FROM newbuild_batch_lot_checkpoints item WHERE item.batch_id=run.batch_id AND item.status IN ('GENERATED','BLOCKED'))
+             THEN 'PARTIAL'
+           ELSE 'FAILED'
+         END,
+         completed_at=CASE
+           WHEN NOT EXISTS (SELECT 1 FROM newbuild_batch_lot_checkpoints item WHERE item.batch_id=run.batch_id AND item.status IN ('PENDING','RUNNING','FAILED'))
+             THEN now() ELSE NULL END,
+         updated_at=now()
+       WHERE run.batch_id=$1 RETURNING status`,
+      [batchId],
+    );
+    if (!result.rows[0]) throw new Error("Batch run not found.");
+    return String(result.rows[0].status) as NewBuildBatchRun["status"];
+  }
+}
