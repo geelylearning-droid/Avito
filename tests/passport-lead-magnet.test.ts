@@ -38,7 +38,7 @@ test("owner-selected video and presentation assets can both be primary lead magn
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("DRAFT", { leadMagnet: undefined }), "lot-1", at), []);
 });
 
-test("prefers an exact-lot presentation over a complex-level presentation", () => {
+test("an explicitly selected lot offer overrides an unselected complex-level attachment", () => {
   const base = passport();
   const complexMedia = base.snapshot.media[0]!;
   const lotMedia = { ...complexMedia, id: "media-lot", subjectScope: "LOT" as const, subjectId: "lot-1", artifactId: "artifact-lot", displayLabel: "Презентация для конкретной квартиры", leadMagnet: { ...complexMedia.leadMagnet!, primary: true } };
@@ -102,6 +102,29 @@ test("ambiguous multiple primary offers at the same scope fail closed", () => {
       ...base.snapshot,
       media: [first, second],
       artifacts: [...base.snapshot.artifacts, { ...base.snapshot.artifacts[0]!, id: "artifact-second-primary", storageRef: "artifact:artifact-second-primary" }],
+    },
+  } as unknown as PropertyPassportVersion;
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(version, "lot-1", at), []);
+});
+
+test("conflicting primary offers across complex and lot scopes fail closed instead of preferring the lot", () => {
+  const base = passport();
+  const complexSelected = { ...base.snapshot.media[0]!, leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: true } };
+  const lotSelected = {
+    ...base.snapshot.media[0]!,
+    id: "media-lot-selected",
+    subjectScope: "LOT" as const,
+    subjectId: "lot-1",
+    artifactId: "artifact-lot-selected",
+    displayLabel: "Выбранный материал для квартиры",
+    leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: true },
+  };
+  const version = {
+    ...base,
+    snapshot: {
+      ...base.snapshot,
+      media: [complexSelected, lotSelected],
+      artifacts: [...base.snapshot.artifacts, { ...base.snapshot.artifacts[0]!, id: "artifact-lot-selected", storageRef: "artifact:lot-selected" }],
     },
   } as unknown as PropertyPassportVersion;
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(version, "lot-1", at), []);
