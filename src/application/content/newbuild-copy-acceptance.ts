@@ -98,7 +98,7 @@ function factExpressed(fact: VerifiedPropertyFact | undefined, text: string): bo
   const normalizedText = text.replace(/[\s\u00a0]/g, "").replace(/,/g, ".");
   return normalizedText.includes(normalizedValue);
 }
-function priceRepeatedInDescription(fact: VerifiedPropertyFact | undefined, description: string): boolean {
+function priceFactRepeatedInDescription(fact: VerifiedPropertyFact | undefined, description: string): boolean {
   if (!fact) return false;
   if (factExpressed(fact, description)) return true;
   const raw = String(fact.value).replace(/[\s\u00a0]/g, "").replace(",", ".");
@@ -220,7 +220,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const finishExpressed = factExpressed(required.get("finish"), description);
   const priceExpressed = factExpressed(required.get("price"), description);
   const complexRepeatedInDescription = factExpressed(complex, description);
-  const priceRepeatedInDescription = priceRepeatedInDescription(required.get("price"), description);
+  const priceRepeatedInDescription = priceFactRepeatedInDescription(required.get("price"), description);
   const locationExpressed = ["school", "kindergarten", "stop"]
     .some((key) => factExpressed(required.get(key), description));
   const availableLocationFact = ["school", "kindergarten", "stop"].some((key) => !!required.get(key));
