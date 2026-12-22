@@ -74,6 +74,18 @@ The project snapshot records the paths, and a separately inspected public OpenAP
 - If `authorization_code` is required, the application needs a registered Avito app, a working HTTPS Redirect URI, an explicit owner-consent flow, and durable secure refresh-token storage. The reference says access tokens live 24 hours and refresh tokens one year; our current client does not implement refresh-token rotation. Implement this as a separate OAuth grant path rather than changing the existing client_credentials flow used by current integrations.
 - The API documents 400/403/404/429/500/503 error responses for v4 reads. Treat 404 for current/last-successful as a potentially normal absence; treat 403 as an access/entitlement issue; respect documented rate limits and do not infer retryability from status alone.
 
+### Category metadata discovery — read-only user-docs endpoints
+
+The current public OpenAPI mirror in `elchin92/avito-mcp` also documents two Autoload category-documentation endpoints:
+
+- `GET /autoload/v1/user-docs/tree` returns the nested category tree (`APICategoryTreeOut`).
+- `GET /autoload/v1/user-docs/node/{node_slug}/fields` returns `APIFieldsOut`: field tags and labels, supported feed formats (`xml`/`excel`), value types, input/select/checkbox controls, required and dependency-driven required flags, allowed values/ranges, warnings and catalog links.
+- Both endpoints expose `Last-Modified` and `If-Modified-Since` / 304 semantics. The fields endpoint documents 400/403/404 responses; 403 is an authorization failure.
+- Catalog links may point to `/autoload/v1/user-docs/node/{slug}/field/{field_id}/values-json` or `values-xml`.
+
+Swagger mirror inspected: https://github.com/elchin92/avito-mcp/blob/main/swaggers/autoload.json, revision `54c3480f6943fb630073c55d1ce8d6055429a6d7` (2026-12-22). The response models are sufficiently detailed to design a typed, read-only category-schema client, but this remains secondary evidence: no live response, current Avito-hosted template or category-docs OAuth scope has been verified. The Swagger security component lists `autoload:reports` for report access, but does not establish that it authorizes these documentation endpoints. Do not reuse the existing report scope by assumption.
+
+**Implementation gate:** do not add a runtime category-schema client or enable these registry operations until the owner account has an authorized token and a successful read-only call proves the actual permission. Then fetch the tree, resolve the exact new-build apartment-sale leaf, fetch its field metadata and catalog values, preserve `Last-Modified`/conditional retrieval, hash and pin a sanitized schema snapshot, and compare it with the official template and checker. A 403 or disagreement is a hard blocker. No category path or field values are inferred from the candidate template ID 67066.
 ### Secondary implementation reference: elchin92/avito-mcp
 
 Repository: https://github.com/elchin92/avito-mcp
