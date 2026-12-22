@@ -6,9 +6,9 @@ import {
 } from "../content/description-intelligence.js";
 
 /**
- * Converts a presentation explicitly attached by the owner to the exact
- * immutable passport snapshot. The attachment and buyer-benefit summary are
- * sufficient; no separate manager approval or delivery SLA is required.
+ * Converts the owner's explicitly selected offer attachment into the one
+ * lead magnet used by the exact-lot copy run. The existing passport media
+ * registry remains the source of truth; no parallel offer registry is created.
  */
 export function readyLeadMagnetsFromPassportVersion(
   version: PropertyPassportVersion,
@@ -23,6 +23,18 @@ export function readyLeadMagnetsFromPassportVersion(
   const result: ReadyLeadMagnet[] = [];
   const explicitlyPrimaryMediaIds = new Set<string>();
 
+  const kindByMediaKind: Readonly<Record<PropertyPassportVersion["snapshot"]["media"][number]["kind"], ReadyLeadMagnet["kind"]>> = {
+    UNIT_PLAN: "FLOOR_PLAN",
+    MASTER_PLAN: "FLOOR_PLAN",
+    REAL_PHOTO: "OTHER",
+    VISUALIZATION: "OTHER",
+    CONSTRUCTION_PROGRESS: "OTHER",
+    VIDEO: "VIDEO",
+    PRESENTATION: "PRESENTATION",
+    DOCUMENT: "OTHER",
+    OTHER: "OTHER",
+  };
+
   for (const media of version.snapshot.media) {
     const appliesToSelectedLot = media.subjectScope === "COMPLEX"
       ? media.subjectId === version.snapshot.complex.id
@@ -30,12 +42,12 @@ export function readyLeadMagnetsFromPassportVersion(
         ? media.subjectId === selectedLot.buildingId
         : media.subjectId === selectedLotId;
     const summary = media.leadMagnet?.deliverableSummary?.trim();
-    if (media.kind !== "PRESENTATION" || !appliesToSelectedLot || !summary || !media.artifactId) continue;
+    if (!appliesToSelectedLot || !summary || !media.artifactId) continue;
     const artifact = artifacts.get(media.artifactId);
     if (!artifact) continue;
     const assetLocator = artifact.storageRef ?? artifact.url ?? "artifact:" + artifact.id;
     const asset: ReadyLeadMagnet = {
-      kind: "PRESENTATION",
+      kind: kindByMediaKind[media.kind],
       title: media.displayLabel?.trim() || "Подробная презентация ЖК",
       ready: true,
       approved: true,
@@ -57,8 +69,8 @@ export function readyLeadMagnetsFromPassportVersion(
       if (media.leadMagnet?.primary === true) explicitlyPrimaryMediaIds.add(media.id);
     }
   }
-  // An explicit owner selection wins over legacy attachments. For older
-  // snapshots without a primary flag, retain the established scope fallback.
+  // An explicit owner selection wins. Legacy snapshots without a primary flag
+  // retain the established scope fallback so existing passports remain readable.
   const scopePriority = (asset: ReadyLeadMagnet): number => {
     const mediaId = asset.operationalEvidence?.passportMediaId;
     const media = version.snapshot.media.find((item) => item.id === mediaId);
