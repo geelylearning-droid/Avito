@@ -1282,9 +1282,9 @@ async function passportGenerateBatch(){
    const counts=data.counts||{};
    const done=(counts.GENERATED||0)+(counts.BLOCKED||0)+(counts.FAILED||0);
    status.textContent="Массовая генерация · "+done+" из "+data.uniqueCount+" обработано · готово "+(counts.GENERATED||0)+" · заблокировано "+(counts.BLOCKED||0)+" · ошибки "+(counts.FAILED||0)+" · в работе "+(counts.RUNNING||0);
-   const failures=(data.checkpoints||[]).filter(item=>item.status==="FAILED");
-   if(failures.length){
-    results.innerHTML='<details class="result" open><summary>Ошибки квартир ('+failures.length+')</summary>'+failures.map(item=>'<article class="result"><strong>'+esc(item.lotId)+'</strong><p>'+esc(item.error||"Генерация не завершена")+'</p></article>').join("")+'</details>';
+   const exceptions=(data.checkpoints||[]).filter(item=>item.status==="FAILED"||item.status==="BLOCKED");
+   if(exceptions.length){
+    results.innerHTML='<details class="result" open><summary>Квартиры, требующие внимания ('+exceptions.length+')</summary>'+exceptions.map(item=>'<article class="result"><strong>'+esc(item.lotId)+' · '+(item.status==="BLOCKED"?"заблокировано":"ошибка")+'</strong><p>'+esc(item.error||"Генерация не завершена")+'</p></article>').join("")+'</details>';
    }
    if(["COMPLETED","PARTIAL","FAILED"].includes(data.status)){terminal=data;break;}
    await new Promise(resolve=>setTimeout(resolve,2000));
