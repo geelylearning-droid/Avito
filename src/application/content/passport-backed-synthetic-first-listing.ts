@@ -267,6 +267,7 @@ export async function runPassportBackedSyntheticFirstListing(brokerPersona = {
       acceptance: primary.newBuildAcceptance,
       variants: variants.map((item) => ({
         angle: item.angle,
+        strategyMap: item.content.generator?.strategyMap,
         title: item.content.title,
         description: item.content.description,
         complianceStatus: item.content.complianceStatus,
