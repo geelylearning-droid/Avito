@@ -159,3 +159,10 @@ The latest branch head checked during this audit was `a3edc0e6dd81fde90fb3809e41
 2. Normalize each MCP response into the existing application port and prove parity with current Avito adapters using fixtures.
 3. Add a managed runtime lifecycle with explicit startup/shutdown and safe failure behavior.
 4. Only then propose a separately gated, owner-authorized read-only account acceptance. Until that authorization, no Avito account calls are permitted.
+
+
+### Contract finding — item-level statistics
+
+The pinned `items_post_item_analytics` schema does **not** declare an `itemIds` input. It supports account-level date range, metrics, grouping, pagination, optional category/employee filters, and sorting. The current `AvitoMcpStatsSource` therefore pages account analytics and filters requested item IDs locally. This is not equivalent to the existing per-listing source contract for large accounts and must not be switched into production sync until a safe, documented item-scoped route is established (or an explicit bounded account-wide strategy is designed and approved). Do not smuggle `itemIDs` into the passthrough filter: the upstream tool schema documents only `categoryIDs` and `employeeIDs`, and acceptance by Zod passthrough is not proof the Avito API supports it.
+
+The offline package check now validates key input-schema properties and required fields in addition to the package health and MCP handshake. This catches tool-name-preserving schema drift before a transport cutover.
