@@ -173,7 +173,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     "do not imply that the monthly payment or finish concern is resolved when the copy only has a finish label and no payment terms");
   assert.doesNotMatch(family.variants[0]!.description, /маршрут до школы|время в пути до школы/u,
     "do not imply a verified school route when no route evidence exists");
-  assert.match(investor.variants[1]!.description, /без данных об аренде и расходах окупаемость не оценить/u,
+  assert.match(investor.variants[1]!.description, /данных об арендной ставке, вакантности, налогах и расходах на управление нет — без них нельзя оценить окупаемость/u,
     "state the missing financial inputs instead of treating investment objections as resolved");
   assert.match(family.variants[1]!.description, /14,2 м²/);
   assert.match(family.variants[1]!.description, /11,8 м²/);
