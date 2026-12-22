@@ -2167,7 +2167,7 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
 }
 
 
-async function executeNewBuildBatch(batchId: string, raw: Record<string, unknown>): Promise<void> {
+async function executeNewBuildBatch(batchId: string): Promise<void> {
   if (!pool || !contentStore || !newBuildBatchStore) throw new Error("Batch generation storage is unavailable.");
   const batchStore = newBuildBatchStore;
   const run = await batchStore.getRun(batchId);
@@ -2190,7 +2190,8 @@ async function executeNewBuildBatch(batchId: string, raw: Record<string, unknown
       }));
     },
   } : new OpenAICopywriterModel(apiKey!, modelName);
-  const buyerBrief = parseBuyerBriefInput(raw);
+  const generationContext = run.generationContext;
+  const buyerBrief = parseBuyerBriefInput(generationContext);
   let performanceObservations: Awaited<ReturnType<PostgresListingConversionIntelligenceStore["loadRecent"]>> = [];
   try {
     performanceObservations = listingConversionIntelligenceStore
@@ -2231,7 +2232,7 @@ async function executeNewBuildBatch(batchId: string, raw: Record<string, unknown
             passportId: run.passportId,
             selectedLotId: lotId,
             constructionStage: run.constructionStage,
-            ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
+            ...(typeof generationContext.audience === "string" && generationContext.audience.trim() ? { audience: generationContext.audience.trim() } : {}),
             ...(buyerBrief ? { buyerBrief } : {}),
           }, performanceObservations);
         } finally {
@@ -2252,7 +2253,7 @@ async function executeNewBuildBatch(batchId: string, raw: Record<string, unknown
             constructionStage: run.constructionStage,
             displayedCharacteristics: [...(result.input?.displayedCharacteristics ?? [])],
             leadMagnetAttestations: [...(result.input?.leadMagnetAssets ?? [])],
-            ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
+            ...(typeof generationContext.audience === "string" && generationContext.audience.trim() ? { audience: generationContext.audience.trim() } : {}),
             ...(buyerBrief ? { buyerBrief } : {}),
             ...(newBuildAcceptance ? { newBuildAcceptance } : {}),
           },
@@ -4173,10 +4174,11 @@ const server = createServer(async (req, res) => {
       }
       try {
         const buyerBrief = parseBuyerBriefInput(raw);
-        const generationContextHash = createHash("sha256").update(JSON.stringify({
+        const generationContext = {
           audience: typeof raw.audience === "string" ? raw.audience.trim() : "",
-          buyerBrief: buyerBrief ?? null,
-        }), "utf8").digest("hex");
+          ...(buyerBrief ? { ...buyerBrief } : {}),
+        };
+        const generationContextHash = createHash("sha256").update(JSON.stringify(generationContext), "utf8").digest("hex");
         const passportStore = new PostgresPropertyPassportStore(pool);
         const latestPassport = await passportStore.getLatestVersion(raw.passportId);
         if (!latestPassport || latestPassport.version !== Number(raw.expectedPassportVersion)) {
@@ -4188,11 +4190,12 @@ const server = createServer(async (req, res) => {
           passportVersion: Number(raw.expectedPassportVersion),
           constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
           generationContextHash,
+          generationContext,
           selectedLotIds: raw.selectedLotIds as string[],
         });
         if (!activeNewBuildBatches.has(run.batchId)) {
           activeNewBuildBatches.add(run.batchId);
-          void executeNewBuildBatch(run.batchId, raw).catch(async (error) => {
+          void executeNewBuildBatch(run.batchId).catch(async (error) => {
             const message = error instanceof Error ? error.message : String(error);
             try {
               for (const checkpoint of await newBuildBatchStore.loadCheckpoints(run.batchId)) {
@@ -4256,7 +4259,7 @@ const server = createServer(async (req, res) => {
           passportId: raw.passportId,
           selectedLotId: raw.selectedLotId,
           constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
-          ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
+          ...(typeof generationContext.audience === "string" && generationContext.audience.trim() ? { audience: generationContext.audience.trim() } : {}),
           ...(buyerBrief ? { buyerBrief } : {}),
         }, performanceObservations);
         if (performanceContextUnavailable) result.issues.push({
