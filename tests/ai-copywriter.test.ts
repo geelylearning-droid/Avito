@@ -697,8 +697,8 @@ test("each generated angle receives an independent conformance diagnosis and wea
         {
           angle: "FACT_FIRST",
           title: "ЖК Северный парк, 1-комнатная, 33,2 м²",
-          description: "ЖК Северный парк — 1-комнатная квартира площадью 33,2 м² на 2 этаже. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
-          usedFactKeys: ["complexName", "rooms", "areaM2", "floor"],
+          description: "ЖК Северный парк — кухня-гостиная 16,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
+          usedFactKeys: ["complexName", "kitchenAreaM2"],
         },
         {
           angle: "LIFESTYLE",
@@ -744,7 +744,7 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
         ["floor", 2], ["kitchenAreaM2", 16.8], ["bedroomAreaM2", 10.4], ["priceRubles", 5140000],
       ]),
       variants: [
-        { angle: "FACT_FIRST" as const, title: "ЖК Северный парк, 1-комн., 33,2 м²", description: "ЖК Северный парк — 1-комнатная квартира площадью 33,2 м² на 2 этаже. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "rooms", "areaM2", "floor"] },
+        { angle: "FACT_FIRST" as const, title: "ЖК Северный парк, 1-комн., 33,2 м²", description: "ЖК Северный парк — кухня-гостиная 16,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "kitchenAreaM2"] },
         { angle: "LIFESTYLE" as const, title: "Отдельная спальня 10,4 м²", description: "Отдельная спальня площадью 10,4 м² позволяет выделить место для сна отдельно от кухни-гостиной 16,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["bedroomAreaM2", "kitchenAreaM2"] },
         { angle: "INVESTMENT" as const, title: "Цена квартиры 5,14 млн ₽", description: "Цена квартиры — 5 140 000 ₽. Это известный параметр покупки; остальные финансовые условия можно отдельно сопоставить. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["priceRubles"] },
       ],
@@ -757,7 +757,7 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
         ["bedroomTwoAreaM2", 11.8], ["priceRubles", 12400000],
       ]),
       variants: [
-        { angle: "FACT_FIRST" as const, title: "ЖК Речной квартал, 2-комн., 61,4 м²", description: "ЖК Речной квартал — 2-комнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "rooms", "areaM2", "floor"] },
+        { angle: "FACT_FIRST" as const, title: "ЖК Речной квартал, 2-комн., 61,4 м²", description: "ЖК Речной квартал — отдельная спальня 11,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "bedroomTwoAreaM2"] },
         { angle: "LIFESTYLE" as const, title: "Кухня-гостиная 19,6 м²", description: "Кухня-гостиная площадью 19,6 м² позволяет организовать общую зону для еды и отдыха, а отдельные спальни сохраняют разделение комнат. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"] },
         { angle: "INVESTMENT" as const, title: "Цена квартиры 12,4 млн ₽", description: "Цена квартиры — 12 400 000 ₽. Это известный параметр входа; остальные расходы и условия сделки требуют отдельного расчёта. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["priceRubles"] },
       ],
@@ -769,7 +769,7 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
         ["floor", 14], ["priceRubles", 6450000], ["universityDistanceM", 900],
       ]),
       variants: [
-        { angle: "FACT_FIRST" as const, title: "ЖК Маяк, студия, 26,8 м²", description: "ЖК Маяк — студия площадью 26,8 м² на 14 этаже. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "areaM2", "floor"] },
+        { angle: "FACT_FIRST" as const, title: "ЖК Маяк, студия, 26,8 м²", description: "ЖК Маяк — до университета 900 м. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "universityDistanceM"] },
         { angle: "LIFESTYLE" as const, title: "Студия площадью 26,8 м²", description: "Площадь студии 26,8 м² позволяет организовать компактную зону для сна и отдыха. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["areaM2"] },
         { angle: "INVESTMENT" as const, title: "Цена студии 6,45 млн ₽", description: "Цена студии — 6 450 000 ₽. Университет находится в 900 м; данных об аренде и эксплуатационных расходах нет. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["priceRubles", "universityDistanceM"] },
       ],
