@@ -96,7 +96,7 @@ function content(description: string, audience = "Покупатель перв�
 
 test("structured lot price is not required in the title or description", () => {
   const draft = content(
-    "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
+    "ЖК Метрополь от Развития, Воронеж. Кухня-гостиная — 18,2 м². Отдельная спальня — 13,1 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
     "Пара, которой нужна отдельная спальня",
   );
   draft.title = "Отдельная спальня 13,1 м² — ЖК Метрополь";
@@ -112,6 +112,8 @@ test("structured lot price is not required in the title or description", () => {
   });
   assert.equal(report.hardBlockers.includes("price_missing_from_copy"), false);
   assert.ok(report.checks.find((check) => check.id === "C2_AVAILABLE_FIELDS_AND_CTA")?.passed);
+  assert.ok(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed,
+    "the first screen uses the ЖК and distinct buyer-relevant sub-area facts without repeating total area, room count or floor");
   assert.doesNotMatch(draft.title, /8[,.]?950[,.]?000|8[,.]?95\s*млн/iu);
   assert.doesNotMatch(draft.description, /8[,.]?950[,.]?000|8[,.]?95\s*млн/iu);
 });
@@ -516,7 +518,7 @@ test("new-build acceptance flags distance in metres without a walking-time equiv
   assert.ok(report.hardBlockers.includes("distance_without_walking_time"));
 });
 
-test("new-build acceptance requires the ЖК and at least two core parameters in the first screen", () => {
+test("new-build acceptance requires the ЖК and a buyer-relevant first screen, not duplicated structured parameters", () => {
   const report = evaluateNewBuildCopyAcceptance({
     content: content("Ищете квартиру, в которой будет комфортно жить? Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК."),
     facts: completeFacts,
@@ -525,7 +527,8 @@ test("new-build acceptance requires the ЖК and at least two core parameters in
     leadMagnetAssets,
   });
   assert.ok(report.hardBlockers.includes("rhetorical_question_in_hook"));
-  assert.ok(report.hardBlockers.includes("fewer_than_two_core_parameters_in_first_200_chars"));
+  assert.equal(report.hardBlockers.includes("fewer_than_two_core_parameters_in_first_200_chars"), false);
+  assert.equal(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed, false);
   assert.ok(report.hardBlockers.includes("complex_missing_from_first_screen"));
 });
 
