@@ -1,20 +1,20 @@
 name: River Quarter one-call live copywriter diagnostic
 
 on:
-  push:
-    branches:
-      - integration/content-studio-mvp-2026-12-22
-    paths:
-      - ".github/workflows/river-quarter-live-copywriter.yml"
-      - "scripts/run-river-quarter-live-copywriter.ts"
-      - "src/integrations/openai/openai-copywriter-model.ts"
-      - "src/application/content/copywriting-orchestrator.ts"
+  workflow_dispatch:
+    inputs:
+      confirm_live_call:
+        description: "I explicitly approve one live OpenAI request; usage charges may apply."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   live-diagnostic:
+    if: inputs.confirm_live_call == true
     name: One OpenAI request / three copy angles
     runs-on: ubuntu-latest
     timeout-minutes: 5
