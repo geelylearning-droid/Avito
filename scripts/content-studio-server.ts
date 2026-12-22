@@ -8,6 +8,8 @@ import { analyzeDescriptionIntelligence, type BuyerBriefInput } from "../src/app
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
 import { runSyntheticContentStudioDemo, reviewSyntheticContentStudioEdit } from "../src/application/content/synthetic-content-studio-demo.js";
 import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
+import { generateNewBuildBatch } from "../src/application/content/newbuild-batch-generation.js";
+import { PostgresNewBuildBatchStore } from "../src/infrastructure/db/postgres-newbuild-batch-store.js";
 import type { CopyVariant, CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
@@ -86,6 +88,8 @@ const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
 const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
+const newBuildBatchStore = pool ? new PostgresNewBuildBatchStore(pool) : undefined;
+const activeNewBuildBatches = new Set<string>();
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
 const titleExperimentStore = pool ? new PostgresTitleExperimentStore(pool) : undefined;
 const descriptionExperimentStore = pool ? new PostgresDescriptionExperimentStore(pool) : undefined;
@@ -2079,6 +2083,100 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
   };
   if (!facts.length) throw new Error("Добавьте хотя бы одну характеристику объекта");
   return { property, facts, audience: String(raw.audience ?? ""), ...(buyerBrief ? { buyerBrief } : {}), city, ...(district ? { district } : {}), ...(searchIntent ? { searchIntent } : {}), ...(maxTitleLength !== undefined ? { maxTitleLength } : {}) };
+}
+
+
+async function executeNewBuildBatch(batchId: string, raw: Record<string, unknown>): Promise<void> {
+  if (!pool || !contentStore || !newBuildBatchStore) throw new Error("Batch generation storage is unavailable.");
+  const batchStore = newBuildBatchStore;
+  const run = await batchStore.getRun(batchId);
+  if (!run) throw new Error("Batch run not found.");
+  const passportStore = new PostgresPropertyPassportStore(pool);
+  const latestPassport = await passportStore.getLatestVersion(run.passportId);
+  if (!latestPassport || latestPassport.version !== run.passportVersion) {
+    throw new Error("Версия паспорта изменилась. Создайте новую партию на актуальной версии.");
+  }
+  const fixtureMode = process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production";
+  if (!apiKey && !fixtureMode) throw new Error("На сервере не задан OPENAI_API_KEY");
+  const model: CopywriterModel = fixtureMode ? {
+    async generate(input) {
+      const usedFactKeys = Object.keys(input.allowedFacts).slice(0, 3);
+      return input.requiredAngles.map((angle) => ({
+        angle,
+        title: "Квартира в выбранном корпусе",
+        description: "Объявление сформировано из подтверждённых фактов выбранной квартиры.",
+        usedFactKeys,
+      }));
+    },
+  } : new OpenAICopywriterModel(apiKey!, modelName);
+  const buyerBrief = parseBuyerBriefInput(raw);
+  let performanceObservations: Awaited<ReturnType<PostgresListingConversionIntelligenceStore["loadRecent"]>> = [];
+  try {
+    performanceObservations = listingConversionIntelligenceStore
+      ? [...await listingConversionIntelligenceStore.loadRecent(5000)]
+      : [];
+  } catch {
+    // The existing single-lot route also treats conversion context as optional.
+  }
+  // Pin every lot to the exact passport snapshot captured for this batch.
+  const pinnedPassportStore = {
+    getLatestVersion: async (passportId: string) => passportId === run.passportId ? latestPassport : undefined,
+    ...(passportStore.getUploadArtifact
+      ? { getUploadArtifact: passportStore.getUploadArtifact.bind(passportStore) }
+      : {}),
+  };
+  try {
+    await generateNewBuildBatch({
+      passportId: run.passportId,
+      passportVersion: run.passportVersion,
+      selectedLotIds: run.selectedLotIds,
+      constructionStage: run.constructionStage,
+      concurrency: 4,
+      previousResults: await batchStore.loadResumeCheckpoints(batchId),
+      claimLot: ({ lotId }) => batchStore.claimLot(batchId, lotId),
+      generateLot: async (lotId) => {
+        const result = await generateNewBuildVariantsFromLatestPassport(pinnedPassportStore, model, {
+          passportId: run.passportId,
+          selectedLotId: lotId,
+          constructionStage: run.constructionStage,
+          ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
+          ...(buyerBrief ? { buyerBrief } : {}),
+        }, performanceObservations);
+        if (result.status === "BLOCKED") return { result, contentVersionIds: [] as string[] };
+        const saved = await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content, newBuildAcceptance }) => ({
+          ...content,
+          generator: {
+            ...content.generator,
+            provider: fixtureMode ? "test" : "openai",
+            model: fixtureMode ? "fixture" : modelName,
+            angle,
+            passportId: result.passportId,
+            passportVersion: result.passportVersion,
+            selectedLotId: result.selectedLotId,
+            constructionStage: run.constructionStage,
+            displayedCharacteristics: [...(result.input?.displayedCharacteristics ?? [])],
+            leadMagnetAttestations: [...(result.input?.leadMagnetAssets ?? [])],
+            ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
+            ...(buyerBrief ? { buyerBrief } : {}),
+            ...(newBuildAcceptance ? { newBuildAcceptance } : {}),
+          },
+        })));
+        if (!saved) throw new Error("Generated content was not persisted; the lot cannot be marked complete.");
+        return { result, contentVersionIds: result.variants.map((variant) => variant.content.id) };
+      },
+      isBlocked: (value) => value.result.status === "BLOCKED",
+      persistLot: ({ lotId, idempotencyKey, status, result }) => batchStore.persistLotResult({
+        batchId,
+        lotId,
+        idempotencyKey,
+        status,
+        contentVersionIds: result.contentVersionIds,
+      }),
+      recordFailure: ({ lotId, error }) => batchStore.recordLotFailure(batchId, lotId, error),
+    });
+  } finally {
+    await batchStore.finalizeRun(batchId);
+  }
 }
 
 const server = createServer(async (req, res) => {
