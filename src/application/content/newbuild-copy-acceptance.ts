@@ -236,7 +236,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const ctaDescribesValue = selectedOfferValueDescribed;
   const ctaStartIndex = ctaText ? description.toLocaleLowerCase("ru").lastIndexOf(ctaText.toLocaleLowerCase("ru")) : -1;
   const brokerParagraphsBeforeCta = ctaStartIndex >= 0
-    ? description.slice(0, ctaStartIndex).split(/\\n\\s*\\n/u)
+    ? description.slice(0, ctaStartIndex).split(/\n\s*\n/u)
     : [];
   const brokerProfileExpressed = !!input.brokerPersona &&
     brokerParagraphsBeforeCta.some((paragraph) =>
