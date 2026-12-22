@@ -2,15 +2,18 @@
 
 ## Active checkpoint — 2026-12-22
 
-- **Last verified code-bearing main baseline (before documentation-only checkpoint commits):** 71c8fa482b2f11d26ae790804b29b145150795e1.
-- **main CI:** [50798753037](https://github.com/geelylearning-droid/Avito/actions/runs/50798753037) passed on this exact SHA.
-- **main Security:** [50798752983](https://github.com/geelylearning-droid/Avito/actions/runs/50798752983) passed on this exact SHA.
-- **Current feature candidate:** [PR #369](https://github.com/geelylearning-droid/Avito/pull/369), head 908d81b02c3b88d35f60a601b1048589cddd3d62, draft/open/not merged. Its previous head 44c8a909 passed CI [51081189017](https://github.com/geelylearning-droid/Avito/actions/runs/51081189017) and Security [51081189133](https://github.com/geelylearning-droid/Avito/actions/runs/51081189133) (1,381 passed, 1 skipped). The current head adds a guard that refuses new batch creation without a configured model and pauses startup recovery rather than repeatedly retrying unavailable generation. CI [51084068728](https://github.com/geelylearning-droid/Avito/actions/runs/51084068728) and Security [51084068757](https://github.com/geelylearning-droid/Avito/actions/runs/51084068757) are running/queued; do not treat the new change as verified yet. No Avito publication call; no merge or deployment.
+- **Current main HEAD (documentation-only commits after the last code-bearing baseline):** 83f231f0fad8ca10ce502d927576864344b5dbd5.
+- **Last verified code-bearing main baseline:** 71c8fa482b2f11d26ae790804b29b145150795e1.
+- **main CI:** [51084673850](https://github.com/geelylearning-droid/Avito/actions/runs/51084673850) passed on current main HEAD 83f231f.
+- **main Security:** [51084674028](https://github.com/geelylearning-droid/Avito/actions/runs/51084674028) passed on current main HEAD 83f231f.
+- **Current feature candidate:** [PR #369](https://github.com/geelylearning-droid/Avito/pull/369), head 6f564131a3d197fdacf029c86f8ce71793e73298, draft/open/not merged. CI [51084934335](https://github.com/geelylearning-droid/Avito/actions/runs/51084934335) and Security [51084934367](https://github.com/geelylearning-droid/Avito/actions/runs/51084934367) passed on this exact head (1,382 passed, 1 skipped). It includes exact historical passport-version recovery, duplicate-lot checkpoint ordering, and credential-safe startup behavior. No Avito publication call; no merge or deployment.
 - **Bulk product goal:** one workflow prepares 300–500 distinct apartments and ultimately publishes through an authorized Avito route. See the current stage gates and PR register in [ROADMAP.md](ROADMAP.md).
 - **PR cleanup:** #364 and #368 were closed unmerged after comparing their changed files with #369; #366 was closed unmerged after its roadmap decision was consolidated into docs/ROADMAP.md. Do not reopen parallel batch-generation branches.
+- **Next product package:** inventory CSV/XLSX intake using existing passport and property-inventory contracts; no duplicate source-of-truth store.
 - **After batch generation:** inventory CSV/XLSX intake → official category-specific XML contract and deterministic feed → stable HTTPS hosting → authorized Autoload and item-level reconciliation.
 - **External blocker:** no verified Avito agency-account/API authorization yet. Continue offline implementation; never bypass authentication or claim publication.
 - **No merge/deploy:** require explicit owner authorization. No production migration, paid service/model call or live Avito request without authorization.
+- **Render guard:** service Avito tracks main with auto-deploy on commit; commit 83f231f is live. Do not push to main or trigger another deployment until owner authorization. avito-content-studio-clean auto-deploy is off.
 
 ## PR control rules
 
