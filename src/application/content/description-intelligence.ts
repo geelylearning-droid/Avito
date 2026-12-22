@@ -936,8 +936,18 @@ function analyzeQuality(
   const presentationContainsFloorPlan = detectedLeadMagnetKinds.includes("PRESENTATION") &&
     /презентац[а-яё]*[^.!?\n]{0,100}(?:планировк[а-яё]*|схем[а-яё]* квартиры)/i.test(description);
   const ctaText = ctaSentences.join(" ");
+  const normalizeOfferText = (value: string): string =>
+    value.toLocaleLowerCase("ru").replace(/[«»„“"'.,:;!?()\\[\\]{}—–-]/gu, " ").replace(/\\s+/gu, " ").trim();
+  const ctaNormalized = normalizeOfferText(ctaText);
+  const selectedOfferTitlePresent = assets.some((asset) =>
+    normalizeOfferText(asset.title).length >= 3 && ctaNormalized.includes(normalizeOfferText(asset.title)));
+  const selectedOfferValuePresent = assets.some((asset) =>
+    normalizeOfferText(asset.title).length >= 3 &&
+    ctaNormalized.includes(normalizeOfferText(asset.title)) &&
+    normalizeOfferText(asset.deliverableSummary ?? "").length >= 8 &&
+    ctaNormalized.includes(normalizeOfferText(asset.deliverableSummary ?? "")));
   const ownerSelectedOfferKinds = assets
-    .filter((asset) => asset.title.trim().length >= 3 && ctaText.toLocaleLowerCase("ru").includes(asset.title.trim().toLocaleLowerCase("ru")))
+    .filter((asset) => normalizeOfferText(asset.title).length >= 3 && ctaNormalized.includes(normalizeOfferText(asset.title)))
     .map((asset) => asset.kind);
   const proposedLeadMagnetKinds = ownerSelectedOfferKinds.length
     ? [...new Set(ownerSelectedOfferKinds)]
@@ -946,12 +956,14 @@ function analyzeQuality(
   // The passport adapter supplies at most one owner-selected offer. Its exact
   // title must appear in the copy; a different material of the same kind is
   // not an acceptable substitute.
-  const selectedOfferNotNamed = assets.length > 0 && ownerSelectedOfferKinds.length === 0;
+  const selectedOfferNotNamed = assets.length > 0 && !selectedOfferTitlePresent;
+  const selectedOfferValueNotDescribed = selectedOfferTitlePresent && !selectedOfferValuePresent;
   const leadMagnetIssues = [
     ...proposedLeadMagnetKinds
       .filter((kind) => !readyAssets.some((asset) => asset.kind === kind))
       .map((kind) => "В тексте обещан материал типа " + kind + ", но нет подтверждённого готового и доступного файла из текущего паспорта."),
     ...(selectedOfferNotNamed ? ["Выбранное владельцем предложение не названо в тексте объявления. Используйте точное название выбранного материала, не подменяя его другим типом предложения."] : []),
+    ...(selectedOfferValueNotDescribed ? ["В CTA назван выбранный материал, но не объяснена его настроенная польза для покупателя."] : []),
   ];
 
   const words = description.match(/[\p{L}\p{N}]+/gu) ?? [];
