@@ -21,7 +21,7 @@ A generic brochure or presentation is not automatically a strong magnet. The sys
 
 ### Current MVP selection rule — owner decision
 
-For every selling NEW_BUILD listing, the primary and mandatory lead magnet is the detailed presentation of the advertised ЖК. The final copy must contain exactly one Avito-chat CTA offering that presentation, regardless of whether a file, approval, owner assignment or delivery SLA is attached. The owner is responsible for preparing and delivering it; the generator must not decide whether it exists, inspect readiness metadata, invent its contents or promise a delivery time. Mortgage calculation/approval and viewing are secondary offers only when their real data, process and availability are supplied; they never replace the presentation CTA. This is a copy requirement, not a generation/export gate.
+For every selling NEW_BUILD listing, the owner explicitly selects the primary lead magnet for the exact advertised lot in the passport. The final copy must contain exactly one Avito-chat CTA offering that selected deliverable by its configured name. The generator must never silently substitute a detailed ЖК presentation or another offer. The selected asset must be attached to the current immutable passport version and include a concrete buyer-benefit summary; the generator must not invent contents, delivery timing or guarantees. If no offer is selected, the system may create an editable draft but must mark it NOT_READY until the owner configures one. This is an editorial readiness requirement, not a generation/save/export permission gate.
 
 
 
@@ -58,11 +58,11 @@ Post-purchase material may be useful for nurture and service, but it is usually 
 
 Use this owner-defined hierarchy. The primary offer is not selected by the generator:
 
-1. Detailed presentation of the advertised ЖК — mandatory in every selling NEW_BUILD listing, regardless of asset metadata.
+1. The exact owner-selected deliverable attached to the current passport version — one primary offer per selected lot. A presentation is a valid choice, not a universal default.
 2. Mortgage comparison/calculation or approval — secondary, only when current data and a real fulfilment process exist.
 3. Viewing appointment — secondary, only when property access and an actual slot/process are confirmed.
 
-The manager does not choose offers or run A/B tests. The final listing contains exactly one CTA: offer the detailed ЖК presentation through Avito chat. Do not add competing actions. The owner prepares and delivers the presentation; do not invent its contents or timing. Optional secondary offers never replace the presentation. This is a copy requirement, not a generation, editing, saving or export gate.
+The owner chooses the primary offer in the passport; the generator uses that exact choice and writes one final Avito-chat CTA naming it. The generator does not select, substitute or invent offers. Do not add competing actions. If no offer is configured, keep the draft editable but NOT_READY. The selected deliverable must be attached to the current passport version with a buyer-benefit summary; do not invent contents or timing.
 
 ## 4. Lead-magnet library by buyer outcome
 
@@ -242,7 +242,7 @@ For optional secondary magnets, READY means:
 - channel, delivery process and realistic SLA are confirmed;
 - material caveats and exclusions are visible.
 
-The readiness checklist above applies only to optional secondary magnets. For every selling NEW_BUILD listing, the detailed ЖК presentation CTA is mandatory even when no asset metadata is attached; its preparation and delivery belong to the owner. The generator must not inspect presentation readiness, invent its contents or promise timing. For all other optional magnets, omit unsupported deliverables and use only a truthful available next step. Missing optional assets never mark a draft NOT_READY or block generation, editing, saving or export.
+The readiness checklist applies to the owner-selected primary magnet. The exact selected deliverable must be attached to the current passport version with a buyer-benefit summary and must be named in the final CTA. A missing selection or mismatched asset marks the copy NOT_READY but does not prevent generation, editing, saving or export. Never default to a presentation or silently replace the owner's choice.
 
 ## 7. Avito delivery profile
 
