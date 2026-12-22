@@ -730,19 +730,19 @@ test("investment fact priorities put confirmed price before rental evidence and 
 });
 
 
-test("readability flags average sentence length above 15 words as review-only guidance", () => {
+test("average sentence length is descriptive metadata, not a fixed writing target", () => {
   const result = analyzeDescriptionIntelligence({
     content: { ...content("В объявлении последовательно раскрываются характеристики объекта, особенности планировки, состояние отделки, параметры дома и условия сделки, чтобы покупатель мог спокойно сравнить предложение с другими вариантами. Отдельный абзац объясняет расположение, доступные документы, порядок просмотра и важные ограничения простым языком, без повторов, оценок и неподтверждённых обещаний. Напишите для просмотра."), title: "Квартира" },
     facts: [],
   });
   assert.ok(result.quality.readability.averageSentenceWords > 15);
-  assert.ok(result.quality.issues.some((issue) => issue.code === "average_sentence_length" && issue.severity === "REVIEW"));
-  assert.equal(result.quality.dimensions.find((item) => item.key === "READABILITY")?.status, "NEEDS_WORK");
+  assert.equal(result.quality.issues.some((issue) => issue.code === "average_sentence_length"), false);
+  assert.equal(result.quality.dimensions.find((item) => item.key === "READABILITY")?.status, "GOOD");
 });
 
-test("readability flags sentences above 25 words without blocking otherwise reviewable copy", () => {
+test("readability flags unusually long sentences above 32 words without blocking copy", () => {
   const result = analyzeDescriptionIntelligence({
-    content: { ...content("В объявлении последовательно и без лишних повторов раскрываются характеристики объекта, особенности планировки, состояние отделки, параметры дома, расположение, условия сделки и другие сведения, которые покупателю важно проверить перед принятием решения о просмотре. Напишите для просмотра."), title: "Квартира" },
+    content: { ...content("В объявлении последовательно и без лишних повторов раскрываются характеристики объекта, особенности планировки, состояние отделки, параметры дома, расположение, условия сделки и другие сведения, которые покупателю важно проверить перед принятием решения о просмотре в рамках самостоятельного сравнения предложений на рынке. Напишите для просмотра."), title: "Квартира" },
     facts: [],
   });
   assert.ok(result.quality.readability.longSentenceCount > 0);
