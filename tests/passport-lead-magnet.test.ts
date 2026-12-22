@@ -72,6 +72,14 @@ test("an unavailable owner-selected asset never falls back to another attached o
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(version, "lot-1", at), []);
 });
 
+test("an explicitly selected asset without an owner-provided title is not fabricated into an offer", () => {
+  const assets = readyLeadMagnetsFromPassportVersion(passport("DRAFT", {
+    displayLabel: "   ",
+    leadMagnet: { deliverableSummary: "Подробная презентация с планировками", primary: true },
+  }), "lot-1", at);
+  assert.deepEqual(assets, []);
+});
+
 test("document payment calculations and other-kind neighborhood guides retain their declared lead-magnet types", () => {
   const payment = readyLeadMagnetsFromPassportVersion(passport("DRAFT", {
     kind: "DOCUMENT",
