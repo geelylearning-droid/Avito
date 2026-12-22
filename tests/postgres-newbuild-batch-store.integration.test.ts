@@ -175,3 +175,56 @@ test("batch migration prevents duplicate content versions after a persistence/ch
     await admin.end();
   }
 });
+
+
+test("PostgreSQL batch worker lease heartbeat prevents reclaim until the lease expires", {
+  skip: !connectionString,
+  timeout: 30_000,
+}, async () => {
+  const schema = `newbuild_batch_lease_it_${randomUUID().replace(/-/g, "")}`;
+  const admin = new Pool({ connectionString, max: 1 });
+  let scoped: InstanceType<typeof Pool> | undefined;
+  try {
+    await admin.query(`CREATE SCHEMA "${schema}"`);
+    scoped = new Pool({ connectionString, max: 4, options: `-c search_path=${schema}` });
+    await scoped.query("CREATE TABLE content_versions (id uuid PRIMARY KEY, generator jsonb NOT NULL DEFAULT '{}'::jsonb)");
+    await scoped.query(await readFile(new URL("../migrations/0061_newbuild_batch_checkpoints.sql", import.meta.url), "utf8"));
+    await scoped.query(await readFile(new URL("../migrations/0062_newbuild_batch_context_recovery.sql", import.meta.url), "utf8"));
+
+    const store = new PostgresNewBuildBatchStore(scoped);
+    const run = await store.createOrResumeRun({
+      passportId: "passport-lease",
+      passportVersion: 1,
+      constructionStage: "PLANNED",
+      generationContextHash: "e".repeat(64),
+      generationContext: {},
+      selectedLotIds: ["lot-lease"],
+    });
+    assert.equal(await store.claimLot(run.batchId, "lot-lease"), true);
+    const competingStore = new PostgresNewBuildBatchStore(scoped);
+    assert.equal(await competingStore.claimLot(run.batchId, "lot-lease"), false);
+
+    // Simulate a long-running generator whose heartbeat refreshes the lease.
+    await scoped.query(
+      "UPDATE newbuild_batch_lot_checkpoints SET started_at=now()-interval '31 minutes' WHERE batch_id=$1 AND lot_id=$2",
+      [run.batchId, "lot-lease"],
+    );
+    await store.heartbeatLot(run.batchId, "lot-lease");
+    assert.equal(await competingStore.claimLot(run.batchId, "lot-lease"), false);
+
+    // Once the heartbeat has stopped and the lease expires, exactly one worker may reclaim it.
+    await scoped.query(
+      "UPDATE newbuild_batch_lot_checkpoints SET started_at=now()-interval '31 minutes' WHERE batch_id=$1 AND lot_id=$2",
+      [run.batchId, "lot-lease"],
+    );
+    const reclaimed = await Promise.all([
+      store.claimLot(run.batchId, "lot-lease"),
+      competingStore.claimLot(run.batchId, "lot-lease"),
+    ]);
+    assert.deepEqual(reclaimed.sort(), [false, true]);
+  } finally {
+    await scoped?.end();
+    await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+    await admin.end();
+  }
+});
