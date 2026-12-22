@@ -212,11 +212,10 @@ export function evaluateNewBuildCopyAcceptance(input: {
     (relevantBriefItems.length === 0 || relevantBriefItems.some((item) =>
       item.evidenceStatus === "GROUNDED" && item.evidenceFactKeys.includes(key))),
   );
-  // The number must quantify the same buyer-relevant differentiator. A generic
-  // area or price elsewhere in the title cannot validate an unquantified feature.
+  // A buyer-relevant differentiator may be numeric or qualitative. It must
+  // match the exact trusted fact; unrelated area/price figures cannot validate it.
   const titleHasDistinctiveProof = titleFacts.some((fact) =>
-    buyerRelevantTitleFactKeys.includes(fact.key) &&
-    /^\d+(?:[.,]\d+)?$/.test(String(fact.value).trim()),
+    buyerRelevantTitleFactKeys.includes(fact.key),
   );
   const painFactInOpening = relevantBriefItems.some((item) =>
     item.evidenceStatus === "GROUNDED" &&
