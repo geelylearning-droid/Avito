@@ -256,7 +256,7 @@ export function critiqueCopy(
   content: ContentVersion,
   facts: readonly VerifiedPropertyFact[],
   searchIntent?: string,
-  options: { newBuild?: boolean; buyerBrief?: BuyerBriefInput; leadMagnetAssets?: readonly ReadyLeadMagnet[]; passportVersion?: PropertyPassportVersion; angle?: CopyAngle; displayedCharacteristics?: readonly string[] } = {},
+  options: { newBuild?: boolean; buyerBrief?: BuyerBriefInput; leadMagnetAssets?: readonly ReadyLeadMagnet[]; passportVersion?: PropertyPassportVersion; brokerPersona?: BrokerPersona; angle?: CopyAngle; displayedCharacteristics?: readonly string[] } = {},
 ): CritiqueResult {
   const validation = validateContent(content, facts);
   const intelligence = analyzeDescriptionIntelligence({
@@ -269,7 +269,7 @@ export function critiqueCopy(
   });
   const angleConformance = options.angle ? evaluateAngleConformance(options.angle, content, facts, options.buyerBrief) : undefined;
   const newBuildAcceptance = options.newBuild
-    ? evaluateNewBuildCopyAcceptance({ content, facts, ...(options.buyerBrief ? { buyerBrief: options.buyerBrief } : {}), ...(options.leadMagnetAssets ? { leadMagnetAssets: options.leadMagnetAssets } : {}), ...(options.passportVersion ? { passportVersion: options.passportVersion } : {}) })
+    ? evaluateNewBuildCopyAcceptance({ content, facts, ...(options.buyerBrief ? { buyerBrief: options.buyerBrief } : {}), ...(options.leadMagnetAssets ? { leadMagnetAssets: options.leadMagnetAssets } : {}), ...(options.passportVersion ? { passportVersion: options.passportVersion } : {}), ...(options.brokerPersona ? { brokerPersona: options.brokerPersona } : {}) })
     : undefined;
   const issues: RawCritiqueIssue[] = validation.issues.map((code) => ({
     code,
