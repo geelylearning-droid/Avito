@@ -97,6 +97,32 @@ test("explicit new-build classification and displayed characteristics reach the 
   assert.deepEqual(received?.displayedCharacteristics, displayedCharacteristics);
 });
 
+test("new-build generation without a Buyer Brief never infers an investment angle from price alone", async () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  let received: Parameters<CopywriterModel["generate"]>[0] | undefined;
+  const model: CopywriterModel = {
+    async generate(input) {
+      received = input;
+      return [];
+    },
+  };
+  await generateCopyVariants(model, {
+    property,
+    newBuild: true,
+    facts: [
+      { key: "complexName", value: "ЖК Северный парк", provenance },
+      { key: "areaM2", value: 33.2, provenance },
+      { key: "kitchenAreaM2", value: 16.8, provenance },
+      { key: "priceRubles", value: 5140000, provenance },
+    ],
+  });
+  assert.deepEqual(received?.requiredAngles, ["FACT_FIRST", "LIFESTYLE"]);
+});
+
 test("reviewed content persists the buyer strategy map alongside grounded claims", async () => {
   const strategyMap = {
     buyerNeed: "Найти квартиру с отдельной спальней",
