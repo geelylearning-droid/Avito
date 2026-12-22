@@ -7,7 +7,7 @@ const source = readFileSync(new URL("../scripts/content-studio-server.ts", impor
 test("Content Studio exposes an authenticated 1–500 lot batch generation route", () => {
   assert.ok(source.includes('requestUrl.pathname === "/api/property-passport/batch-draft"'));
   assert.ok(source.includes("raw.selectedLotIds.length > 500"));
-  assert.ok(source.includes('"/api/property-passport/batch-draft/"'));
+  assert.ok(source.includes('requestUrl.pathname.match(/^\\/api\\/property-passport\\/batch-draft\\/'));
   assert.ok(source.includes("newBuildBatchStore.createOrResumeRun"));
   assert.ok(source.includes("newBuildBatchStore.loadCheckpoints"));
 });
