@@ -29,6 +29,14 @@ test("passport copy angles are limited to evidence-backed buyer-relevant alterna
     ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
   );
   assert.deepEqual(
+    requiredNewBuildCopyAngles(facts, {
+      audienceContext: "Покупатель сравнивает небольшие квартиры для возможной сдачи в аренду",
+      primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа",
+    }),
+    ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
+    "rental intent expressed as «возможной сдачи в аренду» must select the investment angle",
+  );
+  assert.deepEqual(
     requiredNewBuildCopyAngles([{ key: "areaM2", value: 42.6, provenance }], {
       primaryGoal: "Найти квартиру для собственного проживания",
     }),
