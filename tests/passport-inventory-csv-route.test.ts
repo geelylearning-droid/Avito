@@ -39,6 +39,8 @@ test("inventory import UI exposes CSV/XLSX upload and warns that rows do not pro
   assert.ok(server.includes('id="passport-inventory-csv-file"'));
   assert.ok(server.includes('id="passport-inventory-csv-import"'));
   assert.ok(server.includes('accept=".csv,.xlsx'));
-  assert.ok(server.includes("не подтверждают право агентства на продажу"));
+  assert.ok(server.includes("не подтверждает право агентства на продажу"));
+  assert.ok(server.includes("подтверждены владельцем загрузки"));
+  assert.ok(!server.includes("Все импортированные факты имеют статус «кандидат»"));
   assert.ok(server.includes("/inventory-file"));
 });
