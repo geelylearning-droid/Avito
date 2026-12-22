@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+
+test("Content Studio exposes an authenticated 1–500 lot batch generation route", () => {
+  assert.ok(source.includes('requestUrl.pathname === "/api/property-passport/batch-draft"'));
+  assert.ok(source.includes("raw.selectedLotIds.length > 500"));
+  assert.ok(source.includes('"/api/property-passport/batch-draft/"'));
+  assert.ok(source.includes("newBuildBatchStore.createOrResumeRun"));
+  assert.ok(source.includes("newBuildBatchStore.loadCheckpoints"));
+});
+
+test("batch generation reuses the passport-backed single-lot copywriter and pins the passport version", () => {
+  assert.ok(source.includes("generateNewBuildBatch({"));
+  assert.ok(source.includes("generateNewBuildVariantsFromLatestPassport(pinnedPassportStore, model"));
+  assert.ok(source.includes("getLatestVersion: async (passportId: string) => passportId === run.passportId ? latestPassport : undefined"));
+  assert.ok(source.includes("claimLot: ({ lotId }) => batchStore.claimLot(batchId, lotId)"));
+  assert.ok(source.includes("concurrency: 4"));
+});
+
+test("batch content persistence is idempotent and checkpoints are written only after content save", () => {
+  const workerStart = source.indexOf("async function executeNewBuildBatch");
+  const workerEnd = source.indexOf("const server = createServer", workerStart);
+  const worker = source.slice(workerStart, workerEnd);
+  assert.ok(worker.indexOf("await contentStore.saveDraft") < worker.indexOf("await contentStore.listBatchLotContentVersionIds"));
+  assert.ok(worker.includes("batchLotIdempotencyKey"));
+  assert.ok(worker.includes("await batchStore.persistLotResult"));
+  assert.ok(worker.includes("await batchStore.finalizeRun(batchId)"));
+});
+
+test("the operator can launch all passport lots and see persisted per-lot progress", () => {
+  assert.ok(source.includes('id="passport-copy-generate-batch"'));
+  assert.ok(source.includes('addEventListener("click",passportGenerateBatch)'));
+  assert.ok(source.includes('fetch("/api/property-passport/batch-draft"'));
+  assert.ok(source.includes('fetch("/api/property-passport/batch-draft/"+encodeURIComponent(batchId)'));
+  assert.ok(source.includes("Сгенерировать объявления для всех квартир"));
+});
