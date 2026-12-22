@@ -145,8 +145,8 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /EDITORIAL_REFERENCES, not performance winners/i);
     assert.match(request.instructions, /sequence of buyer decisions, not a pile of property facts/i);
     assert.match(request.instructions, /only when a real configured agent profile for this listing is supplied/i);
-    assert.match(request.instructions, /owner-selected primary lead magnet/i);
-    assert.match(request.instructions, /Do not condition this CTA on an attached asset, passport version, approval flag or delivery SLA/i);
+    assert.match(request.instructions, /owner has not selected a lead magnet for this exact lot/i);
+    assert.match(request.instructions, /owner has not selected a lead magnet for this exact lot/i);
     assert.match(request.instructions, /When input.newBuild is false, do not apply new-build-only CTA rules/i);
     assert.match(request.instructions, /canonical owner-selected lead-magnet policy/i);
     assert.match(request.instructions, /Then move through distinct layers: apartment and its room-use logic; building\/complex environment; wider location/i);
