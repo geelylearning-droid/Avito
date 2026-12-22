@@ -240,7 +240,7 @@ For optional secondary magnets, READY means:
 - channel, delivery process and realistic SLA are confirmed;
 - material caveats and exclusions are visible.
 
-The selected asset must match the exact passport version, artifact and title passed to the copy run. The CTA must name that selected deliverable. A missing or unselected asset is an editorial diagnostic, not a publication-permission gate; never invent a fallback presentation.
+The selected asset must match the exact non-superseded passport version, artifact and title passed to the copy run; passport approval and a separate delivery-SLA workflow are not prerequisites when operational evidence is valid. The CTA must name that selected deliverable and explain its configured buyer value. A missing, ambiguous or unselected asset must set acceptance to NOT_READY and automatic publication readiness to false, but must not block draft generation, editing, saving or manual export. Never invent a fallback presentation or generic chat offer.
 
 ## 7. Avito delivery profile
 
