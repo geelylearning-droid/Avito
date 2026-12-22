@@ -20,7 +20,7 @@ function providerTimestamp(value: unknown, label: string): string | undefined {
 
 function positiveExternalId(value: unknown): string | undefined {
   if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
-  if (typeof value === "string" && /^\\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0) return value;
+  if (typeof value === "string" && /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0) return value;
   return undefined;
 }
 
