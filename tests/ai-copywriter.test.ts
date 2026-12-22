@@ -1161,7 +1161,7 @@ test("lifestyle conformance requires a functional fact and its practical explana
 });
 
 
-test("FACT_FIRST requires complex, area and floor in the opening; room count cannot substitute", async () => {
+test("FACT_FIRST requires the ЖК and a distinct verified fact, not duplicated structured characteristics", async () => {
   const provenance = {
     source: "operator" as const,
     observedAt: "2026-12-19T00:00:00Z",
@@ -1172,29 +1172,30 @@ test("FACT_FIRST requires complex, area and floor in the opening; room count can
     { key: "rooms", value: 2, provenance },
     { key: "areaM2", value: 61.4, provenance },
     { key: "floor", value: 5, provenance },
+    { key: "bedroomAreaM2", value: 13.1, provenance },
   ];
   const [base] = await createReviewedVariants({
     async generate() {
       return [{
         angle: "FACT_FIRST" as const,
-        title: "Квартира",
-        description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м². Пятый этаж. Напишите в чат.",
-        usedFactKeys: ["complexName", "rooms", "areaM2", "floor"],
+        title: "Отдельная спальня 13,1 м²",
+        description: "ЖК Северный парк — отдельная спальня 13,1 м². Напишите в чат.",
+        usedFactKeys: ["complexName", "bedroomAreaM2"],
       }];
     },
   }, { property, facts });
-  const missingFloor = critiqueCopy(
-    { ...base!.content, description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м². Напишите в чат." },
+  const missingDistinctFact = critiqueCopy(
+    { ...base!.content, description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат." },
     facts,
     undefined,
     { angle: "FACT_FIRST" },
   );
-  assert.equal(missingFloor.angleConformance?.status, "REVIEW");
-  assert.ok(missingFloor.angleConformance?.checks
-    .some((check) => check.id === "CORE_FACTS_IN_OPENING" && !check.passed));
+  assert.equal(missingDistinctFact.angleConformance?.status, "REVIEW");
+  assert.ok(missingDistinctFact.angleConformance?.checks
+    .some((check) => check.id === "BUYER_RELEVANT_FACT_IN_OPENING" && !check.passed));
 
   const missingComplex = critiqueCopy(
-    { ...base!.content, description: "Двухкомнатная квартира площадью 61,4 м² на 5 этаже. " + "Описание без названия комплекса. ".repeat(8) + "ЖК Северный парк." },
+    { ...base!.content, description: "Отдельная спальня 13,1 м². " + "Описание без названия комплекса. ".repeat(8) + "ЖК Северный парк." },
     facts,
     undefined,
     { angle: "FACT_FIRST" },
@@ -1202,7 +1203,7 @@ test("FACT_FIRST requires complex, area and floor in the opening; room count can
   assert.equal(missingComplex.angleConformance?.status, "REVIEW");
 
   const correctOpening = critiqueCopy(
-    { ...base!.content, description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат." },
+    { ...base!.content, description: "ЖК Северный парк — отдельная спальня 13,1 м². Напишите в чат." },
     facts,
     undefined,
     { angle: "FACT_FIRST" },
