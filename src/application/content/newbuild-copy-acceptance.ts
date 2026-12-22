@@ -227,7 +227,6 @@ export function evaluateNewBuildCopyAcceptance(input: {
   // a presentation or silently accept a different attached asset.
   const selectedOfferNamed = !!selectedAsset && assetTitleMatchesCopy(selectedAsset, ctaText);
   const selectedOfferValueDescribed = !!selectedAsset && assetValueMatchesCopy(selectedAsset, ctaText);
-  const selectedOfferPresent = selectedOfferNamed && selectedOfferValueDescribed;
   const ctaSpecific = selectedOfferNamed &&
     !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
   const ctaDescribesValue = selectedOfferValueDescribed;
