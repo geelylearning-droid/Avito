@@ -64,6 +64,7 @@ export class AvitoWebhookConversationScheduler {
     const startedAt=now().toISOString();
     this.lastStartedAt=startedAt;
     this.lastErrorCode=undefined;
+    this.lastResult=undefined;
     const work=(async()=>{
       try{
         const result=await this.processor.processBatch({
