@@ -1700,6 +1700,41 @@ test("shared pipeline accepts a context-only Buyer Brief without inventing a buy
 
 
 
+test("Case D Buyer Brief maps installed equipment and furniture concerns to exact passport facts", () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const facts = [
+    { key: "kitchenEquipment", value: "Встроенная техника Miele", provenance },
+    { key: "customFurniture", value: "Шкафы и гардеробные по индивидуальному проекту", provenance },
+  ];
+  const content = {
+    id: "case-d",
+    propertyId: property.id,
+    title: "Готовая квартира с индивидуальной мебелью",
+    description: "Квартира с готовой отделкой. Свяжитесь со мной, чтобы получить подробную презентацию.",
+    audience: "Семья, планирующая переезд в готовую квартиру",
+    createdAt: "2026-12-19T00:00:00Z",
+  } as const;
+  const report = analyzeDescriptionIntelligence({
+    content: content as never,
+    facts,
+    buyerBrief: {
+      audienceContext: "Семья ищет готовую квартиру для переезда без самостоятельного ремонта",
+      primaryGoal: "Переехать в готовую квартиру",
+      concerns: ["Что именно установлено и остаётся в квартире"],
+    },
+  });
+
+  assert.deepEqual(report.buyerBrief.items[1]?.evidenceFactKeys, ["kitchenEquipment", "customFurniture"]);
+  assert.equal(report.buyerBrief.items[1]?.evidenceStatus, "GROUNDED");
+  assert.deepEqual(report.buyerFit.relevantFactKeys, ["kitchenEquipment", "customFurniture"]);
+  assert.deepEqual(report.buyerFit.expressedFactKeys, []);
+  assert.deepEqual(report.buyerFit.notExpressedFactKeys, ["kitchenEquipment", "customFurniture"]);
+});
+
 test("Case D forwards finished-interior evidence and the matching Buyer Brief to the existing generator", async () => {
   const provenance = {
     source: "operator" as const,
