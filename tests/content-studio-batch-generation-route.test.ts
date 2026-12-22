@@ -95,3 +95,17 @@ test("passport lead-magnet attachment persists the owner's primary choice for it
   assert.ok(route.includes("existing.subjectScope === media.subjectScope"));
   assert.ok(route.includes("existing.subjectId === media.subjectId"));
 });
+
+
+test("batch generation refuses new runs and pauses recovery when no model credential is configured", () => {
+  const routeStart = source.indexOf('if (req.method === "POST" && requestUrl.pathname === "/api/property-passport/batch-draft")');
+  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/draft")', routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.match(route, /if \(!apiKey && !fixtureMode\)/);
+  assert.match(route, /На сервере не задан OPENAI_API_KEY/);
+  const startupStart = source.indexOf('const batchGenerationAvailable =');
+  const startupEnd = source.indexOf('if (authConfigured)', startupStart);
+  const startup = source.slice(startupStart, startupEnd);
+  assert.match(startup, /newBuildBatchStore && batchGenerationAvailable/);
+  assert.match(startup, /recovery paused until OPENAI_API_KEY is configured/);
+});
