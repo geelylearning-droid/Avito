@@ -93,7 +93,10 @@ export async function persistAvitoConversationHistory(
     id: conversationId,
     avitoAccountId: input.avitoAccountId,
     conversationRefHash,
-    providerChatId: encryptAvitoValue(chatId, input.encryptionKey, input.encryptionKeyVersion),
+    providerChatId: encryptAvitoValue(
+      chatId, input.encryptionKey, input.encryptionKeyVersion,
+      `avito-chat:${input.avitoAccountId}:${conversationRefHash}`,
+    ),
     ...(listingId ? { listingId } : {}),
     ...(externalItemId ? { listingExternalItemId: externalItemId } : {}),
     ...(typeof context?.type === "string" && context.type.trim() ? { chatType: context.type } : {}),
@@ -124,12 +127,18 @@ export async function persistAvitoConversationHistory(
     }
     const body = serializedContent === undefined
       ? undefined
-      : encryptAvitoValue(serializedContent, input.encryptionKey, input.encryptionKeyVersion);
+      : encryptAvitoValue(
+        serializedContent, input.encryptionKey, input.encryptionKeyVersion,
+        `avito-message-body:${conversationId}:${messageRefHash}`,
+      );
     const saved = await store.saveMessage({
       id,
       conversationId,
       messageRefHash,
-      providerMessageId: encryptAvitoValue(providerMessageId, input.encryptionKey, input.encryptionKeyVersion),
+      providerMessageId: encryptAvitoValue(
+        providerMessageId, input.encryptionKey, input.encryptionKeyVersion,
+        `avito-message-id:${conversationId}:${messageRefHash}`,
+      ),
       direction: message.direction,
       contentType,
       occurredAt,
