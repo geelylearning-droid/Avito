@@ -969,7 +969,7 @@ function analyzeQuality(
   const words = description.match(/[\p{L}\p{N}]+/gu) ?? [];
   const sentenceWordCounts = sentences.map((sentence) => sentence.match(/[\p{L}\p{N}]+/gu)?.length ?? 0);
   const paragraphs = description.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
-  const longSentenceCount = sentenceWordCounts.filter((count) => count > 25).length;
+  const longSentenceCount = sentenceWordCounts.filter((count) => count > 32).length;
   const longParagraphCount = paragraphs.filter((paragraph) => (paragraph.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) > 85).length;
   const averageSentenceWords = sentenceWordCounts.length
     ? Math.round(sentenceWordCounts.reduce((sum, count) => sum + count, 0) / sentenceWordCounts.length * 10) / 10
@@ -1021,11 +1021,11 @@ function analyzeQuality(
   if (adjectives.length >= 3) {
     issues.push({ code: "empty_adjective_density", severity: "REVIEW", message: "Много оценочных прилагательных без доказательств. Покажите преимущества через факты." });
   }
-  if (averageSentenceWords > 15) {
-    issues.push({ code: "average_sentence_length", severity: "REVIEW", message: "Средняя длина предложения выше редакционного ориентира в 15 слов; упростите фразы, если это не удаляет важные факты." });
-  }
+  // Average sentence length is descriptive metadata, not a writing target.
+  // Flag only unusually long sentences for a clarity check; never reward
+  // shortening that removes a buyer-relevant layer or material fact.
   if (longSentenceCount > 0) {
-    issues.push({ code: "long_sentences", severity: "REVIEW", message: "Есть предложения длиннее 25 слов; проверьте, можно ли разбить их без потери смысла." });
+    issues.push({ code: "long_sentences", severity: "REVIEW", message: "Есть очень длинные предложения; проверьте ясность, но не удаляйте важные факты и сценарии покупателя ради сокращения." });
   }
   if (longParagraphCount > 0) {
     issues.push({ code: "long_paragraphs", severity: "REVIEW", message: "Есть длинные абзацы, которые тяжело читать с телефона." });
@@ -1074,7 +1074,7 @@ function buildQualityDimensions(
     groundedTerms.length > 0 ? "GOOD" : "NOT_ENOUGH_DATA";
   const readabilityStatus: DescriptionQualityDimensionStatus =
     quality.readability.sentenceCount === 0 ? "NOT_ENOUGH_DATA" :
-    quality.readability.averageSentenceWords > 15 || quality.readability.longSentenceCount > 0 || quality.readability.longParagraphCount > 0 ? "NEEDS_WORK" : "GOOD";
+    quality.readability.longSentenceCount > 0 || quality.readability.longParagraphCount > 0 ? "NEEDS_WORK" : "GOOD";
   const ctaGeneric = quality.issues.some((issue) => issue.code === "cta_generic");
   const ctaStatus: DescriptionQualityDimensionStatus =
     !quality.cta.present || !quality.cta.isFinal || quality.cta.count > 1 || ctaGeneric ? "NEEDS_WORK" : "GOOD";
