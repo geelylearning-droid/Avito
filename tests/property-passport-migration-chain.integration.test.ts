@@ -12,7 +12,7 @@ import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres
 import { PostgresPropertyResearchStore } from "../src/infrastructure/db/postgres-property-research-store.js";
 import { PostgresAgentProfileStore } from "../src/infrastructure/db/postgres-agent-profile-store.js";
 import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
-import { encryptAvitoValue, fingerprintAvitoBody } from "../src/application/ingestion/avito-conversation-storage.js";
+import { decryptAvitoValue, encryptAvitoValue, fingerprintAvitoBody } from "../src/application/ingestion/avito-conversation-storage.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import type { ContentVersion, Property } from "../src/domain/model.js";
@@ -178,25 +178,37 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         body: encryptAvitoValue(messageBody, encryptionKey, "test-k1"),
       }), "ALREADY_EXISTS", "same message retry must be idempotent despite fresh AES-GCM nonce");
 
-      const chatEnvelope = await pool.query<{ provider_chat_id_nonce: Buffer; provider_chat_id_auth_tag: Buffer; provider_chat_id_key_version: string }>(
-        "SELECT provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version FROM avito_conversations WHERE id=$1",
+      const chatEnvelope = await pool.query<{ provider_chat_id_ciphertext: Buffer; provider_chat_id_nonce: Buffer; provider_chat_id_auth_tag: Buffer; provider_chat_id_key_version: string }>(
+        "SELECT provider_chat_id_ciphertext,provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version FROM avito_conversations WHERE id=$1",
         [conversationId],
       );
       assert.equal(chatEnvelope.rows[0]?.provider_chat_id_nonce.length, 12);
       assert.equal(chatEnvelope.rows[0]?.provider_chat_id_auth_tag.length, 16);
       assert.equal(chatEnvelope.rows[0]?.provider_chat_id_key_version, "test-k1");
+      assert.equal(decryptAvitoValue({
+        ciphertext: chatEnvelope.rows[0]!.provider_chat_id_ciphertext,
+        nonce: chatEnvelope.rows[0]!.provider_chat_id_nonce,
+        authTag: chatEnvelope.rows[0]!.provider_chat_id_auth_tag,
+        keyVersion: chatEnvelope.rows[0]!.provider_chat_id_key_version,
+      }, encryptionKey, `avito-chat:123456:${chatRefHash}`), chatId);
       await assert.rejects(
         () => pool.query("UPDATE avito_conversations SET provider_chat_id_nonce=NULL WHERE id=$1", [conversationId]),
         /check constraint/i,
         "identifier encryption envelope must reject partially missing nonce/tag/version",
       );
-      const messageEnvelope = await pool.query<{ provider_message_id_nonce: Buffer; provider_message_id_auth_tag: Buffer; provider_message_id_key_version: string }>(
-        "SELECT provider_message_id_nonce,provider_message_id_auth_tag,provider_message_id_key_version FROM avito_conversation_messages WHERE id=$1",
+      const messageEnvelope = await pool.query<{ provider_message_id_ciphertext: Buffer; provider_message_id_nonce: Buffer; provider_message_id_auth_tag: Buffer; provider_message_id_key_version: string }>(
+        "SELECT provider_message_id_ciphertext,provider_message_id_nonce,provider_message_id_auth_tag,provider_message_id_key_version FROM avito_conversation_messages WHERE id=$1",
         [messageId],
       );
       assert.equal(messageEnvelope.rows[0]?.provider_message_id_nonce.length, 12);
       assert.equal(messageEnvelope.rows[0]?.provider_message_id_auth_tag.length, 16);
       assert.equal(messageEnvelope.rows[0]?.provider_message_id_key_version, "test-k1");
+      assert.equal(decryptAvitoValue({
+        ciphertext: messageEnvelope.rows[0]!.provider_message_id_ciphertext,
+        nonce: messageEnvelope.rows[0]!.provider_message_id_nonce,
+        authTag: messageEnvelope.rows[0]!.provider_message_id_auth_tag,
+        keyVersion: messageEnvelope.rows[0]!.provider_message_id_key_version,
+      }, encryptionKey, `avito-message-id:${conversationId}:b${"b".repeat(63)}`), "synthetic-provider-message-id");
       await assert.rejects(
         () => pool.query("UPDATE avito_conversation_messages SET provider_message_id_auth_tag=NULL WHERE id=$1", [messageId]),
         /check constraint/i,
