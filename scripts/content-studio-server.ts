@@ -9,7 +9,7 @@ import { createReviewedVariants } from "../src/application/content/content-pipel
 import { runSyntheticContentStudioDemo, reviewSyntheticContentStudioEdit } from "../src/application/content/synthetic-content-studio-demo.js";
 import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
 import { generateNewBuildBatch, newBuildBatchIdempotencyKey } from "../src/application/content/newbuild-batch-generation.js";
-import { buildNewBuildBatchCsvExport } from "../src/application/content/newbuild-batch-csv-export.js";
+import { buildNewBuildBatchCsvExportFromPersisted } from "../src/application/content/newbuild-batch-csv-export.js";
 import { PostgresNewBuildBatchStore } from "../src/infrastructure/db/postgres-newbuild-batch-store.js";
 import type { CopyVariant, CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
@@ -4431,41 +4431,13 @@ const server = createServer(async (req, res) => {
       const checkpoints = await newBuildBatchStore.loadCheckpoints(batchId);
       const contentVersionIds = checkpoints.flatMap((item) => item.contentVersionIds);
       const versions = await contentStore.listBatchLotContentVersions(contentVersionIds);
-      const versionsById = new Map(versions.map((item) => [item.id, item]));
       const passportVersion = await new PostgresPropertyPassportStore(pool).getVersion(run.passportId, run.passportVersion);
       if (!passportVersion) { sendJson(res, 404, { error: "Зафиксированная версия паспорта партии не найдена." }); return; }
-      const passport = passportVersion.snapshot;
-      const buildingsById = new Map(passport.buildings.map((item) => [item.id, item]));
-      const lotsById = new Map(passport.lots.map((item) => [item.id, item]));
-      const exportRows = checkpoints.map((item) => {
-        const lot = lotsById.get(item.lotId);
-        const building = lot?.buildingId ? buildingsById.get(lot.buildingId) : undefined;
-        const primary = item.contentVersionIds[0] ? versionsById.get(item.contentVersionIds[0]) : undefined;
-        return {
-          lotId: item.lotId,
-          status: item.status,
-          ...(building?.name ? { buildingName: building.name } : {}),
-          ...(lot?.unitReference ? { unitReference: lot.unitReference } : {}),
-          ...(primary ? {
-            primaryVariant: {
-              id: primary.id,
-              title: primary.title,
-              description: primary.description,
-              angle: primary.angle,
-              complianceStatus: primary.complianceStatus,
-              displayedCharacteristics: primary.displayedCharacteristics,
-              newBuildAcceptance: {
-                status: typeof primary.newBuildAcceptance?.status === "string"
-                  ? primary.newBuildAcceptance.status : undefined,
-              },
-            },
-          } : {}),
-        };
-      });
-      const exported = buildNewBuildBatchCsvExport({
-        complexName: passport.complex.name,
+      const exported = buildNewBuildBatchCsvExportFromPersisted({
+        passport: passportVersion.snapshot,
         passportVersion: run.passportVersion,
-        lots: exportRows,
+        checkpoints,
+        contentVersions: versions,
       });
       if (exported.exportedCount === 0) {
         sendJson(res, 409, {
