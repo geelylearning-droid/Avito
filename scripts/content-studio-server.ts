@@ -2271,12 +2271,13 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
       concurrency: 4,
       previousResults: await batchStore.loadResumeCheckpoints(batchId),
       claimLot: ({ lotId }) => batchStore.claimLot(batchId, lotId),
-      generateLot: async (lotId) => {
+      generateLot: async (lotId, leaseToken) => {
         const batchLotIdempotencyKey = newBuildBatchIdempotencyKey(
           run.passportId, run.passportVersion, lotId, run.constructionStage, run.generationContextHash,
         );
         const heartbeat = setInterval(() => {
-          void batchStore.heartbeatLot(batchId, lotId).catch((error) => {
+          if (!leaseToken) return;
+          void batchStore.heartbeatLot(batchId, lotId, leaseToken).catch((error) => {
             console.error("New-build batch lease refresh failed:", error);
           });
         }, 60_000);
@@ -2321,17 +2322,24 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
         return { result, contentVersionIds };
       },
       isBlocked: (value) => value.result.status === "BLOCKED",
-      persistLot: ({ lotId, idempotencyKey, status, result }) => batchStore.persistLotResult({
+      persistLot: ({ lotId, idempotencyKey, leaseToken, status, result }) => {
+        if (!leaseToken) throw new Error("Batch worker lease token is missing.");
+        return batchStore.persistLotResult({
         batchId,
         lotId,
         idempotencyKey,
+        leaseToken,
         status,
         contentVersionIds: result.contentVersionIds,
         ...(status === "BLOCKED" ? {
           errorMessage: result.result.issues.map((issue) => issue.code + ": " + issue.message).join("; "),
         } : {}),
-      }),
-      recordFailure: ({ lotId, error }) => batchStore.recordLotFailure(batchId, lotId, error),
+      });
+      },
+      recordFailure: ({ lotId, leaseToken, error }) => {
+        if (!leaseToken) throw new Error("Batch worker lease token is missing.");
+        return batchStore.recordLotFailure(batchId, lotId, leaseToken, error);
+      },
     });
   } finally {
     await batchStore.finalizeRun(batchId);
@@ -2345,11 +2353,8 @@ function startNewBuildBatchWorker(batchId: string): void {
   void executeNewBuildBatch(batchId).catch(async (error) => {
     const message = error instanceof Error ? error.message : String(error);
     try {
-      for (const checkpoint of await newBuildBatchStore!.loadCheckpoints(batchId)) {
-        if (checkpoint.status !== "GENERATED" && checkpoint.status !== "BLOCKED") {
-          await newBuildBatchStore!.recordLotFailure(batchId, checkpoint.lotId, message);
-        }
-      }
+      // Do not mark arbitrary RUNNING lots failed here: this process may no
+      // longer own their leases. Expired leases are reclaimed by recovery.
       await newBuildBatchStore!.finalizeRun(batchId);
     } catch (checkpointError) {
       console.error("New-build batch checkpoint failure:", checkpointError);
