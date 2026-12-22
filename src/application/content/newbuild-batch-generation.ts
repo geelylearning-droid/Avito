@@ -129,11 +129,14 @@ export async function generateNewBuildBatch<TResult>(
       const idempotencyKey = newBuildBatchIdempotencyKey(input.passportId, input.passportVersion, lotId, input.constructionStage);
       try {
         const result = await input.generateLot(lotId);
+        // Evaluate the status predicate before persistence: if it throws, do not
+        // persist a result that the batch will report as FAILED.
+        const blocked = input.isBlocked?.(result) ?? false;
         await input.persistLot({ lotId, idempotencyKey, result });
         results.push({
           lotId,
           idempotencyKey,
-          status: input.isBlocked?.(result) ? "BLOCKED" : "GENERATED",
+          status: blocked ? "BLOCKED" : "GENERATED",
           result,
         });
       } catch (error) {
