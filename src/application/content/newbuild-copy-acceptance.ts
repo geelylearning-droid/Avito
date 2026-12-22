@@ -182,7 +182,10 @@ export function evaluateNewBuildCopyAcceptance(input: {
     isOperationallyReadyLeadMagnet(asset, asOf) &&
     isLeadMagnetBoundToPassportVersion(asset, input.passportVersion) &&
     ["PRESENTATION", "PAYMENT_CALCULATION", "VIDEO", "FLOOR_PLAN", "NEIGHBORHOOD_GUIDE", "OTHER"].includes(asset.kind));
-  const selectedAsset = readyAssets[0];
+  // Exactly one valid owner-selected offer must reach the gate. Array order is
+  // not an owner decision and must never resolve an ambiguous selection.
+  const selectedAsset = readyAssets.length === 1 ? readyAssets[0] : undefined;
+  const multipleSelectedAssets = readyAssets.length > 1;
   // If the owner supplied an optional delivery timeframe, exclude it from
   // property-fact numeric matching so it is not mistaken for a walking-time claim.
   const integrityContent = selectedAsset?.deliverySla
@@ -394,11 +397,12 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (genericHeading) blockers.push("generic_section_heading");
   if (!titleHasDistinctiveProof) blockers.push("title_missing_buyer_relevant_distinction");
   if (!ctaExactlyOne) blockers.push("cta_count_must_equal_one");
-  if (!selectedAsset) blockers.push("owner_selected_lead_magnet_missing");
-  else if (!selectedOfferNamed) blockers.push("owner_selected_lead_magnet_missing_or_not_named");
+  if (multipleSelectedAssets) blockers.push("multiple_owner_selected_lead_magnets");
+  if (!selectedAsset && !multipleSelectedAssets) blockers.push("owner_selected_lead_magnet_missing");
+  else if (selectedAsset && !selectedOfferNamed) blockers.push("owner_selected_lead_magnet_missing_or_not_named");
   else if (!selectedOfferValueDescribed) blockers.push("owner_selected_lead_magnet_value_missing");
   if (selectedAsset && !ctaSpecific) blockers.push("cta_not_specific");
-  // An attached presentation may provide more specific wording, but its file is owner-managed and is not required for the CTA.
+  // Only the single owner-selected asset may satisfy the CTA contract.
   if (distanceOnlyClaims.length) blockers.push("distance_without_walking_time");
   if (!factIntegrityPass) blockers.push("fact_integrity_not_pass");
 
