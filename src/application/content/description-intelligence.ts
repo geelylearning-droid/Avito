@@ -939,11 +939,11 @@ function analyzeQuality(
     ? [...new Set(ownerSelectedOfferKinds)]
     : [...new Set(detectedLeadMagnetKinds.filter((kind) => !(kind === "FLOOR_PLAN" && presentationContainsFloorPlan)))];
   const readyAssets = assets.filter((asset) => isOperationallyReadyLeadMagnet(asset));
-  // Secondary non-presentation deliverables must be attached and operationally ready.
-  // The detailed ЖК presentation is owner-managed; its mandatory CTA does not require an attached file.
+  // Every promised lead magnet, including a presentation, must match the
+  // owner-selected asset attached to the current passport version.
   const leadMagnetIssues = proposedLeadMagnetKinds
-    .filter((kind) => kind !== "PRESENTATION" && !readyAssets.some((asset) => asset.kind === kind))
-    .map((kind) => "В тексте обещан материал типа " + kind + ", но нет подтверждённого готового и доступного файла.");
+    .filter((kind) => !readyAssets.some((asset) => asset.kind === kind))
+    .map((kind) => "В тексте обещан материал типа " + kind + ", но нет подтверждённого готового и доступного файла из текущего паспорта.");
 
   const words = description.match(/[\p{L}\p{N}]+/gu) ?? [];
   const sentenceWordCounts = sentences.map((sentence) => sentence.match(/[\p{L}\p{N}]+/gu)?.length ?? 0);
