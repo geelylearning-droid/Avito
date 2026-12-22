@@ -195,6 +195,26 @@ test("batch orchestration skips lots already claimed by another worker", async (
   assert.equal(result.results.find((item) => item.lotId === "lot-active")?.status, "SKIPPED_ALREADY_CLAIMED");
 });
 
+test("batch orchestration passes the claimed lease token to generation and persistence", async () => {
+  const events: string[] = [];
+  const result = await generateNewBuildBatch({
+    passportId: "passport-lease-token",
+    passportVersion: 1,
+    constructionStage: "PLANNED",
+    selectedLotIds: ["lot-1"],
+    claimLot: async () => "lease-attempt-1",
+    generateLot: async (_lotId, leaseToken) => {
+      events.push("generate:" + leaseToken);
+      return { title: "draft" };
+    },
+    persistLot: async ({ leaseToken }) => {
+      events.push("persist:" + leaseToken);
+    },
+  });
+  assert.deepEqual(events, ["generate:lease-attempt-1", "persist:lease-attempt-1"]);
+  assert.equal(result.summary.GENERATED, 1);
+});
+
 test("lot idempotency key includes buyer generation context", () => {
   const base = newBuildBatchIdempotencyKey("passport", 1, "lot-1", "PLANNED", "context-a");
   assert.notEqual(base, newBuildBatchIdempotencyKey("passport", 1, "lot-1", "PLANNED", "context-b"));
