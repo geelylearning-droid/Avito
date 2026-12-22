@@ -32,6 +32,23 @@ function stableUuid(seed: string): string {
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
 }
 
+export function avitoConversationStorageId(avitoAccountId: number, conversationRefHash: string): string {
+  if (!Number.isSafeInteger(avitoAccountId) || avitoAccountId <= 0 ||
+      !/^[a-f0-9]{64}$/i.test(conversationRefHash)) {
+    throw new Error("Avito conversation storage identity is invalid");
+  }
+  return stableUuid("avito-conversation-v1:"+avitoAccountId+":"+conversationRefHash);
+}
+
+export function avitoMessageReferenceHash(chatRefHash: string, providerMessageId: string, hmacKey: string): string {
+  if (!/^[a-f0-9]{64}$/i.test(chatRefHash) || !providerMessageId.trim() ||
+      Buffer.byteLength(hmacKey,"utf8") < 32) {
+    throw new Error("Avito message reference input is invalid");
+  }
+  return createHmac("sha256",hmacKey)
+    .update("avito-message-v1:"+chatRefHash+":"+providerMessageId).digest("hex");
+}
+
 export interface AvitoConversationPersistenceConfig {
   avitoAccountId: number;
   referenceHmacKey: string;
@@ -56,7 +73,7 @@ export async function persistAvitoConversationPage(input: {
   }
 
   const conversationRefHash=hashAvitoConversationReference(chat.id,config.referenceHmacKey);
-  const conversationId=stableUuid("avito-conversation-v1:"+config.avitoAccountId+":"+conversationRefHash);
+  const conversationId=avitoConversationStorageId(config.avitoAccountId,conversationRefHash);
   const context=object(chat.context);
   const contextValue=object(context?.value);
   const contextExternalId=positiveExternalId(contextValue?.id);
@@ -101,8 +118,7 @@ export async function persistAvitoConversationPage(input: {
     if (typeof message.type!=="string" || !message.type.trim()) throw new Error("Avito message type is required");
     const occurredAt=providerTimestamp(message.created,"message created");
     if (!occurredAt) throw new Error("Avito message timestamp is required");
-    const messageRefHash=createHmac("sha256",config.referenceHmacKey)
-      .update("avito-message-v1:"+conversationRefHash+":"+message.id).digest("hex");
+    const messageRefHash=avitoMessageReferenceHash(conversationRefHash,message.id,config.referenceHmacKey);
     const messageId=stableUuid("avito-message-v1:"+messageRefHash);
     const serializedContent=message.content===undefined?undefined:JSON.stringify(message.content);
     if (message.content!==undefined && serializedContent===undefined) throw new Error("Avito message content cannot be serialized");
