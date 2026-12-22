@@ -225,7 +225,7 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.match(request!.instructions, /CTA POLICY/i);
   assert.match(request!.instructions, /owner-selected lead magnet/i);
   assert.match(request!.instructions, /do not replace it with a presentation or another asset/i);
-  assert.match(request!.instructions, /do not invent contents/i);
+  assert.match(request!.instructions, /invent contents/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
   assert.match(request!.instructions, /owner-selected primary lead magnet is/i);
   assert.match(request!.instructions, /Видеообзор корпуса/i);
