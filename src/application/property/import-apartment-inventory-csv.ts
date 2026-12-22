@@ -7,6 +7,7 @@ import type {
   PropertyPassportVersion,
 } from "../../domain/property-passport.js";
 import { validatePropertyPassportDraft } from "../../domain/property-passport.js";
+import { extractXlsxWorkbook } from "../../integrations/property-collector/xlsx-workbook-extractor.js";
 
 export interface InventoryCsvColumnMap {
   building: number;
@@ -54,8 +55,12 @@ export interface ImportInventoryCsvInput {
 }
 
 interface ParsedCsv {
-  delimiter: string;
+  delimiter?: string;
   rows: string[][];
+  rowNumbers?: number[];
+  cellLocators?: Record<string, string>;
+  formulas?: Record<string, { formula: string; cachedValue?: string }>;
+  warnings?: string[];
 }
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -190,9 +195,16 @@ function safeId(input: ImportInventoryCsvInput, kind: Parameters<ImportInventory
  * Imports a developer/owner-provided CSV as unreviewed passport observations.
  * It does not assert agency ownership, exclusive mandate or portfolio completeness.
  */
-export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): InventoryCsvImportResult {
+function importApartmentInventoryParsed(
+  input: ImportInventoryCsvInput,
+  parsed: ParsedCsv,
+  mediaType: string,
+): InventoryCsvImportResult {
   const fileName = input.fileName.trim();
-  if (!fileName || !fileName.toLocaleLowerCase("ru-RU").endsWith(".csv")) throw new Error("Поддерживается CSV-файл.");
+  if (!fileName || (!fileName.toLocaleLowerCase("ru-RU").endsWith(".csv") &&
+      !fileName.toLocaleLowerCase("ru-RU").endsWith(".xlsx"))) {
+    throw new Error("Поддерживаются только файлы CSV и XLSX.");
+  }
   if (!input.uploadedBy.trim() || input.uploadedBy.length > 160) throw new Error("Не определён авторизованный пользователь загрузки.");
   if (!Number.isSafeInteger(input.versionNumber) || input.versionNumber < 1) throw new Error("Нужен корректный номер версии паспорта.");
   if (!Number.isFinite(Date.parse(input.capturedAt))) throw new Error("Некорректная дата загрузки.");
@@ -213,10 +225,12 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
     };
   }
 
-  const decoded = new TextDecoder("utf-8", { fatal: true }).decode(input.bytes);
-  const parsed = parseRows(decoded);
+  if (parsed.rows.length < 2 || parsed.rows.length > MAX_ROWS + 1) {
+    throw new Error("В файле должно быть от 1 до 500 строк с квартирами.");
+  }
   const headers = parsed.rows[0]!.map((value) => value.trim());
-  const { columns, warnings } = resolveColumns(headers);
+  const { columns, warnings: headerWarnings } = resolveColumns(headers);
+  const warnings = [...(parsed.warnings ?? []), ...headerWarnings];
   const usedIds = new Set([
     ...input.passport.sources.map((item) => item.id),
     ...input.passport.artifacts.map((item) => item.id),
@@ -243,7 +257,7 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
   let createdLots = 0;
   let updatedLots = 0;
 
-  const addFact = (lotId: string, key: string, value: string | number, unit: string | undefined, rowNumber: number, columnIndex: number) => {
+  const addFact = (lotId: string, key: string, value: string | number, rawValue: string | number, unit: string | undefined, rowNumber: number, columnIndex: number) => {
     // Replace unreviewed candidate observations for this exact lot/key; historical snapshots retain prior values.
     for (let i = 0; i < facts.length; i += 1) {
       const prior = facts[i]!;
@@ -256,10 +270,11 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
     const factId = safeId(input, "fact", usedIds);
     evidence.push({
       id: evidenceId, sourceId, artifactId, locatorKind: "TABLE_CELL",
-      locator: `CSV row ${rowNumber}, column ${headers[columnIndex] ?? columnIndex + 1}`,
+      locator: parsed.cellLocators?.[`${rowNumber}:${columnIndex}`] ??
+        `CSV row ${rowNumber}, column ${headers[columnIndex] ?? columnIndex + 1}`,
     });
     facts.push({
-      id: factId, factKey: key, scope: "LOT", subjectId: lotId, rawValue: value, normalizedValue: value,
+      id: factId, factKey: key, scope: "LOT", subjectId: lotId, rawValue, normalizedValue: value,
       ...(unit ? { unit } : {}), sourceId, evidenceId, status: "CANDIDATE", extractionMethod: "FIELD_MAPPING",
       confidence: 1, observedAt: input.capturedAt,
     });
@@ -267,7 +282,7 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
 
   for (let index = 1; index < parsed.rows.length; index += 1) {
     const row = parsed.rows[index]!;
-    const rowNumber = index + 1;
+    const rowNumber = parsed.rowNumbers?.[index] ?? index + 1;
     try {
       if (row.length > headers.length) throw new Error("В строке больше значений, чем колонок в заголовке.");
       const buildingName = readCell(row, columns.building);
@@ -278,7 +293,7 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
       if (seenRows.has(rowKey)) throw new Error("Повторяется сочетание корпуса и номера квартиры в файле.");
       seenRows.add(rowKey);
 
-      const values: Array<{ key: string; value: string | number; unit: string; columnIndex: number }> = [];
+      const values: Array<{ key: string; value: string | number; rawValue: string | number; unit: string; columnIndex: number }> = [];
       const definitions: Array<[keyof InventoryCsvColumnMap, string, string, "number" | "integer" | "text"]> = [
         ["propertyType", "lot.property_type", "тип", "text"],
         ["rooms", "lot.rooms", "комнаты", "integer"],
@@ -290,7 +305,13 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
         ["availability", "lot.availability", "статус", "text"],
       ];
       for (const [column, key, unit, kind] of definitions) {
-        const cell = readCell(row, columns[column]);
+        const columnIndex = columns[column];
+        const cell = readCell(row, columnIndex);
+        const formula = columnIndex === undefined ? undefined : parsed.formulas?.[`${rowNumber}:${columnIndex}`];
+        if (formula && !formula.cachedValue) {
+          warnings.push(`Формула в ячейке ${parsed.cellLocators?.[`${rowNumber}:${columnIndex}`] ?? rowNumber + ":" + columnIndex} не содержит сохранённого результата; значение не импортировано.`);
+          continue;
+        }
         if (cell === undefined) continue;
         let value: string | number;
         if (kind === "text") {
@@ -307,7 +328,11 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
           if (key === "lot.floors_total" && number < 1) throw new Error(`Строка ${rowNumber}: этажность должна быть положительной.`);
           value = number;
         }
-        values.push({ key, value, unit, columnIndex: columns[column]! });
+        values.push({
+          key, value, rawValue: formula ? `=${formula.formula}` : value,
+          unit, columnIndex: columnIndex!,
+        });
+        if (formula) warnings.push(`В ячейке ${parsed.cellLocators?.[`${rowNumber}:${columnIndex}`] ?? rowNumber + ":" + columnIndex} использована сохранённая формулой величина; проверьте её актуальность.`);
       }
 
       const externalId = readCell(row, columns.externalId);
@@ -344,7 +369,7 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
         createdLots += 1;
       }
       importedLotIds.add(lotId);
-      for (const value of values) addFact(lotId, value.key, value.value, value.unit, rowNumber, value.columnIndex);
+      for (const value of values) addFact(lotId, value.key, value.value, value.rawValue, value.unit, rowNumber, value.columnIndex);
     } catch (error) {
       errors.push({ row: rowNumber, code: "row_invalid", message: error instanceof Error ? error.message : "Не удалось обработать строку." });
     }
@@ -352,7 +377,7 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
 
   if (importedLotIds.size === 0) throw new Error("В файле нет ни одной корректной квартиры. Исправьте ошибки строк и повторите импорт.");
   const artifact = {
-    id: artifactId, sourceId, storageRef: `artifact:${artifactId}`, mediaType: "text/csv",
+    id: artifactId, sourceId, storageRef: `artifact:${artifactId}`, mediaType,
     sha256, byteSize: input.bytes.byteLength, capturedAt: input.capturedAt,
   };
   const passport: PropertyPassportDraft = {
@@ -369,4 +394,48 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
     passport, version, artifactId, sha256, importedRows: importedLotIds.size, createdBuildings, createdLots,
     updatedLots, skippedRows: errors.length, warnings, errors, duplicateFile: false,
   };
+}
+
+
+/** Imports a UTF-8 CSV inventory using the existing passport/lot model. */
+export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): InventoryCsvImportResult {
+  if (!input.fileName.toLowerCase().endsWith(".csv")) throw new Error("Для CSV-импорта требуется файл .csv.");
+  const decoded = new TextDecoder("utf-8", { fatal: true }).decode(input.bytes);
+  return importApartmentInventoryParsed(input, parseRows(decoded), "text/csv");
+}
+
+/**
+ * Imports the first visible worksheet of an XLSX workbook. Formula cells use
+ * only their cached value (never calculate); the formula is retained as rawValue.
+ */
+export async function importApartmentInventoryXlsx(
+  input: ImportInventoryCsvInput,
+): Promise<InventoryCsvImportResult> {
+  if (!input.fileName.toLowerCase().endsWith(".xlsx")) throw new Error("Для XLSX-импорта требуется файл .xlsx.");
+  const workbook = await extractXlsxWorkbook(input.bytes);
+  const sheet = workbook.sheets[0];
+  if (!sheet) throw new Error("В книге Excel нет доступного листа для импорта.");
+  const rows: string[][] = [];
+  const rowNumbers: number[] = [];
+  const cellLocators: Record<string, string> = {};
+  const formulas: Record<string, { formula: string; cachedValue?: string }> = {};
+  for (const sourceRow of sheet.rows) {
+    const row = Array.from({ length: MAX_COLUMNS }, () => "");
+    for (let columnIndex = 0; columnIndex < sourceRow.cells.length; columnIndex += 1) {
+      const cell = sourceRow.cells[columnIndex];
+      if (!cell) continue;
+      row[columnIndex] = cell.value;
+      const key = `${sourceRow.rowNumber}:${columnIndex}`;
+      cellLocators[key] = `XLSX sheet «${sheet.name}» row ${sourceRow.rowNumber} cell ${cell.coordinate} (format: ${cell.numberFormat})`;
+      if (cell.formula) formulas[key] = { formula: cell.formula, cachedValue: cell.cachedValue };
+    }
+    rows.push(row);
+    rowNumbers.push(sourceRow.rowNumber);
+  }
+  const warnings = [...workbook.warnings];
+  if (workbook.sheets.length > 1) {
+    warnings.push(`В книге ${workbook.sheets.length} видимых листов. Импортирован первый лист «${sheet.name}»; остальные листы не изменены и не импортированы.`);
+  }
+  return importApartmentInventoryParsed(input, { rows, rowNumbers, cellLocators, formulas, warnings },
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }
