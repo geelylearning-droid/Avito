@@ -224,10 +224,10 @@ test("new-build acceptance blocks a generic CTA even when the approved asset and
 test("lead magnet must resolve to the exact passport version, attached media, artifact and checksum", () => {
   const description = "ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК».";
   const withoutSnapshot = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets });
-  assert.ok(!withoutSnapshot.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
+  assert.ok(withoutSnapshot.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
   const wrongHashVersion = { ...passportVersion, snapshot: { ...passportVersion.snapshot, artifacts: passportVersion.snapshot.artifacts.map((item) => ({ ...item, sha256: "b".repeat(64) })) } };
   const wrongHash = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion: wrongHashVersion });
-  assert.ok(!wrongHash.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
+  assert.ok(wrongHash.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
   const pendingVersion = { ...passportVersion, status: "DRAFT" as const };
   const unapproved = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion: pendingVersion });
   assert.ok(!unapproved.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
