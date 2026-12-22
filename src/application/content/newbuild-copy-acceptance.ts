@@ -214,7 +214,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   // The detailed ЖК presentation is the mandatory owner-managed primary
   // lead magnet. Its file is not required for the CTA: the owner prepares and
   // delivers it. Attached presentation metadata may enrich wording, never gate it.
-  const presentationOfferPresent = /презентац[а-яё]*\\s+(?:жк|жилого комплекса|проекта)/iu.test(ctaText);
+  const presentationOfferPresent = /презентац[а-яё]*\s+(?:жк|жилого комплекса|проекта)/iu.test(ctaText);
   const ctaSpecific = presentationOfferPresent &&
     !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
   const ctaDescribesValue = presentationOfferPresent;
