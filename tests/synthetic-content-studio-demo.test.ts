@@ -37,7 +37,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     };
     const firstScreenProofPatterns: Record<string, Record<string, RegExp>> = {
       "first-home": {
-        FACT_FIRST: /кухня-гостиная 16,8 м² — общая зона/iu,
+        FACT_FIRST: /отдельная спальня 10,4 м² отделяет место для сна от общей зоны кухни-гостиной 16,8 м²/iu,
         LIFESTYLE: /Отдельная спальня 10,4 м² подойдёт паре/iu,
         INVESTMENT: /Отдельная спальня — 10,4 м²/u,
       },
