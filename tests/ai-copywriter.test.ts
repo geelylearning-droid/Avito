@@ -82,6 +82,39 @@ test("explicit new-build classification and displayed characteristics reach the 
   assert.deepEqual(received?.displayedCharacteristics, displayedCharacteristics);
 });
 
+test("configured broker persona is forwarded exactly and never invented when absent", async () => {
+  const persona = {
+    fullName: "Никита Иванов",
+    role: "брокер по новостройкам",
+    companyName: "Агентство недвижимости",
+    responsibility: "сопровождение покупки квартиры",
+  };
+  let received: Parameters<CopywriterModel["generate"]>[0] | undefined;
+  const model: CopywriterModel = {
+    async generate(input) {
+      received = input;
+      return [];
+    },
+  };
+  await generateCopyVariants(model, {
+    property,
+    facts: [],
+    newBuild: true,
+    brokerPersona: persona,
+    requiredAngles: ["FACT_FIRST"],
+  });
+  assert.deepEqual(received?.brokerPersona, persona);
+
+  received = undefined;
+  await generateCopyVariants(model, {
+    property,
+    facts: [],
+    newBuild: true,
+    requiredAngles: ["FACT_FIRST"],
+  });
+  assert.equal(received && "brokerPersona" in received, false);
+});
+
 test("reviewed content persists the buyer strategy map alongside grounded claims", async () => {
   const strategyMap = {
     buyerNeed: "Найти квартиру с отдельной спальней",
