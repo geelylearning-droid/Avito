@@ -21,6 +21,7 @@ test("synthetic first listing uses the canonical passport hierarchy and explicit
   assert.equal(version.snapshot.applicability?.length, 2);
 });
 
+// This fixture intentionally supplies a fictional named broker to exercise the persona contract end to end.
 test("passport-backed synthetic walkthrough prepares, reviews, and exports one selected lot without persistence or publication", async () => {
   const result = await runPassportBackedSyntheticFirstListing();
 
