@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import { hashAvitoConversationReference } from "../content/lead-magnet-delivery-evidence.js";
 import {
   decryptAvitoValue,
   encryptAvitoValue,
@@ -112,8 +113,9 @@ export function normalizeAvitoWebhookEvent(
   const eventRefHash=createHmac("sha256",config.referenceHmacKey).update(eventSeed).digest("hex");
   const payloadFingerprint=createHmac("sha256",config.referenceHmacKey)
     .update("avito-webhook-payload-fingerprint-v1:"+canonicalPayload).digest("hex");
-  const conversationRefHash=createHmac("sha256",config.referenceHmacKey)
-    .update("avito-conversation-v1:"+value.chat_id).digest("hex");
+  // Share the exact HMAC namespace with conversation persistence so webhook
+  // events and polled chats resolve to the same stable conversation identity.
+  const conversationRefHash=hashAvitoConversationReference(value.chat_id,config.referenceHmacKey);
   const externalItemId=positiveInteger(value.item_id);
   const providerEventAt=timestamp(envelope.timestamp,"delivery");
   const messageCreatedAt=timestamp(value.created,"message creation");
