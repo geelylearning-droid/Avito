@@ -17,11 +17,11 @@ Examples:
 - “How does this project compare?” → a fair, like-for-like comparison with dated sources.
 - “What is actually around the building?” → a map with named, verified facilities and clearly defined routes/distances.
 
-A generic brochure is not automatically a strong magnet. In the current NEW_BUILD MVP, the detailed presentation of the advertised ЖК is the mandatory primary lead magnet. Explain its buyer value only from supplied project context; do not invent contents, comparisons, photos or delivery timing.
+A generic brochure is not automatically a strong magnet. In the NEW_BUILD MVP, the owner explicitly selects one primary deliverable for the exact passport subject. It may be a presentation, video, plan, calculation or another existing asset. Use its configured title and buyer-value summary; never default to a presentation or substitute another asset. Do not invent contents, availability or delivery timing.
 
 ### Current MVP selection rule — owner decision
 
-For every selling NEW_BUILD listing, the final copy must contain exactly one clear Avito-chat CTA offering the detailed presentation of the advertised ЖК. The presentation is owner-managed: the owner prepares and delivers it. An attached presentation file is optional and is not required for drafting, generation, editing, saving or export. If a presentation asset is attached to the passport, use its configured title and buyer-benefit summary only as supplied; if no file is attached, still offer the detailed presentation without claiming that a file is already attached, approved, ready or sent. Do not invent its contents or delivery timing. Mortgage calculation/approval, a developer catalogue, floor-plan material, video or viewing are secondary and may not replace the mandatory presentation CTA; mention them only when their actual data and fulfilment process are supplied, without creating a competing primary action.
+For every selling NEW_BUILD listing, use the exact primary deliverable selected by the owner for the selected passport subject. The final copy must contain exactly one clear Avito-chat CTA naming that asset and explaining only its configured buyer value. Do not invent its contents, availability, channel or delivery timing. A presentation, video, floor plan, calculation or another material may be selected; the generator must not silently substitute one for another. If no asset is selected, do not promise a file or service: use one truthful property-specific next step and surface the missing offer as an editorial diagnostic. This does not block drafting, editing, saving or export.
 
 
 
@@ -56,11 +56,11 @@ Post-purchase material may be useful for nurture and service, but it is usually 
 
 ## Owner-defined offer order for NEW_BUILD
 
-1. **Mandatory primary:** detailed presentation of the advertised ЖК. The owner prepares and delivers it; a file attachment is not a prerequisite for the CTA.
-2. **Secondary, conditional:** an evidence-based catalogue of Voronezh developers, a current mortgage comparison/calculation or approval assistance only when the actual data and fulfilment process are available.
-3. **Secondary, conditional:** a real viewing appointment only when property access and an actual slot/process are confirmed.
+1. **Owner-selected primary:** use the exact attached material and buyer-value summary selected for this subject in the passport.
+2. **No selected asset:** do not invent or default to a presentation; use one truthful property-specific chat next step and show the missing selection as a diagnostic.
+3. **Operational services:** mortgage calculations, approval assistance, developer catalogues and viewing appointments may be offered only when their data and fulfilment process are actually supplied.
 
-The generator always writes one final Avito-chat CTA for the detailed ЖК presentation. It does not invent the presentation's contents or delivery timing. Secondary offers never replace the presentation or create a competing primary action.
+The generator uses the owner's selection, not an internally ranked menu. It must not choose a different asset, invent its contents or delivery timing, or create competing primary actions.
 
 ## 4. Lead-magnet library by buyer outcome
 
@@ -240,7 +240,7 @@ For optional secondary magnets, READY means:
 - channel, delivery process and realistic SLA are confirmed;
 - material caveats and exclusions are visible.
 
-The presentation CTA is owner-managed and does not require an attached file. If the owner also configures a secondary asset or service, that secondary promise must be attached or operationally ready, match its CTA wording and have a real fulfilment process. Missing secondary assets must not remove or replace the mandatory presentation CTA.
+The selected asset must match the exact passport version, artifact and title passed to the copy run. The CTA must name that selected deliverable. A missing or unselected asset is an editorial diagnostic, not a publication-permission gate; never invent a fallback presentation.
 
 ## 7. Avito delivery profile
 
@@ -311,7 +311,7 @@ Return:
 8. one qualification question to ask only after delivery;
 9. measurement metric for subsequent evaluation.
 
-The mandatory detailed ЖК presentation remains the primary CTA even when no presentation file is attached; the owner is responsible for fulfilment. Do not promise any secondary magnet or service unless it is ready and operationally supported.
+The owner-selected deliverable remains the primary CTA. If none is selected, do not invent one or default to a presentation; use a truthful property-specific next step and surface the missing selection as an editorial diagnostic.
 
 ## 11. Research limits and source notes
 
