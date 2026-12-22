@@ -2290,7 +2290,7 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
           ...(typeof generationContext.audience === "string" && generationContext.audience.trim() ? { audience: generationContext.audience.trim() } : {}),
           ...(buyerBrief ? { buyerBrief } : {}),
         }, performanceObservations);
-        if (result.status === "BLOCKED") return { result, contentVersionIds: [] as string[] };
+        if (result.status === "BLOCKED") return { result, contentVersionIds: [] as string[], property: undefined, versions: undefined };
         const versions = result.variants.map(({ angle, content, newBuildAcceptance }, batchVariantRank) => ({
           ...content,
           generator: {
