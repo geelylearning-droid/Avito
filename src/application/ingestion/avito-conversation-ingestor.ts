@@ -133,7 +133,7 @@ export async function persistAvitoConversationHistory(
       direction: message.direction,
       contentType,
       occurredAt,
-      ...(body ? { body, bodyFingerprint: fingerprintAvitoBody(serializedContent!, input.encryptionKey) } : {}),
+      ...(body ? { body, bodyFingerprint: fingerprintAvitoBody(serializedContent!, Buffer.from(input.hmacKey, "utf8")) } : {}),
       safeMetadata: {
         ...(typeof message.is_read === "boolean" ? { isRead: message.is_read } : {}),
       },
