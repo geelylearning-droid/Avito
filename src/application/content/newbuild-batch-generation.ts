@@ -38,7 +38,9 @@ export interface GenerateNewBuildBatchInput<TResult> {
   /** Uses the existing single-lot generator; never combines facts across lots. */
   generateLot: (lotId: string) => Promise<TResult>;
   /** Must persist idempotently by idempotencyKey before a lot is counted complete. */
-  persistLot: (args: { lotId: string; idempotencyKey: string; result: TResult }) => Promise<void>;
+  persistLot: (args: { lotId: string; idempotencyKey: string; result: TResult; status: "GENERATED" | "BLOCKED" }) => Promise<void>;
+  /** Persist per-lot failures so a resumed batch retries only unfinished lots. */
+  recordFailure?: (args: { lotId: string; idempotencyKey: string; error: string }) => Promise<void>;
   /** A blocked result is persisted but is not retried on an unchanged batch. */
   isBlocked?: (result: TResult) => boolean;
 }
@@ -132,20 +134,19 @@ export async function generateNewBuildBatch<TResult>(
         // Evaluate the status predicate before persistence: if it throws, do not
         // persist a result that the batch will report as FAILED.
         const blocked = input.isBlocked?.(result) ?? false;
-        await input.persistLot({ lotId, idempotencyKey, result });
-        results.push({
-          lotId,
-          idempotencyKey,
-          status: blocked ? "BLOCKED" : "GENERATED",
-          result,
-        });
+        const status = blocked ? "BLOCKED" : "GENERATED";
+        await input.persistLot({ lotId, idempotencyKey, result, status });
+        results.push({ lotId, idempotencyKey, status, result });
       } catch (error) {
-        results.push({
-          lotId,
-          idempotencyKey,
-          status: "FAILED",
-          error: error instanceof Error ? error.message : String(error),
-        });
+        const message = error instanceof Error ? error.message : String(error);
+        let persistedError = message;
+        try {
+          await input.recordFailure?.({ lotId, idempotencyKey, error: message });
+        } catch (checkpointError) {
+          const checkpointMessage = checkpointError instanceof Error ? checkpointError.message : String(checkpointError);
+          persistedError = message + "; failure checkpoint could not be saved: " + checkpointMessage;
+        }
+        results.push({ lotId, idempotencyKey, status: "FAILED", error: persistedError });
       }
     }
   });
