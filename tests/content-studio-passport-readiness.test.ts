@@ -240,11 +240,13 @@ test("audience and buyer profile are optional enrichment, not a required step in
   assert.ok(generation.includes("профиль покупателя не обязателен"), "the manager must not be assigned buyer research as a required task");
   assert.ok(!generation.includes("Например: семья с одним ребёнком"), "the UI must not prompt unsupported demographic stereotypes");
 });
-test("presentation attachment requires no separate rights, SLA or approval confirmation", () => {
+test("owner-selected lead magnet attachment supports multiple material types without extra approval or SLA", () => {
   const panelStart = source.indexOf('id="passport-lead-magnet-panel"');
   const panelEnd = source.indexOf("</details>", panelStart);
   const panel = source.slice(panelStart, panelEnd);
   assert.ok(panel.includes('id="passport-lead-magnet-summary"'), "the owner supplies the concrete buyer benefit");
+  assert.ok(panel.includes('id="passport-lead-magnet-kind"'), "the owner chooses the actual deliverable type");
+  assert.ok(panel.includes('<option value="VIDEO">Видео</option>') && panel.includes('<option value="DOCUMENT">Документ / расчёт</option>'), "the owner can select a non-presentation offer");
   assert.ok(!panel.includes("passport-lead-magnet-owner"), "no separate delivery owner field is required");
   assert.ok(!panel.includes("passport-lead-magnet-valid-until"), "no validity date is required");
   assert.ok(!panel.includes("passport-lead-magnet-sla"), "no delivery SLA is required");
