@@ -133,3 +133,18 @@ export function buildDocxPassportSuggestedMappings(
       }]
     : []);
 }
+
+/**
+ * The passport has exactly one complex-level subject, so exact, unique
+ * COMPLEX suggestions can be pre-mapped without asking the operator to pick
+ * the same target repeatedly. BUILDING and LOT mappings remain explicit.
+ */
+export function buildDocxPassportComplexAutoMappings(
+  items: readonly DocxPassportMappingItem[],
+  complexSubjectId: string,
+): DocxPassportSuggestedMapping[] {
+  return buildDocxPassportSuggestedMappings(items, {
+    scope: "COMPLEX",
+    subjectId: complexSubjectId,
+  });
+}
