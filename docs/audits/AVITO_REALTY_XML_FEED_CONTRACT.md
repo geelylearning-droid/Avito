@@ -31,13 +31,29 @@ Avito's own business-channel video, “How to Set Up Auto-Upload Using an XML Fi
 
 The video confirms the official workflow (select a category-specific template, then validate the feed), but it does not expose the current new-build apartment-sale template contents or its field schema. Direct retrieval of the template catalogue, candidate template 67066 and checker still failed in this research environment. Therefore the schema gate remains closed. Source: https://www.youtube.com/watch?v=ALMy0MTa4xE (official “Авито для бизнеса” channel).
 
+## 2b. Read-only category metadata API discovered
+
+The `elchin92/avito-mcp` Autoload OpenAPI mirror lists two useful read operations on `https://api.avito.ru`:
+
+- `GET /autoload/v1/user-docs/tree` (`userDocsTree`) returns `APICategoryTreeOut`: a category array with each node's `name`, `slug` and nested child categories.
+- `GET /autoload/v1/user-docs/node/{node_slug}/fields` (`userDocsNodeFields`) returns `APIFieldsOut`: the selected category node, its fields and an optional alert. Each field can expose the exact XML tag, Russian label, description, supported feed formats (`xml` / `excel`), child fields and conditional content rules.
+- Field-content schemas include data type, field type, required and required-by-dependency flags, dependency actions, allowed values/ranges, links to value catalogues and warnings. Responses advertise `Last-Modified` and `304` support via `If-Modified-Since`; the fields route also requires `node_slug`. The OpenAPI mirror documents `403` authorization errors.
+
+**Important source caveat:** the `elchin92/avito-mcp` Swagger snapshot does not consistently show an operation-level security declaration for these routes. A separate older OpenAPI mirror marks both as `ClientCredentials`, and a separate endpoint catalogue labels them seller-scope. Treat those as corroboration, not a final auth contract. Confirm the current official operation security and required scope from Avito's live developer documentation or a successful authorized read before coding against them. Do not assume these endpoints are public or available without API access.
+
+Sources:
+- Swagger mirror and response schemas: https://github.com/elchin92/avito-mcp/blob/main/swaggers/autoload.json
+- Separate endpoint catalogue: https://github.com/ilyautov/marketplaces-mcp-ru/blob/main/avito_mcp/endpoints.yaml
+- Older mirror showing ClientCredentials security: https://gist.github.com/dialapus/b5b16108b18cd4701fc01a0bf9231084
+
+**Practical path:** once the agency has authorized Avito API credentials, first call the tree endpoint read-only, identify the actual category path for new-build apartment sale (do not guess the slug), then call the fields endpoint for that exact slug. Save sanitized raw responses, response timestamps/Last-Modified and SHA-256 as a versioned schema snapshot. Compare the returned XML fields and dependencies with the official downloadable template and validate a synthetic feed through Avito's official checker. The current user has not supplied API credentials, so this path is documented but not executed.
 ## 3. Secondary evidence — useful only as hypotheses
 
 1. Domoplaner links its generic “Avito XML” feed to template 67066, “Avito XML – Вторичка” to 67067, commercial property to 67087 and parking spaces to 67090. This suggests that 67066 and 67067 are distinct residential templates, but the page does not prove which official subcategory or deal type template 67066 represents. Source: https://domoplaner.ru/lib/feed-avito/
 2. A 2026 integrator article describes the general Avito XML shape as `Ads` containing one `Ad` per listing, with a stable `Id`, category, address, price, description and photos; it explicitly says required fields vary by subcategory and should come from the Avito category classifier. These are secondary notes, not an accepted schema. Source: https://m-context.ru/blog-monster-context/avito-avtozagruzka-xml-nastroyka/
 3. The same article identifies the official category-format catalogue and XML checker as the pre-upload validation path. It also distinguishes XML syntax/schema validation from later upload errors and moderation. Do not treat its suggested common tags or operational limits as an official category contract.
 4. The Bitrix solution vendor's historical change log says `DealType` and `RoomType` became mandatory for its Avito real-estate export from 25 Nov 2021 and mentions later fields such as `Decoration`, `Status`, `BalconyOrLoggia` and `ViewFromWindows`. This is historical implementation evidence only; it is not proof that those exact names, allowed values or required flags remain current. Source: https://marketplace.1c-bitrix.ru/solutions/citrus.arealtypro/
-5. The community `elchin92/avito-mcp` Swagger mirror documents read endpoints `GET /autoload/v1/user-docs/tree` and `GET /autoload/v1/user-docs/node/{node_slug}/fields`, described as returning the category tree and per-category field definitions, dependencies, required flags and allowed values. This may be the best account-authenticated way to obtain category metadata, but the mirror is secondary evidence and the endpoint/auth contract must be checked against current official Avito documentation before use. Source: https://github.com/elchin92/avito-mcp/blob/main/swaggers/autoload.json
+5. The `elchin92/avito-mcp` Swagger mirror documents the read-only category tree and category-field operations described in section 2b. The schemas are useful for planning a schema-driven mapper, but the exact category slug, current field response and operation security have not been verified against Avito's live API. Source: https://github.com/elchin92/avito-mcp/blob/main/swaggers/autoload.json
 
 ## 4. Do not implement from these assumptions
 
@@ -82,7 +98,7 @@ If the account exposes the category user-docs endpoints, capture their sanitized
 6. Validate the output locally, then against Avito's official checker with synthetic data.
 7. Only then proceed to stable HTTPS hosting and the separate, explicitly authorized Autoload upload/reconciliation flow.
 
-**Current status:** research has established the official entry points and the exact missing evidence. No XML builder, schema, field mapper, live validator request, account call or publication action has been implemented.
+**Current status:** research has established the official template/checker entry points and a likely read-only API route to dynamic category metadata. No exact new-build category response, official template contents or live validator result has been obtained. No XML builder, pinned schema snapshot, field mapper, live validator request, account call or publication action has been implemented.
 
 ## 7. Additional secondary evidence — new-build identity and feed readiness (2026-12-22)
 
