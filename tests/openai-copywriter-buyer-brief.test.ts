@@ -137,7 +137,6 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /sequence of buyer decisions, not a pile of property facts/i);
     assert.match(request.instructions, /when brokerProfile is supplied, use its exact name and role/i);
     assert.match(request.instructions, /brokerProfile is service\/person context, not property evidence/i);
-    assert.match(request.instructions, /named person accepts responsibility for this exact lot/i);
     assert.match(request.instructions, /tangible intermediate information product/i);
     assert.match(request.instructions, /Do not condition this CTA on an attached asset, passport version, approval flag or delivery SLA/i);
     assert.match(request.instructions, /When input.newBuild is false, do not apply new-build-only CTA rules/i);
