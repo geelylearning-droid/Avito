@@ -195,3 +195,28 @@ export function parseAvitoAutoloadCategoryFields(value: unknown, requestedSlug: 
     raw: Object.freeze({ ...root }),
   };
 }
+
+
+/**
+ * Resolve a category only from an exact, complete breadcrumb. Similar names,
+ * partial paths and ambiguous duplicate branches are deliberately rejected.
+ */
+export function resolveAvitoAutoloadCategorySlug(
+  categories: readonly AvitoAutoloadCategory[],
+  exactPath: readonly string[],
+): string {
+  const path = exactPath.map((part) => part.trim());
+  if (!path.length || path.some((part) => !part)) {
+    return fail("An exact non-empty Avito category path is required");
+  }
+  let matches: AvitoAutoloadCategory[] = [...categories];
+  for (const segment of path) {
+    matches = matches.flatMap((node) => node.name === segment ? [node] : node.children)
+      .filter((node) => node.name === segment);
+    if (!matches.length) return fail("Avito category path was not found: " + path.join(" / "));
+  }
+  if (matches.length !== 1 || !matches[0]?.slug) {
+    return fail("Avito category path is ambiguous or has no retrievable slug: " + path.join(" / "));
+  }
+  return matches[0].slug;
+}
