@@ -7,6 +7,7 @@ import type { BuyerBriefInput, ReadyLeadMagnet } from "./description-intelligenc
 import type { ComplexMarketingProfile } from "../property/build-complex-marketing-profile.js";
 import type { PassportSourceAuthority, PassportSourceKind, EvidenceClass } from "../../domain/property-passport.js";
 import { isVerifiedFactExpressedInText } from "./semantic-intelligence.js";
+import { requiredNewBuildCopyAngles } from "./copy-critic.js";
 
 export interface OwnerContextMaterial {
   artifactId: string; sourceId: string; sourceTitle: string;
@@ -192,7 +193,9 @@ export async function generateCopyVariants(
 ): Promise<CopyVariant[]> {
   const requiredAngles = input.requiredAngles?.length
     ? [...input.requiredAngles]
-    : ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as CopyVariant["angle"][];
+    : input.newBuild && input.buyerBrief
+      ? requiredNewBuildCopyAngles(input.facts, input.buyerBrief)
+      : ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as CopyVariant["angle"][];
   const generated = await model.generate({
     allowedFacts: allowedFacts(input.facts),
     ...(input.audience ? { audience: input.audience } : {}),
