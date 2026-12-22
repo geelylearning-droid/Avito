@@ -245,8 +245,12 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
 
   const addFact = (lotId: string, key: string, value: string | number, unit: string | undefined, rowNumber: number, columnIndex: number) => {
     // Replace unreviewed candidate observations for this exact lot/key; historical snapshots retain prior values.
-    for (let i = facts.length - 1; i >= 0; i -= 1) {
-      if (facts[i]!.scope === "LOT" && facts[i]!.subjectId === lotId && facts[i]!.factKey === key && facts[i]!.status === "CANDIDATE") facts.splice(i, 1);
+    for (let i = 0; i < facts.length; i += 1) {
+      const prior = facts[i]!;
+      if (prior.scope === "LOT" && prior.subjectId === lotId && prior.factKey === key && prior.status === "CANDIDATE") {
+        // Preserve the prior source/evidence as an explicit stale observation in this new snapshot.
+        facts[i] = { ...prior, status: "STALE" };
+      }
     }
     const evidenceId = safeId(input, "evidence", usedIds);
     const factId = safeId(input, "fact", usedIds);
