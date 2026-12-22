@@ -30,10 +30,10 @@ test("persists chat and messages with encrypted identifiers and message body",as
   assert.equal(conversation?.listingExternalItemId,"123456");
   assert.equal(conversation?.chatType,"item");
   assert.notEqual(conversation?.providerChatId.ciphertext.toString("utf8"),"provider-chat-001");
-  assert.equal(decryptAvitoValue(conversation!.providerChatId,encryptionKey),"provider-chat-001");
+  assert.equal(decryptAvitoValue(conversation!.providerChatId,encryptionKey,`avito-chat:987654:${conversation!.conversationRefHash}`),"provider-chat-001");
   assert.equal(messages.length,1);
-  assert.equal(decryptAvitoValue(messages[0]!.providerMessageId,encryptionKey),"provider-message-001");
-  assert.equal(decryptAvitoValue(messages[0]!.body!,encryptionKey),"Покупатель оставил личный номер +7 900 000-00-00");
+  assert.equal(decryptAvitoValue(messages[0]!.providerMessageId,encryptionKey,`avito-message-id:${result.conversationId}:${messages[0]!.messageRefHash}`),"provider-message-001");
+  assert.equal(JSON.parse(decryptAvitoValue(messages[0]!.body!,encryptionKey,`avito-message-body:${result.conversationId}:${messages[0]!.messageRefHash}`)).text,"Покупатель оставил личный номер +7 900 000-00-00");
   assert.equal(JSON.stringify(conversation).includes("Do not persist title"),false);
   assert.equal(JSON.stringify(messages).includes("provider-message-001"),false);
   assert.equal(JSON.stringify(messages).includes("author_id"),false);
