@@ -1051,7 +1051,8 @@ function passportRenderMappingRows(blocks){
  }).join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
  passportMapButton.disabled=items.length===0||choices.length===0;
  const complexId=passportWorkspaceState?.passport?.complex?.id;
- if(complexId&&items.some(item=>item.suggestion?.scope==="COMPLEX")){
+ const complexAutoMappings=complexId?buildDocxPassportComplexAutoMappings(items,complexId):[];
+ if(complexId&&complexAutoMappings.length>0){
   const target=document.getElementById("passport-docx-target-subject");
   target.value="COMPLEX|"+complexId;
   passportApplyDocxTarget("COMPLEX",complexId);
