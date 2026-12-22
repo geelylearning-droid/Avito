@@ -212,7 +212,9 @@ export class PostgresNewBuildBatchStore {
     const result = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
        SET lease_expires_at=now()+interval '30 minutes',updated_at=now()
-       WHERE batch_id=$1 AND lot_id=$2 AND status='RUNNING' AND lease_token=$3`,
+       WHERE batch_id=$1 AND lot_id=$2 AND status='RUNNING' AND lease_token=$3
+         AND lease_expires_at >= now()
+         AND lease_expires_at >= now()`,
       [batchId, lotId, leaseToken],
     );
     if (result.rowCount !== 1) throw new Error("Cannot refresh a batch lot lease that is not running.");
@@ -230,7 +232,7 @@ export class PostgresNewBuildBatchStore {
       `UPDATE newbuild_batch_lot_checkpoints
        SET status=$3,content_version_ids=$4::jsonb,error_message=$7,lease_token=NULL,lease_expires_at=NULL,completed_at=now(),updated_at=now()
        WHERE batch_id=$1 AND lot_id=$2 AND idempotency_key=$5 AND lease_token=$6
-         AND status='RUNNING'`,
+         AND status='RUNNING' AND lease_expires_at >= now()`,
       [input.batchId, input.lotId, input.status, JSON.stringify(input.contentVersionIds ?? []), input.idempotencyKey,
         input.leaseToken, input.errorMessage?.slice(0, 4000) ?? null],
     );
