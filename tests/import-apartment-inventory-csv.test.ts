@@ -128,3 +128,28 @@ test("imports XLSX cached formula values as candidates with workbook cell proven
   assert.ok(result.warnings.some((warning) => warning.includes("не содержит сохранённого результата")));
   assert.equal(result.passport.artifacts[0]?.mediaType, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 });
+
+test("imports XLSX inventory through the same passport model and retains formula provenance", async () => {
+  let sequence = 0;
+  const bytes = makeXlsxFixture();
+  const result = await importApartmentInventoryXlsx({
+    passport: passport(),
+    versionNumber: 1,
+    fileName: "inventory.xlsx",
+    uploadedBy: "operator",
+    bytes,
+    capturedAt: "2026-12-22T10:00:00.000Z",
+    createId: (kind) => `${kind}-xlsx-${++sequence}`,
+  });
+  assert.equal(result.importedRows, 2);
+  assert.equal(result.createdBuildings, 1);
+  assert.equal(result.createdLots, 2);
+  assert.equal(result.passport.lots[0]?.unitReference, "101");
+  const price = result.passport.facts.find((fact) => fact.factKey === "lot.price");
+  assert.equal(price?.normalizedValue, 10_500_000);
+  assert.equal(price?.rawValue, "=SUM(10000000,500000)");
+  const evidence = result.passport.evidence.find((item) => item.id === price?.evidenceId);
+  assert.match(evidence?.locator ?? "", /XLSX sheet «Квартиры» row 2 cell D2/);
+  assert.ok(result.warnings.some((warning) => warning.includes("первый лист")));
+  assert.ok(result.warnings.some((warning) => warning.includes("не содержит сохранённого результата")));
+});
