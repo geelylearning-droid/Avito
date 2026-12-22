@@ -133,7 +133,7 @@ function unzipAllowedParts(input) {
   }
   if (cursor !== cdOffset + cdSize) fail("central directory entry count or size mismatch");
   ranges.sort((a, b) => a[0] - b[0]);
-  for (let i = 1; i < ranges.length; i += 1) if (ranges[i]![0] < ranges[i - 1]![1]) fail("overlapping ZIP entries");
+  for (let i = 1; i < ranges.length; i += 1) if (ranges[i][0] < ranges[i - 1][1]) fail("overlapping ZIP entries");
 
   const parts = new Map();
   for (const entry of entries) {
