@@ -671,51 +671,104 @@ test("fictional broker persona reaches the actual OpenAI request with anti-fabri
 });
 
 
-test("three synthetic property archetypes keep property references separate from the CIAN adviser trust layer", async () => {
+test("three mocked synthetic listing scenarios preserve distinct property references and the separate CIAN adviser trust layer", async () => {
   const originalFetch = globalThis.fetch;
   const requests: Array<{ instructions: string; input: string }> = [];
   const scenarios = [
     {
       name: "finished interior and material proof",
       pattern: "SADOVYE_KVARTALY",
-      facts: { finishMaterials: "инженерная доска и натуральный камень", furnishing: "встроенная мебель", layout: "кухня-гостиная и мастер-спальня" },
-      buyerGoal: "Выбрать готовую квартиру без самостоятельной комплектации",
-      persona: { fullName: "Анна Соколова", role: "брокер по новостройкам", responsibility: "сопоставляет состав отделки и комплектации с требованиями покупателя" },
+      facts: {
+        complex: "ЖК «Лесная резиденция»",
+        lotFormat: "трёхкомнатная квартира",
+        areaM2: 112,
+        finishMaterials: "инженерная доска и натуральный камень",
+        furnishing: "встроенная мебель",
+        layout: "кухня-гостиная, мастер-спальня и отдельная детская",
+      },
+      supportingKey: "finishMaterials",
+      buyerBrief: {
+        audienceContext: "Пара, которая выбирает готовую квартиру и не хочет самостоятельно комплектовать интерьер",
+        primaryGoal: "Оценить состав готовой отделки и комплектации до просмотра",
+        hardRequirements: ["Подтверждённые материалы отделки"],
+        preferences: ["Встроенная мебель"],
+        concerns: ["Что именно входит в комплектацию?"],
+      },
+      persona: { fullName: "Анна Соколова", role: "брокер по новостройкам", responsibility: "сверяет состав отделки и комплектации с требованиями покупателя" },
+      title: "Материалы отделки и комплектация в ЖК «Лесная резиденция»",
+      description: "В ЖК «Лесная резиденция» в отделке указаны инженерная доска и натуральный камень, а состав комплектации включает встроенную мебель. Это позволяет предметно проверить, какие работы и покупки уже предусмотрены спецификацией. С выбором помогает Анна Соколова, брокер по новостройкам: она сверяет состав отделки и комплектации с требованиями покупателя. Запросите подробную презентацию ЖК в чате Авито.",
+      argument: "Подтверждённые материалы и комплектация позволяют оценить объём уже выполненных работ",
+      narrative: "Сначала назвать конкретные материалы, затем раскрыть состав комплектации и предложить проверку по презентации",
     },
     {
       name: "white-box multi-level home with outdoor space",
       pattern: "SHAGAL",
-      facts: { finishStatus: "white-box", levels: 2, terrace: "частная терраса 18 м²", layout: "общая зона на первом уровне, спальни на втором" },
-      buyerGoal: "Сопоставить вертикальное зонирование и частное открытое пространство с планом жизни семьи",
+      facts: {
+        complex: "ЖК «Речной берег»",
+        lotFormat: "двухуровневый таунхаус",
+        areaM2: 168,
+        finishStatus: "white-box",
+        levels: 2,
+        terrace: "частная терраса 18 м²",
+        layout: "общая зона на первом уровне, спальни на втором",
+      },
+      supportingKey: "levels",
+      buyerBrief: {
+        audienceContext: "Семья, которой важно разделить общую и приватную части дома",
+        primaryGoal: "Сопоставить вертикальное зонирование и частное открытое пространство с планом жизни семьи",
+        hardRequirements: ["Два функционально разделённых уровня"],
+        preferences: ["Частная терраса"],
+        concerns: ["В каком состоянии объект передаётся?"],
+      },
       persona: { fullName: "Илья Воронов", role: "брокер по новостройкам", responsibility: "разбирает связь уровней и границы текущей отделки по плану объекта" },
+      title: "Два уровня и терраса в таунхаусе ЖК «Речной берег»",
+      description: "В таунхаусе ЖК «Речной берег» общая зона расположена на первом уровне, спальни — на втором. Частная терраса добавляет отдельное открытое пространство, а состояние white-box оставляет отделку будущему владельцу. С выбором помогает Илья Воронов, брокер по новостройкам: он разбирает связь уровней и границы текущей отделки по плану объекта. Запросите подробную презентацию ЖК в чате Авито.",
+      argument: "Вертикальное зонирование отделяет общую часть дома от приватных комнат",
+      narrative: "Провести покупателя от первого уровня ко второму, затем обозначить террасу и честную границу готовности",
     },
     {
       name: "premium engineering and installed equipment",
       pattern: "PRIME_PARK",
-      facts: { ventilation: "приточно-вытяжная вентиляция", climate: "мультизональная система климат-контроля", equipment: "встроенная техника перечислена в спецификации" },
-      buyerGoal: "Сравнить инженерные системы и установленное оборудование до выбора квартиры",
+      facts: {
+        complex: "ЖК «Городской квартал»",
+        lotFormat: "четырёхкомнатная квартира",
+        areaM2: 128,
+        ventilation: "приточно-вытяжная вентиляция",
+        climate: "мультизональная система климат-контроля",
+        equipment: "встроенная техника перечислена в спецификации",
+      },
+      supportingKey: "ventilation",
+      buyerBrief: {
+        audienceContext: "Покупатель сравнивает квартиры по инженерному оснащению и составу установленного оборудования",
+        primaryGoal: "Сравнить инженерные системы и установленное оборудование до выбора квартиры",
+        hardRequirements: ["Подтверждённый перечень инженерных систем"],
+        preferences: ["Встроенная техника"],
+        concerns: ["Какие системы и приборы входят в состав объекта?"],
+      },
       persona: { fullName: "Мария Белова", role: "брокер по новостройкам", responsibility: "сверяет инженерные системы и состав оборудования со спецификацией квартиры" },
+      title: "Инженерные системы и оснащение в ЖК «Городской квартал»",
+      description: "В ЖК «Городской квартал» спецификация квартиры включает приточно-вытяжную вентиляцию и мультизональную систему климат-контроля. Встроенная техника перечислена отдельно, поэтому состав оснащения можно сверить по документам. С выбором помогает Мария Белова, брокер по новостройкам: она сверяет инженерные системы и состав оборудования со спецификацией квартиры. Запросите подробную презентацию ЖК в чате Авито.",
+      argument: "Инженерные системы и перечень оборудования дают предметную основу для сравнения",
+      narrative: "Сначала раскрыть инженерные системы, затем уточнить состав оборудования и предложить сверку спецификации",
     },
   ] as const;
   globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body)) as { instructions: string; input: string };
     requests.push(body);
-    const payload = JSON.parse(body.input) as { allowedFacts: Record<string, string | number>; brokerPersona: { fullName: string } };
-    const factKey = Object.keys(payload.allowedFacts)[0]!;
     const scenario = scenarios[requests.length - 1]!;
     return new Response(JSON.stringify({
       output_text: JSON.stringify({
         variants: [{
           angle: "FACT_FIRST",
-          title: "Параметры квартиры по спецификации",
-          description: "Описание опирается на подтверждённые характеристики. Запросите подробную презентацию ЖК в чате Авито.",
-          usedFactKeys: [factKey],
+          title: scenario.title,
+          description: scenario.description,
+          usedFactKeys: [scenario.supportingKey],
           strategyMap: {
-            buyerNeed: scenario.buyerGoal,
-            primaryArgument: "Показать наиболее значимый для выбранного покупателя набор подтверждённых характеристик",
-            supportingFactKeys: [factKey],
+            buyerNeed: scenario.buyerBrief.primaryGoal,
+            primaryArgument: scenario.argument,
+            supportingFactKeys: [scenario.supportingKey],
             objectionAddressed: null,
-            narrativeLogic: "Сначала назвать подтверждённый признак, затем объяснить его значение для сравнения и предложить презентацию",
+            narrativeLogic: scenario.narrative,
             referencePattern: scenario.pattern,
             trustPattern: "CIAN_EXPERT",
           },
@@ -728,6 +781,7 @@ test("three synthetic property archetypes keep property references separate from
     for (const scenario of scenarios) {
       const variants = await model.generate({
         allowedFacts: scenario.facts,
+        buyerBrief: scenario.buyerBrief,
         requiredAngles: ["FACT_FIRST"],
         newBuild: true,
         brokerPersona: scenario.persona,
@@ -735,13 +789,19 @@ test("three synthetic property archetypes keep property references separate from
       assert.equal(variants.length, 1, scenario.name);
       assert.equal(variants[0]?.strategyMap?.referencePattern, scenario.pattern, scenario.name);
       assert.equal(variants[0]?.strategyMap?.trustPattern, "CIAN_EXPERT", scenario.name);
+      assert.equal(variants[0]?.strategyMap?.buyerNeed, scenario.buyerBrief.primaryGoal, scenario.name);
+      assert.ok(variants[0]?.usedFactKeys.includes(scenario.supportingKey), scenario.name);
+      assert.ok(variants[0]?.description.endsWith("Запросите подробную презентацию ЖК в чате Авито."), scenario.name);
+      assert.ok(variants[0]?.description.includes(scenario.persona.fullName), scenario.name);
     }
   } finally {
     globalThis.fetch = originalFetch;
   }
   assert.equal(requests.length, 3);
-  const inputs = requests.map((request) => JSON.parse(request.input) as { allowedFacts: Record<string, string | number> });
+  const inputs = requests.map((request) => JSON.parse(request.input) as { allowedFacts: Record<string, string | number>; buyerBrief: { primaryGoal: string }; brokerPersona: { fullName: string } });
   assert.deepEqual(inputs.map((input) => input.allowedFacts), scenarios.map((scenario) => scenario.facts));
+  assert.deepEqual(inputs.map((input) => input.buyerBrief.primaryGoal), scenarios.map((scenario) => scenario.buyerBrief.primaryGoal));
+  assert.deepEqual(inputs.map((input) => input.brokerPersona.fullName), scenarios.map((scenario) => scenario.persona.fullName));
   for (const request of requests) {
     assert.match(request.instructions, /finished interior with confirmed material\/equipment facts: use Sadovye Kvartaly and Prime Park methods/i);
     assert.match(request.instructions, /unfinished or white-box with multi-level \/ outdoor-space facts: use Shagal method/i);
