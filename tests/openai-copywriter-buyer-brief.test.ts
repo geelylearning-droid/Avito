@@ -120,6 +120,8 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /mandatory presentation CTA never blocks generation, editing, saving or export/i);
     assert.match(request.instructions, /CTA POLICY \(Avito-first\).*MANDATORY FOR NEW_BUILD SELLING LISTINGS/s);
     assert.equal((request.instructions.match(/CTA POLICY \(Avito-first\)/g) ?? []).length, 1);
+    assert.equal((request.instructions.match(/FIELD SEPARATION:/g) ?? []).length, 1);
+    assert.equal((request.instructions.match(/Never repeat the listing price in the description/g) ?? []).length, 1);
     assert.doesNotMatch(request.instructions, /MANDATORY FOR EVERY SELLING LISTING/i);
     assert.doesNotMatch(request.instructions, /Do not treat a bare CTA as a lead magnet/i);
     assert.doesNotMatch(request.instructions, /apply them together with the existing property-evidence, new-build, premium-reference, compliance and editorial gates/i);
