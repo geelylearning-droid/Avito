@@ -24,13 +24,27 @@ lines.on("line", (line) => {
         description: "Read fictional test balance",
         inputSchema: { type: "object", properties: {}, additionalProperties: false },
       }, {
+        name: "items_get_items_info",
+        description: "Read fictional listing inventory",
+        inputSchema: { type: "object", properties: { page: { type: "integer" }, per_page: { type: "integer" } }, required: ["page", "per_page"] },
+      }, {
         name: "items_update_price",
         description: "Mutation deliberately exposed by the fixture to test the application boundary",
         inputSchema: { type: "object", properties: { price: { type: "integer" } } },
       }],
     });
   } else if (message.method === "tools/call") {
-    if (message.params?.name !== "user_get_user_balance") {
+    if (message.params?.name === "items_get_items_info") {
+      const page = message.params?.arguments?.page;
+      const per_page = message.params?.arguments?.per_page;
+      send(message.id, {
+        content: [{ type: "text", text: "Fictional listing inventory" }],
+        structuredContent: {
+          meta: { page, per_page },
+          resources: page === 1 ? [{ id: 987654, status: "active", title: "Fictional two-bedroom apartment" }] : [],
+        },
+      });
+    } else if (message.params?.name !== "user_get_user_balance") {
       send(message.id, { content: [{ type: "text", text: "blocked" }], isError: true });
     } else {
       send(message.id, {
