@@ -46,6 +46,7 @@ export interface PersistNewBuildBatchLotInput {
   idempotencyKey: string;
   status: "GENERATED" | "BLOCKED";
   contentVersionIds?: readonly string[];
+  errorMessage?: string;
 }
 function iso(value: unknown): string {
   const date = value instanceof Date ? value : new Date(String(value));
@@ -189,10 +190,11 @@ export class PostgresNewBuildBatchStore {
   async persistLotResult(input: PersistNewBuildBatchLotInput): Promise<void> {
     const result = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
-       SET status=$3,content_version_ids=$4::jsonb,error_message=NULL,completed_at=now(),updated_at=now()
+       SET status=$3,content_version_ids=$4::jsonb,error_message=$6,completed_at=now(),updated_at=now()
        WHERE batch_id=$1 AND lot_id=$2 AND idempotency_key=$5
          AND status IN ('PENDING','RUNNING','FAILED')`,
-      [input.batchId, input.lotId, input.status, JSON.stringify(input.contentVersionIds ?? []), input.idempotencyKey],
+      [input.batchId, input.lotId, input.status, JSON.stringify(input.contentVersionIds ?? []), input.idempotencyKey,
+        input.errorMessage?.slice(0, 4000) ?? null],
     );
     if (result.rowCount !== 1) throw new Error("Batch lot checkpoint was not found or its idempotency key did not match.");
   }
