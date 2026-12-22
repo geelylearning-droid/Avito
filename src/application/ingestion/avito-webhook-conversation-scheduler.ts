@@ -58,7 +58,7 @@ export class AvitoWebhookConversationScheduler {
   }
 
   async runOnce():Promise<boolean> {
-    if(this.stopped&&this.timer===undefined&&this.lastStartedAt!==undefined) return false;
+    if(this.stopped||this.timer===undefined)return false;
     if(this.inFlight)return false;
     const now=this.options.now??(()=>new Date());
     const startedAt=now().toISOString();
