@@ -21,6 +21,7 @@ export type AvitoFeedPrerequisiteBlocker =
   | "seller_contact_name_missing"
   | "seller_contact_phone_missing"
   | "seller_contact_check_invalid"
+  | "seller_contact_evidence_missing"
   | "category_schema_missing"
   | "category_schema_invalid"
   | "passport_structurally_blocked";
@@ -51,6 +52,7 @@ export interface AvitoSellerContactProfileCheck {
   checkedAt: string;
   contactNameConfigured: boolean;
   contactPhoneConfigured: boolean;
+  evidenceReference: string;
 }
 
 export interface AvitoOfficialCategorySchemaSnapshot {
@@ -60,6 +62,7 @@ export interface AvitoOfficialCategorySchemaSnapshot {
   templateId?: string;
   retrievedAt: string;
   sha256: string;
+  snapshotReference: string;
 }
 
 export interface AvitoNewBuildFeedPrerequisitesInput {
@@ -161,6 +164,7 @@ export function evaluateAvitoNewBuildFeedPrerequisites(
     if (contact.source !== "AVITO_ACCOUNT_PROFILE" || !validDate(contact.checkedAt, input.asOf)) {
       blockers.push("seller_contact_check_invalid");
     }
+    if (!nonEmpty(contact.evidenceReference)) blockers.push("seller_contact_evidence_missing");
     if (!contact.contactNameConfigured) blockers.push("seller_contact_name_missing");
     if (!contact.contactPhoneConfigured) blockers.push("seller_contact_phone_missing");
   }
@@ -173,6 +177,7 @@ export function evaluateAvitoNewBuildFeedPrerequisites(
     !nonEmpty(schema.categorySlug) ||
     !["AVITO_OFFICIAL_TEMPLATE", "AVITO_USER_DOCS_API"].includes(schema.source) ||
     !/^[a-f0-9]{64}$/i.test(schema.sha256) ||
+    !nonEmpty(schema.snapshotReference) ||
     !validDate(schema.retrievedAt, input.asOf)
   ) {
     blockers.push("category_schema_invalid");
