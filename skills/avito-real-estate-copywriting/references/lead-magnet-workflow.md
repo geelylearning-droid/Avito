@@ -21,7 +21,7 @@ A generic brochure is not automatically a strong magnet. In the NEW_BUILD MVP, t
 
 ### Current MVP selection rule — owner decision
 
-For every selling NEW_BUILD listing, use the exact primary deliverable selected by the owner for the selected passport subject. The final copy must contain exactly one clear Avito-chat CTA naming that asset and explaining only its configured buyer value. Do not invent its contents, availability, channel or delivery timing. A presentation, video, floor plan, calculation or another material may be selected; the generator must not silently substitute one for another. If no asset is selected, do not promise a file or service: use one truthful property-specific next step and surface the missing offer as an editorial diagnostic. This does not block drafting, editing, saving or export.
+For every selling NEW_BUILD listing, use the exact primary deliverable selected by the owner for the selected passport subject. The final copy must contain exactly one clear Avito-chat CTA naming that asset and explaining only its configured buyer value. Do not invent its contents, availability, channel or delivery timing. A presentation, video, floor plan, calculation or another material may be selected; the generator must not silently substitute one for another. If no asset is selected, do not invent an offer or replace it with a generic chat invitation. Drafting, editing, saving and export remain available, but editorial acceptance must be NOT_READY until the owner configures the deliverable.
 
 
 
@@ -311,7 +311,7 @@ Return:
 8. one qualification question to ask only after delivery;
 9. measurement metric for subsequent evaluation.
 
-The owner-selected deliverable remains the primary CTA. If none is selected, do not invent one or default to a presentation; use a truthful property-specific next step and surface the missing selection as an editorial diagnostic.
+The owner-selected deliverable remains the primary CTA. If none is selected, do not invent one, default to a presentation or replace it with a generic chat invitation; keep the draft editable but NOT_READY until the owner configures the offer.
 
 ## 11. Research limits and source notes
 
