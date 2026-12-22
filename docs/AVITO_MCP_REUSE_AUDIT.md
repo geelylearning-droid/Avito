@@ -120,4 +120,15 @@ Do not enable mutations merely because the MCP tool exists. Keep the existing op
 - Rate-limit, pagination, incomplete-data and account-permission tests.
 - CI, security scan and a documented rollback path.
 
-**Current status:** this is a source/architecture audit and an adoption decision. No package has been added, no live Avito API call has been made, no OpenAI API has been called, and no deployment/publication has occurred.
+## Offline gateway prototype added
+
+The project now pins `avito-mcp@2.1.1` as a dependency and contains `src/integrations/avito/mcp-sidecar.ts`. This starts the sidecar over stdio, performs MCP initialization, lists tools with pagination, and exposes only an explicit read-only allowlist to application code. The sidecar is forcibly configured with `AVITO_MCP_MODE=read_only` and the same allowlist; caller-supplied environment values cannot loosen that policy. No generic arbitrary-tool execution method is exposed.
+
+Offline verification consists of:
+- fake MCP stdio server tests for initialize, tools/list, structured read results and local mutation denial;
+- `npm run avito:mcp:check`, which runs the installed package's `--health` command with credentials removed and confirms its read-only posture without contacting Avito;
+- CI runs this health check and the ordinary test suite.
+
+This is the transport/application boundary prototype, not yet a production account connection. The real Avito API is still not called; a fictional tool response is used only in the gateway tests. The next implementation step is to add typed application adapters for the first read capabilities (account/listings, Autoload schema/reports, and buyer-chat reads), preserving the current application interfaces and data provenance.
+
+**Current status:** the package and offline gateway prototype are added on the integration branch. No live Avito API call has been made, no OpenAI API has been called, and no deployment/publication has occurred.
