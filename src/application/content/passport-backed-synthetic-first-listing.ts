@@ -190,28 +190,32 @@ class SyntheticPassportCopywriter implements CopywriterModel {
       if (variant.usedFactKeys.some((key) => !(key in input.allowedFacts))) {
         throw new Error("Synthetic variant references a fact outside the passport-derived allowlist.");
       }
-      return structuredClone(variant);
+      const result = structuredClone(variant);
+      if (input.brokerPersona) {
+        const { fullName, role, responsibility } = input.brokerPersona;
+        const brokerSentence = `С выбором помогает ${fullName}, ${role}: она ${responsibility.replace(/^(она\\s+)/iu, "")}.`;
+        result.description = result.description.replace(
+          /Запросите подробную презентацию ЖК в чате Авито\\.$/u,
+          brokerSentence + " Запросите подробную презентацию ЖК в чате Авито.",
+        );
+      }
+      return result;
     });
   }
 }
 
-export async function runPassportBackedSyntheticFirstListing() {
+export async function runPassportBackedSyntheticFirstListing(brokerPersona = {
+  fullName: "Анна Соколова",
+  role: "брокер по новостройкам",
+  responsibility: "разбирает планировки и помогает сопоставить требования покупателя с характеристиками квартиры",
+}) {
   const version = createSyntheticFirstListingPassport();
   const prepared = preparePassportNewBuildCopywriterInput({
     version,
     selectedLotId: LOT_ID,
     constructionStage: "UNDER_CONSTRUCTION",
     audience: "Семья, которой нужны отдельные спальни и общее пространство.",
-    brokerPersona: {
-      fullName: "Анна Соколова",
-      role: "брокер по новостройкам",
-      responsibility: "разбирает планировки и помогает сопоставить требования покупателя с характеристиками квартиры",
-    },
-    brokerPersona: {
-      fullName: "Анна Соколова",
-      role: "брокер по новостройкам",
-      responsibility: "разбирает планировки и помогает сопоставить требования покупателя с характеристиками квартиры",
-    },
+    brokerPersona,
     buyerBrief: {
       audienceContext: "Семья, которой нужны отдельные спальни и общее пространство.",
       primaryGoal: "Разделить личные комнаты и общее пространство семьи.",
