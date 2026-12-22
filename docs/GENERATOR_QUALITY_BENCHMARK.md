@@ -617,3 +617,8 @@ A review of the shared generation pipeline found a strategy-selection defect: wh
 Explicit `requiredAngles` remains authoritative. Non-new-build calls and calls without a Buyer Brief retain the prior default behavior, avoiding an unrelated behavior change. A separate regression supplies an explicit FACT_FIRST override alongside an owner-occupier Buyer Brief and confirms the caller's choice is preserved.
 
 The existing three-case offline pipeline regression now asserts the derived angle list reaches the model request and that any extra angle returned by a misbehaving model is filtered before review. It checks two variants for each owner-occupier case and two for the incomplete investor case. This is a deterministic selection/contract test; the model response remains mocked, and it does not prove live model copy quality.
+
+
+### P1.49 follow-up — rental-intent wording coverage
+
+The investment selector originally recognized forms such as `для сдачи в аренду` and `арендный доход`, but missed the equally explicit phrase `возможной сдачи в аренду` in the audience context. The three-scenario regression used that wording, so its expected INVESTMENT angle would not be selected. Expanded the bounded phrase matcher to recognize `сдачи в аренду` without requiring the preceding word `для`, and added a focused regression. Owner-occupier primary goals still take precedence over incidental rental mentions.
