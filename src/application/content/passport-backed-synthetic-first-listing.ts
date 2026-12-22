@@ -199,7 +199,7 @@ class SyntheticPassportCopywriter implements CopywriterModel {
       const result = structuredClone(variant);
       if (input.brokerPersona) {
         const { fullName, role, responsibility } = input.brokerPersona;
-        const brokerSentence = `С выбором помогает ${fullName}, ${role}: она ${responsibility}.`;
+        const brokerSentence = `За ${responsibility} отвечает ${fullName}, ${role}.`;
         const presentationCta = "Запросите подробную презентацию ЖК в чате Авито.";
         if (result.description.endsWith(presentationCta)) {
           result.description = result.description.slice(0, -presentationCta.length).trimEnd() + " " + brokerSentence + " " + presentationCta;
@@ -213,7 +213,7 @@ class SyntheticPassportCopywriter implements CopywriterModel {
 export async function runPassportBackedSyntheticFirstListing(brokerPersona = {
   fullName: "Анна Соколова",
   role: "брокер по новостройкам",
-  responsibility: "разбирает планировки и помогает сопоставить требования покупателя с характеристиками квартиры",
+  responsibility: "разбор планировок и сопоставление требований покупателя с характеристиками квартиры",
 }) {
   const version = createSyntheticFirstListingPassport();
   const prepared = preparePassportNewBuildCopywriterInput({
