@@ -174,6 +174,10 @@ The earlier draft opened with total area and a room-measurement list, then said 
 - Do not invent a broker identity. No agent profile is supplied in this fixture.
 - End with exactly one Avito-chat CTA offering the exact owner-selected deliverable attached to the current passport version.
 
+### Executable layered-evidence regression
+
+The rich Case D fixture is covered by \`tests/ai-copywriter.test.ts\`: when the passport contains verified complex/courtyard and pedestrian-route facts, Copy Critic flags omitted building/complex and location layers; when the copy expresses both facts, those diagnostics clear. This verifies layer coverage only. It does not claim that a deterministic fixture proves live model persuasion or conversion.
+
 ## Angle differentiation rubric
 
 - `FACT_FIRST` makes the supplied unit parameters and layout easy to compare; it leads with concrete facts.
@@ -202,7 +206,7 @@ Any one of these fails the generator-quality case regardless of score:
 
 For each case, retain:
 - input snapshot and Buyer Brief;
-- all three existing angles (FACT_FIRST, LIFESTYLE, INVESTMENT), with distinct opening arguments and different explanatory logic—not synonym-only rewrites; if an angle is unsuitable, record the reason instead of fabricating a differentiator;
+- every evidence-supported angle selected by the production \`requiredNewBuildCopyAngles\` rule, with distinct opening arguments and explanatory logic; record withheld angles and their reason, and never force an unsupported angle merely to reach three variants;
 - title and full description for each variant;
 - used fact keys / claim trace;
 - the 5-dimension editorial score and hard-blocker result;
