@@ -223,11 +223,12 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
       <details class="result" style="margin-top:18px;padding:18px" id="passport-lead-magnet-panel">
         <summary style="cursor:pointer;font-weight:700">Основное предложение покупателю</summary>
-        <p class="hint">Если у вас есть готовая подробная презентация ЖК, привяжите её здесь: этот материал станет выбранным вами основным предложением для указанного объекта. Новая привязка заменит предыдущее основное предложение на том же уровне (ЖК, корпус или квартира). Сам CTA с предложением презентации обязателен и без файла; отсутствие вложения не мешает создать, сохранить или экспортировать черновик. Ипотечное сравнение и запись на просмотр подключим отдельно, когда появятся актуальные программы и реальное расписание.</p>
+        <p class="hint">Выберите основное предложение, которое вы действительно готовы предоставить покупателю. Это может быть презентация, видео, планировка, документ или другой подготовленный материал. Выбранное предложение попадёт в CTA объявления; генератор не заменяет его презентацией по умолчанию и не придумывает дополнительные услуги.</p>
+        <div class="field"><label for="passport-lead-magnet-kind">Тип материала</label><select id="passport-lead-magnet-kind"><option value="PRESENTATION">Презентация</option><option value="VIDEO">Видео</option><option value="UNIT_PLAN">Планировка квартиры</option><option value="MASTER_PLAN">Генплан</option><option value="DOCUMENT">Документ / расчёт</option><option value="OTHER">Другой материал</option></select></div>
         <div class="field"><label for="passport-lead-magnet-artifact">Существующий артефакт</label><select id="passport-lead-magnet-artifact"><option value="">Откройте паспорт</option></select></div>
         <div class="field"><label for="passport-lead-magnet-subject">К какому объекту относится</label><select id="passport-lead-magnet-subject"><option value="">Откройте паспорт</option></select></div>
-        <div class="field"><label for="passport-lead-magnet-title">Название предложения</label><input id="passport-lead-magnet-title" maxlength="200" placeholder="Подробная презентация ЖК"></div>
-        <div class="field"><label for="passport-lead-magnet-summary">Что именно получит покупатель</label><textarea id="passport-lead-magnet-summary" maxlength="1000" placeholder="Например: презентация ЖК с планировками, инфраструктурой и условиями покупки"></textarea></div>
+        <div class="field"><label for="passport-lead-magnet-title">Название предложения</label><input id="passport-lead-magnet-title" maxlength="200" placeholder="Например: Расчёт платежа по выбранной программе"></div>
+        <div class="field"><label for="passport-lead-magnet-summary">Что именно получит покупатель</label><textarea id="passport-lead-magnet-summary" maxlength="1000" placeholder="Что конкретно получит покупатель и какую задачу это поможет решить"></textarea></div>
         <button class="copy" id="passport-lead-magnet-save" type="button" disabled>Привязать материал к паспорту</button>
         <p class="hint" id="passport-lead-magnet-status" aria-live="polite">Откройте паспорт, чтобы выбрать артефакт.</p>
       </details>
@@ -2011,13 +2012,13 @@ document.getElementById("passport-lead-magnet-save").addEventListener("click",as
  const [subjectScope,subjectId]=document.getElementById("passport-lead-magnet-subject").value.split("|");
  const payload={
   expectedVersion:passportWorkspaceState.version,artifactId,subjectScope,subjectId,
-  kind:"PRESENTATION",
+  kind:document.getElementById("passport-lead-magnet-kind").value,
   title:document.getElementById("passport-lead-magnet-title").value.trim(),
   deliverableSummary:document.getElementById("passport-lead-magnet-summary").value.trim(),
  };
- if(!artifactId||!subjectScope||!subjectId||!payload.title||!payload.deliverableSummary){document.getElementById("passport-lead-magnet-status").textContent="Выберите существующую презентацию, объект и укажите конкретную пользу для покупателя.";return;}
+ if(!artifactId||!subjectScope||!subjectId||!payload.title||!payload.deliverableSummary){document.getElementById("passport-lead-magnet-status").textContent="Выберите существующий материал, объект и укажите конкретную пользу для покупателя.";return;}
  const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version,button=document.getElementById("passport-lead-magnet-save"),status=document.getElementById("passport-lead-magnet-status");
- button.disabled=true;status.textContent="Привязываем презентацию к паспорту…";
+ button.disabled=true;status.textContent="Сохраняем выбранное предложение в паспорте…";
  try{
   const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/lead-magnet",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось привязать презентацию.");
@@ -3541,10 +3542,10 @@ const server = createServer(async (req, res) => {
           typeof raw.artifactId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.artifactId) ||
           !["COMPLEX", "BUILDING", "LOT"].includes(String(raw.subjectScope)) ||
           typeof raw.subjectId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.subjectId) ||
-          raw.kind !== "PRESENTATION" ||
+          !["UNIT_PLAN", "MASTER_PLAN", "REAL_PHOTO", "VISUALIZATION", "CONSTRUCTION_PROGRESS", "VIDEO", "PRESENTATION", "DOCUMENT", "OTHER"].includes(String(raw.kind)) ||
           typeof raw.title !== "string" || !raw.title.trim() || raw.title.length > 200 ||
           typeof raw.deliverableSummary !== "string" || !raw.deliverableSummary.trim() || raw.deliverableSummary.length > 1000) {
-        sendJson(res, 400, { error: "Выберите существующую презентацию и объект, укажите название и конкретную пользу для покупателя." }); return;
+        sendJson(res, 400, { error: "Выберите существующий материал и объект, укажите название и конкретную пользу для покупателя." }); return;
       }
       const store = new PostgresPropertyPassportStore(pool);
       const latest = await store.getLatestVersion(passportLeadMagnetMatch[1]!);
@@ -3568,7 +3569,7 @@ const server = createServer(async (req, res) => {
         id: randomUUID(),
         subjectScope: raw.subjectScope as PassportScope,
         subjectId: raw.subjectId,
-        kind: "PRESENTATION",
+        kind: raw.kind as PassportMediaAsset["kind"],
         sourceId: artifact.sourceId,
         artifactId: artifact.id,
         rightsStatus: "CONFIRMED",
