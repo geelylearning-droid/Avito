@@ -30,6 +30,14 @@ test("batch content persistence is idempotent and checkpoints are written only a
   assert.ok(worker.includes("await batchStore.finalizeRun(batchId)"));
 });
 
+test("batch input is persisted and interrupted jobs are recovered without the browser", () => {
+  assert.ok(source.includes("generationContext: {"));
+  assert.ok(source.includes("generationContext = run.generationContext"));
+  assert.ok(source.includes("executeNewBuildBatch(batchId: string)"));
+  assert.ok(source.includes("listRecoverableRuns(200)"));
+  assert.ok(source.includes("const recoveryTimer = setInterval(recover, 60_000)"));
+});
+
 test("the operator can launch all passport lots and see persisted per-lot progress", () => {
   assert.ok(source.includes('id="passport-copy-generate-batch"'));
   assert.ok(source.includes('addEventListener("click",passportGenerateBatch)'));
