@@ -86,7 +86,7 @@ test("Content Studio synthetic demo runs four buyer scenarios through the existi
   assert.match(finished.variants[0]!.description, /инженерная доска.*окрашенные стены.*керамогранит/iu);
   assert.match(finished.variants[0]!.description, /входная группа с консьержем.*озеленение/iu);
   assert.match(finished.variants[0]!.description, /8 минут пешком.*11 минут пешком/iu);
-  assert.match(finished.variants[1]!.description, /общая зона.*две спальни/iu);
+  assert.match(finished.variants[1]!.description, /общей зоны.*две спальни/iu);
   assert.match(finished.fixture.firstReply.message, /Бытовая техника — бытовая техника не включена/iu);
   assert.match(investor.variants[1]!.description, /не хватает арендной ставки/);
   assert.doesNotMatch(investor.variants[1]!.description, /окупаемость составит|доходность гарантирована/i);
