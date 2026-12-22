@@ -545,3 +545,52 @@ test("OpenAI copywriter rejects a null buyer need when Buyer Brief contains expl
   }
 });
 
+test("configured broker persona reaches the OpenAI request and forbids invented credentials", async () => {
+  const originalFetch = globalThis.fetch;
+  let request: { instructions: string; input: string } | undefined;
+  const persona = {
+    fullName: "Никита Иванов",
+    role: "брокер по новостройкам",
+    companyName: "Агентство недвижимости",
+    responsibility: "сопровождение покупки квартиры",
+  };
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [{
+          angle: "FACT_FIRST",
+          title: "Квартира с отдельной спальней",
+          description: "За сопровождение покупки квартиры отвечает Никита Иванов, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито.",
+          usedFactKeys: [],
+          strategyMap: {
+            buyerNeed: null,
+            primaryArgument: "Персональный контакт по покупке",
+            supportingFactKeys: [],
+            objectionAddressed: null,
+            narrativeLogic: "Сначала назвать ответственного специалиста, затем предложить презентацию",
+          },
+        }],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    const variants = await model.generate({
+      allowedFacts: {},
+      requiredAngles: ["FACT_FIRST"],
+      newBuild: true,
+      brokerPersona: persona,
+    });
+    assert.equal(variants.length, 1);
+    assert.ok(variants[0]!.description.includes(persona.fullName));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.ok(request);
+  const payload = JSON.parse(request!.input) as { brokerPersona: typeof persona };
+  assert.deepEqual(payload.brokerPersona, persona);
+  assert.match(request!.instructions, /BROKER PERSONIFICATION: when brokerPersona is supplied/i);
+  assert.match(request!.instructions, /Do not invent biography, experience, credentials, awards/i);
+  assert.match(request!.instructions, /If brokerPersona is absent, do not invent a name/i);
+});
