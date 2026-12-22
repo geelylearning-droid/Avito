@@ -28,13 +28,34 @@ lines.on("line", (line) => {
         description: "Read fictional listing inventory",
         inputSchema: { type: "object", properties: { page: { type: "integer" }, per_page: { type: "integer" } }, required: ["page", "per_page"] },
       }, {
+        name: "autoload_user_docs_tree",
+        description: "Read fictional Avito category tree",
+        inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      }, {
+        name: "autoload_user_docs_node_fields",
+        description: "Read fictional Avito category fields",
+        inputSchema: { type: "object", properties: { node_slug: { type: "string" } }, required: ["node_slug"] },
+      }, {
         name: "items_update_price",
         description: "Mutation deliberately exposed by the fixture to test the application boundary",
         inputSchema: { type: "object", properties: { price: { type: "integer" } } },
       }],
     });
   } else if (message.method === "tools/call") {
-    if (message.params?.name === "items_get_items_info") {
+    if (message.params?.name === "autoload_user_docs_tree") {
+      send(message.id, {
+        content: [{ type: "text", text: "Fictional Avito category tree" }],
+        structuredContent: { categories: [{ name: "Недвижимость", slug: "realty", nested: [{ name: "Квартиры", slug: "flats", nested: [{ name: "Продажа квартир", slug: "sale-flats", nested: [] }] }] }] },
+      });
+    } else if (message.params?.name === "autoload_user_docs_node_fields") {
+      send(message.id, {
+        content: [{ type: "text", text: "Fictional category fields" }],
+        structuredContent: {
+          node: { name: "Продажа квартир", slug: message.params?.arguments?.node_slug },
+          fields: [{ tag: "Title", feed_format: ["xml"], content: [{ field_type: "input", data_type: "string", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] }],
+        },
+      });
+    } else if (message.params?.name === "items_get_items_info") {
       const page = message.params?.arguments?.page;
       const per_page = message.params?.arguments?.per_page;
       send(message.id, {
