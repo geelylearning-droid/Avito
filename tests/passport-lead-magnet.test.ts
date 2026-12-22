@@ -27,21 +27,13 @@ function passport(status: "DRAFT" | "APPROVED" | "SUPERSEDED" = "DRAFT", mediaOv
   } as unknown as PropertyPassportVersion;
 }
 
-test("owner-attached presentation is usable from a DRAFT passport without separate approval or SLA", () => {
+test("legacy attached presentation without explicit owner selection is not auto-selected", () => {
   const assets = readyLeadMagnetsFromPassportVersion(passport(), "lot-1", at);
-  assert.equal(assets.length, 1);
-  assert.equal(assets[0]?.kind, "PRESENTATION");
-  assert.equal(assets[0]?.ready, true);
-  assert.equal(assets[0]?.approved, true);
-  assert.equal(assets[0]?.deliverable, true);
-  assert.equal(assets[0]?.deliverableSummary, "Презентация ЖК с планировками и условиями покупки");
-  assert.equal(assets[0]?.deliverySla, undefined);
-  assert.equal(assets[0]?.operationalEvidence?.passportVersionId, "passport-version-2");
-  assert.equal(assets[0]?.operationalEvidence?.passportArtifactId, "artifact-1");
+  assert.deepEqual(assets, [], "the owner must explicitly select an offer; legacy attachment alone is not consent");
 });
 
 test("owner-selected video and presentation assets can both be primary lead magnets", () => {
-  const video = readyLeadMagnetsFromPassportVersion(passport("DRAFT", { kind: "VIDEO" }), "lot-1", at);
+  const video = readyLeadMagnetsFromPassportVersion(passport("DRAFT", { kind: "VIDEO", leadMagnet: { deliverableSummary: "Видеообзор входной группы", primary: true } }), "lot-1", at);
   assert.equal(video[0]?.kind, "VIDEO");
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("DRAFT", { leadMagnet: undefined }), "lot-1", at), []);
 });
@@ -49,7 +41,7 @@ test("owner-selected video and presentation assets can both be primary lead magn
 test("prefers an exact-lot presentation over a complex-level presentation", () => {
   const base = passport();
   const complexMedia = base.snapshot.media[0]!;
-  const lotMedia = { ...complexMedia, id: "media-lot", subjectScope: "LOT" as const, subjectId: "lot-1", artifactId: "artifact-lot", displayLabel: "Презентация для конкретной квартиры" };
+  const lotMedia = { ...complexMedia, id: "media-lot", subjectScope: "LOT" as const, subjectId: "lot-1", artifactId: "artifact-lot", displayLabel: "Презентация для конкретной квартиры", leadMagnet: { ...complexMedia.leadMagnet!, primary: true } };
   const version = { ...base, snapshot: { ...base.snapshot, media: [complexMedia, lotMedia], artifacts: [...base.snapshot.artifacts, { ...base.snapshot.artifacts[0]!, id: "artifact-lot", storageRef: "artifact:artifact-lot" }] } } as unknown as PropertyPassportVersion;
   const assets = readyLeadMagnetsFromPassportVersion(version, "lot-1", at);
   assert.equal(assets[0]?.operationalEvidence?.passportMediaId, "media-lot");
@@ -59,6 +51,7 @@ test("document payment calculations and other-kind neighborhood guides retain th
   const payment = readyLeadMagnetsFromPassportVersion(passport("DRAFT", {
     kind: "DOCUMENT",
     displayLabel: "Расчёт платежа",
+    leadMagnet: { deliverableSummary: "Персональный расчёт платежа по программе", primary: true },
   }), "lot-1", at);
   assert.equal(payment[0]?.kind, "PAYMENT_CALCULATION");
   const guide = readyLeadMagnetsFromPassportVersion(passport("DRAFT", {
