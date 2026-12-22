@@ -26,6 +26,7 @@ const payload={
 
 class MemoryWebhookInbox implements AvitoWebhookInboxStore {
   events=new Map<string,AvitoWebhookInboxEvent>();
+  renewals=0;
   async accept(event:AvitoWebhookInboxEvent):Promise<"ACCEPTED"|"DUPLICATE"> {
     const key=event.avitoAccountId+":"+event.eventRefHash;
     const existing=this.events.get(key);
@@ -46,6 +47,7 @@ class MemoryWebhookInbox implements AvitoWebhookInboxStore {
     return ready;
   }
   async renew(input:{id:string;owner:string;now:string;leaseExpiresAt:string}):Promise<boolean>{
+    this.renewals++;
     const event=[...this.events.values()].find(e=>e.id===input.id);
     if(!event||event.status!=="PROCESSING"||event.leaseOwner!==input.owner||
       Date.parse(event.leaseExpiresAt??"")<=Date.parse(input.now))return false;
@@ -167,10 +169,11 @@ test("webhook worker renews long-running event leases and respects bounded concu
   });
   const result=await worker.processBatch({
     owner:"123e4567-e89b-42d3-a456-426614174000",limit:10,
-    async handle(){await new Promise(resolve=>setTimeout(resolve,450));},
+    async handle(){await new Promise(resolve=>setTimeout(resolve,1_200));},
   });
   assert.equal(result.claimed,1);
   assert.equal(result.processed,1);
+  assert.ok(store.renewals>=1);
   assert.equal([...store.events.values()].filter(e=>e.status==="PENDING").length,1);
   assert.equal([...store.events.values()].filter(e=>e.status==="PROCESSED").length,1);
 });
