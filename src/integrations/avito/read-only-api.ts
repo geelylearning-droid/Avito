@@ -297,7 +297,7 @@ function autoloadPage(value: number | undefined): number {
 }
 function autoloadDateFilter(value: string | undefined, label: string): string | undefined {
   if (value === undefined) return undefined;
-  const rfc3339 = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/;
+  const rfc3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
   if (!rfc3339.test(value) || !Number.isFinite(Date.parse(value))) {
     throw new AvitoIntegrationError("Autoload " + label + " must be an RFC3339 date-time with timezone", "CONTRACT");
   }
