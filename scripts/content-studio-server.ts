@@ -3672,7 +3672,8 @@ const server = createServer(async (req, res) => {
       if (!isObject(raw) || typeof raw.fileName !== "string" || typeof raw.contentBase64 !== "string" ||
           !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
           raw.contentBase64.length > 7_000_000 ||
-          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64)) {
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64) ||
+          (!raw.fileName.toLowerCase().endsWith(".csv") && !raw.fileName.toLowerCase().endsWith(".xlsx"))) {
         sendJson(res, 400, { error: "Передайте имя файла и корректный Base64 документа." }); return;
       }
       const bytes = Buffer.from(raw.contentBase64, "base64");
@@ -3729,7 +3730,7 @@ const server = createServer(async (req, res) => {
           !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
           raw.contentBase64.length > 7_000_000 ||
           !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64)) {
-        sendJson(res, 400, { error: "Передайте CSV-файл и корректный expectedVersion." }); return;
+        sendJson(res, 400, { error: "Передайте CSV/XLSX-файл и корректный expectedVersion." }); return;
       }
       const bytes = Buffer.from(raw.contentBase64, "base64");
       if (bytes.length < 1 || bytes.length > 5 * 1024 * 1024 || bytes.toString("base64") !== raw.contentBase64) {
@@ -3750,7 +3751,10 @@ const server = createServer(async (req, res) => {
           bytes,
           capturedAt: new Date().toISOString(),
           createId: () => randomUUID(),
-        });
+        };
+        const result = raw.fileName.toLowerCase().endsWith(".xlsx")
+          ? await importApartmentInventoryXlsx(importInput)
+          : importApartmentInventoryCsv(importInput);
         if (result.duplicateFile) {
           sendJson(res, 200, {
             duplicateFile: true, passportId: latest.passportId, version: latest.version,
