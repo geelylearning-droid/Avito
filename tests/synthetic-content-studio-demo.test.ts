@@ -92,8 +92,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(family.variants[1]!.description, /14,2 м²/);
   assert.match(family.variants[1]!.description, /11,8 м²/);
   assert.match(investor.variants[1]!.description, /900 м/);
-  assert.match(investor.variants[2]!.description, /Данных об арендной ставке/);
-  assert.doesNotMatch(investor.variants[2]!.description, /окупаемость составит|доходность гарантирована/i);
+  assert.match(investor.variants[1]!.description, /Данных об арендной ставке/);
+  assert.doesNotMatch(investor.variants[1]!.description, /окупаемость составит|доходность гарантирована/i);
   assert.ok(investor.fixture.firstReply.deliverable.contents.some((item) => item.label === "Не хватает данных"));
   assert.match(investor.fixture.firstReply.message, /Доходность, окупаемость и инвестиционный результат не рассчитываются/);
   assert.match(investor.fixture.firstReply.qualificationQuestionAfterDelivery, /арендная ставка/);
