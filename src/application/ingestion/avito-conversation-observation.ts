@@ -101,3 +101,51 @@ export async function appendAvitoMessageObservation(
   await store.appendAuditEvent(event);
   return id;
 }
+
+
+export function extractAvitoMessageHistory(value: unknown): unknown[] {
+  if (!Array.isArray(value)) throw new Error("Avito message history response must be an array");
+  return value;
+}
+
+/** Reads one history page and appends privacy-safe, retry-idempotent observations. */
+export class AvitoMcpMessageObservationSource {
+  constructor(
+    private readonly client: {
+      chatMessages(input: { chatId: string; limit?: number; offset?: number; userId?: number }): Promise<unknown>;
+    },
+    private readonly store: Pick<ExecutionStore, "appendAuditEvent">,
+  ) {}
+
+  async ingestPage(input: {
+    chatId: string;
+    hmacKey: string;
+    limit?: number;
+    offset?: number;
+    userId?: number;
+    listingId?: string;
+    listingExternalItemId?: string;
+  }): Promise<{ observed: number; eventIds: string[] }> {
+    const response = await this.client.chatMessages({
+      chatId: input.chatId,
+      ...(input.limit === undefined ? {} : { limit: input.limit }),
+      ...(input.offset === undefined ? {} : { offset: input.offset }),
+      ...(input.userId === undefined ? {} : { userId: input.userId }),
+    });
+    const messages = extractAvitoMessageHistory(response);
+    const eventIds: string[] = [];
+    for (const message of messages) {
+      const observation = normalizeAvitoMessageObservation(
+        message,
+        input.chatId,
+        input.hmacKey,
+        {
+          ...(input.listingId ? { listingId: input.listingId } : {}),
+          ...(input.listingExternalItemId ? { externalItemId: input.listingExternalItemId } : {}),
+        },
+      );
+      eventIds.push(await appendAvitoMessageObservation(this.store, observation));
+    }
+    return { observed: eventIds.length, eventIds };
+  }
+}
