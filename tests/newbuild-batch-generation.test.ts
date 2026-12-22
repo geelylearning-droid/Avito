@@ -135,3 +135,43 @@ test("a throwing blocked-result predicate does not persist a lot reported as fai
   assert.equal(result.results[0]?.status, "FAILED");
   assert.equal(result.results[0]?.error, "classifier unavailable");
 });
+
+test("batch persistence receives final status and failure checkpoints are durable", async () => {
+  const persistedStatuses: string[] = [];
+  const failures: string[] = [];
+  const result = await generateNewBuildBatch({
+    passportId: "passport-5",
+    passportVersion: 1,
+    constructionStage: "PLANNED",
+    selectedLotIds: ["lot-generated", "lot-blocked", "lot-failed"],
+    generateLot: async (lotId) => {
+      if (lotId === "lot-failed") throw new Error("model timeout");
+      return { lotId, blocked: lotId === "lot-blocked" };
+    },
+    isBlocked: (value) => value.blocked,
+    persistLot: async ({ lotId, status }) => { persistedStatuses.push(lotId + ":" + status); },
+    recordFailure: async ({ lotId, error }) => { failures.push(lotId + ":" + error); },
+  });
+
+  assert.deepEqual(persistedStatuses.sort(), ["lot-blocked:BLOCKED", "lot-generated:GENERATED"]);
+  assert.deepEqual(failures, ["lot-failed:model timeout"]);
+  assert.equal(result.summary.GENERATED, 1);
+  assert.equal(result.summary.BLOCKED, 1);
+  assert.equal(result.summary.FAILED, 1);
+});
+
+test("failure checkpoint persistence errors remain visible in the failed lot result", async () => {
+  const result = await generateNewBuildBatch({
+    passportId: "passport-6",
+    passportVersion: 1,
+    constructionStage: "PLANNED",
+    selectedLotIds: ["lot-1"],
+    generateLot: async () => { throw new Error("generation failed"); },
+    persistLot: async () => {},
+    recordFailure: async () => { throw new Error("checkpoint database unavailable"); },
+  });
+
+  assert.equal(result.results[0]?.status, "FAILED");
+  assert.match(result.results[0]?.error ?? "", /generation failed/);
+  assert.match(result.results[0]?.error ?? "", /checkpoint database unavailable/);
+});
