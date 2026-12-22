@@ -2816,10 +2816,14 @@ const server = createServer(async (req, res) => {
             return;
           }
         }
+        const intakeHostLimiter = new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 });
+        const intakeRobotsCache = new Map<string, { checkedAt: number; body: string | null }>();
         const seed = await fetchPublicHtml(seedUrl, {
-          hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
+          hostLimiter: intakeHostLimiter,
           maxBytes: 2 * 1024 * 1024,
           maxRedirects: 4,
+          respectRobotsTxt: true,
+          robotsCache: intakeRobotsCache,
           ...(propertyResearchStore ? { researchStore: propertyResearchStore, cacheTtlMs: 6 * 60 * 60 * 1000 } : {}),
           ...fetchMetrics,
         });
@@ -2941,9 +2945,11 @@ const server = createServer(async (req, res) => {
             });
           },
           fetchOptions: {
-            hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
+            hostLimiter: intakeHostLimiter,
             maxBytes: 2 * 1024 * 1024,
             maxRedirects: 4,
+            respectRobotsTxt: true,
+            robotsCache: intakeRobotsCache,
             ...(propertyResearchStore ? { researchStore: propertyResearchStore, cacheTtlMs: 6 * 60 * 60 * 1000 } : {}),
             ...fetchMetrics,
           },
