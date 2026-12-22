@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { AvitoMcpSidecar } from "../src/integrations/avito/mcp-sidecar.js";
+import { AvitoMcpReadClient } from "../src/integrations/avito/mcp-read-client.js";
 import { AvitoMcpInventorySource } from "../src/integrations/avito/mcp-inventory-source.js";
 import { AvitoMcpAutoloadSchemaSource } from "../src/integrations/avito/mcp-autoload-schema-source.js";
 
@@ -76,7 +77,7 @@ test("Avito MCP inventory adapter maps the existing application port from a fict
   });
   try {
     await sidecar.start();
-    const source = new AvitoMcpInventorySource(sidecar);
+    const source = new AvitoMcpInventorySource(new AvitoMcpReadClient(sidecar));
     const page = await source.readPage(1);
     assert.equal(page.page, 1);
     assert.equal(page.isLastPage, true);
@@ -98,7 +99,7 @@ test("Avito MCP Autoload adapter resolves an exact category path and parses fiel
   });
   try {
     await sidecar.start();
-    const source = new AvitoMcpAutoloadSchemaSource(sidecar);
+    const source = new AvitoMcpAutoloadSchemaSource(new AvitoMcpReadClient(sidecar));
     const schema = await source.autoloadCategoryFieldsByPath([
       "Недвижимость", "Квартиры", "Продажа квартир",
     ]);
