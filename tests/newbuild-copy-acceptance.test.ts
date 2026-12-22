@@ -272,6 +272,30 @@ test("River Quarter family copy leads with a buyer-relevant layout fact without 
   assert.equal(check("L1_READY_LEAD_MAGNET"), true, JSON.stringify(report.checks));
   assert.equal(check("L2_VALUE_AND_SLA"), true, JSON.stringify(report.checks));
   assert.equal(check("C1_CLAIMS_AND_LANGUAGE"), true, JSON.stringify(report.checks));
+  assert.equal(report.checks.find((item) => item.id === "M1_NO_COMPLEX_DUPLICATION")?.passed, true);
+  assert.equal(report.checks.find((item) => item.id === "M2_NO_PRICE_DUPLICATION")?.passed, true);
+  const duplicatedDescription = description
+    .replace("Две отдельные спальни", "ЖК «Речной квартал»: две отдельные спальни")
+    .replace("Планируемая сдача", "Цена — 12,4 млн ₽. Планируемая сдача");
+  const duplicated = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content(duplicatedDescription, "Пара с ребёнком, переезжающая из однокомнатной квартиры"),
+      title: "Кухня-гостиная 19,6 м² и две отдельные спальни",
+    },
+    facts: riverFacts,
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара с одним ребёнком, переезжающая из однокомнатной квартиры",
+      primaryGoal: "Разделить спальные места и получить общую семейную зону",
+      hardRequirements: ["Две отдельные спальни", "Кухня-гостиная"],
+      preferences: ["Кладовая", "Двор без автомобилей"],
+      concerns: ["Какой фактический пеший маршрут до школы", "Что входит в отделку White-box"],
+    },
+  });
+  assert.equal(duplicated.checks.find((item) => item.id === "M1_NO_COMPLEX_DUPLICATION")?.passed, false);
+  assert.equal(duplicated.checks.find((item) => item.id === "M2_NO_PRICE_DUPLICATION")?.passed, false);
+  assert.ok(duplicated.hardBlockers.includes("complex_repeated_in_description"));
+  assert.ok(duplicated.hardBlockers.includes("price_repeated_in_description"));
   assert.doesNotMatch(description, /12\s*400\s*000|Речной квартал/i);
   assert.notEqual(report.status, "READY", "Missing mandatory passport facts must remain visible; copy quality must not fabricate them.");
   assert.ok(report.managerQuestions.some((question) => /школ/i.test(question)));
