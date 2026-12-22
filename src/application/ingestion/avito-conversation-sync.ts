@@ -93,6 +93,7 @@ export class AvitoConversationSyncService {
     let messagesReceived = 0;
     let messagesInserted = 0;
     let messagesAlreadyPresent = 0;
+    let lastObservedMessageAt: string | undefined;
     let partial = false;
     let partialErrorCode: string | undefined;
 
@@ -135,6 +136,15 @@ export class AvitoConversationSyncService {
               }));
               messagesReceived += page.length;
               messages.push(...page);
+              for (const rawMessage of page) {
+                const message = asRow(rawMessage);
+                if (typeof message?.created === "number" && Number.isSafeInteger(message.created) && message.created > 0) {
+                  const observedAt = new Date(message.created * 1000).toISOString();
+                  if (!lastObservedMessageAt || Date.parse(observedAt) > Date.parse(lastObservedMessageAt)) {
+                    lastObservedMessageAt = observedAt;
+                  }
+                }
+              }
               if (page.length < PAGE_SIZE) break;
               if (messageOffset === MAX_OFFSET) {
                 partial = true;
@@ -168,13 +178,6 @@ export class AvitoConversationSyncService {
 
       const completedAt = now().toISOString();
       const status = partial ? "PARTIAL" : "SUCCEEDED";
-      await this.store.finishSyncRun({
-        id: syncRunId, status, completedAt, chatsRequested, chatsReceived,
-        messagesReceived, messagesSaved: messagesInserted,
-        ...(partialErrorCode ? { errorCode: partialErrorCode } : {}),
-      });
-      runFinished = true;
-
       if (partial) {
         await this.store.failSync({
           avitoAccountId: input.avitoAccountId, owner: syncRunId, failedAt: completedAt,
@@ -183,9 +186,16 @@ export class AvitoConversationSyncService {
       } else {
         const released = await this.store.completeSync({
           avitoAccountId: input.avitoAccountId, owner: syncRunId, completedAt,
+          ...(lastObservedMessageAt ? { lastObservedMessageAt } : {}),
         });
         if (!released) throw new Error("Avito conversation sync lease was lost before completion");
       }
+      await this.store.finishSyncRun({
+        id: syncRunId, status, completedAt, chatsRequested, chatsReceived,
+        messagesReceived, messagesSaved: messagesInserted,
+        ...(partialErrorCode ? { errorCode: partialErrorCode } : {}),
+      });
+      runFinished = true;
       return {
         status, syncRunId, chatsReceived, messagesReceived, messagesInserted, messagesAlreadyPresent,
         ...(partialErrorCode ? { errorCode: partialErrorCode } : {}),
