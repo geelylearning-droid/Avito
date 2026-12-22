@@ -170,17 +170,30 @@ function evaluateAngleConformance(
   let hasAngleEvidence = false;
   if (angle === "FACT_FIRST") {
     const complex = findFact(["complex", "complexName"]);
-    const rooms = findFact(["rooms", "roomCount"]);
-    const area = findFact(["areaM2"]);
-    const floor = findFact(["floor"]);
     const complexInOpening = expressed(complex, opening);
-    const areaInOpening = expressed(area, opening);
-    const floorInOpening = expressed(floor, opening);
-    const roomsInOpening = expressed(rooms, opening);
-    hasAngleEvidence = complexInOpening || areaInOpening || floorInOpening || roomsInOpening;
+    // Avito already renders room count, total area, floor and sale price as
+    // structured characteristics. FACT_FIRST must lead with the ЖК and a
+    // distinct verified property fact, not duplicate those dedicated fields.
+    const structuredCharacteristicKeys = new Set([
+      "rooms", "roomCount", "areaM2", "floor", "floorsTotal",
+      "price", "priceRubles", "pricePerM2", "purchaseCost",
+      "lot.price", "lot.price_per_m2", "lot.purchase_cost",
+    ]);
+    const buyerRelevantOpeningFacts = facts.filter((fact) =>
+      !structuredCharacteristicKeys.has(fact.key) &&
+      !["complex", "complexName"].includes(fact.key) &&
+      isTrustedAngleFact(fact) &&
+      isVerifiedFactExpressedInText(fact, opening),
+    );
+    hasAngleEvidence = complexInOpening || buyerRelevantOpeningFacts.length > 0;
     checks = [
       { id: "COMPLEX_IN_OPENING", passed: complexInOpening, evidence: complexInOpening ? ["complex fact appears in first 200 characters"] : [], failure: "Вариант FACT_FIRST должен назвать ЖК в первом экране." },
-      { id: "CORE_FACTS_IN_OPENING", passed: areaInOpening && floorInOpening, evidence: [areaInOpening ? "fact:areaM2" : "", floorInOpening ? "fact:floor" : "", roomsInOpening ? "fact:rooms" : ""].filter(Boolean), failure: "В первом экране обязательно должны быть площадь и этаж квартиры. Комнатность усиливает подачу, но не заменяет эти параметры." },
+      {
+        id: "BUYER_RELEVANT_FACT_IN_OPENING",
+        passed: buyerRelevantOpeningFacts.length > 0,
+        evidence: buyerRelevantOpeningFacts.map((fact) => "fact:" + fact.key),
+        failure: "В первом экране нужен конкретный подтверждённый аргумент помимо структурированных характеристик Авито.",
+      },
     ];
   } else if (angle === "LIFESTYLE") {
     // Total apartment area alone is not a lifestyle feature. Require a
