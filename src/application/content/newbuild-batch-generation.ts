@@ -38,13 +38,13 @@ export interface GenerateNewBuildBatchInput<TResult> {
   concurrency?: number;
   previousResults?: readonly NewBuildBatchCheckpoint[];
   /** Uses the existing single-lot generator; never combines facts across lots. */
-  generateLot: (lotId: string) => Promise<TResult>;
+  generateLot: (lotId: string, leaseToken?: string) => Promise<TResult>;
   /** Must persist idempotently by idempotencyKey before a lot is counted complete. */
-  persistLot: (args: { lotId: string; idempotencyKey: string; result: TResult; status: "GENERATED" | "BLOCKED" }) => Promise<void>;
+  persistLot: (args: { lotId: string; idempotencyKey: string; leaseToken?: string; result: TResult; status: "GENERATED" | "BLOCKED" }) => Promise<void>;
   /** Atomically claim a pending lot; false means another worker owns or completed it. */
-  claimLot?: (args: { lotId: string; idempotencyKey: string }) => Promise<boolean>;
+  claimLot?: (args: { lotId: string; idempotencyKey: string }) => Promise<string | boolean>;
   /** Persist per-lot failures so a resumed batch retries only unfinished lots. */
-  recordFailure?: (args: { lotId: string; idempotencyKey: string; error: string }) => Promise<void>;
+  recordFailure?: (args: { lotId: string; idempotencyKey: string; leaseToken?: string; error: string }) => Promise<void>;
   /** A blocked result is persisted but is not retried on an unchanged batch. */
   isBlocked?: (result: TResult) => boolean;
 }
@@ -134,24 +134,26 @@ export async function generateNewBuildBatch<TResult>(
       const lotId = pending[cursor++];
       if (!lotId) continue;
       const idempotencyKey = newBuildBatchIdempotencyKey(input.passportId, input.passportVersion, lotId, input.constructionStage, input.generationContextHash);
+      let leaseToken: string | undefined;
       try {
         const claimed = await input.claimLot?.({ lotId, idempotencyKey });
         if (claimed === false) {
           results.push({ lotId, idempotencyKey, status: "SKIPPED_ALREADY_CLAIMED" });
           continue;
         }
-        const result = await input.generateLot(lotId);
+        if (typeof claimed === "string") leaseToken = claimed;
+        const result = await input.generateLot(lotId, leaseToken);
         // Evaluate the status predicate before persistence: if it throws, do not
         // persist a result that the batch will report as FAILED.
         const blocked = input.isBlocked?.(result) ?? false;
         const status = blocked ? "BLOCKED" : "GENERATED";
-        await input.persistLot({ lotId, idempotencyKey, result, status });
+        await input.persistLot({ lotId, idempotencyKey, leaseToken, result, status });
         results.push({ lotId, idempotencyKey, status, result });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         let persistedError = message;
         try {
-          await input.recordFailure?.({ lotId, idempotencyKey, error: message });
+          await input.recordFailure?.({ lotId, idempotencyKey, leaseToken, error: message });
         } catch (checkpointError) {
           const checkpointMessage = checkpointError instanceof Error ? checkpointError.message : String(checkpointError);
           persistedError = message + "; failure checkpoint could not be saved: " + checkpointMessage;
