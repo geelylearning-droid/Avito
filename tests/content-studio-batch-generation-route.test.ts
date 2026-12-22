@@ -73,16 +73,13 @@ test("batch review renders saved copywriter variants with source claims and orig
 });
 
 
-test("batch lots stay BLOCKED unless every saved variant passes mandatory copy acceptance", () => {
+test("batch keeps editorial acceptance advisory and only blocks explicit generation failures", () => {
   const workerStart = source.indexOf("async function executeNewBuildBatch");
   const workerEnd = source.indexOf("function startNewBuildBatchWorker", workerStart);
   const worker = source.slice(workerStart, workerEnd);
   assert.match(worker, /isBlocked:\s*\(value\)\s*=>\s*value\.result\.status\s*===\s*"BLOCKED"/);
-  assert.match(worker, /value\.result\.variants\.length\s*===\s*0/);
-  assert.match(worker, /value\.result\.variants\.some\(\(variant\)\s*=>\s*variant\.newBuildAcceptance\?\.status\s*!==\s*"READY"\)/);
-  assert.ok(worker.includes("newBuildAcceptance?.hardBlockers"), "persisted blocked diagnostics must include acceptance blockers");
-  assert.ok(worker.includes("new_build_acceptance_missing"), "missing acceptance reports must fail closed");
-  assert.ok(worker.includes("contentVersionIds: result.contentVersionIds"), "blocked drafts remain persisted and editable for diagnosis");
+  assert.ok(!worker.includes("newBuildAcceptance?.status"), "advisory editorial acceptance must not become a generation permission gate");
+  assert.ok(worker.includes("contentVersionIds: result.contentVersionIds"), "generated content versions are persisted");
 });
 
 
