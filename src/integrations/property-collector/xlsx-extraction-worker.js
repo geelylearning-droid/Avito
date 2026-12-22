@@ -29,8 +29,8 @@ function crc32(bytes) {
 }
 
 function safePartName(name) {
-  const normalized = name.replaceAll("\\", "/");
-  if (!name || name.includes("\0") || normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized) ||
+  const normalized = name;
+  if (!name || name.includes("\\") || name.includes("\0") || normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized) ||
       normalized.split("/").some((part) => part === "..") || normalized.includes("//")) {
     fail("unsafe or non-canonical archive path");
   }
@@ -115,7 +115,19 @@ function unzipAllowedParts(input) {
           bytes.readUInt32LE(localOffset + 18) !== compressed ||
           bytes.readUInt32LE(localOffset + 22) !== uncompressed) fail("local ZIP size or CRC metadata disagrees");
     }
-    ranges.push([localOffset, dataEnd]);
+    let rangeEnd = dataEnd;
+    if ((flags & 0x0008) !== 0) {
+      let descriptorOffset = dataEnd;
+      if (descriptorOffset + 16 <= cdOffset && bytes.readUInt32LE(descriptorOffset) === 0x08074b50) descriptorOffset += 4;
+      if (descriptorOffset + 12 > cdOffset ||
+          bytes.readUInt32LE(descriptorOffset) !== crc ||
+          bytes.readUInt32LE(descriptorOffset + 4) !== compressed ||
+          bytes.readUInt32LE(descriptorOffset + 8) !== uncompressed) {
+        fail("data descriptor does not match central directory metadata");
+      }
+      rangeEnd = descriptorOffset + 12;
+    }
+    ranges.push([localOffset, rangeEnd]);
     entries.push({ name, method, crc, compressed, uncompressed, dataStart, dataEnd });
     cursor = end;
   }
