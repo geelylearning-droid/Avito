@@ -14,7 +14,7 @@
 | PR | Purpose | Current disposition |
 |---|---|---|
 | [#369](https://github.com/geelylearning-droid/Avito/pull/369) | Consolidated durable batch generation route/UI and PostgreSQL recovery | Primary batch-generation implementation; draft/open, not merged |
-| [#371](https://github.com/geelylearning-droid/Avito/pull/371) | Authenticated CSV/XLSX apartment inventory intake into the existing passport/lot model | Draft/open; CI and Security passed on code-bearing head `0b8f687`; not merged/deployed |
+| [#371](https://github.com/geelylearning-droid/Avito/pull/371) | Authenticated CSV/XLSX apartment inventory intake into the existing passport/lot model | Draft/open; CI and Security passed on code-bearing head `d04c1450`; not merged/deployed |
 | [#364](https://github.com/geelylearning-droid/Avito/pull/364) | Earlier bounded batch orchestrator | Closed unmerged after its implementation was verified in #369 |
 | [#368](https://github.com/geelylearning-droid/Avito/pull/368) | Earlier durable checkpoint store, stacked on #364 | Closed unmerged; store/migrations/tests are represented and extended in #369 |
 | [#366](https://github.com/geelylearning-droid/Avito/pull/366) | Earlier bulk-publication roadmap addendum | Closed unmerged; owner decision and staged pipeline are now in this canonical roadmap |
@@ -22,7 +22,7 @@
 | [#353](https://github.com/geelylearning-droid/Avito/pull/353) and [#352](https://github.com/geelylearning-droid/Avito/pull/352) | Evidence-linked buyer intelligence/profile synthesis | Overlapping profile work; not the current bulk workflow blocker |
 | [#361](https://github.com/geelylearning-droid/Avito/pull/361) | Reference patterns and broker persona | Stacked on #353; not mergeable yet; defer until dependency resolved |
 
-PR #369's CI and Security scan are verified at code-bearing commit 635ff34. The PR remains draft/open and unmerged; it is not shipped. The branch is mergeable against current main, with no behind commits at the last comparison. PR #371 is a separate branch directly against main and adds CSV/XLSX apartment inventory intake; code-bearing head `0b8f687639b55470924a67bcd471dea81f855d3b` passed CI [51093061159](https://github.com/geelylearning-droid/Avito/actions/runs/51093061159) (1,365 passed, 1 skipped, 0 failed) and Security [51093061053](https://github.com/geelylearning-droid/Avito/actions/runs/51093061053). XLSX uses an isolated, bounded OOXML parser, formula/cached-value separation and exact worksheet cell evidence. It imports the first visible sheet and warns about other sheets. PR #371 is draft/open, not merged or deployed. The full changed-file comparison confirmed that #369 includes the #364 orchestrator and the #368 PostgreSQL store, migrations and integration tests; the branch-only CI trigger from #368 was not needed because #369's own CI ran. #364 and #368 are closed unmerged. Do not merge or deploy without explicit owner approval.
+PR #369's CI and Security scan are verified at code-bearing commit 635ff34. The PR remains draft/open and unmerged; it is not shipped. The branch is mergeable against current main, with no behind commits at the last comparison. PR #371 is a separate branch directly against main and adds CSV/XLSX apartment inventory intake; code-bearing head `d04c1450b5f711b10f6813f1f0350f8c9500fba1` passed CI [51099222271](https://github.com/geelylearning-droid/Avito/actions/runs/51099222271) (1,366 passed, 1 skipped, 0 failed) and Security [51099222228](https://github.com/geelylearning-droid/Avito/actions/runs/51099222228). XLSX uses an isolated, bounded OOXML parser, formula/cached-value separation and exact worksheet cell evidence. It imports the first visible sheet and warns about other sheets. PR #371 is draft/open, not merged or deployed. The full changed-file comparison confirmed that #369 includes the #364 orchestrator and the #368 PostgreSQL store, migrations and integration tests; the branch-only CI trigger from #368 was not needed because #369's own CI ran. #364 and #368 are closed unmerged. Do not merge or deploy without explicit owner approval.
 
 ### Product delivery gates
 
@@ -34,7 +34,7 @@ PR #369's CI and Security scan are verified at code-bearing commit 635ff34. The 
 6. **Reconciliation:** persist item-level accepted/rejected/updated/deleted outcomes and source Avito IDs. PR #365 is read-only and fail-closed, not live-authorized.
 7. **Performance optimization:** analytics, qualified-lead/CPQL measurement and controlled creative experiments only after reliable item and funnel data exist.
 
-**Immediate next action:** keep PR #369 unmerged pending explicit owner approval. Next implement apartment inventory file intake using the existing passport and property-inventory contracts. Distinguish developer-supplied apartment facts from agency ownership/portfolio completeness: a developer stock file must not be treated as proof of the agency's legal relationship or a complete agency inventory. Do not duplicate passport or CRM stores. Do not reopen broad repository research or work on Autoload mutations while access is absent.
+**Immediate next action:** keep PR #369 and #371 unmerged pending explicit owner approval. Inventory intake now supports CSV and bounded XLSX in the same passport path. Next obtain and pin the official Avito template for the exact new-build apartment-sale category, then implement deterministic XML mapping only against that accepted contract. Official documentation endpoints were not retrievable in the current research pass, so do not invent field names, enums or lifecycle behavior. Developer-supplied apartment facts remain distinct from proof of agency ownership or portfolio completeness.
 
 
 
@@ -271,7 +271,7 @@ The official-site collector downloads up to three discovered same-origin DOCX or
 - DOCX остаётся основным редактируемым форматом входных материалов; существующий сбор с сайтов застройщиков и паспортный разбор DOCX сохраняются.
 - RTF реализован в том же сквозном пути: загрузка оригинала, извлечение текста и таблиц в изолированном WebAssembly worker, явное сопоставление фрагментов с объектом и полем, сохранение исходника и кандидатов фактов с происхождением. RTF также повторно извлекается из оригинала и включается в ограниченный исследовательский контекст генерации. Парсер проверен нативными fixtures, WASM smoke-тестом и общим CI; реальная приёмка на документах застройщиков остаётся отдельной непроверенной частью.
 - PDF исключён из MVP. PDF-поддержка не должна присутствовать в интерфейсе, API или паспортном разборе до отдельного решения владельца. Возвращаться к ней имеет смысл только если реальные материалы застройщиков регулярно доступны исключительно в PDF; тогда рассматривать PDF как формат извлечения источника, а не редактируемый рабочий документ.
-- XLSX остаётся отложенным.
+- XLSX для квартирного реестра реализован как draft-кандидат в PR #371; PDF по-прежнему исключён из MVP.
 
 
 ### RTF implementation — end-to-end integration — 2026-12-20
@@ -282,7 +282,7 @@ The official-site collector downloads up to three discovered same-origin DOCX or
 - Stored artifact re-extraction dispatches by media type. Extracted paragraphs and table cells receive stable locators; explicit operator mappings create evidence-linked CANDIDATE facts in a new immutable DRAFT passport version. Stored binaries are not duplicated when mappings are saved.
 - Coverage includes Windows-1251 bytes, Unicode/Russian text, table-cell boundaries, malformed input, binary-run skipping, original-byte persistence, stored re-extraction, explicit mapping, candidate status and DOCX regression. Full CI is green: run [50627586210](https://github.com/geelylearning-droid/Avito/actions/runs/50627586210) passed TypeScript and **1,257 tests, 1 skipped, 0 failed**; security scan [50627586160](https://github.com/geelylearning-droid/Avito/actions/runs/50627586160) passed.
 - Known parser boundary: upstream table separators are normalized from tabs/newlines. Ambiguous literal tabbed paragraphs and malformed/unsupported table structures produce warnings; review the original artifact before mapping such content. This is not a guarantee of lossless handling of every RTF feature.
-- PDF remains excluded from MVP; XLSX remains deferred. Browser/operator acceptance on real developer files and production database operations remain unverified; the synthetic disposable-database process restart is covered by the current integration fixture.
+- PDF remains excluded from MVP. CSV/XLSX inventory intake is implemented in draft PR #371; representative developer workbook acceptance remains outstanding. Browser/operator acceptance on real developer files and production database operations remain unverified; the synthetic disposable-database process restart is covered by the current integration fixture.
 
 
 ### DOCX three-column label/value/unit tables — 2026-12-20
