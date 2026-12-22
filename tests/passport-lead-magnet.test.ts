@@ -53,6 +53,7 @@ test("an unavailable owner-selected asset never falls back to another attached o
   const selected = {
     ...base.snapshot.media[0]!,
     id: "media-selected-unavailable",
+    artifactId: "artifact-selected-unavailable",
     displayLabel: "Выбранный владельцем видеообзор",
     kind: "VIDEO" as const,
     leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: true },
