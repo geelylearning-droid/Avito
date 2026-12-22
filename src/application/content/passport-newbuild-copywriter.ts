@@ -29,6 +29,7 @@ export interface GeneratePassportNewBuildCopyInput {
   constructionStage: NewBuildConstructionStage;
   audience?: string;
   buyerBrief?: BuyerBriefInput;
+  brokerPersona?: CopywriterInput["brokerPersona"];
   maxTitleLength?: number;
   editorialGuidance?: CopywriterInput["editorialGuidance"];
 }
@@ -287,6 +288,7 @@ export function preparePassportNewBuildCopywriterInput(
     ...(leadMagnetAssets.length ? { leadMagnetAssets } : {}),
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
+    ...(input.brokerPersona ? { brokerPersona: input.brokerPersona } : {}),
     displayedCharacteristics: buildDisplayedCharacteristics(facts),
     requiredAngles: requiredNewBuildCopyAngles(facts, input.buyerBrief),
     ...(input.maxTitleLength !== undefined ? { maxTitleLength: input.maxTitleLength } : {}),
