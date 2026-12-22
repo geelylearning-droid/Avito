@@ -11,6 +11,8 @@ import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-co
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
 import { PostgresPropertyResearchStore } from "../src/infrastructure/db/postgres-property-research-store.js";
 import { PostgresAgentProfileStore } from "../src/infrastructure/db/postgres-agent-profile-store.js";
+import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
+import { encryptAvitoValue, fingerprintAvitoBody } from "../src/application/ingestion/avito-conversation-storage.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import type { ContentVersion, Property } from "../src/domain/model.js";
@@ -98,6 +100,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
     assert.ok(expectedFiles.includes("0063_newbuild_batch_lease_fencing.sql"));
     assert.ok(expectedFiles.includes("0064_newbuild_batch_lease_expiry.sql"));
     assert.ok(expectedFiles.includes("0067_content_studio_agent_profile.sql"));
+    assert.ok(expectedFiles.includes("0068_avito_conversations.sql"));
 
     const first = await runMigrations(url);
     assert.equal(first.code, 0, "fresh-database migration run failed:\n" + first.output);
@@ -131,6 +134,10 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "newbuild_batch_runs",
         "newbuild_batch_lot_checkpoints",
         "content_studio_agent_profile",
+        "avito_conversations",
+        "avito_conversation_messages",
+        "avito_conversation_sync_state",
+        "avito_conversation_sync_runs",
       ];
       const tables = await pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
@@ -139,6 +146,48 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       for (const table of requiredTables) {
         assert.ok(tableNames.has(table), "missing migrated passport table " + table);
       }
+
+      const conversationStore = new PostgresAvitoConversationStore(pool);
+      const encryptionKey = Buffer.from("0123456789abcdef0123456789abcdef", "utf8");
+      const chatId = randomUUID();
+      const conversationId = randomUUID();
+      const chatRefHash = "a".repeat(64);
+      await conversationStore.saveConversation({
+        id: conversationId, avitoAccountId: 123456, conversationRefHash: chatRefHash,
+        providerChatId: encryptAvitoValue(chatId, encryptionKey, "test-k1"),
+        listingId: randomUUID(), listingExternalItemId: "SYNTHETIC-ITEM-1",
+        chatType: "u2i", providerCreatedAt: "2026-12-23T10:00:00.000Z",
+        providerUpdatedAt: "2026-12-23T10:01:00.000Z",
+      });
+      const messageId = randomUUID();
+      const messageBody = "Synthetic private message body";
+      const message = {
+        id: messageId, conversationId, messageRefHash: "b".repeat(64),
+        providerMessageId: encryptAvitoValue("synthetic-provider-message-id", encryptionKey, "test-k1"),
+        direction: "in" as const, contentType: "text",
+        occurredAt: "2026-12-23T10:01:00.000Z",
+        body: encryptAvitoValue(messageBody, encryptionKey, "test-k1"),
+        bodyFingerprint: fingerprintAvitoBody(messageBody, encryptionKey),
+        safeMetadata: { source: "synthetic-fixture", language: "ru" },
+      };
+      assert.equal(await conversationStore.saveMessage(message), "INSERTED");
+      assert.equal(await conversationStore.saveMessage({
+        ...message,
+        body: encryptAvitoValue(messageBody, encryptionKey, "test-k1"),
+      }), "ALREADY_EXISTS", "same message retry must be idempotent despite fresh AES-GCM nonce");
+      await assert.rejects(() => conversationStore.saveMessage({
+        ...message, direction: "out",
+      }), /conflicts with an existing stored message/);
+      const persistedConversation = await pool.query<{ provider_chat_id_ciphertext: Buffer }>(
+        "SELECT provider_chat_id_ciphertext FROM avito_conversations WHERE id=$1", [conversationId],
+      );
+      assert.notEqual(persistedConversation.rows[0]?.provider_chat_id_ciphertext.toString("utf8"), chatId,
+        "provider chat ID must not be stored in plaintext");
+      const persistedMessage = await pool.query<{ body_ciphertext: Buffer }>(
+        "SELECT body_ciphertext FROM avito_conversation_messages WHERE id=$1", [messageId],
+      );
+      assert.notEqual(persistedMessage.rows[0]?.body_ciphertext.toString("utf8"), messageBody,
+        "message body must not be stored in plaintext");
 
       const agentProfileStore = new PostgresAgentProfileStore(pool);
       const savedAgentProfile = await agentProfileStore.save({
