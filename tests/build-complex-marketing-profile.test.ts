@@ -76,7 +76,7 @@ test("builds a marketing profile from supplied passport facts without re-auditin
   assert.ok(profile.characteristics.some((item) => item.sourceFactId === "fact-school"));
   assert.equal(profile.characteristics.some((item) => item.sourceFactId === "fact-price"), false);
   assert.ok(profile.advantages.some((item) => item.title === "Более комфортное внутреннее пространство"));
-  assert.ok(profile.advantages.some((item) => item.title === "Зелёная зона в пешей доступности"));
+  assert.ok(profile.advantages.some((item) => item.title === "Парк Победы — примерно 8 мин пешком" && item.explanation.includes("Парк Победы") && item.buyerRelevance.includes("прогулок")));
   assert.ok(profile.positioning.some((item) => item.audience === "FAMILY_WITH_CHILDREN"));
   assert.ok(profile.uspHypotheses.length > 0);
 });
