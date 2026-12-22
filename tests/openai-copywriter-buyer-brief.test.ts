@@ -114,6 +114,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
 
     assert.match(request.instructions, /EDITORIAL REFERENCE LIBRARY — COMPILED FROM OWNER-SUPPLIED SOURCE EXAMPLES/i);
     assert.match(request.instructions, /SADOVYE_KVARTALY — FINISHED PREMIUM APARTMENT/i);
+    assert.match(request.instructions, /SADOVYE_KVARTALY — UNFINISHED APARTMENT WITH FAMILY PARKING/i);
     assert.match(request.instructions, /SHAGAL — MULTI-LEVEL TOWNHOUSE WITH PRIVATE OUTDOOR SPACE/i);
     assert.match(request.instructions, /PRIME_PARK — FINISHED PREMIUM APARTMENT WITH ENGINEERING AND EQUIPMENT/i);
     assert.match(request.instructions, /select narrative depth from evidence density/i);
@@ -142,7 +143,10 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /must not turn the offer into an investment thesis/i);
     assert.match(request.instructions, /avoid empty CTAs such as/i);
     assert.match(request.instructions, /first description sentence must add a distinct supported reason/i);
-    assert.match(request.instructions, /the first 200 characters do the first-screen work together: identify the exact residential complex; include at least two available core unit parameters/i);
+    assert.match(request.instructions, /first 200 characters answer two buyer questions: what exact ЖК is this, and what is the strongest verified reason to consider this particular lot/i);
+    assert.match(request.instructions, /Do not force all available parameters into the opening/i);
+    assert.match(request.instructions, /lead with one concrete differentiator that supports the supplied Buyer Brief/i);
+    assert.doesNotMatch(request.instructions, /include at least two available core unit parameters/i);
     assert.match(request.instructions, /the first 200 characters do the first-screen work together/i);
     assert.match(request.instructions, /if a Buyer Brief is supplied, express a verified feature that directly supports one of its priorities/i);
     assert.match(request.instructions, /If no Buyer Brief is supplied, or none of its priorities has a trusted fact basis, use the strongest practical verified feature instead/i);
