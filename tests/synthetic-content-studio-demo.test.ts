@@ -18,7 +18,7 @@ test("Content Studio synthetic demo runs four buyer scenarios through the existi
   for (const scenario of result.scenarios) {
     assert.match(scenario.fixture.label, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/);
     assert.ok(scenario.fixture.buyerBrief.primaryGoal.length > 20);
-    assert.equal(scenario.fixture.leadMagnet.readiness, "OWNER_MANAGED_PRESENTATION_CTA_ONLY");
+    assert.equal(scenario.fixture.leadMagnet.readiness, "SYNTHETIC_OWNER_SELECTED_OFFER_NOT_ATTACHED");
     assert.equal(scenario.fixture.leadMagnet.title, "Подробная презентация ЖК");
     assert.deepEqual(Object.keys(scenario.fixture.leadMagnet).sort(), ["readiness", "title"]);
     const firstReply = scenario.fixture.firstReply;
@@ -67,7 +67,7 @@ test("Content Studio synthetic demo runs four buyer scenarios through the existi
       assert.doesNotMatch(variant.description, /в течение \d+ минут|планировку с размерами|распределением комнат|таблицу исходных параметров/iu,
         "the generator must not invent presentation contents or delivery timing");
       assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "cta_generic"), false);
-      assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
+      assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), true);
       assert.ok(variant.usedFacts.every((fact) =>
         fact.source === "operator" && fact.sourceRecordId === "synthetic-demo-only"));
       assert.equal(variant.newBuildAcceptance?.status, "NEEDS_DATA");
@@ -127,7 +127,7 @@ test("synthetic demo re-reviews an edit against the selected buyer scenario with
   assert.notEqual(result.complianceStatus, "BLOCKED");
   assert.equal(result.newBuildAcceptance.status, "NEEDS_DATA");
   assert.ok(result.critique.issues.length > 0);
-  assert.equal(result.critique.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
+  assert.equal(result.critique.issues.some((issue) => issue.code === "lead_magnet_unavailable"), true);
   assert.equal(result.critique.issues.some((issue) =>
     issue.code === "angle_buyer_goal_supports_investment_angle"), false);
 });
