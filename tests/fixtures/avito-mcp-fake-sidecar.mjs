@@ -23,6 +23,10 @@ lines.on("line", (line) => {
         name: "user_get_user_balance",
         description: "Read fictional test balance",
         inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      }, {
+        name: "items_update_price",
+        description: "Mutation deliberately exposed by the fixture to test the application boundary",
+        inputSchema: { type: "object", properties: { price: { type: "integer" } } },
       }],
     });
   } else if (message.method === "tools/call") {
