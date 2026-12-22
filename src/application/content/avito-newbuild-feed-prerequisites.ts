@@ -5,6 +5,7 @@ import {
 } from "../../domain/property-passport.js";
 
 export type AvitoFeedPrerequisiteBlocker =
+  | "evaluation_date_invalid"
   | "selected_lot_missing"
   | "lot_external_identity_missing"
   | "building_identity_missing"
@@ -106,6 +107,7 @@ export function evaluateAvitoNewBuildFeedPrerequisites(
 ): AvitoNewBuildFeedPrerequisitesReport {
   const blockers: AvitoFeedPrerequisiteBlocker[] = [];
   const warnings: string[] = [];
+  if (!Number.isFinite(Date.parse(input.asOf))) blockers.push("evaluation_date_invalid");
   const lot = input.passport.lots.find((item) => item.id === input.selectedLotId);
   const building = lot
     ? input.passport.buildings.find((item) => item.id === lot.buildingId)
@@ -137,7 +139,11 @@ export function evaluateAvitoNewBuildFeedPrerequisites(
   if (!relationship) {
     blockers.push("agency_relationship_missing");
   } else {
-    if (relationship.relationship === "UNVERIFIED") blockers.push("agency_relationship_unverified");
+    if (!["OWNED", "EXCLUSIVE_MANDATE", "AUTHORIZED_PARTNER", "UNVERIFIED"].includes(relationship.relationship)) {
+      blockers.push("agency_relationship_unverified");
+    } else if (relationship.relationship === "UNVERIFIED") {
+      blockers.push("agency_relationship_unverified");
+    }
     if (!lot?.externalPropertyKey || relationship.externalPropertyKey !== lot.externalPropertyKey) {
       blockers.push("agency_relationship_identity_mismatch");
     }
