@@ -348,7 +348,7 @@ export class AvitoReadOnlyApi implements InventorySource {
 
   async autoloadCategoryFields(nodeSlug: string): Promise<AvitoAutoloadCategoryFields> {
     const slug = nodeSlug.trim();
-    if (!slug || slug.length > 200 || !/^[\\p{L}\\p{N}_-]+$/u.test(slug)) {
+    if (!slug || slug.length > 200 || !/^[\p{L}\p{N}_-]+$/u.test(slug)) {
       throw new AvitoIntegrationError("Invalid Avito Autoload category slug", "CONTRACT");
     }
     const raw = await this.request(
