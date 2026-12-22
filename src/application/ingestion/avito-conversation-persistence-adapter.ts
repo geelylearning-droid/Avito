@@ -32,6 +32,13 @@ function stableUuid(seed: string): string {
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
 }
 
+export function avitoConversationReferenceHash(providerChatId: string, hmacKey: string): string {
+  if (!providerChatId.trim() || Buffer.byteLength(hmacKey,"utf8") < 32) {
+    throw new Error("Avito conversation reference input is invalid");
+  }
+  return hashAvitoConversationReference(providerChatId,hmacKey);
+}
+
 export function avitoConversationStorageId(avitoAccountId: number, conversationRefHash: string): string {
   if (!Number.isSafeInteger(avitoAccountId) || avitoAccountId <= 0 ||
       !/^[a-f0-9]{64}$/i.test(conversationRefHash)) {
@@ -72,7 +79,7 @@ export async function persistAvitoConversationPage(input: {
     throw new Error("Avito conversation encryption configuration is invalid");
   }
 
-  const conversationRefHash=hashAvitoConversationReference(chat.id,config.referenceHmacKey);
+  const conversationRefHash=avitoConversationReferenceHash(chat.id,config.referenceHmacKey);
   const conversationId=avitoConversationStorageId(config.avitoAccountId,conversationRefHash);
   const context=object(chat.context);
   const contextValue=object(context?.value);
