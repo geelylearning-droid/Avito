@@ -1,5 +1,44 @@
 # Content Studio MVP — requirements and implementation map
 
+## Owner decision — 300–500-lot bulk workflow (2026-12-22)
+
+**This decision supersedes conflicting first-release scope statements elsewhere in this document.** The product target is one workflow that prepares 300–500 distinct apartment listings and ultimately publishes them through the owner's authorized Avito account. Manual copy/export is a temporary fallback when platform access is unavailable, not the terminal product outcome.
+
+### Updated release boundary
+
+Required product capabilities, delivered in dependency order:
+1. Existing versioned ЖК passport and apartment/lot model.
+2. Existing single-lot copywriter reused for durable 1–500-lot generation; each lot remains factually isolated.
+3. Inventory CSV/XLSX intake with stable source identifiers, source-row provenance, field mapping, row-level validation and actionable errors.
+4. Per-lot generation status, resumable checkpoints, idempotent retries and quality diagnostics; no silent omission of failed lots.
+5. Deterministic, versioned Avito XML/feed artifact validated against the applicable official real-estate category contract.
+6. Stable HTTPS feed hosting and item-level status reconciliation.
+7. Authorized Autoload publication through the agency's own eligible account, only after real account, tariff, category permissions, OAuth scopes and operation contracts are verified.
+
+### Access-gated delivery
+
+Offline implementation must continue without Avito credentials. Until authorized access exists, the system may prepare and validate the feed artifact and report PREPARED / NOT_SUBMITTED / NOT_PUBLISHED. It must not simulate successful submission, bypass authentication, borrow credentials or use browser automation as an unofficial publication API. XML validity does not prove moderation acceptance or publication.
+
+### Current evidence and status
+
+- Durable batch generation is consolidated in [PR #369](https://github.com/geelylearning-droid/Avito/pull/369); its current head and CI status are tracked in [ROADMAP.md](ROADMAP.md). It is not merged or deployed.
+- Earlier batch PRs #364 and #368 and roadmap PR #366 were closed unmerged after their changes were consolidated or superseded.
+- Inventory CSV/XLSX intake is not yet established as implemented; DOCX/RTF passport intake is not a substitute for apartment inventory import.
+- XML generation and category-specific validation are not implemented; the official applicable Avito contract still needs verification.
+- Feed hosting and authorized publication are not implemented. No Avito agency-account/API authorization has been verified.
+
+### Acceptance gates
+
+- Synthetic 1-, 3- and 500-lot runs complete through the existing copywriter without cross-lot fact leakage.
+- Batch restart and retries do not duplicate completed content versions; every lot has a visible terminal or in-progress state.
+- Inventory import preserves stable IDs and source provenance and reports row-specific errors.
+- XML output is deterministic, escaped, schema/business-rule validated, uses stable publication IDs and reachable photo URLs.
+- Each feed snapshot is immutable and served through a stable, access-controlled HTTPS URL.
+- Item-level platform outcomes are persisted separately from local feed preparation; no batch-level success is presented as proof every listing was published.
+- Live Autoload acceptance is a separate access-gated criterion requiring the owner's actual agency account and explicit authorization.
+
+---
+
 **Status:** working baseline for decomposition and targeted research.  
 **Verified code checkpoint:** `1f37b7a409a3db21154a42adbae5af94d67b3c9f` (CI run [50664451504](https://github.com/geelylearning-droid/Avito/actions/runs/50664451504): repository sanity, TypeScript and full test job passed; Security scan [50664451488](https://github.com/geelylearning-droid/Avito/actions/runs/50664451488) passed); confirm the live main head at the start of each cycle. Editorial acceptance now penalizes omissions only for trusted required facts actually available to the generator; missing mandatory passport facts remain separate readiness blockers and incomplete fixtures remain `NEEDS_DATA`.  
 **Purpose:** identify the minimum complete owner journey, map it to existing implementation, and commission GitHub research only where it can change an implementation decision.
