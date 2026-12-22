@@ -160,7 +160,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /do not restate them unless interpreting a fact adds a genuinely new practical explanation/i);
     assert.match(request.instructions, /Buyer Brief outranks the requested creative angle/i);
     assert.match(request.instructions, /must not turn the offer into an investment thesis/i);
-    assert.match(request.instructions, /avoid empty CTAs such as/i);
+    assert.match(request.instructions, /Do not replace the required lead-magnet CTA with a generic chat invitation/i);
     assert.match(request.instructions, /first description sentence must add a distinct supported reason/i);
     assert.match(request.instructions, /first 200 characters answer one buyer question: what is the strongest verified reason to consider this particular lot/i);
     assert.match(request.instructions, /Do not force all available parameters into the opening/i);
