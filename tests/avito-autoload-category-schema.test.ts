@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { AvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
-import { parseAvitoAutoloadCategoryFields, parseAvitoAutoloadCategoryTree } from "../src/integrations/avito/autoload-category-schema.js";
+import { parseAvitoAutoloadCategoryFields, parseAvitoAutoloadCategoryTree, resolveAvitoAutoloadCategorySlug } from "../src/integrations/avito/autoload-category-schema.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
 
 const config: AvitoConfig = {
@@ -117,4 +117,24 @@ test("category slug is validated before any network request", async () => {
   const api = new AvitoReadOnlyApi(config, fakeFetch);
   await assert.rejects(() => api.autoloadCategoryFields("../invalid"), AvitoIntegrationError);
   assert.equal(calls, 0);
+});
+
+
+test("resolves exact Avito category breadcrumbs and rejects ambiguous or guessed matches", () => {
+  const tree = parseAvitoAutoloadCategoryTree({
+    categories: [
+      { name: "Недвижимость", slug: "realty", nested: [{ subcategories: [
+        { name: "Квартиры", slug: "flats", nested: [{ subcategories: [
+          { name: "Новостройки", slug: "newbuilds" },
+        ] }] },
+      ] }] },
+      { name: "Другое", slug: "other", nested: [{ subcategories: [
+        { name: "Квартиры", slug: "other-flats" },
+      ] }] },
+    ],
+  });
+  assert.equal(resolveAvitoAutoloadCategorySlug(tree, ["Недвижимость", "Квартиры", "Новостройки"]), "newbuilds");
+  assert.throws(() => resolveAvitoAutoloadCategorySlug(tree, ["Квартиры"]), AvitoIntegrationError);
+  assert.throws(() => resolveAvitoAutoloadCategorySlug(tree, ["Недвижимость", "Квартиры"]), AvitoIntegrationError);
+  assert.throws(() => resolveAvitoAutoloadCategorySlug(tree, ["Недвижимость", "Квартира"]), AvitoIntegrationError);
 });
