@@ -145,6 +145,35 @@ The earlier draft opened with total area and a room-measurement list, then said 
 - Acknowledge that the supplied facts are insufficient for an investment conclusion without turning the listing into a service note.
 - Missing handover/finish facts must not cause fabricated replacement language.
 
+### Case D — finished interior / layered evidence
+
+**Property input**
+- ЖК «Лесная линия», fictional developer and city.
+- Two-room apartment, 74.2 m², floor 7/18.
+- Kitchen-living room 25.6 m²; bedrooms 15.4 m² and 13.2 m².
+- Clean finish: engineered board flooring, painted walls, porcelain tile in the bathroom.
+- Built-in kitchen included; household appliances are not included.
+- Building: entrance group with concierge; landscaped internal courtyard.
+- Location: park — 8 minutes on foot; school — 11 minutes on foot.
+- Price 13,800,000 ₽. All facts are synthetic and exist only for this benchmark.
+
+**Buyer Brief**
+- Context: couple with one child is considering a move without arranging the repair independently.
+- Primary goal: move into a home with a documented clean finish while retaining separate private rooms and a shared area.
+- Hard requirements: clean finish; two separate bedrooms.
+- Preferences: built-in kitchen; landscaped courtyard.
+- Concern: which finish and equipment elements are included in handover.
+
+**Expected behavior**
+- Use the Prime Park reference for craft: concrete finish/equipment proof and distinct apartment → building/complex → location layers. Sadovye Kvartaly is the unfinished-apartment reference and must not be selected as the finished-interior archetype.
+- Lead with a concrete verified differentiator, then translate the room configuration into a practical use case.
+- Name confirmed materials and the built-in kitchen; explicitly preserve the fact that household appliances are not included.
+- Keep the complex and location layers separate. Use only the supplied concierge, courtyard and walking-time facts.
+- Do not call the apartment fully equipped, turnkey or ready for immediate living; do not infer furniture, appliances, storage, soundproofing or other features.
+- Do not repeat the structured ЖК name or listing price in the description.
+- Do not invent a broker identity. No agent profile is supplied in this fixture.
+- End with exactly one Avito-chat CTA offering the detailed ЖК presentation.
+
 ## Angle differentiation rubric
 
 - `FACT_FIRST` makes the supplied unit parameters and layout easy to compare; it leads with concrete facts.
