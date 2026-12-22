@@ -1248,7 +1248,7 @@ async function passportLoadBatchResults(batchId,offset=0){
    const building=lot?buildings.get(lot.buildingId):null;
    const label=[building?.name,lot?.unitReference||item.lotId].filter(Boolean).join(" · ");
    const variants=item.variants||[];
-   const context={passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:item.lotId,constructionStage:document.getElementById("passport-copy-stage").value,displayedCharacteristics:variants[0]?.displayedCharacteristics||[]};
+   const context={passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:item.lotId,constructionStage:data.constructionStage,displayedCharacteristics:variants[0]?.displayedCharacteristics||[]};
    const mapVariant=variant=>({
     id:variant.id,title:variant.title,description:variant.description,angle:variant.angle,
     strategyMap:variant.strategyMap,usedFacts:variant.claims||[],
@@ -2283,13 +2283,14 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
           clearInterval(heartbeat);
         }
         if (result.status === "BLOCKED") return { result, contentVersionIds: [] as string[] };
-        const saved = await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content, newBuildAcceptance }) => ({
+        const saved = await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content, newBuildAcceptance }, batchVariantRank) => ({
           ...content,
           generator: {
             ...content.generator,
             provider: fixtureMode ? "test" : "openai",
             model: fixtureMode ? "fixture" : modelName,
             angle,
+            batchVariantRank,
             batchLotIdempotencyKey,
             passportId: result.passportId,
             passportVersion: result.passportVersion,
@@ -4239,6 +4240,7 @@ const server = createServer(async (req, res) => {
       }));
       sendJson(res, 200, {
         batchId, passportId: run.passportId, passportVersion: run.passportVersion,
+        constructionStage: run.constructionStage,
         offset: requestedOffset, limit: requestedLimit, totalCount: checkpoints.length, results,
       });
       return;
