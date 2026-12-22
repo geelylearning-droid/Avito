@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const server = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+const store = readFileSync(new URL("../src/infrastructure/db/postgres-property-passport-store.ts", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../migrations/0065_property_passport_csv_inventory_artifacts.sql", import.meta.url), "utf8");
+
+test("CSV inventory import endpoint is behind authentication and requires an exact passport version", () => {
+  const authGate = server.indexOf("if (authConfigured && !isValidBasicAuth");
+  const route = server.indexOf("const passportInventoryCsvMatch");
+  const end = server.indexOf("const passportMapMatch", route);
+  const body = server.slice(route, end);
+  assert.ok(route > authGate);
+  assert.ok(body.includes("raw.expectedVersion"));
+  assert.ok(body.includes("latest.version !== Number(raw.expectedVersion)"));
+  assert.ok(body.includes('sendJson(res, 409'));
+  assert.ok(body.includes("importApartmentInventoryCsv"));
+  assert.ok(body.includes("store.saveVersion"));
+  assert.ok(body.includes("rawArtifacts: [{ artifactId: result.artifactId, content: bytes"));
+  assert.ok(body.includes("result.errors"));
+});
+
+test("passport artifact store verifies and persists immutable CSV bytes", () => {
+  assert.ok(store.includes('artifact.mediaType === "text/csv"'));
+  assert.ok(store.includes('item.mediaType === "text/csv"'));
+  assert.ok(store.includes('expectedExtension = isDocx ? ".docx" : ".csv"'));
+  assert.ok(store.includes("item.bytes,"));
+  assert.ok(migration.includes("'text/csv'"));
+  assert.ok(migration.includes("reject_property_passport_mutation"));
+});
+
+test("inventory import UI exposes CSV upload and warns that rows do not prove agency rights", () => {
+  assert.ok(server.includes('id="passport-inventory-csv-file"'));
+  assert.ok(server.includes('id="passport-inventory-csv-import"'));
+  assert.ok(server.includes("не подтверждают право агентства на продажу"));
+  assert.ok(server.includes("/inventory-csv"));
+});
