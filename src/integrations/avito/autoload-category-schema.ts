@@ -23,7 +23,7 @@ export interface AvitoAutoloadField {
   description?: string;
   feedFormats: readonly string[];
   content: readonly AvitoAutoloadFieldContent[];
-  children: readonly Readonly<Record<string, unknown>>[];
+  children: readonly AvitoAutoloadField[];
   raw: Readonly<Record<string, unknown>>;
 }
 
@@ -108,7 +108,8 @@ function parseFieldContent(value: unknown, tag: string): AvitoAutoloadFieldConte
   }
   const values = raw.values === undefined ? [] : raw.values;
   const dependencies = raw.dependencies === undefined ? [] : raw.dependencies;
-  if (!Array.isArray(values) || !Array.isArray(dependencies)) {
+  if (!Array.isArray(values) || !Array.isArray(dependencies) ||
+      values.some((item) => !asRecord(item)) || dependencies.some((item) => !asRecord(item))) {
     return fail("Invalid values or dependencies for Avito Autoload field " + tag);
   }
   return {
@@ -116,9 +117,32 @@ function parseFieldContent(value: unknown, tag: string): AvitoAutoloadFieldConte
     ...(dataType ? { dataType: dataType as AvitoAutoloadFieldContent["dataType"] } : {}),
     ...(typeof raw.required === "boolean" ? { required: raw.required } : {}),
     ...(typeof raw.required_by_dependency === "boolean" ? { requiredByDependency: raw.required_by_dependency } : {}),
-    values: values.filter((item): item is Record<string, unknown> => !!asRecord(item)).map((item) => Object.freeze({ ...item })),
-    dependencies: dependencies.filter((item): item is Record<string, unknown> => !!asRecord(item)).map((item) => Object.freeze({ ...item })),
+    values: values.map((item) => Object.freeze({ ...(item as Record<string, unknown>) })),
+    dependencies: dependencies.map((item) => Object.freeze({ ...(item as Record<string, unknown>) })),
     raw: Object.freeze({ ...raw }),
+  };
+}
+
+function parseAutoloadField(value: unknown): AvitoAutoloadField {
+  const field = asRecord(value);
+  if (!field || typeof field.tag !== "string" || !field.tag.trim()) {
+    return fail("Avito Autoload category field is missing its XML tag");
+  }
+  const feedFormats = field.feed_format === undefined ? [] : field.feed_format;
+  const content = field.content === undefined ? [] : field.content;
+  const children = field.children === undefined ? [] : field.children;
+  if (!Array.isArray(feedFormats) || feedFormats.some((format) => typeof format !== "string") ||
+      !Array.isArray(content) || !Array.isArray(children)) {
+    return fail("Invalid format/content/children metadata for Avito Autoload field " + field.tag);
+  }
+  return {
+    tag: field.tag.trim(),
+    ...(typeof field.label === "string" ? { label: field.label } : {}),
+    ...(typeof field.descriptions === "string" ? { description: field.descriptions } : {}),
+    feedFormats: [...feedFormats] as string[],
+    content: content.map((rule) => parseFieldContent(rule, field.tag as string)),
+    children: children.map(parseAutoloadField),
+    raw: Object.freeze({ ...field }),
   };
 }
 
@@ -129,32 +153,10 @@ export function parseAvitoAutoloadCategoryFields(value: unknown, requestedSlug: 
       node.slug !== requestedSlug || !Array.isArray(root.fields)) {
     return fail("Invalid Avito Autoload category fields response");
   }
-  const fields = root.fields.map((entry): AvitoAutoloadField => {
-    const field = asRecord(entry);
-    if (!field || typeof field.tag !== "string" || !field.tag.trim()) {
-      return fail("Avito Autoload category field is missing its XML tag");
-    }
-    const feedFormats = field.feed_format === undefined ? [] : field.feed_format;
-    const content = field.content === undefined ? [] : field.content;
-    const children = field.children === undefined ? [] : field.children;
-    if (!Array.isArray(feedFormats) || feedFormats.some((format) => typeof format !== "string") ||
-        !Array.isArray(content) || !Array.isArray(children)) {
-      return fail("Invalid format/content/children metadata for Avito Autoload field " + field.tag);
-    }
-    return {
-      tag: field.tag.trim(),
-      ...(typeof field.label === "string" ? { label: field.label } : {}),
-      ...(typeof field.descriptions === "string" ? { description: field.descriptions } : {}),
-      feedFormats: [...feedFormats] as string[],
-      content: content.map((rule) => parseFieldContent(rule, field.tag as string)),
-      children: children.filter((child): child is Record<string, unknown> => !!asRecord(child)).map((child) => Object.freeze({ ...child })),
-      raw: Object.freeze({ ...field }),
-    };
-  });
   const alert = asRecord(root.alert);
   return {
     node: { name: node.name, slug: node.slug },
-    fields,
+    fields: root.fields.map(parseAutoloadField),
     ...(alert ? { alert: Object.freeze({ ...alert }) } : {}),
     raw: Object.freeze({ ...root }),
   };
