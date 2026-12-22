@@ -42,6 +42,8 @@ test("passport-backed synthetic walkthrough prepares, reviews, and exports one s
   assert.equal(result.listing.variants.length, 2);
   assert.deepEqual(result.listing.variants.map((variant) => variant.angle), ["FACT_FIRST", "LIFESTYLE"]);
   assert.match(result.listing.description, /подробную презентацию ЖК/iu);
+  assert.ok(result.listing.variants.every((variant) => variant.strategyMap?.referencePattern === "CIAN_EXPERT"),
+    "the chosen reference mechanism must survive the reviewed generation pipeline");
   assert.match(result.listing.description, /Анна Соколова, брокер по новостройкам/u);
   assert.match(result.listing.description, /С выбором помогает Анна Соколова, брокер по новостройкам: она разбирает планировки/u);
   assert.ok(result.listing.description.endsWith("Запросите подробную презентацию ЖК в чате Авито."),
