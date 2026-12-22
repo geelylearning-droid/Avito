@@ -95,8 +95,8 @@ test("developer inventory facts stay candidates and do not assert agency ownersh
 
 test("accepts 500 apartment rows and rejects the 501st", () => {
   const header = "building,unit";
-  const rows = Array.from({ length: 500 }, (_, index) => `Block ${index + 1},${index + 1}`);
+  const rows = Array.from({ length: 500 }, (_, index) => `Block A,${index + 1}`);
   const result = run([header, ...rows].join("\\n"));
   assert.equal(result.importedRows, 500);
-  assert.throws(() => run([header, ...rows, "Block 501,501"].join("\\n")), /более 500 квартир/);
+  assert.throws(() => run([header, ...rows, "Block A,501"].join("\\n")), /более 500 квартир/);
 });
