@@ -60,7 +60,7 @@ export class PostgresContentStudioStore {
       const lease = await client.query(
         `SELECT 1 FROM newbuild_batch_lot_checkpoints
          WHERE batch_id=$1 AND lot_id=$2 AND idempotency_key=$3 AND status='RUNNING'
-           AND lease_token=$4 AND started_at >= now() - interval '30 minutes'
+           AND lease_token=$4 AND lease_expires_at >= now()
          FOR UPDATE`,
         [input.batchId, input.lotId, input.idempotencyKey, input.leaseToken],
       );
@@ -98,7 +98,7 @@ export class PostgresContentStudioStore {
       if (contentVersionIds.length < input.versions.length) throw new Error("Not all batch content versions were persisted.");
       const completed = await client.query(
         `UPDATE newbuild_batch_lot_checkpoints
-         SET status='GENERATED',content_version_ids=$5::jsonb,error_message=NULL,lease_token=NULL,
+         SET status='GENERATED',content_version_ids=$5::jsonb,error_message=NULL,lease_token=NULL,lease_expires_at=NULL,
              completed_at=now(),updated_at=now()
          WHERE batch_id=$1 AND lot_id=$2 AND idempotency_key=$3 AND status='RUNNING' AND lease_token=$4`,
         [input.batchId,input.lotId,input.idempotencyKey,input.leaseToken,JSON.stringify(contentVersionIds)],
