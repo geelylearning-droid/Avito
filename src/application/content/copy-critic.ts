@@ -125,7 +125,7 @@ function buyerBriefSupportsInvestment(brief?: BuyerBriefInput): boolean {
     ...(brief.reportedStatements ?? []),
     ...(brief.observedActions ?? []),
   ].filter(Boolean).join(" ");
-  return /(?:инвестиц|инвестор|доходност|окупаемост|арендн[а-яё]*\s+доход|сдава[а-яё]*\s+в\s+аренд|для\s+сдач[а-яё]*\s+в\s+аренд|финансов[а-яё]*\s+анализ|цен[а-яё]*\s+входа|инвестиц[а-яё]*\s+цел)/i.test(buyerGoalText);
+  return /(?:инвестиц|инвестор|доходност|окупаемост|арендн[а-яё]*\s+доход|сдава[а-яё]*\s+в\s+аренд|сдач[а-яё]*\s+в\s+аренд|финансов[а-яё]*\s+анализ|цен[а-яё]*\s+входа|инвестиц[а-яё]*\s+цел)/i.test(buyerGoalText);
 }
 
 /** Select only editorial angles supported by this passport and buyer task. */
