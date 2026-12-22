@@ -369,7 +369,7 @@ test("collector skips robots-disallowed child HTML and editable documents", asyn
   let id = 0;
   const seedHtml = `<html><head><title>ЖК Речной парк</title></head><body>
     <a href="/blocked">Подробнее о проекте</a>
-    <a href="/files/passport.docx">Паспорт проекта</a>
+    <a href="/files/passport.docx">Документ: паспорт проекта</a>
   </body></html>`;
   const result = await collectDeveloperSiteCandidates(`${origin}/project`, {
     source: {
