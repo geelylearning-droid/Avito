@@ -1,0 +1,117 @@
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+
+export interface EncryptedAvitoValue {
+  ciphertext: Buffer;
+  nonce: Buffer;
+  authTag: Buffer;
+  keyVersion: string;
+}
+
+export interface AvitoConversationRecord {
+  id: string;
+  avitoAccountId: number;
+  conversationRefHash: string;
+  providerChatId: EncryptedAvitoValue;
+  listingId?: string;
+  listingExternalItemId?: string;
+  chatType?: string;
+  providerCreatedAt?: string;
+  providerUpdatedAt?: string;
+  lastMessageAt?: string;
+}
+
+export interface AvitoConversationMessageRecord {
+  id: string;
+  conversationId: string;
+  messageRefHash: string;
+  providerMessageId: EncryptedAvitoValue;
+  direction: "in" | "out";
+  contentType: string;
+  occurredAt: string;
+  body?: EncryptedAvitoValue;
+  safeMetadata?: Record<string, string | number | boolean | null>;
+}
+
+export interface AvitoConversationStorage {
+  saveConversation(record: AvitoConversationRecord): Promise<void>;
+  saveMessage(record: AvitoConversationMessageRecord): Promise<"INSERTED" | "ALREADY_EXISTS">;
+}
+
+export interface AvitoIdentityLink {
+  provider: "AVITO";
+  providerAccountId: number;
+  providerSubjectRefHash: string;
+  targetSystem: string;
+  targetSubjectRef: string;
+  linkMethod: "HUMAN_CONFIRMED" | "EXTERNAL_VERIFIED";
+  linkedAt: string;
+}
+
+/**
+ * Envelope primitive for provider identifiers and message text. The caller must
+ * supply a dedicated 32-byte key from a secret manager, never a repository file.
+ */
+export function encryptAvitoValue(
+  plaintext: string,
+  key: Buffer,
+  keyVersion: string,
+): EncryptedAvitoValue {
+  if (key.length !== 32) throw new Error("Avito conversation encryption key must be 32 bytes");
+  if (!keyVersion.trim()) throw new Error("Encryption key version is required");
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, nonce);
+  const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
+  return { ciphertext, nonce, authTag: cipher.getAuthTag(), keyVersion };
+}
+
+export function decryptAvitoValue(value: EncryptedAvitoValue, key: Buffer): string {
+  if (key.length !== 32) throw new Error("Avito conversation encryption key must be 32 bytes");
+  if (value.nonce.length !== 12 || value.authTag.length !== 16) {
+    throw new Error("Avito conversation encrypted value has invalid AES-GCM parameters");
+  }
+  const decipher = createDecipheriv("aes-256-gcm", key, value.nonce);
+  decipher.setAuthTag(value.authTag);
+  return Buffer.concat([decipher.update(value.ciphertext), decipher.final()]).toString("utf8");
+}
+
+export function validateAvitoConversationRecord(record: AvitoConversationRecord): void {
+  if (!record.id.trim() || !Number.isSafeInteger(record.avitoAccountId) || record.avitoAccountId <= 0) {
+    throw new Error("Avito conversation identity is invalid");
+  }
+  if (!/^[a-f0-9]{64}$/i.test(record.conversationRefHash)) throw new Error("Conversation reference hash is invalid");
+  if (record.providerChatId.ciphertext.length === 0) throw new Error("Encrypted provider chat ID is required");
+  for (const [field, value] of Object.entries({
+    providerCreatedAt: record.providerCreatedAt,
+    providerUpdatedAt: record.providerUpdatedAt,
+    lastMessageAt: record.lastMessageAt,
+  })) {
+    if (value !== undefined && !Number.isFinite(Date.parse(value))) throw new Error(`Invalid conversation ${field}`);
+  }
+}
+
+export function validateAvitoConversationMessageRecord(record: AvitoConversationMessageRecord): void {
+  if (!record.id.trim() || !record.conversationId.trim()) throw new Error("Avito message identity is required");
+  if (!/^[a-f0-9]{64}$/i.test(record.messageRefHash)) throw new Error("Message reference hash is invalid");
+  if (!record.providerMessageId.ciphertext.length) throw new Error("Encrypted provider message ID is required");
+  if (record.direction !== "in" && record.direction !== "out") throw new Error("Message direction is invalid");
+  if (!record.contentType.trim() || !Number.isFinite(Date.parse(record.occurredAt))) {
+    throw new Error("Message content type and valid timestamp are required");
+  }
+  if (record.body && (!record.body.ciphertext.length || !record.body.keyVersion.trim())) {
+    throw new Error("Message body encryption envelope is incomplete");
+  }
+}
+
+/**
+ * Deliberately only describes a future identity link. No CRM table, personKey,
+ * automatic participant matching or cross-system identity inference is assumed.
+ */
+export interface FutureIdentityLinkPort {
+  confirmLink(link: AvitoIdentityLink): Promise<void>;
+  findLink(input: {
+    provider: "AVITO";
+    providerAccountId: number;
+    providerSubjectRefHash: string;
+    targetSystem: string;
+  }): Promise<AvitoIdentityLink | null>;
+}
