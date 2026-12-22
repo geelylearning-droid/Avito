@@ -125,7 +125,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.doesNotMatch(request.instructions, /apply them together with the existing property-evidence, new-build, premium-reference, compliance and editorial gates/i);
 
     assert.match(request.instructions, /EDITORIAL REFERENCE LIBRARY — COMPILED FROM OWNER-SUPPLIED SOURCE EXAMPLES/i);
-    assert.match(request.instructions, /SADOVYE_KVARTALY — FINISHED PREMIUM APARTMENT/i);
+    assert.match(request.instructions, /PRIME_PARK — LAYERED FINISHED PREMIUM APARTMENT/i);
     assert.match(request.instructions, /SADOVYE_KVARTALY — UNFINISHED APARTMENT WITH FAMILY PARKING/i);
     assert.match(request.instructions, /SHAGAL — MULTI-LEVEL TOWNHOUSE WITH PRIVATE OUTDOOR SPACE/i);
     assert.match(request.instructions, /PRIME_PARK — FINISHED PREMIUM APARTMENT WITH ENGINEERING AND EQUIPMENT/i);
