@@ -363,7 +363,7 @@ test("passport lead-magnet handoff uses the exact bound artifact without separat
   assert.ok(!validation.issues.some(issue => issue.code === "snapshot_lead_magnet_operational_attestation_invalid"));
 });
 
-test("lead-magnet attachment endpoint binds the selected presentation without a separate approval or SLA workflow", () => {
+test("lead-magnet attachment endpoint binds the owner-selected material without a separate approval or SLA workflow", () => {
   const routeStart = source.indexOf("const passportLeadMagnetMatch");
   const routeEnd = source.indexOf("const passportApprovalMatch", routeStart);
   const route = source.slice(routeStart, routeEnd);
@@ -371,13 +371,14 @@ test("lead-magnet attachment endpoint binds the selected presentation without a 
   assert.ok(route.includes('rightsStatus: "CONFIRMED"'));
   assert.ok(route.includes("rightsConfirmedBy: accessUsername"));
   assert.ok(route.includes('deliveryChannels: ["AVITO_CHAT"]'));
+  assert.ok(route.includes('raw.kind as PassportMediaAsset["kind"]'), "the API persists the owner-selected media kind");
   assert.ok(!route.includes("slaProcessRef"));
   assert.ok(!route.includes("raw.ownerId") && !route.includes("raw.validUntil") && !route.includes("raw.slaDuration"));
   assert.ok(route.includes('status: "DRAFT" as const'));
   assert.ok(source.includes('id="passport-lead-magnet-save"'));
   assert.ok(!source.includes('confirmRights:true,confirmApproval:true'));
   const copywriter = readFileSync(new URL("../src/application/content/passport-newbuild-copywriter.ts", import.meta.url), "utf8");
-  assert.ok(copywriter.includes("readyLeadMagnetsFromPassportVersion"), "owner-attached presentation assets must enter the existing copywriter pipeline");
+  assert.ok(copywriter.includes("readyLeadMagnetsFromPassportVersion"), "owner-attached lead-magnet assets must enter the existing copywriter pipeline");
   const aiCopywriter = readFileSync(new URL("../src/application/content/ai-copywriter.ts", import.meta.url), "utf8");
   assert.ok(aiCopywriter.includes("leadMagnetAttestations"), "the generated content version must retain the exact operational asset evidence for re-review");
 });
