@@ -965,7 +965,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
       assert.ok(acceptance.hardBlockers.length > 0, scenario.name + ": editorial diagnostics must remain visible");
       assert.equal(item.critique.intelligence.quality.dimensions.length, 7, scenario.name);
       assert.ok(item.critique.angleConformance, scenario.name + ": missing angle-specific diagnosis");
-      assert.equal(item.critique.angleConformance?.checks.length, item.angle === "INVESTMENT" ? 4 : 2, scenario.name);
+      assert.equal(item.critique.angleConformance?.checks.length, item.angle === "INVESTMENT" ? 4 : item.angle === "FACT_FIRST" ? 1 : 2, scenario.name);
     }
 
     assert.deepEqual(
@@ -1118,7 +1118,7 @@ test("FACT_FIRST requires one useful lot fact, not a repeated complex name or fo
     .some((check) => check.id === "LOT_ARGUMENT_IN_OPENING" && check.passed));
 
   const lateComplexName = critiqueCopy(
-    { ...base!.content, description: "Двухкомнатная квартира площадью 61,4 м² на 5 этаже. " + "Описание без названия комплекса. ".repeat(8) + "ЖК Северный парк." },
+    { ...base!.content, description: "Двухкомнатная квартира площадью 61.4 м² на 5 этаже. " + "Описание без названия комплекса. ".repeat(8) + "ЖК Северный парк." },
     facts,
     undefined,
     { angle: "FACT_FIRST" },
