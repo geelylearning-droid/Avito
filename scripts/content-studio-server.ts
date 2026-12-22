@@ -1275,13 +1275,19 @@ async function passportGenerateBatch(){
   if(!start.ok)throw new Error(started.error||"Не удалось запустить массовую генерацию.");
   const batchId=started.batchId;
   status.textContent="Партия запущена · "+selectedLotIds.length+" квартир · паспорт v"+expectedPassportVersion;
-  let terminal=null;
+  let terminal=null,pollCycles=0;
   while(requestSequence===passportGenerationRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedPassportVersion){
    const response=await fetch("/api/property-passport/batch-draft/"+encodeURIComponent(batchId),{cache:"no-store"});
    const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось получить состояние партии.");
    const counts=data.counts||{};
    const done=(counts.GENERATED||0)+(counts.BLOCKED||0)+(counts.FAILED||0);
    status.textContent="Массовая генерация · "+done+" из "+data.uniqueCount+" обработано · готово "+(counts.GENERATED||0)+" · заблокировано "+(counts.BLOCKED||0)+" · ошибки "+(counts.FAILED||0)+" · в работе "+(counts.RUNNING||0);
+   pollCycles++;
+   if(data.status==="RUNNING"&&pollCycles%15===0){
+    // Re-submit the same idempotent intent periodically. This restarts work after
+    // an application restart once any abandoned worker lease has expired.
+    await fetch("/api/property-passport/batch-draft",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+   }
    const exceptions=(data.checkpoints||[]).filter(item=>item.status==="FAILED"||item.status==="BLOCKED");
    if(exceptions.length){
     results.innerHTML='<details class="result" open><summary>Квартиры, требующие внимания ('+exceptions.length+')</summary>'+exceptions.map(item=>'<article class="result"><strong>'+esc(item.lotId)+' · '+(item.status==="BLOCKED"?"заблокировано":"ошибка")+'</strong><p>'+esc(item.error||"Генерация не завершена")+'</p></article>').join("")+'</details>';
