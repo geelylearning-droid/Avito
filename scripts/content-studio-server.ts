@@ -1316,7 +1316,7 @@ async function passportLoadBatchResults(batchId,offset=0){
    return '<section class="result" style="margin:14px 0"><div class="result-top"><strong>'+esc(label)+'</strong><span class="verdict">'+esc(item.status)+'</span></div>'+issue+similarityIssue+resultContent+'</section>';
   }).join("");
   const pager='<div class="result-actions" style="display:flex;align-items:center;justify-content:space-between;margin:16px 0"><button class="copy" type="button" data-batch-page="'+Math.max(0,data.offset-data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage===0?"disabled":"")+'>Назад</button><span class="hint">Страница '+(currentPage+1)+' из '+pages+' · квартир: '+data.totalCount+'</span><button class="copy" type="button" data-batch-page="'+(data.offset+data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage+1>=pages?"disabled":"")+'>Далее</button></div>';
-  const exportAction='<div class="result-actions" style="align-items:center;margin:14px 0"><button class="copy" type="button" data-batch-export data-batch-id="'+esc(batchId)+'">Скачать CSV готовых объявлений</button><span class="hint" data-batch-export-status>В файл попадут только основные тексты с подтверждённым статусом READY. Остальные останутся в Content Studio.</span></div>';
+  const exportAction='<div class="result-actions" style="align-items:center;margin:14px 0"><button class="copy" type="button" data-batch-export data-batch-id="'+esc(batchId)+'">Скачать CSV черновиков</button><span class="hint" data-batch-export-status>Выгружаются все сохранённые основные черновики. Редакторские замечания сохраняются в отдельной колонке и не блокируют экспорт.</span></div>';
   results.innerHTML=similaritySummary+exportAction+(cards||'<p class="hint">На этой странице пока нет результатов.</p>');
   if(data.totalCount>data.limit)results.insertAdjacentHTML("beforeend",pager);
   wireCriticFeedback(results);
@@ -1532,7 +1532,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
   const status=exportButton.parentElement?.querySelector("[data-batch-export-status]");
   if(!batchId||exportButton.disabled)return;
   exportButton.disabled=true;
-  if(status)status.textContent="Формируем CSV только из готовых основных объявлений…";
+  if(status)status.textContent="Формируем CSV сохранённых основных черновиков…";
   try{
    const response=await fetch("/api/property-passport/batch-draft/"+encodeURIComponent(batchId)+"/export.csv",{cache:"no-store"});
    if(!response.ok){let detail="Не удалось сформировать экспорт.";try{const body=await response.json();detail=body.error||detail;}catch{}throw new Error(detail);}
@@ -1540,9 +1540,9 @@ passportCopyResults.addEventListener("click",async(event)=>{
    const url=URL.createObjectURL(blob);
    const link=document.createElement("a");link.href=url;link.download="content-studio-batch-"+batchId+".csv";
    document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-   const ready=response.headers.get("X-Content-Studio-Ready-Count")||"0";
+   const exported=response.headers.get("X-Content-Studio-Exported-Count")||"0";
    const excluded=response.headers.get("X-Content-Studio-Excluded-Count")||"0";
-   if(status)status.textContent="Экспортировано готовых объявлений: "+ready+". Исключено из файла: "+excluded+".";
+   if(status)status.textContent="Экспортировано черновиков: "+exported+". Не выгружено (нет сохранённого текста): "+excluded+".";
   }catch(error){if(status)status.textContent=error instanceof Error?error.message:"Не удалось скачать CSV.";}
   finally{exportButton.disabled=false;}
   return;
@@ -4466,10 +4466,10 @@ const server = createServer(async (req, res) => {
         passportVersion: run.passportVersion,
         lots: exportRows,
       });
-      if (exported.readyCount === 0) {
+      if (exported.exportedCount === 0) {
         sendJson(res, 409, {
-          error: "В партии пока нет первичных объявлений со статусом READY. Исправьте замечания и повторите экспорт.",
-          readyCount: 0,
+          error: "В партии пока нет сохранённых основных черновиков для экспорта.",
+          exportedCount: 0,
           excludedCount: exported.excludedCount,
         });
         return;
@@ -4478,7 +4478,7 @@ const server = createServer(async (req, res) => {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": "attachment; filename=\"content-studio-batch-" + batchId + ".csv\"",
         "Cache-Control": "no-store",
-        "X-Content-Studio-Ready-Count": String(exported.readyCount),
+        "X-Content-Studio-Exported-Count": String(exported.exportedCount),
         "X-Content-Studio-Excluded-Count": String(exported.excludedCount),
       });
       res.end(exported.csv);
