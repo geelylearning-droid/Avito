@@ -163,7 +163,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         providerUpdatedAt: "2026-12-23T10:01:00.000Z",
       });
       const messageId = randomUUID();
-      const messageBody = "Synthetic private message body";
+      const messageBody = JSON.stringify({ text: "Synthetic private message body" });
       const message = {
         id: messageId, conversationId, messageRefHash: "b".repeat(64),
         providerMessageId: encryptAvitoValue("synthetic-provider-message-id", encryptionKey, "test-k1",
@@ -195,7 +195,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       const readableMessages = await readAvitoConversationMessages(conversationStore, {
         conversation: conversationPage[0]!, encryptionKey, limit: 20, offset: 0,
       });
-      assert.deepEqual(readableMessages[0]?.content, { text: messageBody });
+      assert.deepEqual(readableMessages[0]?.content, { text: "Synthetic private message body" });
 
       const chatEnvelope = await pool.query<{ provider_chat_id_ciphertext: Buffer; provider_chat_id_nonce: Buffer; provider_chat_id_auth_tag: Buffer; provider_chat_id_key_version: string }>(
         "SELECT provider_chat_id_ciphertext,provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version FROM avito_conversations WHERE id=$1",
