@@ -1,6 +1,6 @@
 import type { Property } from "../../domain/model.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
-import type { CopyVariant, CopywriterModel } from "./ai-copywriter.js";
+import type { BrokerProfile, CopyVariant, CopywriterModel } from "./ai-copywriter.js";
 import { createReviewedVariants } from "./content-pipeline.js";
 import { critiqueCopy, requiredNewBuildCopyAngles } from "./copy-critic.js";
 import { evaluateNewBuildCopyAcceptance } from "./newbuild-copy-acceptance.js";
@@ -17,6 +17,7 @@ type ScenarioId = "first-home" | "family" | "investor-incomplete";
 type Scenario = {
   id: ScenarioId;
   name: string;
+  brokerProfile: BrokerProfile;
   buyerBrief: {
     audienceContext: string;
     primaryGoal: string;
@@ -34,6 +35,7 @@ type Scenario = {
 function makeScenario(input: {
   id: ScenarioId;
   name: string;
+  brokerProfile: BrokerProfile;
   complex: string;
   rooms: number;
   area: number;
@@ -49,6 +51,7 @@ function makeScenario(input: {
   return {
     id: input.id,
     name: input.name,
+    brokerProfile: input.brokerProfile,
     buyerBrief: input.buyerBrief,
     property: {
       id: "synthetic-" + input.id,
@@ -102,6 +105,7 @@ const scenarios: Scenario[] = [
   makeScenario({
     id: "first-home",
     name: "Первая покупка",
+    brokerProfile: { name: "Анна Соколова", role: "брокер по новостройкам", responsibility: "лично разберу планировку и сопоставлю отдельную спальню и общую зону с вашим запросом" },
     complex: "ЖК «Северный парк»",
     rooms: 1,
     area: 33.2,
@@ -145,6 +149,7 @@ const scenarios: Scenario[] = [
   makeScenario({
     id: "family",
     name: "Семья с ребёнком",
+    brokerProfile: { name: "Анна Соколова", role: "брокер по новостройкам", responsibility: "лично сопоставлю планировку с потребностью семьи в отдельных спальнях и общем пространстве" },
     complex: "ЖК «Речной квартал»",
     rooms: 2,
     area: 61.4,
@@ -189,6 +194,7 @@ const scenarios: Scenario[] = [
   makeScenario({
     id: "investor-incomplete",
     name: "Инвестор: данных пока недостаточно",
+    brokerProfile: { name: "Анна Соколова", role: "брокер по новостройкам", responsibility: "отделю подтверждённые параметры объекта от данных, которых не хватает для расчёта аренды и окупаемости" },
     complex: "ЖК «Маяк»",
     rooms: 0,
     area: 26.8,
@@ -249,7 +255,11 @@ class DeterministicSyntheticCopywriter implements CopywriterModel {
     return input.requiredAngles.map((angle) => {
       const variant = this.scenario.variants.find((item) => item.angle === angle);
       if (!variant) throw new Error("Synthetic demo angle is not configured: " + angle);
-      return structuredClone(variant);
+      if (!input.brokerProfile) throw new Error("Synthetic demo broker profile is missing");
+      const brokerStatement = `За разбор этого варианта отвечаю я — ${input.brokerProfile.name}, ${input.brokerProfile.role}. ${input.brokerProfile.responsibility}.`;
+      const cta = /(Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК\.)$/u;
+      if (!cta.test(variant.description)) throw new Error("Synthetic demo presentation CTA is missing");
+      return { ...structuredClone(variant), description: variant.description.replace(cta, `${brokerStatement} $1`) };
     });
   }
 }
@@ -262,6 +272,7 @@ async function reviewScenario(scenario: Scenario) {
     facts: scenario.facts,
     newBuild: true,
     buyerBrief: scenario.buyerBrief,
+    brokerProfile: scenario.brokerProfile,
     displayedCharacteristics: scenario.displayedCharacteristics,
   });
   return {
@@ -272,6 +283,7 @@ async function reviewScenario(scenario: Scenario) {
       name: scenario.name + " — " + scenario.property.complex,
       label: "СИНТЕТИЧЕСКИЕ ДАННЫЕ · НЕ ДЛЯ ПУБЛИКАЦИИ",
       buyerBrief: scenario.buyerBrief,
+      brokerProfile: scenario.brokerProfile,
       property: {
         rooms: scenario.property.rooms,
         areaM2: scenario.property.areaM2,
@@ -330,6 +342,7 @@ export async function reviewSyntheticContentStudioEdit(input: {
     facts: scenario.facts,
     newBuild: true,
     buyerBrief: scenario.buyerBrief,
+    brokerProfile: scenario.brokerProfile,
     displayedCharacteristics: scenario.displayedCharacteristics,
   });
   const selected = generated.find((item) => item.angle === input.angle);
