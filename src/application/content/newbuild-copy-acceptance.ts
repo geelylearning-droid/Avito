@@ -122,12 +122,16 @@ function normalizeLeadMagnetCopy(value: string): string {
   return value.toLocaleLowerCase("ru").replace(/[«»„“"'.,:;!?()\\[\\]{}—–-]/gu, " ").replace(/\\s+/gu, " ").trim();
 }
 
-function assetMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
+function assetTitleMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
   const copy = normalizeLeadMagnetCopy(description);
   const title = normalizeLeadMagnetCopy(asset.title);
+  return title.length >= 3 && copy.includes(title);
+}
+
+function assetValueMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
+  const copy = normalizeLeadMagnetCopy(description);
   const buyerValue = normalizeLeadMagnetCopy(asset.deliverableSummary ?? "");
-  return title.length >= 3 && buyerValue.length >= 8 &&
-    copy.includes(title) && copy.includes(buyerValue);
+  return buyerValue.length >= 8 && copy.includes(buyerValue);
 }
 
 export function evaluateNewBuildCopyAcceptance(input: {
@@ -221,10 +225,12 @@ export function evaluateNewBuildCopyAcceptance(input: {
   // Only the first ready asset passed by the passport adapter is the owner's
   // selected offer. The CTA must name that exact deliverable; never substitute
   // a presentation or silently accept a different attached asset.
-  const selectedOfferPresent = !!selectedAsset && assetMatchesCopy(selectedAsset, ctaText);
-  const ctaSpecific = selectedOfferPresent &&
+  const selectedOfferNamed = !!selectedAsset && assetTitleMatchesCopy(selectedAsset, ctaText);
+  const selectedOfferValueDescribed = !!selectedAsset && assetValueMatchesCopy(selectedAsset, ctaText);
+  const selectedOfferPresent = selectedOfferNamed && selectedOfferValueDescribed;
+  const ctaSpecific = selectedOfferNamed &&
     !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
-  const ctaDescribesValue = selectedOfferPresent;
+  const ctaDescribesValue = selectedOfferValueDescribed;
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
   const genericHeading = GENERIC_HEADINGS.test(description);
@@ -332,15 +338,15 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "L1_READY_LEAD_MAGNET",
       criterion: "LEAD_MAGNET",
-      passed: selectedOfferPresent,
-      evidence: selectedOfferPresent ? ["owner_selected_offer_named_in_final_cta:" + selectedAsset?.kind] : ["owner_selected_offer_not_named_in_final_cta"],
+      passed: selectedOfferNamed,
+      evidence: selectedOfferNamed ? ["owner_selected_offer_named_in_final_cta:" + selectedAsset?.kind] : ["owner_selected_offer_not_named_in_final_cta"],
       failure: "Если владелец выбрал материал, назовите его точное название и конкретную пользу из настроек в одном финальном CTA. Не подменяйте выбранное предложение презентацией.",
     },
     {
       id: "L2_VALUE_AND_SLA",
       criterion: "LEAD_MAGNET",
       passed: ctaExactlyOne && ctaSpecific && ctaDescribesValue,
-      evidence: [...(selectedOfferPresent ? ["owner_selected_offer:" + selectedAsset?.title] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
+      evidence: [...(selectedOfferNamed ? ["owner_selected_offer:" + selectedAsset?.title] : []), ...(selectedOfferValueDescribed ? ["configured_buyer_deliverable_in_final_cta"] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
       failure: "Оставьте один финальный CTA в чате Авито: назовите выбранный материал и передайте его настроенную пользу без добавления неподтверждённых обещаний.",
     },
     {
@@ -390,7 +396,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (!titleHasDistinctiveProof) blockers.push("title_missing_buyer_relevant_distinction");
   if (!ctaExactlyOne) blockers.push("cta_count_must_equal_one");
   if (!selectedAsset) blockers.push("owner_selected_lead_magnet_missing");
-  else if (!selectedOfferPresent) blockers.push("owner_selected_lead_magnet_missing_or_not_named");
+  else if (!selectedOfferNamed) blockers.push("owner_selected_lead_magnet_missing_or_not_named");
+  else if (!selectedOfferValueDescribed) blockers.push("owner_selected_lead_magnet_value_missing");
   if (selectedAsset && !ctaSpecific) blockers.push("cta_not_specific");
   // An attached presentation may provide more specific wording, but its file is owner-managed and is not required for the CTA.
   if (distanceOnlyClaims.length) blockers.push("distance_without_walking_time");
