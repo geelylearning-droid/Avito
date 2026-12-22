@@ -143,7 +143,8 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /first description sentence must add a distinct supported reason/i);
     assert.match(request.instructions, /the first 200 characters do the first-screen work together: identify the exact residential complex; include at least two available core unit parameters/i);
     assert.match(request.instructions, /the first 200 characters do the first-screen work together/i);
-    assert.match(request.instructions, /express a verified feature that directly supports one supplied Buyer Brief priority/i);
+    assert.match(request.instructions, /if a Buyer Brief is supplied, express a verified feature that directly supports one of its priorities/i);
+    assert.match(request.instructions, /If no Buyer Brief is supplied, or none of its priorities has a trusted fact basis, use the strongest practical verified feature instead/i);
     assert.match(request.instructions, /title must quantify one such buyer-relevant differentiator with its exact supplied value/i);
     assert.match(request.instructions, /Prefer a second buyer-relevant supporting fact in the opening when available/i);
     assert.match(request.instructions, /not a rhetorical question/i);
@@ -190,9 +191,11 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
     globalThis.fetch = originalFetch;
   }
   assert.ok(request);
-  const payload = JSON.parse(request!.input) as { leadMagnetAssets: typeof asset[]; newBuild: boolean; displayedCharacteristics: string[] };
+  const payload = JSON.parse(request!.input) as { leadMagnetAssets: typeof asset[]; newBuild: boolean; displayedCharacteristics: string[]; buyerBrief?: unknown };
   assert.deepEqual(payload.leadMagnetAssets, [asset]);
   assert.equal(payload.newBuild, true);
+  assert.equal("buyerBrief" in payload, false, "the no-brief first-screen rule must not invent or require buyer priorities");
+  assert.match(request!.instructions, /If no Buyer Brief is supplied, or none of its priorities has a trusted fact basis, use the strongest practical verified feature instead/i);
   assert.deepEqual(payload.displayedCharacteristics, ["56 м²", "5 этаж"]);
   assert.match(request!.instructions, /Do not require a leadMagnetAssets entry for the presentation CTA/i);
   assert.match(request!.instructions, /Use attached asset metadata only to describe optional secondary services/i);
