@@ -73,6 +73,10 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.ok(!variant.description.slice(200).includes(displayedArea), "do not mechanically repeat structured area after the first screen");
       assert.ok(variant.strategyMap!.primaryArgument.length > 20);
       assert.ok(variant.strategyMap!.narrativeLogic.length > 20);
+      assert.doesNotMatch(variant.strategyMap!.primaryArgument, /\\d[\\d\\s,.]*\\s*(?:₽|руб(?:лей|ля)?|млн\\s*₽)/iu,
+        scenario.id + "/" + variant.angle + ": structured sale price must not become the internal advertising argument");
+      assert.ok(!variant.strategyMap!.supportingFactKeys.some((key) => /^(?:price|priceRubles|purchaseCost|pricePerM2)$/i.test(key) || /^lot\\.(?:price|price_per_m2|purchase_cost)$/i.test(key)),
+        scenario.id + "/" + variant.angle + ": structured sale-price facts must not support public-copy arguments");
       const usedFactKeys = variant.usedFacts.map((fact) => fact.claim.split("=")[0]);
       assert.ok(variant.strategyMap.supportingFactKeys.length > 0);
       assert.ok(variant.strategyMap.supportingFactKeys.every((key) => usedFactKeys.includes(key)));
