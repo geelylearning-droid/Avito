@@ -3721,7 +3721,7 @@ const server = createServer(async (req, res) => {
     }
 
     const passportInventoryCsvMatch = req.method === "POST"
-      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/inventory-csv$/.exec(req.url ?? "")
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/inventory-(?:csv|file)$/.exec(req.url ?? "")
       : null;
     if (passportInventoryCsvMatch) {
       if (!pool) { sendJson(res, 503, { error: "Для импорта квартир настройте DATABASE_URL и примените миграции." }); return; }
@@ -3729,12 +3729,13 @@ const server = createServer(async (req, res) => {
       if (!isObject(raw) || typeof raw.fileName !== "string" || typeof raw.contentBase64 !== "string" ||
           !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
           raw.contentBase64.length > 7_000_000 ||
-          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64)) {
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64) ||
+          (!raw.fileName.toLowerCase().endsWith(".csv") && !raw.fileName.toLowerCase().endsWith(".xlsx"))) {
         sendJson(res, 400, { error: "Передайте CSV/XLSX-файл и корректный expectedVersion." }); return;
       }
       const bytes = Buffer.from(raw.contentBase64, "base64");
       if (bytes.length < 1 || bytes.length > 5 * 1024 * 1024 || bytes.toString("base64") !== raw.contentBase64) {
-        sendJson(res, 400, { error: "CSV должен занимать от 1 байта до 5 МБ." }); return;
+        sendJson(res, 400, { error: "CSV/XLSX должен занимать от 1 байта до 5 МБ." }); return;
       }
       const store = new PostgresPropertyPassportStore(pool);
       const latest = await store.getLatestVersion(passportInventoryCsvMatch[1]!);
