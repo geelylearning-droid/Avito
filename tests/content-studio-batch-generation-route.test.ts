@@ -111,3 +111,14 @@ test("batch generation refuses new runs and pauses recovery when no model creden
   assert.match(startup, /newBuildBatchStore && batchGenerationAvailable/);
   assert.match(startup, /recovery paused until OPENAI_API_KEY is configured/);
 });
+
+test("batch CSV export includes only primary listings that pass the persisted READY gate", () => {
+  assert.ok(source.includes("const batchExportMatch = requestUrl.pathname.match"));
+  assert.ok(source.includes("/export\\.csv"));
+  assert.ok(source.includes("buildNewBuildBatchCsvExport"));
+  assert.ok(source.includes("getVersion(run.passportId, run.passportVersion)"));
+  assert.ok(source.includes('"Content-Type": "text/csv; charset=utf-8"'));
+  assert.ok(source.includes("X-Content-Studio-Excluded-Count"));
+  assert.ok(source.includes("data-batch-export"));
+  assert.ok(source.includes("Скачать CSV готовых объявлений"));
+});
