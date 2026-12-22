@@ -26,7 +26,9 @@ test("batch content persistence is idempotent and checkpoints are written only a
   const worker = source.slice(workerStart, workerEnd);
   assert.ok(worker.indexOf("await contentStore.saveDraft") < worker.indexOf("await contentStore.listBatchLotContentVersionIds"));
   assert.ok(worker.includes("batchLotIdempotencyKey"));
-  assert.ok(source.includes("persistLot: ({ lotId, idempotencyKey, status, result }) => batchStore.persistLotResult"));
+  assert.ok(source.includes("persistLot: ({ lotId, idempotencyKey, leaseToken, status, result }) =>"));
+  assert.ok(source.includes("return batchStore.persistLotResult({"));
+  assert.ok(source.includes("leaseToken,\n        status,"));
   assert.ok(worker.includes("await batchStore.finalizeRun(batchId)"));
 });
 
