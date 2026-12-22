@@ -5,7 +5,7 @@
 
 **Last verified code-bearing main baseline (before documentation-only checkpoint commits):** 71c8fa482b2f11d26ae790804b29b145150795e1. Its CI [50798753037](https://github.com/geelylearning-droid/Avito/actions/runs/50798753037) and Security scan [50798752983](https://github.com/geelylearning-droid/Avito/actions/runs/50798752983) both completed successfully on this exact SHA. This is the latest verified main checkpoint; it is not the latest feature implementation.
 
-**Current bulk-generation implementation:** [PR #369](https://github.com/geelylearning-droid/Avito/pull/369), head 44c8a9091a70364df6de0eaf25d948b8a88638ac, draft/open, based directly on the current main. CI [51081189017](https://github.com/geelylearning-droid/Avito/actions/runs/51081189017) and Security scan [51081189133](https://github.com/geelylearning-droid/Avito/actions/runs/51081189133) passed on that exact head. Its reported suite: 1,381 passed, 1 skipped, 0 failed. It integrates the 1–500-lot route/UI, PostgreSQL checkpoints, restart recovery, lease fencing, atomic content/checkpoint persistence and advisory cross-batch duplicate diagnostics. **Not merged, not deployed, and no Avito publication call is implemented.**
+**Current bulk-generation implementation:** [PR #369](https://github.com/geelylearning-droid/Avito/pull/369), last verified code-bearing commit 635ff34b44475cfc7fc8a2268021f652add38ef9, draft/open, mergeable against current main. CI [51085796722](https://github.com/geelylearning-droid/Avito/actions/runs/51085796722) and Security scan [51085796711](https://github.com/geelylearning-droid/Avito/actions/runs/51085796711) passed on that exact code-bearing commit. Its suite: 1,382 passed, 1 skipped, 0 failed. It integrates the 1–500-lot route/UI, PostgreSQL checkpoints, restart recovery, lease fencing, atomic content/checkpoint persistence and advisory cross-batch duplicate diagnostics. **Not merged, not deployed, and no Avito publication call is implemented.**
 
 **Bulk-publication target (owner decision, 2026-12-22):** prepare and ultimately publish 300–500 distinct apartment listings in one workflow. The target pipeline is inventory intake → existing passport/lot model → existing single-lot copywriter → durable batch generation → per-lot QA → deterministic category-valid Avito XML → stable HTTPS feed → authorized Autoload → persisted per-lot reconciliation. Manual copy/export is a no-access fallback, not the terminal product target.
 
@@ -13,7 +13,8 @@
 
 | PR | Purpose | Current disposition |
 |---|---|---|
-| [#369](https://github.com/geelylearning-droid/Avito/pull/369) | Consolidated durable batch generation route/UI and PostgreSQL recovery | Primary implementation; review/resolve before merge |
+| [#369](https://github.com/geelylearning-droid/Avito/pull/369) | Consolidated durable batch generation route/UI and PostgreSQL recovery | Primary batch-generation implementation; draft/open, not merged |
+| [#371](https://github.com/geelylearning-droid/Avito/pull/371) | Authenticated CSV apartment inventory intake into the existing passport/lot model | Draft/open; CI and Security passed on head `3d1a9ca`; CSV only, XLSX remains outstanding |
 | [#364](https://github.com/geelylearning-droid/Avito/pull/364) | Earlier bounded batch orchestrator | Closed unmerged after its implementation was verified in #369 |
 | [#368](https://github.com/geelylearning-droid/Avito/pull/368) | Earlier durable checkpoint store, stacked on #364 | Closed unmerged; store/migrations/tests are represented and extended in #369 |
 | [#366](https://github.com/geelylearning-droid/Avito/pull/366) | Earlier bulk-publication roadmap addendum | Closed unmerged; owner decision and staged pipeline are now in this canonical roadmap |
@@ -21,19 +22,23 @@
 | [#353](https://github.com/geelylearning-droid/Avito/pull/353) and [#352](https://github.com/geelylearning-droid/Avito/pull/352) | Evidence-linked buyer intelligence/profile synthesis | Overlapping profile work; not the current bulk workflow blocker |
 | [#361](https://github.com/geelylearning-droid/Avito/pull/361) | Reference patterns and broker persona | Stacked on #353; not mergeable yet; defer until dependency resolved |
 
-PR #369's CI is verified at its exact current head. Its branch is still separate from main. Do not describe it as shipped. The full changed-file comparison confirmed that #369 includes the #364 orchestrator and the #368 PostgreSQL store, migrations and integration tests; the branch-only CI trigger from #368 was not needed because #369's own CI ran. #364 and #368 are closed unmerged. Do not merge or deploy without explicit owner approval.
+PR #369's CI and Security scan are verified at code-bearing commit 635ff34. The PR remains draft/open and unmerged; it is not shipped. The branch is mergeable against current main, with no behind commits at the last comparison. PR #371 is a separate branch directly against main and adds CSV-only apartment inventory intake; its exact head `3d1a9ca0f78ee583368dc8ec743a40a22c1c0711` passed CI [51089106231](https://github.com/geelylearning-droid/Avito/actions/runs/51089106231) (1,358 passed, 1 skipped) and Security [51089106617](https://github.com/geelylearning-droid/Avito/actions/runs/51089106617). It is draft/open and unmerged. XLSX parsing is not included. The full changed-file comparison confirmed that #369 includes the #364 orchestrator and the #368 PostgreSQL store, migrations and integration tests; the branch-only CI trigger from #368 was not needed because #369's own CI ran. #364 and #368 are closed unmerged. Do not merge or deploy without explicit owner approval.
 
 ### Product delivery gates
 
 1. **Batch generation:** 1/3/500-lot synthetic batches, no cross-lot leakage, idempotent retry, restart recovery, per-lot outcome and actionable errors. PR #369 contains the current candidate implementation; not yet in main.
-2. **Inventory intake:** import CSV/XLSX or supported inventory source with stable source IDs, provenance, row-level validation and explicit error reporting. Not yet established as complete.
+2. **Inventory intake:** CSV candidate implementation is in PR #371: up to 500 apartments, stable external lot keys, source-file SHA-256 and row/cell evidence, row-level validation, repeat-import identity resolution and idempotent identical-file handling. It is not merged or deployed. XLSX parsing remains outstanding; full CSV/XLSX gate is not complete.
 3. **Avito feed:** deterministic versioned XML, stable publication IDs, photo URL resolution and category-specific validation against the applicable official contract. Not implemented/contract not yet verified.
 4. **Feed hosting:** stable HTTPS URL, immutable snapshots, access control and operational monitoring. Not implemented.
 5. **Authorized Autoload:** verify actual agency account, tariff, category eligibility, OAuth scopes and operation security before enabling mutations. No access currently established; no bypasses.
 6. **Reconciliation:** persist item-level accepted/rejected/updated/deleted outcomes and source Avito IDs. PR #365 is read-only and fail-closed, not live-authorized.
 7. **Performance optimization:** analytics, qualified-lead/CPQL measurement and controlled creative experiments only after reliable item and funnel data exist.
 
-**Immediate next action:** finish review of PR #369's UI→API→worker→PostgreSQL recovery path, including the credential-unavailable startup behavior. Then proceed to inventory intake and the verified Avito XML contract. Fix only material defects in one coherent package. Then proceed to inventory intake and the verified Avito XML contract. Do not reopen broad repository research or work on Autoload mutations while access is absent.
+**Immediate next action:** keep PR #369 unmerged pending explicit owner approval. Next implement apartment inventory file intake using the existing passport and property-inventory contracts. Distinguish developer-supplied apartment facts from agency ownership/portfolio completeness: a developer stock file must not be treated as proof of the agency's legal relationship or a complete agency inventory. Do not duplicate passport or CRM stores. Do not reopen broad repository research or work on Autoload mutations while access is absent.
+
+
+
+**Render deployment safety:** the Render service named `Avito` (`https://avito-hxzg.onrender.com`) tracks main with automatic deploy on commit. The documentation-only main commit `83f231f0fad8ca10ce502d927576864344b5dbd5` is live. Do not push further commits to main or trigger deployments until the owner explicitly approves the deployment control change. The `avito-content-studio-clean` service has auto-deploy disabled.
 
 **Hard boundaries:** no Avito authentication/API bypass, borrowed credentials, unofficial browser automation as a publication API, paid services/model calls, production migration, merge, or deployment without the required owner authorization. XML validity is not proof of Avito acceptance or publication. Green CI is not proof of browser usability, live model quality, moderation success or commercial impact.
 
