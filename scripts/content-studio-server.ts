@@ -2367,11 +2367,16 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
         }, performanceObservations);
         if (!brokerPersona) result.issues.push({ code: "agent_profile_missing", severity: "REVIEW", message: "Профиль ответственного агента не настроен. Объявление сохранено как черновик, но не готово к публикации." });
         if (result.status === "BLOCKED") return { result, contentVersionIds: [] as string[], property: undefined, versions: undefined };
+        if (!brokerPersona) {
+          result.issues.push({ code: "agent_profile_missing", severity: "REVIEW", message: "Профиль ответственного агента не настроен. Черновики партии сохранены, но не готовы к публикации." });
+          for (const variant of result.variants) variant.content.complianceStatus = "REVIEW";
+        }
         const versions = result.variants.map(({ angle, content, newBuildAcceptance }, batchVariantRank) => ({
           ...content,
           generator: {
             ...content.generator,
             agentProfileConfigured: !!brokerPersona,
+            publicationReady: !!brokerPersona && newBuildAcceptance.status === "READY",
             ...(brokerPersona ? { brokerPersona } : {}),
             provider: fixtureMode ? "test" : "openai",
             model: fixtureMode ? "fixture" : modelName,
@@ -4899,9 +4904,13 @@ const server = createServer(async (req, res) => {
             return { ...input, property, facts };
           })()
         : input;
+      const brokerPersona = agentProfileStore ? await agentProfileStore.get() : undefined;
       const variants = await createReviewedVariants(model, {
-        ...generationInput, ...(competitorGuidance.items.length ? { editorialGuidance: competitorGuidance.items } : {}),
+        ...generationInput,
+        ...(brokerPersona ? { brokerPersona } : {}),
+        ...(competitorGuidance.items.length ? { editorialGuidance: competitorGuidance.items } : {}),
       });
+      if (!brokerPersona) for (const variant of variants) variant.content.complianceStatus = "REVIEW";
       const newBuildClaimMediaReviews = newBuildReview
         ? variants.map(({ angle, content }) => ({
             angle,
@@ -4983,8 +4992,11 @@ const server = createServer(async (req, res) => {
         })),
         copyChecksPassed: variants.some(v => v.content.complianceStatus === "PASSED"),
         managerDecision: "NOT_REVIEWED",
-        publicationReady: true,
-        note: "Экспорт текста доступен. Решение о размещении на Avito принимает пользователь вручную.",
+        agentProfileConfigured: !!brokerPersona,
+        publicationReady: !!brokerPersona && variants.every(variant => variant.content.complianceStatus === "PASSED") && newBuildReview?.gallery.status !== "BLOCKED",
+        note: brokerPersona
+          ? "Экспорт текста доступен после проверки фактов и редакторских замечаний. Размещение на Avito выполняется вручную."
+          : "Текст можно редактировать и экспортировать, но он не готов к публикации: сначала заполните профиль ответственного агента.",
       });
       return;
     }
