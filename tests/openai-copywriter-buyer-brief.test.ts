@@ -669,3 +669,84 @@ test("fictional broker persona reaches the actual OpenAI request with anti-fabri
   assert.match(request!.instructions, /trustPattern \\(CIAN_EXPERT only when a supplied brokerPersona is naturally integrated/i);
   assert.match(request!.instructions, /referencePattern \(one primary mechanism selected from SADOVYE_KVARTALY, SHAGAL, PRIME_PARK, CIAN_EXPERT, CONCISE_FACTUAL/i);
 });
+
+
+test("three synthetic property archetypes keep property references separate from the CIAN adviser trust layer", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests: Array<{ instructions: string; input: string }> = [];
+  const scenarios = [
+    {
+      name: "finished interior and material proof",
+      pattern: "SADOVYE_KVARTALY",
+      facts: { finishMaterials: "инженерная доска и натуральный камень", furnishing: "встроенная мебель", layout: "кухня-гостиная и мастер-спальня" },
+      buyerGoal: "Выбрать готовую квартиру без самостоятельной комплектации",
+      persona: { fullName: "Анна Соколова", role: "брокер по новостройкам", responsibility: "сопоставляет состав отделки и комплектации с требованиями покупателя" },
+    },
+    {
+      name: "white-box multi-level home with outdoor space",
+      pattern: "SHAGAL",
+      facts: { finishStatus: "white-box", levels: 2, terrace: "частная терраса 18 м²", layout: "общая зона на первом уровне, спальни на втором" },
+      buyerGoal: "Сопоставить вертикальное зонирование и частное открытое пространство с планом жизни семьи",
+      persona: { fullName: "Илья Воронов", role: "брокер по новостройкам", responsibility: "разбирает связь уровней и границы текущей отделки по плану объекта" },
+    },
+    {
+      name: "premium engineering and installed equipment",
+      pattern: "PRIME_PARK",
+      facts: { ventilation: "приточно-вытяжная вентиляция", climate: "мультизональная система климат-контроля", equipment: "встроенная техника перечислена в спецификации" },
+      buyerGoal: "Сравнить инженерные системы и установленное оборудование до выбора квартиры",
+      persona: { fullName: "Мария Белова", role: "брокер по новостройкам", responsibility: "сверяет инженерные системы и состав оборудования со спецификацией квартиры" },
+    },
+  ] as const;
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    requests.push(body);
+    const payload = JSON.parse(body.input) as { allowedFacts: Record<string, string | number>; brokerPersona: { fullName: string } };
+    const factKey = Object.keys(payload.allowedFacts)[0]!;
+    const scenario = scenarios[requests.length - 1]!;
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [{
+          angle: "FACT_FIRST",
+          title: "Параметры квартиры по спецификации",
+          description: "Описание опирается на подтверждённые характеристики. Запросите подробную презентацию ЖК в чате Авито.",
+          usedFactKeys: [factKey],
+          strategyMap: {
+            buyerNeed: scenario.buyerGoal,
+            primaryArgument: "Показать наиболее значимый для выбранного покупателя набор подтверждённых характеристик",
+            supportingFactKeys: [factKey],
+            objectionAddressed: null,
+            narrativeLogic: "Сначала назвать подтверждённый признак, затем объяснить его значение для сравнения и предложить презентацию",
+            referencePattern: scenario.pattern,
+            trustPattern: "CIAN_EXPERT",
+          },
+        }],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    for (const scenario of scenarios) {
+      const variants = await model.generate({
+        allowedFacts: scenario.facts,
+        requiredAngles: ["FACT_FIRST"],
+        newBuild: true,
+        brokerPersona: scenario.persona,
+      });
+      assert.equal(variants.length, 1, scenario.name);
+      assert.equal(variants[0]?.strategyMap?.referencePattern, scenario.pattern, scenario.name);
+      assert.equal(variants[0]?.strategyMap?.trustPattern, "CIAN_EXPERT", scenario.name);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(requests.length, 3);
+  const inputs = requests.map((request) => JSON.parse(request.input) as { allowedFacts: Record<string, string | number> });
+  assert.deepEqual(inputs.map((input) => input.allowedFacts), scenarios.map((scenario) => scenario.facts));
+  for (const request of requests) {
+    assert.match(request.instructions, /finished interior with confirmed material\/equipment facts: use Sadovye Kvartaly and Prime Park methods/i);
+    assert.match(request.instructions, /unfinished or white-box with multi-level \/ outdoor-space facts: use Shagal method/i);
+    assert.match(request.instructions, /named accountable adviser and a concrete buyer-facing responsibility: use the CIAN Expert trust pattern only for the adviser\/next-step layer/i);
+    assert.match(request.instructions, /referencePattern \(one property narrative mechanism selected from SADOVYE_KVARTALY, SHAGAL, PRIME_PARK, CONCISE_FACTUAL/i);
+    assert.match(request.instructions, /trustPattern \(CIAN_EXPERT only when a supplied brokerPersona is naturally integrated/i);
+  }
+});
