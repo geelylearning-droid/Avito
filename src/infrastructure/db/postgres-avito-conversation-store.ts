@@ -98,6 +98,64 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
     }
     return "ALREADY_EXISTS";
   }
+  async startSyncRun(input: { id: string; avitoAccountId: number; startedAt: string }): Promise<void> {
+    if (!input.id.trim() || !Number.isSafeInteger(input.avitoAccountId) || input.avitoAccountId <= 0 ||
+        !Number.isFinite(Date.parse(input.startedAt))) {
+      throw new Error("Avito conversation sync run identity is invalid");
+    }
+    const result = await this.pool.query(
+      `INSERT INTO avito_conversation_sync_runs(id,avito_account_id,status,started_at)
+       VALUES($1,$2,'RUNNING',$3) ON CONFLICT(id) DO NOTHING RETURNING id`,
+      [input.id,input.avitoAccountId,input.startedAt],
+    );
+    if ((result.rowCount ?? 0) === 1) return;
+    const existing = await this.pool.query<{ avito_account_id: string; status: string; started_at: string }>(
+      "SELECT avito_account_id::text,status,started_at::text FROM avito_conversation_sync_runs WHERE id=$1",
+      [input.id],
+    );
+    const row = existing.rows[0];
+    if (!row || Number(row.avito_account_id) !== input.avitoAccountId ||
+        row.status !== "RUNNING" || Date.parse(row.started_at) !== Date.parse(input.startedAt)) {
+      throw new Error("Avito conversation sync run identity conflicts with an existing run");
+    }
+  }
+
+  async finishSyncRun(input: {
+    id: string;
+    status: "SUCCEEDED" | "FAILED" | "PARTIAL";
+    completedAt: string;
+    chatsRequested: number;
+    chatsReceived: number;
+    messagesReceived: number;
+    messagesSaved: number;
+    errorCode?: string;
+  }): Promise<void> {
+    const counts = [input.chatsRequested,input.chatsReceived,input.messagesReceived,input.messagesSaved];
+    if (!input.id.trim() || !Number.isFinite(Date.parse(input.completedAt)) ||
+        counts.some(value => !Number.isSafeInteger(value) || value < 0) ||
+        input.messagesSaved > input.messagesReceived || input.chatsReceived > input.chatsRequested ||
+        (input.errorCode !== undefined && !/^[A-Z0-9_]{1,64}$/.test(input.errorCode))) {
+      throw new Error("Avito conversation sync run result is invalid");
+    }
+    const result = await this.pool.query(
+      `UPDATE avito_conversation_sync_runs SET status=$2,completed_at=$3,
+         chats_requested=$4,chats_received=$5,messages_received=$6,messages_saved=$7,error_code=$8
+       WHERE id=$1 AND status='RUNNING' AND started_at <= $3
+       RETURNING id`,
+      [input.id,input.status,input.completedAt,...counts,input.errorCode??null],
+    );
+    if ((result.rowCount ?? 0) === 1) return;
+    const existing = await this.pool.query<{ status: string; completed_at: string|null }>(
+      "SELECT status,completed_at::text FROM avito_conversation_sync_runs WHERE id=$1",
+      [input.id],
+    );
+    const row = existing.rows[0];
+    if (!row || row.status !== input.status || !row.completed_at ||
+        Date.parse(row.completed_at) !== Date.parse(input.completedAt)) {
+      throw new Error("Avito conversation sync run is missing, already finalized differently, or has invalid chronology");
+    }
+  }
+
 }
   async claimSyncLease(input: { avitoAccountId: number; owner: string; now: string; expiresAt: string }): Promise<boolean> {
     if (!Number.isSafeInteger(input.avitoAccountId) || input.avitoAccountId <= 0 ||
