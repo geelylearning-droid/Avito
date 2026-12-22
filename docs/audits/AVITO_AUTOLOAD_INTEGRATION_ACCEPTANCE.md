@@ -68,8 +68,10 @@ The project snapshot records the paths, and a separately inspected public OpenAP
 
 **Authentication evidence**:
 - The endpoint parameters require an `Authorization: Bearer ACCESS_TOKEN` header.
-- The OpenAPI components expose an `AuthorizationCode` OAuth scheme with `autoload:reports`, while the endpoint-level security binding in the inspected mirror is not explicit. The `ClientCredentials` scheme does not expose this scope.
-- Our existing `AvitoOAuthClient` implements `client_credentials` only. Therefore the typed read adapter can be unit-tested, but must not be assumed authorized to call Autoload. Confirm the endpoint's effective security requirement and intended account flow with Avito before enabling it. Do not invent an alternative scope or silently add an authorization-code grant.
+- Avito's auth reference lists `autoload:reports` in the scope list for `authorization_code`. The OpenAPI component also exposes that scope under `AuthorizationCode`; its `ClientCredentials` scheme has no listed scopes. The endpoint-level security binding in the inspected mirror is not explicit.
+- The auth reference describes `client_credentials` as personal authorization, but does not list `autoload:reports` among its scopes. Do not assume that personal authorization automatically grants Autoload report access.
+- Our existing `AvitoOAuthClient` implements `client_credentials` only. Therefore the typed read adapter can be unit-tested, but must not be assumed authorized to call Autoload. Confirm the effective requirement for the owner's account with Avito before enabling it.
+- If `authorization_code` is required, the application needs a registered Avito app, a working HTTPS Redirect URI, an explicit owner-consent flow, and durable secure refresh-token storage. The reference says access tokens live 24 hours and refresh tokens one year; our current client does not implement refresh-token rotation. Implement this as a separate OAuth grant path rather than changing the existing client_credentials flow used by current integrations.
 - The API documents 400/403/404/429/500/503 error responses for v4 reads. Treat 404 for current/last-successful as a potentially normal absence; treat 403 as an access/entitlement issue; respect documented rate limits and do not infer retryability from status alone.
 
 ### Secondary implementation reference: elchin92/avito-mcp
@@ -142,7 +144,7 @@ This is intentional. A path-only reference is not sufficient to make an API oper
 Import the current official Autoload OpenAPI/reference material into the repository and capture, for each operation:
 
 - exact operation ID, HTTP method and path;
-- authentication scheme and required OAuth scopes/credential mode (the mirror exposes `autoload:reports` under AuthorizationCode, but endpoint-level security binding remains unclear);
+- authentication scheme and required OAuth scopes/credential mode (the auth reference lists `autoload:reports` under AuthorizationCode; confirm whether personal client_credentials is accepted for the intended account);
 - path, query and header parameters;
 - complete request and response schemas;
 - pagination and maximum page size;
