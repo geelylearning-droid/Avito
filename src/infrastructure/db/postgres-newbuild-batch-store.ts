@@ -187,6 +187,16 @@ export class PostgresNewBuildBatchStore {
     return true;
   }
 
+  async heartbeatLot(batchId: string, lotId: string): Promise<void> {
+    const result = await this.pool.query(
+      `UPDATE newbuild_batch_lot_checkpoints
+       SET started_at=now(),updated_at=now()
+       WHERE batch_id=$1 AND lot_id=$2 AND status='RUNNING'`,
+      [batchId, lotId],
+    );
+    if (result.rowCount !== 1) throw new Error("Cannot refresh a batch lot lease that is not running.");
+  }
+
   /** Compatibility wrapper for single-process callers; concurrent callers should use claimLot. */
   async markLotStarted(batchId: string, lotId: string): Promise<void> {
     if (!await this.claimLot(batchId, lotId)) throw new Error("Batch lot is already claimed or completed.");
