@@ -47,6 +47,21 @@ Sources:
 - Older mirror showing ClientCredentials security: https://gist.github.com/dialapus/b5b16108b18cd4701fc01a0bf9231084
 
 **Practical path:** once the agency has authorized Avito API credentials, first call the tree endpoint read-only, identify the actual category path for new-build apartment sale (do not guess the slug), then call the fields endpoint for that exact slug. Save sanitized raw responses, response timestamps/Last-Modified and SHA-256 as a versioned schema snapshot. Compare the returned XML fields and dependencies with the official downloadable template and validate a synthetic feed through Avito's official checker. The current user has not supplied API credentials, so this path is documented but not executed.
+## 2b. Category metadata API — a better retrieval path, still not an accepted schema
+
+A current public mirror of Avito's Autoload OpenAPI contract was inspected in the elchin92/avito-mcp repository:
+
+- Swagger file: https://github.com/elchin92/avito-mcp/blob/main/swaggers/autoload.json
+- Inspected revision: `54c3480f6943fb630073c55d1ce8d6055429a6d7` (2026-12-22 research pass).
+- `GET https://api.avito.ru/autoload/v1/user-docs/tree` — category tree; response schema `APICategoryTreeOut` / `categories`, nested category nodes include IDs, names, nested nodes and `show_fields`.
+- `GET https://api.avito.ru/autoload/v1/user-docs/node/{node_slug}/fields` — category-specific field metadata; response schema `APIFieldsOut` / `fields`.
+- The field model describes the exact feed tag and Russian label, supported feed formats (`xml`, `excel`), data type (`string`, `integer`, `float`), control type (`input`, `select`, `checkbox`), required and conditional-required flags, dependencies, allowed values/ranges, warnings, and catalog value links.
+- Both operations document `Last-Modified` and conditional `If-Modified-Since` behavior (304 when unchanged). The fields endpoint documents 400, 403 and 404 outcomes; 403 is described as an authorization error.
+- The mirror's schema example includes catalog value URLs under `/autoload/v1/user-docs/node/{slug}/field/{id}/values-json` and `values-xml`.
+
+**Important qualification:** this is a third-party mirror of an OpenAPI document, not a successful call to Avito and not the retrieved official category template. The inspected operation definitions do not make a category-docs OAuth scope explicit. The security scheme lists `autoload:reports` for report access, but do not assume this scope authorizes category metadata. The account must successfully call the two read-only endpoints; record the actual status, response, `Last-Modified`, category slug and hash before treating the returned metadata as an accepted snapshot. No user account credentials were available or used in this research pass, and no live request was made.
+
+**Updated implementation path:** once the agency has authorized API access, call the category tree, resolve the exact new-build apartment-sale leaf (do not infer the path from its Russian label alone), then fetch its field metadata and linked catalogs. Pin the sanitized responses as a versioned schema snapshot. Compare the resulting XML tag list and requirements against the official downloaded template and the official checker. A mismatch or 403 remains a blocker; never silently fall back to third-party hardcoded tags.
 ## 3. Secondary evidence — useful only as hypotheses
 
 1. Domoplaner links its generic “Avito XML” feed to template 67066, “Avito XML – Вторичка” to 67067, commercial property to 67087 and parking spaces to 67090. This suggests that 67066 and 67067 are distinct residential templates, but the page does not prove which official subcategory or deal type template 67066 represents. Source: https://domoplaner.ru/lib/feed-avito/
