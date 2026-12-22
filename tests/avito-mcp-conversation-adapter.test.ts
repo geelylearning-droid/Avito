@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  AvitoMcpConversationSource,
   extractAvitoChatSummaries,
   normalizeAvitoConversationSummary,
 } from "../src/integrations/avito/mcp-conversation-adapter.js";
@@ -45,4 +46,26 @@ test("chat list response requires the documented chats collection", () => {
   const chats = [{ id: "chat-1" }];
   assert.equal(extractAvitoChatSummaries({ chats }), chats);
   assert.throws(() => extractAvitoChatSummaries({ resources: chats }), /chats array/);
+});
+
+test("conversation source requests one page and returns safe summaries", async () => {
+  let requested: unknown;
+  const source = new AvitoMcpConversationSource({
+    async listChats(input) {
+      requested = input;
+      return { chats: [{ id: "opaque-chat", context: { type: "item", value: { id: 987654 } } }] };
+    },
+  });
+  const result = await source.readPage({
+    hmacKey: key, itemIds: [987654], limit: 50, offset: 100, unreadOnly: true,
+    chatTypes: ["u2i"], userId: 321,
+    resolveListingId: () => "listing-uuid-1",
+  });
+  assert.deepEqual(requested, {
+    itemIds: [987654], limit: 50, offset: 100, unreadOnly: true,
+    chatTypes: ["u2i"], userId: 321,
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0]?.listingId, "listing-uuid-1");
+  assert.equal(result[0]?.crmPersonMatch, "UNRESOLVED");
 });
