@@ -90,6 +90,7 @@ test("Autoload v4 upload history uses bounded pagination and RFC3339 date filter
   assert.equal(url.searchParams.get("dateTo"), "2026-12-22T23:59:59Z");
   assert.equal(result.uploads[0]?.uploadId, 1234567890);
   assert.equal(result.uploads[0]?.status, "success_warning");
+  assert.equal(result.uploads[0]?.raw.upload_id, 1234567890);
   assert.equal(result.uploads[0]?.stats.sections?.[0]?.sections?.[0]?.slug, "error_params");
   assert.equal(result.meta.total, 37);
 });
@@ -122,6 +123,7 @@ test("Autoload v4 current and last-successful item readers parse per-lot status 
   assert.equal(current.items[0]?.messages[0]?.code, 4012);
   assert.equal(current.items[0]?.messages[0]?.type, "error");
   assert.equal(current.items[0]?.avitoId, null);
+  assert.equal(current.items[0]?.raw.ad_id, "passport-1:lot-101");
   assert.equal(successful.items[0]?.avitoId, 99887766);
   assert.equal(successful.items[0]?.avitoStatus, "active");
 });
@@ -164,5 +166,7 @@ test("Autoload v4 query bounds are validated before network requests", async () 
   await assert.rejects(() => api.autoloadUploads({ perPage: 51 }), /perPage/);
   await assert.rejects(() => api.autoloadCurrentUploadItems({ perPage: 101 }), /perPage/);
   await assert.rejects(() => api.autoloadUploads({ dateFrom: "2026-12-22T00:00:00Z", dateTo: "2026-12-01T00:00:00Z" }), /dateFrom/);
+  await assert.rejects(() => api.autoloadUploads({ dateFrom: "2026-12-22" }), /RFC3339/);
+  await assert.rejects(() => api.autoloadUploads({ dateFrom: "2026-12-22T00:00:00" }), /RFC3339/);
   assert.equal(apiCalls, 0);
 });
