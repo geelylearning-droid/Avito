@@ -234,6 +234,13 @@ test("PostgreSQL batch worker lease heartbeat prevents reclaim until the lease e
     assert.ok(newLease);
     assert.notEqual(newLease, firstLease);
     await assert.rejects(() => store.heartbeatLot(run.batchId, "lot-lease", firstLease), /lease/);
+    const leaseCheckpoint = (await store.loadCheckpoints(run.batchId))[0];
+    assert.ok(leaseCheckpoint);
+    await assert.rejects(() => store.persistLotResult({
+      batchId: run.batchId, lotId: "lot-lease", idempotencyKey: leaseCheckpoint.idempotencyKey,
+      leaseToken: firstLease, status: "GENERATED", contentVersionIds: [],
+    }), /checkpoint/);
+    await assert.rejects(() => store.recordLotFailure(run.batchId, "lot-lease", firstLease, "stale failure"), /checkpoint/);
     await store.heartbeatLot(run.batchId, "lot-lease", newLease);
   } finally {
     await scoped?.end();
