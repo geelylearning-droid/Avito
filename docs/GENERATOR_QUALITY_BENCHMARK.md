@@ -622,3 +622,8 @@ The existing three-case offline pipeline regression now asserts the derived angl
 ### P1.49 follow-up — rental-intent wording coverage
 
 The investment selector originally recognized forms such as `для сдачи в аренду` and `арендный доход`, but missed the equally explicit phrase `возможной сдачи в аренду` in the audience context. The three-scenario regression used that wording, so its expected INVESTMENT angle would not be selected. Expanded the bounded phrase matcher to recognize `сдачи в аренду` without requiring the preceding word `для`, and added a focused regression. Owner-occupier primary goals still take precedence over incidental rental mentions.
+
+
+### P1.49 follow-up — no Buyer Brief is not investment intent
+
+A further review found that the shared generator still used the legacy three-angle default when a new-build request had no Buyer Brief at all. That could produce an INVESTMENT variant from a price fact alone. Changed the new-build default to always use the evidence-backed angle selector, passing an optional Buyer Brief. Without a brief, verified layout facts may support FACT_FIRST + LIFESTYLE, but price alone cannot imply investment intent. Explicit `requiredAngles` still override this behavior. Added both a selector-level assertion and a pipeline-level regression with no Buyer Brief.
