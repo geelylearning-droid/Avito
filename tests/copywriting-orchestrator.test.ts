@@ -25,7 +25,7 @@ test("buyer-task skill also activates from audience or research context without 
   assert.ok(skills.includes("BUYER_JTBD"));
 });
 
-test("new-build plan adds narrative and mandatory presentation CTA skills", () => {
+test("new-build plan adds narrative and owner-selected lead-magnet skills", () => {
   const plan = buildCopywritingOrchestrationPlan({
     newBuild: true,
     requiredAngles: ["FACT_FIRST", "LIFESTYLE"],
@@ -41,7 +41,7 @@ test("new-build plan adds narrative and mandatory presentation CTA skills", () =
   assert.ok(plan.skills.includes("NARRATIVE_ARCHITECTURE"));
   assert.ok(plan.skills.includes("NEW_BUILD_OFFER"));
   assert.match(plan.instructions, /Already displayed structured characteristics:/i);
-  assert.match(plan.instructions, /detailed ЖК presentation is the mandatory owner-managed primary lead magnet/i);
+  assert.match(plan.instructions, /use exactly the owner-selected primary lead magnet passed for this lot/i);
   assert.match(plan.instructions, /An attached file is optional/i);
   assert.match(plan.instructions, /explicit Buyer Brief/i);
 });
