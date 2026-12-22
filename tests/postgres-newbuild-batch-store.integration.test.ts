@@ -182,6 +182,46 @@ test("batch migration prevents duplicate content versions after a persistence/ch
 });
 
 
+test("PostgreSQL content-version lookup returns the owner-ranked primary variant first", {
+  skip: !connectionString,
+  timeout: 30_000,
+}, async () => {
+  const schema = `newbuild_batch_variant_order_it_${randomUUID().replace(/-/g, "")}`;
+  const admin = new Pool({ connectionString, max: 1 });
+  let scoped: InstanceType<typeof Pool> | undefined;
+  try {
+    await admin.query(`CREATE SCHEMA "${schema}"`);
+    scoped = new Pool({ connectionString, max: 2, options: `-c search_path=${schema}` });
+    await scoped.query(`CREATE TABLE content_versions (
+      id uuid PRIMARY KEY,
+      generator jsonb NOT NULL DEFAULT '{}'::jsonb,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`);
+    await scoped.query(await readFile(new URL("../migrations/0061_newbuild_batch_checkpoints.sql", import.meta.url), "utf8"));
+    const { PostgresContentStudioStore } = await import("../src/infrastructure/db/postgres-content-studio-store.js");
+    const store = new PostgresContentStudioStore(scoped);
+    const key = "ranked-lot-key";
+    const ids = [randomUUID(), randomUUID(), randomUUID()];
+    await scoped.query(
+      `INSERT INTO content_versions(id,generator,created_at) VALUES
+        ($1,$4::jsonb,now()+interval '1 day'),
+        ($2,$5::jsonb,now()),
+        ($3,$6::jsonb,now()-interval '1 day')`,
+      [
+        ids[0], ids[1], ids[2],
+        JSON.stringify({ batchLotIdempotencyKey: key, angle: "FACT_FIRST", batchVariantRank: 0 }),
+        JSON.stringify({ batchLotIdempotencyKey: key, angle: "LIFESTYLE", batchVariantRank: 1 }),
+        JSON.stringify({ batchLotIdempotencyKey: key, angle: "INVESTMENT", batchVariantRank: 2 }),
+      ],
+    );
+    assert.deepEqual(await store.listBatchLotContentVersionIds(key), ids);
+  } finally {
+    await scoped?.end();
+    await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+    await admin.end();
+  }
+});
+
 test("PostgreSQL batch worker lease heartbeat prevents reclaim until the lease expires", {
   skip: !connectionString,
   timeout: 30_000,
