@@ -209,6 +209,8 @@ Offline tests cover body/PII omission, invalid message records, page argument fo
 
 ### Independent conversation infrastructure — CRM-deferred architecture — 2026-12-23
 
+**Architecture correction:** the earlier audit-event-only proposal and the interim `AVITO_CHAT_MESSAGE_OBSERVED` event adapter are superseded. The durable message body belongs in the encrypted conversation store, not `execution_audit_log`; the duplicate event adapter has been removed. The sync service now calls the canonical persistence adapter directly.
+
 Owner direction: CRM is still under development. The Avito conversation layer must be completed independently now; it must not import CRM schemas, require `personKey`, write `lead_events`, or block inbox ingestion on a future CRM identity bridge.
 
 This checkpoint supersedes the earlier Messenger note that recommended using only `execution_audit_log` and not persisting message bodies. The audit log remains an immutable evidence journal; it is not the conversation store. Conversation history has its own purpose-built PostgreSQL model.
@@ -220,7 +222,7 @@ Implemented on the integration branch:
 - `avito-conversation-storage.ts`: independent storage contracts, AES-256-GCM value encryption/decryption, keyed message-body fingerprints, record validation, and a future identity-link port that is not backed by CRM.
 - `PostgresAvitoConversationStore`: durable idempotent chat/message writes, paginated encrypted conversation/message reads, conflict detection, per-account fenced sync leases, lease renewal, success/failure watermarks and durable sync-run counters.
 - `readAvitoConversationMessages`: a bounded application-level decryption boundary for message content. It returns message content but deliberately does not expose raw provider message IDs or buyer identity. HTTP authorization and UI composition remain separate.
-- `persistAvitoConversationHistory`: deterministic conversation/message identities, exact listing resolution, encrypted provider IDs and encrypted message content. It does not retain participant identity, names, phone numbers, profile URLs or raw provider IDs in plaintext.
+- `persistAvitoConversationPage`: deterministic conversation/message identities, exact listing resolution, encrypted provider IDs and encrypted message content. It does not retain participant identity, names, phone numbers, profile URLs or raw provider IDs in plaintext.
 - `AvitoConversationSyncService`: offline-testable read-only coordinator with bounded pagination, lease fencing, per-chat failure isolation, partial-run reporting and idempotent persistence.
 - `avito-conversation-crypto-config.ts`: fail-closed loading of separate HMAC and AES-256 keys plus key version from private runtime environment variables. No ephemeral/generated fallback keys are permitted.
 
