@@ -162,9 +162,11 @@ test("invalid rows do not reserve lot or external identities against later valid
   assert.deepEqual(duplicateLocation.passport.lots.map((lot) => lot.unitReference), ["1"]);
   assert.equal(duplicateLocation.passport.facts.find((fact) => fact.factKey === "lot.rooms")?.normalizedValue, 2);
 
-  const duplicateExternal = run("building,unit,external_id,rooms\nA,1,developer-1,invalid\nA,2,developer-1,2");
+  const existing = run("building,unit,external_id\nB,2,developer-1");
+  const duplicateExternal = run("building,unit,external_id,rooms\nA,1,developer-1,2\nB,2,developer-1,2", existing.passport);
   assert.equal(duplicateExternal.importedRows, 1);
   assert.equal(duplicateExternal.skippedRows, 1);
   assert.deepEqual(duplicateExternal.passport.lots.map((lot) => lot.unitReference), ["2"]);
   assert.equal(duplicateExternal.passport.lots[0]?.externalPropertyKey, "developer-1");
+  assert.equal(duplicateExternal.updatedLots, 1);
 });
