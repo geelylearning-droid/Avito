@@ -206,6 +206,11 @@ export function preparePassportNewBuildCopywriterInput(
     selectedLotIds: [input.selectedLotId],
   });
   const issues: PassportCopywriterPreparation["issues"] = adapter.adapterIssues.map((issue) => ({ ...issue }));
+  if (!input.brokerPersona) issues.push({
+    code: "agent_profile_missing",
+    severity: "REVIEW",
+    message: "Не настроен публичный профиль ответственного агента. Черновик можно создать, но персональный блок и готовность к публикации требуют заполнения профиля.",
+  });
   if (adapter.passportValidation.status === "BLOCKED") {
     issues.push({ code: "passport_validation_advisory", severity: "REVIEW", message: "В паспорте есть замечания. Их можно учесть при редактировании, но они не останавливают создание черновика." });
   }
