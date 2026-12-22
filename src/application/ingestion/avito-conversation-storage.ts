@@ -71,21 +71,24 @@ export function encryptAvitoValue(
   plaintext: string,
   key: Buffer,
   keyVersion: string,
+  associatedData?: string,
 ): EncryptedAvitoValue {
   if (key.length !== 32) throw new Error("Avito conversation encryption key must be 32 bytes");
   if (!keyVersion.trim()) throw new Error("Encryption key version is required");
   const nonce = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, nonce);
+  if (associatedData !== undefined) cipher.setAAD(Buffer.from(associatedData, "utf8"));
   const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   return { ciphertext, nonce, authTag: cipher.getAuthTag(), keyVersion };
 }
 
-export function decryptAvitoValue(value: EncryptedAvitoValue, key: Buffer): string {
+export function decryptAvitoValue(value: EncryptedAvitoValue, key: Buffer, associatedData?: string): string {
   if (key.length !== 32) throw new Error("Avito conversation encryption key must be 32 bytes");
   if (value.nonce.length !== 12 || value.authTag.length !== 16) {
     throw new Error("Avito conversation encrypted value has invalid AES-GCM parameters");
   }
   const decipher = createDecipheriv("aes-256-gcm", key, value.nonce);
+  if (associatedData !== undefined) decipher.setAAD(Buffer.from(associatedData, "utf8"));
   decipher.setAuthTag(value.authTag);
   return Buffer.concat([decipher.update(value.ciphertext), decipher.final()]).toString("utf8");
 }
