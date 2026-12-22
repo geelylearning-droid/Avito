@@ -31,7 +31,8 @@ export interface CopywriterPerformanceContext {
     confidence: "LOW" | "MEDIUM";
   }>;
 }
-export type EditorialReferencePattern = "SADOVYE_KVARTALY" | "SHAGAL" | "PRIME_PARK" | "CIAN_EXPERT" | "CONCISE_FACTUAL";
+export type EditorialReferencePattern = "SADOVYE_KVARTALY" | "SHAGAL" | "PRIME_PARK" | "CONCISE_FACTUAL";
+export type EditorialTrustPattern = "CIAN_EXPERT";
 
 export interface CopyVariantStrategyMap {
   /** Exact primary goal or a variant-specific requirement, preference, or concern from Buyer Brief; null when no brief was supplied. */
@@ -46,6 +47,8 @@ export interface CopyVariantStrategyMap {
   narrativeLogic: string;
   /** Primary source-derived writing mechanism selected for this variant. */
   referencePattern?: EditorialReferencePattern;
+  /** Optional adviser/trust layer, independent from the property narrative archetype. */
+  trustPattern?: EditorialTrustPattern;
   /** Explicitly provisional buyer-task hypothesis; never a reported buyer need or public claim. */
   buyerHypothesis?: { statement: string; evidenceReferences: string[]; confidence: "LOW" | "MEDIUM" } | null;
 }
