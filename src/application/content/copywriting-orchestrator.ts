@@ -50,13 +50,17 @@ export interface CopywritingOrchestrationPlan {
 }
 
 export function resolveCopywritingSkills(input: CopywritingOrchestrationInput): CopywritingSkillId[] {
-  const selected: CopywritingSkillId[] = CORE_SKILLS.map((skill) => skill.id);
-  if (input.buyerBrief) selected.splice(1, 0, "BUYER_JTBD");
+  const selected = new Set<CopywritingSkillId>(CORE_SKILLS.map((skill) => skill.id));
+  if (input.buyerBrief) selected.add("BUYER_JTBD");
   if (input.newBuild || input.marketingProfile || Object.keys(input.allowedFacts).some((key) =>
     /bedroom|kitchen|layout|courtyard|building|complex|school|kindergarten|walkTime/i.test(key),
-  )) selected.splice(selected.indexOf("HEADLINE"), 0, "NARRATIVE_ARCHITECTURE");
-  if (input.newBuild) selected.push("NEW_BUILD_OFFER");
-  return selected;
+  )) selected.add("NARRATIVE_ARCHITECTURE");
+  if (input.newBuild) selected.add("NEW_BUILD_OFFER");
+  const executionOrder: readonly CopywritingSkillId[] = [
+    "FACT_GOVERNANCE", "BUYER_JTBD", "REFERENCE_CRAFT", "NARRATIVE_ARCHITECTURE",
+    "HEADLINE", "NEW_BUILD_OFFER", "TRUST_AND_AGENT", "EDITORIAL_FINISH",
+  ];
+  return executionOrder.filter((id) => selected.has(id));
 }
 
 export function buildCopywritingOrchestrationPlan(input: CopywritingOrchestrationInput): CopywritingOrchestrationPlan {
