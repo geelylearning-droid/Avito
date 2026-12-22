@@ -171,7 +171,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
     isOperationallyReadyLeadMagnet(asset, asOf) &&
     isLeadMagnetBoundToPassportVersion(asset, input.passportVersion) &&
     ["PRESENTATION", "PAYMENT_CALCULATION", "VIDEO", "FLOOR_PLAN", "NEIGHBORHOOD_GUIDE", "OTHER"].includes(asset.kind));
-  const selectedAsset = readyAssets.find((asset) => assetMatchesCopy(asset, description));
+  const selectedAsset = readyAssets[0];
   // If the owner supplied an optional delivery timeframe, exclude it from
   // property-fact numeric matching so it is not mistaken for a walking-time claim.
   const integrityContent = selectedAsset?.deliverySla
@@ -211,13 +211,13 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const ctaText = extractCtaSentences(description).join(" ");
   const ctaActionCount = countPrimaryCtaActions(ctaText);
   const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
-  // The detailed ЖК presentation is the mandatory owner-managed primary
-  // lead magnet. Its file is not required for the CTA: the owner prepares and
-  // delivers it. Attached presentation metadata may enrich wording, never gate it.
-  const presentationOfferPresent = /презентац[а-яё]*\s+(?:жк|жилого комплекса|проекта)/iu.test(ctaText);
-  const ctaSpecific = presentationOfferPresent &&
+  // Only the first ready asset passed by the passport adapter is the owner's
+  // selected offer. The CTA must name that exact deliverable; never substitute
+  // a presentation or silently accept a different attached asset.
+  const selectedOfferPresent = !!selectedAsset && assetMatchesCopy(selectedAsset, ctaText);
+  const ctaSpecific = selectedOfferPresent &&
     !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
-  const ctaDescribesValue = presentationOfferPresent;
+  const ctaDescribesValue = selectedOfferPresent;
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
   const genericHeading = GENERIC_HEADINGS.test(description);
@@ -325,16 +325,16 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "L1_READY_LEAD_MAGNET",
       criterion: "LEAD_MAGNET",
-      passed: presentationOfferPresent,
-      evidence: presentationOfferPresent ? ["mandatory_detailed_complex_presentation_offer"] : ["mandatory_presentation_cta_missing"],
-      failure: "В каждом объявлении NEW_BUILD предложите подробную презентацию ЖК через один финальный CTA в чате Авито.",
+      passed: selectedOfferPresent,
+      evidence: selectedOfferPresent ? ["owner_selected_offer_named_in_final_cta:" + selectedAsset?.kind] : ["owner_selected_offer_not_named_in_final_cta"],
+      failure: "Если владелец выбрал материал, назовите именно его в одном финальном CTA. Не подменяйте выбранное предложение презентацией.",
     },
     {
       id: "L2_VALUE_AND_SLA",
       criterion: "LEAD_MAGNET",
       passed: ctaExactlyOne && ctaSpecific && ctaDescribesValue,
-      evidence: [...(presentationOfferPresent ? ["detailed_complex_presentation_offer"] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
-      failure: "Обязателен один конкретный финальный CTA с предложением подробной презентации ЖК; generic chat CTA, другое предложение или несколько действий не принимаются.",
+      evidence: [...(selectedOfferPresent ? ["owner_selected_offer:" + selectedAsset?.title] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
+      failure: "Оставьте один финальный CTA в чате Авито и назовите в нём выбранный владельцем материал; не обещайте другой файл или услугу.",
     },
     {
       id: "C1_CLAIMS_AND_LANGUAGE",
@@ -382,8 +382,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (genericHeading) blockers.push("generic_section_heading");
   if (!titleHasDistinctiveProof) blockers.push("title_missing_buyer_relevant_distinction");
   if (!ctaExactlyOne) blockers.push("cta_count_must_equal_one");
-  if (!presentationOfferPresent) blockers.push("mandatory_presentation_cta_missing");
-  if (!ctaSpecific) blockers.push("cta_not_specific");
+  if (selectedAsset && !selectedOfferPresent) blockers.push("owner_selected_lead_magnet_missing_or_not_named");
+  if (selectedAsset && !ctaSpecific) blockers.push("cta_not_specific");
   // An attached presentation may provide more specific wording, but its file is owner-managed and is not required for the CTA.
   if (distanceOnlyClaims.length) blockers.push("distance_without_walking_time");
   if (!factIntegrityPass) blockers.push("fact_integrity_not_pass");
