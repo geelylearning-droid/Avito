@@ -58,5 +58,5 @@ test("batch CSV with no READY primary listings returns a header-only file and ex
 
   assert.equal(result.readyCount, 0);
   assert.equal(result.excludedCount, 1);
-  assert.equal(result.csv.split("\r\n").length, 3);
+  assert.equal(result.csv.split("\r\n").length, 2);
 });
