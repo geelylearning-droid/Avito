@@ -54,6 +54,14 @@ export interface CopyVariant {
   usedFactKeys: string[];
 }
 
+export interface BrokerPersona {
+  /** Fictional or owner-supplied name; never inferred by the model. */
+  fullName: string;
+  role: string;
+  /** Concrete scope of help the person is responsible for. */
+  responsibility: string;
+}
+
 export interface CopywriterInput {
   property: Property;
   listingId?: UUID;
@@ -63,6 +71,8 @@ export interface CopywriterInput {
   maxTitleLength?: number;
   editorialGuidance?: readonly CompetitorEditorialGuidanceItem[];
   buyerBrief?: BuyerBriefInput;
+  /** Optional explicit broker persona. Synthetic fixtures may use fictional identities. */
+  brokerPersona?: BrokerPersona;
   marketingProfile?: ComplexMarketingProfile;
   newBuild?: boolean;
   leadMagnetAssets?: readonly ReadyLeadMagnet[];
@@ -89,6 +99,7 @@ export interface CopywriterModel {
     requiredAngles: CopyVariant["angle"][];
     editorialGuidance?: readonly CompetitorEditorialGuidanceItem[];
     buyerBrief?: BuyerBriefInput;
+    brokerPersona?: BrokerPersona;
     marketingProfile?: ComplexMarketingProfile;
     leadMagnetAssets?: readonly ReadyLeadMagnet[];
     /** Exact values shown in structured listing characteristics for overlap review. */
@@ -184,6 +195,7 @@ export async function generateCopyVariants(
     requiredAngles,
     ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
+    ...(input.brokerPersona ? { brokerPersona: input.brokerPersona } : {}),
     ...(input.marketingProfile ? { marketingProfile: input.marketingProfile } : {}),
     ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets.map(({ kind, title, ready, approved, deliverable, deliverySla, deliverableSummary }) => ({ kind, title, ready, approved, deliverable, ...(deliverySla ? { deliverySla } : {}), ...(deliverableSummary ? { deliverableSummary } : {}) })) } : {}),
     ...(input.displayedCharacteristics?.length ? { displayedCharacteristics: input.displayedCharacteristics } : {}),
@@ -219,7 +231,7 @@ export function variantToContentVersion(
     sellingPoints: [],
     claims,
     generator: {
-      promptVersion: "copywriter-v8-buyer-hypothesis-lineage",
+      promptVersion: "copywriter-v9-reference-persona-lineage",
       ...(input.ownerContext?.length ? { ownerContextSources: input.ownerContext.map(({ artifactId, sourceId, sourceTitle, sha256, capturedAt, text, truncated }) => ({ artifactId, sourceId, sourceTitle, sha256, capturedAt, excerptCharacters: text.length, truncated })) } : {}),
       ...(input.buyerBrief ? { buyerBrief: {
         ...input.buyerBrief,
