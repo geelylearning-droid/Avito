@@ -36,13 +36,14 @@ CREATE TABLE avito_conversation_messages (
   body_ciphertext bytea,
   body_nonce bytea,
   body_auth_tag bytea,
+  body_fingerprint char(64),
   encryption_key_version text,
   safe_metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK (
-    (body_ciphertext IS NULL AND body_nonce IS NULL AND body_auth_tag IS NULL AND encryption_key_version IS NULL)
+    (body_ciphertext IS NULL AND body_nonce IS NULL AND body_auth_tag IS NULL AND body_fingerprint IS NULL AND encryption_key_version IS NULL)
     OR
-    (body_ciphertext IS NOT NULL AND body_nonce IS NOT NULL AND body_auth_tag IS NOT NULL AND encryption_key_version IS NOT NULL)
+    (body_ciphertext IS NOT NULL AND body_nonce IS NOT NULL AND body_auth_tag IS NOT NULL AND body_fingerprint IS NOT NULL AND encryption_key_version IS NOT NULL)
   ),
   UNIQUE (conversation_id, provider_message_ref_hash)
 );
