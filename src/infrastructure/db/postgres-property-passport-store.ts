@@ -434,24 +434,27 @@ export class PostgresPropertyPassportStore {
         !!artifact.url && !artifact.storageRef;
       const isDocx = artifact.mediaType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" &&
         !artifact.url && artifact.storageRef === `artifact:${artifact.id}`;
+      const isCsv = artifact.mediaType === "text/csv" &&
+        !artifact.url && artifact.storageRef === `artifact:${artifact.id}`;
       const bytes = Buffer.from(raw.content);
-      const maxBytes = isDocx ? 5 * 1024 * 1024 : 2 * 1024 * 1024;
-      if ((!isHtml && !isDocx) ||
+      const maxBytes = isDocx || isCsv ? 5 * 1024 * 1024 : 2 * 1024 * 1024;
+      if ((!isHtml && !isDocx && !isCsv) ||
           createHash("sha256").update(bytes).digest("hex") !== artifact.sha256.toLowerCase() ||
           bytes.byteLength !== artifact.byteSize ||
           bytes.byteLength < 1 || bytes.byteLength > maxBytes) {
         throw new Error("Raw source artifact content does not match its passport metadata or configured limits.");
       }
 
-      if (isDocx) {
+      if (isDocx || isCsv) {
         const fileName = (raw.fileName ?? "").replace(/[\\/]/g, "_")
           .replace(/[^\p{L}\p{N}._ -]/gu, "_").trim().slice(0, 255);
         const uploadedBy = raw.uploadedBy?.trim();
-        if (!fileName || !fileName.toLowerCase().endsWith(".docx") ||
+        const expectedExtension = isDocx ? ".docx" : ".csv";
+        if (!fileName || !fileName.toLowerCase().endsWith(expectedExtension) ||
             !uploadedBy || uploadedBy.length > 160) {
-          throw new Error("DOCX uploads require a safe .docx filename and an authenticated uploader ID.");
+          throw new Error(`${expectedExtension.toUpperCase()} uploads require a safe filename and an authenticated uploader ID.`);
         }
-        return { artifact, bytes, kind: "DOCX" as const, fileName, uploadedBy };
+        return { artifact, bytes, kind: isDocx ? "DOCX" as const : "CSV" as const, fileName, uploadedBy };
       }
       return { artifact, bytes, kind: "HTML" as const };
     });
@@ -525,11 +528,11 @@ export class PostgresPropertyPassportStore {
       }
 
       for (const artifact of version.snapshot.artifacts.filter((item) =>
-        item.mediaType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document")) {
+        item.mediaType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || item.mediaType === "text/csv")) {
         const item = preparedById.get(artifact.id);
         if (item) {
-          if (item.kind !== "DOCX" || !artifact.storageRef) {
-            throw new Error("DOCX artifact metadata does not match its upload content.");
+          if ((item.kind !== "DOCX" && item.kind !== "CSV") || !artifact.storageRef) {
+            throw new Error("Uploaded document metadata does not match its stored content.");
           }
           await client.query(
             `INSERT INTO property_passport_upload_artifacts
@@ -563,7 +566,7 @@ export class PostgresPropertyPassportStore {
             String(stored.sha256).trim() !== artifact.sha256.toLowerCase() ||
             Number(stored.byte_size) !== artifact.byteSize ||
             artifact.storageRef !== `artifact:${artifact.id}`) {
-          throw new Error(`DOCX upload artifact ${artifact.id} is missing from durable storage or its metadata does not match.`);
+          throw new Error(`Upload artifact ${artifact.id} is missing from durable storage or its metadata does not match.`);
         }
       }
 
