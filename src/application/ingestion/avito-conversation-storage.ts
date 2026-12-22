@@ -39,6 +39,17 @@ export interface AvitoConversationStorage {
   claimSyncLease(input: { avitoAccountId: number; owner: string; now: string; expiresAt: string }): Promise<boolean>;
   completeSync(input: { avitoAccountId: number; owner: string; completedAt: string; lastObservedMessageAt?: string }): Promise<boolean>;
   failSync(input: { avitoAccountId: number; owner: string; failedAt: string; errorCode: string }): Promise<boolean>;
+  startSyncRun(input: { id: string; avitoAccountId: number; startedAt: string }): Promise<void>;
+  finishSyncRun(input: {
+    id: string;
+    status: "SUCCEEDED" | "FAILED" | "PARTIAL";
+    completedAt: string;
+    chatsRequested: number;
+    chatsReceived: number;
+    messagesReceived: number;
+    messagesSaved: number;
+    errorCode?: string;
+  }): Promise<void>;
 }
 
 export interface AvitoIdentityLink {
