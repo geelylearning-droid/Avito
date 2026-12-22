@@ -169,7 +169,7 @@ function requestPinned(
     const request = transport(url, {
       method: "GET",
       headers: {
-        accept: "text/html,application/xhtml+xml",
+        accept: "text/html,application/xhtml+xml,text/plain,application/octet-stream",
         "accept-encoding": "identity",
         "user-agent": "AvitoContentStudio/1.0 (+public-page-fetch)",
         ...(options.headers ?? {}),
