@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { validatePropertyPassportVersion, type PropertyPassportVersion } from "../src/domain/property-passport.js";
 import { readyLeadMagnetsFromPassportVersion } from "../src/application/property/passport-lead-magnet.js";
+import { isLeadMagnetBoundToPassportVersion, isOperationallyReadyLeadMagnet, type ReadyLeadMagnet } from "../src/application/content/description-intelligence.js";
 
 const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
 
@@ -340,6 +341,18 @@ test("passport lead-magnet handoff uses the exact bound artifact when explicitly
       }],
     },
   };
+  const directAsset: ReadyLeadMagnet = {
+    kind: "PRESENTATION", title: "Презентация ЖК", ready: true, approved: true, deliverable: true,
+    deliverableSummary: "Презентация проекта с планировками и условиями покупки.",
+    deliverySla: "В течение 30 минут",
+    operationalEvidence: {
+      passportMediaId: "media-1", passportArtifactId: "artifact-1",
+      passportVersionId: version.id, passportVersion: version.version,
+      assetLocator: "https://cdn.example/presentation.pdf", sha256: "a".repeat(64),
+    },
+  };
+  assert.equal(isOperationallyReadyLeadMagnet(directAsset, now), true, "the owner-attached artifact has operational evidence");
+  assert.equal(isLeadMagnetBoundToPassportVersion(directAsset, version), true, "the selected artifact is bound to this immutable passport version");
   const assets = readyLeadMagnetsFromPassportVersion(version, "lot-1", now);
   assert.equal(assets.length, 1);
   assert.equal(assets[0]?.operationalEvidence?.passportVersionId, version.id);
