@@ -131,5 +131,5 @@ test("batch CSV export includes every persisted generated draft regardless of ed
   const exportStart = source.indexOf("const batchExportMatch");
   const exportEnd = source.indexOf("const batchResultsMatch", exportStart);
   const exportRoute = source.slice(exportStart, exportEnd);
-  assert.ok(!exportRoute.includes("newBuildAcceptance?.status === \\"READY\\""), "editorial acceptance must not block export");
+  assert.ok(!exportRoute.includes('newBuildAcceptance?.status === "READY"'), "editorial acceptance must not block export");
 });
