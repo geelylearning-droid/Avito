@@ -22,10 +22,11 @@ export class AvitoMcpVasPriceSource {
     }
 
     const identity = record(await this.avito.accountProfile());
-    if (!Number.isSafeInteger(identity?.id) || (identity?.id as number) <= 0) {
+    const userId = identity?.id;
+    if (!Number.isSafeInteger(userId) || (userId as number) <= 0) {
       throw new AvitoIntegrationError("Invalid Avito account identity for VAS price lookup", "CONTRACT");
     }
-    const raw = await this.avito.vasPrices(itemIds, identity.id as number);
+    const raw = await this.avito.vasPrices(itemIds, userId as number);
     if (!Array.isArray(raw)) {
       throw new AvitoIntegrationError("Invalid VAS prices response: expected an array", "CONTRACT");
     }
@@ -40,18 +41,21 @@ export class AvitoMcpVasPriceSource {
     };
     const items: AvitoVasPriceItem[] = raw.map((entry): AvitoVasPriceItem => {
       const row = record(entry);
-      const itemId = row?.itemId;
+      if (!row) throw new AvitoIntegrationError("Invalid VAS item response", "CONTRACT");
+      const itemId = row.itemId;
       if (!Number.isSafeInteger(itemId) || (itemId as number) <= 0 ||
           !requested.has(itemId as number) || seen.has(itemId as number)) {
         throw new AvitoIntegrationError("Invalid, duplicate or unrequested VAS itemId", "CONTRACT");
       }
       seen.add(itemId as number);
-      if (!Array.isArray(row?.vas) || !Array.isArray(row?.stickers ?? [])) {
+      const vas = row.vas;
+      const rawStickers = row.stickers ?? [];
+      if (!Array.isArray(vas) || !Array.isArray(rawStickers)) {
         throw new AvitoIntegrationError("Invalid VAS services/stickers response", "CONTRACT");
       }
 
       const serviceSlugs = new Set<string>();
-      const services = row.vas.map((service): AvitoVasPriceItem["services"][number] => {
+      const services = vas.map((service): AvitoVasPriceItem["services"][number] => {
         const value = record(service);
         const slug = value?.slug;
         if (typeof slug !== "string" || !slug.trim() || slug.length > 100 || serviceSlugs.has(slug)) {
@@ -67,7 +71,7 @@ export class AvitoMcpVasPriceSource {
         };
       });
 
-      const stickers = (row.stickers ?? []).map((sticker): AvitoVasPriceItem["stickers"][number] => {
+      const stickers = rawStickers.map((sticker): AvitoVasPriceItem["stickers"][number] => {
         const value = record(sticker);
         if (!Number.isSafeInteger(value?.id) || (value?.id as number) <= 0 ||
             typeof value?.title !== "string" || typeof value.description !== "string") {
@@ -82,6 +86,6 @@ export class AvitoMcpVasPriceSource {
       return { itemId: itemId as number, services, stickers };
     });
 
-    return { userId: identity.id as number, items };
+    return { userId: userId as number, items };
   }
 }
