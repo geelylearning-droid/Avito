@@ -387,11 +387,16 @@ Owner decision: CRM is still being developed and is deliberately deferred. Compl
 
 Current integration-branch implementation includes purpose-built PostgreSQL conversation/message storage (migrations 0068–0070), AES-256-GCM encryption for provider IDs and message content, HMAC-scoped idempotency, exact listing association, per-account sync leases, durable sync-run counters, and an offline-testable read-only sync coordinator. No CRM table, `personKey`, lead event or inferred buyer identity is required.
 
+**Webhook foundation added on 2026-12-23:** the verified Avito envelope is normalized into a keyed, encrypted PostgreSQL inbox; the inbox store supports idempotent accept, `SKIP LOCKED` batch claims, expiring leases, acknowledgement, bounded exponential retry and dead-letter state. An offline worker processes decrypted payloads through an injected handler. This is not yet a public receiver route or active Avito subscription.
+
 Next gates, in order:
-1. Add retention/deletion and encryption-key rotation/re-encryption procedures before long-term production storage.
-2. Add a durable webhook receiver and event ingestion; overlap-based incremental message sync is now implemented, while the provider's 1000-offset history cap remains explicitly PARTIAL.
-3. Add a scheduler/runtime lifecycle with health checks and safe restart/recovery; keep it disabled until an owner-authorized Avito account connection is available.
-4. Build inbox/query HTTP APIs and operator UI over the existing storage read port and controlled decryption service; never expose raw provider IDs or decrypted bodies in logs.
-5. Only after CRM is ready, implement its explicit identity mapping contract through the future identity-link port. No CRM coupling is allowed before then.
+1. Finish HTTP webhook ingress with the upstream-documented secret-in-path authentication (no invented signature header), bounded body/deadline, verification-ping handling and durable-commit-before-ack. Keep subscription registration and public activation disabled.
+2. Add a conversation-specific sync handler that consumes inbox events, resolves only the exact account/chat/listing association, and reuses encrypted message persistence; keep the existing polling sync as reconciliation/fallback.
+3. Add retention/deletion and encryption-key rotation/re-encryption procedures before long-term production storage.
+4. Add a scheduler/runtime lifecycle with health checks, bounded concurrency and safe restart/recovery; keep it disabled until an owner-authorized Avito account connection is available.
+5. Build inbox/query HTTP APIs and operator UI over the existing storage read port and controlled decryption service; never expose raw provider IDs or decrypted bodies in logs.
+6. Only after CRM is ready, implement its explicit identity mapping contract through the future identity-link port. No CRM coupling is allowed before then.
+
+Overlap-based incremental polling is implemented; the provider's 1000-offset history cap remains explicitly PARTIAL. No live Avito account call, CRM operation, outbound message, OpenAI API request, deployment or publication is part of this infrastructure milestone.
 
 No live Avito account call, CRM operation, outbound message, OpenAI API request, deployment or publication is part of this infrastructure milestone.
