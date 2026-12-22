@@ -45,6 +45,8 @@ export interface GenerateNewBuildBatchInput<TResult> {
   claimLot?: (args: { lotId: string; idempotencyKey: string }) => Promise<string | boolean | null>;
   /** Persist per-lot failures so a resumed batch retries only unfinished lots. */
   recordFailure?: (args: { lotId: string; idempotencyKey: string; leaseToken?: string; error: string }) => Promise<void>;
+  /** Release worker-local resources only after result/failure checkpointing finishes. */
+  releaseLot?: (args: { lotId: string; leaseToken?: string }) => void;
   /** A blocked result is persisted but is not retried on an unchanged batch. */
   isBlocked?: (result: TResult) => boolean;
 }
@@ -159,6 +161,8 @@ export async function generateNewBuildBatch<TResult>(
           persistedError = message + "; failure checkpoint could not be saved: " + checkpointMessage;
         }
         results.push({ lotId, idempotencyKey, status: "FAILED", error: persistedError });
+      } finally {
+        input.releaseLot?.({ lotId, leaseToken });
       }
     }
   });
