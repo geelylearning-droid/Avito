@@ -367,7 +367,7 @@ test("an owner-selected lead magnet is named in the final CTA, not merely in the
     facts,
     leadMagnetAssets: [asset],
   });
-  assert.equal(inFinalCta.quality.leadMagnet.issues.length, 0, "the final CTA names the selected asset and its configured buyer value");
+  assert.equal(inFinalCta.quality.leadMagnet.issues.length, 0, "the final CTA names the selected asset and its configured buyer value: " + JSON.stringify(inFinalCta.quality.leadMagnet.issues));
 });
 
 test("unmatched numeric claims require review; unsupported declared claims block", () => {
