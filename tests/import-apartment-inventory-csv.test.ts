@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { importApartmentInventoryCsv } from "../src/application/property/import-apartment-inventory-csv.js";
+import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
+
+function passport(): PropertyPassportDraft {
+  return {
+    schemaVersion: "1.1",
+    passportId: "passport-1",
+    createdAt: "2026-12-22T10:00:00.000Z",
+    complex: { id: "complex-1", name: "Тестовый ЖК", city: "Воронеж" },
+    buildings: [],
+    lots: [],
+    sources: [],
+    artifacts: [],
+    evidence: [],
+    facts: [],
+    applicability: [],
+    media: [],
+  };
+}
+
+function run(csv: string, current = passport()) {
+  let sequence = 0;
+  const bytes = new TextEncoder().encode(csv);
+  return importApartmentInventoryCsv({
+    passport: current,
+    versionNumber: 1,
+    fileName: "inventory.csv",
+    uploadedBy: "operator",
+    bytes,
+    capturedAt: "2026-12-22T10:00:00.000Z",
+    createId: (kind) => `${kind}-${++sequence}`,
+  });
+}
+
+test("imports semicolon-delimited Russian inventory and retains per-cell evidence", () => {
+  const result = run("Корпус;Квартира;Комнаты;Площадь;Этаж;Цена\nКорпус 1;101;2;54,5;3;12500000\nКорпус 1;102;1;38,2;4;8900000");
+  assert.equal(result.importedRows, 2);
+  assert.equal(result.createdBuildings, 1);
+  assert.equal(result.createdLots, 2);
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.passport.facts.length, 8);
+  assert.ok(result.passport.facts.every((fact) => fact.status === "CANDIDATE"));
+  assert.ok(result.passport.facts.every((fact) => result.passport.evidence.some((evidence) => evidence.id === fact.evidenceId && evidence.artifactId === result.artifactId)));
+  assert.equal(result.passport.lots[0]?.unitReference, "101");
+});
+
+test("supports quoted delimiters, escaped quotes, BOM and UTF-8", () => {
+  const result = run('\uFEFFbuilding,unit,property_type,area\n"Корпус, А",1,"Квартира ""евро""",42.5');
+  assert.equal(result.importedRows, 1);
+  assert.equal(result.passport.buildings[0]?.name, "Корпус, А");
+  assert.equal(result.passport.facts[0]?.normalizedValue, "Квартира \"евро\"");
+});
+
+test("row-level validation skips malformed rows without creating partial lots", () => {
+  const result = run("building,unit,rooms,area\nBlock A,1,2,48\nBlock A,2,one,52\nBlock A,3,1,39");
+  assert.equal(result.importedRows, 2);
+  assert.equal(result.createdLots, 2);
+  assert.equal(result.skippedRows, 1);
+  assert.deepEqual(result.errors.map((error) => error.row), [3]);
+  assert.deepEqual(result.passport.lots.map((lot) => lot.unitReference), ["1", "3"]);
+});
+
+test("requires explicit building and unit columns and rejects malformed CSV quoting", () => {
+  assert.throws(() => run("unit,price\n1,100"), /Обязательные колонки/);
+  assert.throws(() => run('building,unit\nA,1\nB,"2'), /незакрытую кавычку/);
+});
+
+test("re-import resolves existing lots by stable external key and updates candidate facts", () => {
+  const first = run("building,unit,external_id,area\nA,101,developer-1,45");
+  const second = run("building,unit,external_id,area\nA,101,developer-1,47", first.passport);
+  assert.equal(second.createdLots, 0);
+  assert.equal(second.updatedLots, 1);
+  assert.equal(second.passport.lots.length, 1);
+  assert.equal(second.passport.lots[0]?.externalPropertyKey, "developer-1");
+  assert.equal(second.passport.facts.filter((fact) => fact.factKey === "lot.total_area" && fact.status === "CANDIDATE").length, 1);
+  assert.equal(second.passport.facts.find((fact) => fact.factKey === "lot.total_area")?.normalizedValue, 47);
+});
+
+test("identical file hash is idempotent and does not append another artifact", () => {
+  const first = run("building,unit\nA,1");
+  const second = run("building,unit\nA,1", first.passport);
+  assert.equal(second.duplicateFile, true);
+  assert.equal(second.passport.artifacts.length, 1);
+  assert.equal(second.importedRows, 0);
+});
+
+test("developer inventory facts stay candidates and do not assert agency ownership", () => {
+  const result = run("building,unit,price\nA,1,10000000");
+  assert.equal(result.passport.sources[0]?.authority, "OPERATOR_CONFIRMATION");
+  assert.equal(result.passport.facts[0]?.status, "CANDIDATE");
+  assert.equal(result.passport.sources[0]?.title.includes("inventory.csv"), true);
+});
