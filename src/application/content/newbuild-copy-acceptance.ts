@@ -234,9 +234,15 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const ctaSpecific = selectedOfferNamed &&
     !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
   const ctaDescribesValue = selectedOfferValueDescribed;
+  const ctaStartIndex = ctaText ? description.toLocaleLowerCase("ru").lastIndexOf(ctaText.toLocaleLowerCase("ru")) : -1;
+  const brokerParagraphsBeforeCta = ctaStartIndex >= 0
+    ? description.slice(0, ctaStartIndex).split(/\\n\\s*\\n/u)
+    : [];
   const brokerProfileExpressed = !!input.brokerPersona &&
-    [input.brokerPersona.fullName, input.brokerPersona.role, input.brokerPersona.responsibility]
-      .every((value) => description.toLocaleLowerCase("ru").includes(value.trim().toLocaleLowerCase("ru")));
+    brokerParagraphsBeforeCta.some((paragraph) =>
+      [input.brokerPersona!.fullName, input.brokerPersona!.role, input.brokerPersona!.responsibility]
+        .every((value) => paragraph.toLocaleLowerCase("ru").includes(value.trim().toLocaleLowerCase("ru"))),
+    );
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
   const genericHeading = GENERIC_HEADINGS.test(description);
