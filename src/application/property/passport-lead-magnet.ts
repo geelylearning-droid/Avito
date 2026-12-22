@@ -47,7 +47,9 @@ export function readyLeadMagnetsFromPassportVersion(
     if (!artifact) continue;
     const assetLocator = artifact.storageRef ?? artifact.url ?? "artifact:" + artifact.id;
     const asset: ReadyLeadMagnet = {
-      kind: kindByMediaKind[media.kind],
+      kind: media.kind === "DOCUMENT" && /расч[её]т[^.!?\n]{0,40}платеж/i.test((media.displayLabel ?? "") + " " + summary)
+        ? "PAYMENT_CALCULATION"
+        : kindByMediaKind[media.kind],
       title: media.displayLabel?.trim() || "Подробная презентация ЖК",
       ready: true,
       approved: true,
