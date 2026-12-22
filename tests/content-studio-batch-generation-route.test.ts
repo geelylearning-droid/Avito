@@ -122,7 +122,8 @@ test("batch generation refuses new runs and pauses recovery when no model creden
 test("batch CSV export includes every persisted generated draft regardless of editorial acceptance", () => {
   assert.ok(source.includes("const batchExportMatch = requestUrl.pathname.match"));
   assert.ok(source.includes("/export\\.csv"));
-  assert.ok(source.includes("buildNewBuildBatchCsvExport"));
+  assert.ok(source.includes("buildNewBuildBatchCsvExportFromPersisted"));
+  assert.ok(source.includes("contentVersions: versions"));
   assert.ok(source.includes("getVersion(run.passportId, run.passportVersion)"));
   assert.ok(source.includes('"Content-Type": "text/csv; charset=utf-8"'));
   assert.ok(source.includes("X-Content-Studio-Exported-Count"));
