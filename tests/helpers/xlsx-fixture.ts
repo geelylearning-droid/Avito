@@ -31,7 +31,7 @@ export function makeStoredZip(entries: Array<{ name: string; content: string; co
     central.writeUInt32LE(crc, 16); central.writeUInt32LE(compressedData.length, 20); central.writeUInt32LE(data.length, 24);
     central.writeUInt16LE(name.length, 28); central.writeUInt32LE(localOffset, 42);
     centralParts.push(central, name);
-    localOffset += local.length + name.length + compressedData.length;
+    localOffset += local.length + name.length + compressedData.length + (entry.dataDescriptor ? 16 : 0);
   }
   const directory = Buffer.concat(centralParts);
   const eocd = Buffer.alloc(22);
