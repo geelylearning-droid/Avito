@@ -204,6 +204,9 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       );
 
       const leaseNow = "2026-12-23T10:00:00.000Z";
+      await conversationStore.startSyncRun({
+        id: "00000000-0000-4000-8000-000000000068", avitoAccountId: 123456, startedAt: leaseNow,
+      });
       assert.equal(await conversationStore.claimSyncLease({
         avitoAccountId: 123456, owner: "sync-run-a", now: leaseNow, expiresAt: "2026-12-23T10:05:00.000Z",
       }), true);
@@ -214,6 +217,11 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         avitoAccountId: 123456, owner: "sync-run-a", completedAt: "2026-12-23T10:02:00.000Z",
         lastObservedMessageAt: "2026-12-23T10:01:00.000Z",
       }), true);
+      await conversationStore.finishSyncRun({
+        id: "00000000-0000-4000-8000-000000000068", status: "SUCCEEDED",
+        completedAt: "2026-12-23T10:02:00.000Z", chatsRequested: 100, chatsReceived: 1,
+        messagesReceived: 1, messagesSaved: 1,
+      });
       assert.equal(await conversationStore.claimSyncLease({
         avitoAccountId: 123456, owner: "sync-run-b", now: "2026-12-23T10:03:00.000Z", expiresAt: "2026-12-23T10:08:00.000Z",
       }), true, "a completed sync releases its lease");
