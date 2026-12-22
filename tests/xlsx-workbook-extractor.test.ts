@@ -31,8 +31,7 @@ test("rejects path traversal and unsupported workbook parts before parsing", asy
   await assert.rejects(() => extractXlsxWorkbook(new Uint8Array([0x50, 0x4b, 0x03, 0x04])), /byte limit|end-of-central/i);
 });
 
-test("rejects malformed worksheet XML and oversized row coordinates", async () => {
-  const bytes = makeXlsxFixture();
-  const result = await extractXlsxWorkbook(bytes);
-  assert.equal(result.sheets[0]?.rows.length, 3);
+test("rejects malformed worksheet XML and oversized cell coordinates", async () => {
+  await assert.rejects(() => extractXlsxWorkbook(makeXlsxFixture({ malformedWorksheet: true })), /malformed XML/i);
+  await assert.rejects(() => extractXlsxWorkbook(makeXlsxFixture({ oversizedCell: true })), /outside configured row\/column limits/i);
 });
