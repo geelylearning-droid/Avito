@@ -939,11 +939,16 @@ function analyzeQuality(
     ? [...new Set(ownerSelectedOfferKinds)]
     : [...new Set(detectedLeadMagnetKinds.filter((kind) => !(kind === "FLOOR_PLAN" && presentationContainsFloorPlan)))];
   const readyAssets = assets.filter((asset) => isOperationallyReadyLeadMagnet(asset));
-  // Every promised lead magnet, including a presentation, must match the
-  // owner-selected asset attached to the current passport version.
-  const leadMagnetIssues = proposedLeadMagnetKinds
-    .filter((kind) => !readyAssets.some((asset) => asset.kind === kind))
-    .map((kind) => "В тексте обещан материал типа " + kind + ", но нет подтверждённого готового и доступного файла из текущего паспорта.");
+  // The passport adapter supplies at most one owner-selected offer. Its exact
+  // title must appear in the copy; a different material of the same kind is
+  // not an acceptable substitute.
+  const selectedOfferNotNamed = assets.length > 0 && ownerSelectedOfferKinds.length === 0;
+  const leadMagnetIssues = [
+    ...proposedLeadMagnetKinds
+      .filter((kind) => !readyAssets.some((asset) => asset.kind === kind))
+      .map((kind) => "В тексте обещан материал типа " + kind + ", но нет подтверждённого готового и доступного файла из текущего паспорта."),
+    ...(selectedOfferNotNamed ? ["Выбранное владельцем предложение не названо в тексте объявления. Используйте точное название выбранного материала, не подменяя его другим типом предложения."] : []),
+  ];
 
   const words = description.match(/[\p{L}\p{N}]+/gu) ?? [];
   const sentenceWordCounts = sentences.map((sentence) => sentence.match(/[\p{L}\p{N}]+/gu)?.length ?? 0);
