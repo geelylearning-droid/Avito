@@ -99,6 +99,40 @@ Important limitations:
 
 Do not enable v2 profile writes, legacy reports, ID mapping or upload based only on this secondary repository.
 
+
+### Current v4 response contract extracted for adapter tests
+
+A public mirror of the Avito OpenAPI source was inspected at
+https://github.com/MissiaL/avito-api/blob/main/references/avito-api-openapi.json.
+It reproduces the Autoload v4 paths and schemas recorded in our internal snapshot.
+The mirror is secondary evidence and must be replaced/checked against the current official source before enabling production calls.
+
+**History** — `GET /autoload/v4/uploads`:
+- query: `perPage` default 10, range 1..50; `page` default 1, minimum 1; optional RFC3339 `dateFrom` and `dateTo`;
+- response: `uploads[]` plus `meta { page, pages, perPage, total }`.
+
+**Current / last successful upload** — the two single-resource GET methods return `UploadAutoloadV4`:
+- required: `upload_id`, `stats`, `events[]`, `feed_urls[]`;
+- optional/nullable: `source`, `started_at`, `status`;
+- status values: `processing`, `success`, `success_warning`, `error`;
+- `stats` is a nested section tree; do not infer success from the upload-level status alone.
+
+**Per-lot results** — `GET .../current/items` and `GET .../last_successful/items`:
+- optional query filters: `query` (source feed `Id` values) and `sections`;
+- `perPage` default 20, range 1..100; `page` default 1, minimum 1;
+- response: `items[]` plus the same pagination metadata;
+- item identity: `ad_id` is the source feed `Id`; `avito_id` is nullable;
+- item section and messages carry the actual per-item outcome; messages have `error`, `warning`, `alarm` or `info` types;
+- `avito_status` may be `active`, `old`, `blocked`, `rejected`, `archived` or `removed`, and is nullable.
+
+The current branch adds typed, read-only methods to the existing `AvitoReadOnlyApi` for these five v4 operations. Parsers reject unknown status values and malformed pagination instead of silently mapping them to success/zero. They use the existing OAuth client and bounded read retry behavior; they are not exposed to the UI or marked executable in the registry.
+
+### Authentication compatibility blocker
+
+The OpenAPI mirror exposes an Authorization Bearer header for Autoload. Its `AuthorizationCode` OAuth scheme lists scope `autoload:reports`; its `ClientCredentials` scheme does not list that scope. Our existing `AvitoOAuthClient` implements `client_credentials` only.
+
+Therefore the read adapter's unit tests prove request construction and response parsing, **not that the current Content Studio credential flow is authorized for Autoload**. Before enabling the adapter, confirm whether the intended owner account can use client credentials for these endpoints or whether a separate authorization-code grant is required. Do not silently add an OAuth flow or request scopes without confirming the account model and official requirements.
+
 ## 3. Application architecture: reuse, do not duplicate
 
 Existing application components to reuse:
