@@ -19,6 +19,7 @@ export interface CreateNewBuildBatchRunInput {
   passportVersion: number;
   constructionStage: "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN";
   generationContextHash: string;
+  generationContext: Record<string, unknown>;
   selectedLotIds: readonly string[];
 }
 export interface NewBuildBatchRun {
@@ -27,6 +28,7 @@ export interface NewBuildBatchRun {
   passportVersion: number;
   constructionStage: CreateNewBuildBatchRunInput["constructionStage"];
   generationContextHash: string;
+  generationContext: Record<string, unknown>;
   selectedLotIds: string[];
   status: "QUEUED" | "RUNNING" | "PARTIAL" | "COMPLETED" | "FAILED";
   requestedCount: number;
@@ -62,6 +64,8 @@ function rowToRun(row: Record<string, unknown>): NewBuildBatchRun {
     passportVersion: Number(row.passport_version),
     constructionStage: String(row.construction_stage) as NewBuildBatchRun["constructionStage"],
     generationContextHash: String(row.generation_context_hash),
+    generationContext: row.generation_context && typeof row.generation_context === "object" && !Array.isArray(row.generation_context)
+      ? row.generation_context as Record<string, unknown> : {},
     selectedLotIds: Array.isArray(row.selected_lot_ids) ? row.selected_lot_ids.map(String) : [],
     status: String(row.status) as NewBuildBatchRun["status"],
     requestedCount: Number(row.requested_count),
@@ -102,12 +106,12 @@ export class PostgresNewBuildBatchStore {
       const key = batchIdempotencyKey(input);
       const inserted = await client.query(
         `INSERT INTO newbuild_batch_runs
-          (batch_id,idempotency_key,passport_id,passport_version,construction_stage,generation_context_hash,selected_lot_ids,status,requested_count,unique_count)
-         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,'QUEUED',$8,$9)
+          (batch_id,idempotency_key,passport_id,passport_version,construction_stage,generation_context_hash,generation_context,selected_lot_ids,status,requested_count,unique_count)
+         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,'QUEUED',$9,$10)
          ON CONFLICT (idempotency_key) DO UPDATE SET updated_at=now()
          RETURNING *`,
         [randomUUID(), key, input.passportId.trim(), input.passportVersion, input.constructionStage,
-          input.generationContextHash, JSON.stringify(input.selectedLotIds.map((id) => id.trim())), input.selectedLotIds.length, uniqueIds.length],
+          input.generationContextHash, JSON.stringify(input.generationContext), JSON.stringify(input.selectedLotIds.map((id) => id.trim())), input.selectedLotIds.length, uniqueIds.length],
       );
       const row = inserted.rows[0];
       if (!row) throw new Error("Could not create or resume the batch run.");
@@ -115,6 +119,7 @@ export class PostgresNewBuildBatchStore {
       if (run.passportId !== input.passportId.trim() || run.passportVersion !== input.passportVersion ||
           run.constructionStage !== input.constructionStage ||
           run.generationContextHash !== input.generationContextHash ||
+          JSON.stringify(run.generationContext) !== JSON.stringify(input.generationContext) ||
           JSON.stringify(run.selectedLotIds) !== JSON.stringify(input.selectedLotIds.map((id) => id.trim()))) {
         throw new Error("Batch idempotency key collision or immutable input mismatch.");
       }
@@ -135,6 +140,17 @@ export class PostgresNewBuildBatchStore {
     } finally {
       client.release();
     }
+  }
+
+  async listRecoverableRuns(limit = 50): Promise<NewBuildBatchRun[]> {
+    const result = await this.pool.query(
+      `SELECT * FROM newbuild_batch_runs
+       WHERE status IN ('QUEUED','RUNNING')
+       ORDER BY created_at ASC
+       LIMIT $1`,
+      [Math.max(1, Math.min(200, Math.trunc(limit)))],
+    );
+    return result.rows.map(rowToRun);
   }
 
   async getRun(batchId: string): Promise<NewBuildBatchRun | undefined> {
