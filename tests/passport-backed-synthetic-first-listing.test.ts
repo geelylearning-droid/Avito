@@ -46,7 +46,7 @@ test("passport-backed synthetic walkthrough prepares, reviews, and exports one s
   assert.ok(result.listing.variants.every((variant) => variant.strategyMap?.referencePattern === "CONCISE_FACTUAL" && variant.strategyMap?.trustPattern === "CIAN_EXPERT"),
     "the property narrative method and adviser trust layer must survive as separate metadata");
   assert.match(result.listing.description, /Анна Соколова, брокер по новостройкам/u);
-  assert.match(result.listing.description, /С выбором помогает Анна Соколова, брокер по новостройкам: она разбирает планировки/u);
+  assert.match(result.listing.description, /За разбор планировок и сопоставление требований покупателя с характеристиками квартиры отвечает Анна Соколова, брокер по новостройкам/u);
   assert.ok(result.listing.description.endsWith("Запросите подробную презентацию ЖК в чате Авито."),
     "the presentation CTA must remain the single final action after the broker paragraph");
   assert.doesNotMatch(result.listing.title + result.listing.description, /54[,.]6\s*м²|7 этаж|2-комнатн|\d[\d\s,.]*\s*(?:₽|руб)/iu,
