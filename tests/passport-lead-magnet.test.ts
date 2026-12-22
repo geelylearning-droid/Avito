@@ -47,6 +47,30 @@ test("prefers an exact-lot presentation over a complex-level presentation", () =
   assert.equal(assets[0]?.operationalEvidence?.passportMediaId, "media-lot");
 });
 
+test("an unavailable owner-selected asset never falls back to another attached offer", () => {
+  const base = passport();
+  const fallback = { ...base.snapshot.media[0]!, id: "media-fallback", leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: false } };
+  const selected = {
+    ...base.snapshot.media[0]!,
+    id: "media-selected-unavailable",
+    displayLabel: "Выбранный владельцем видеообзор",
+    kind: "VIDEO" as const,
+    leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: true },
+  };
+  const version = {
+    ...base,
+    snapshot: {
+      ...base.snapshot,
+      media: [fallback, selected],
+      artifacts: [
+        ...base.snapshot.artifacts,
+        { ...base.snapshot.artifacts[0]!, id: "artifact-selected-unavailable", sha256: "invalid-digest" },
+      ],
+    },
+  } as unknown as PropertyPassportVersion;
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(version, "lot-1", at), []);
+});
+
 test("document payment calculations and other-kind neighborhood guides retain their declared lead-magnet types", () => {
   const payment = readyLeadMagnetsFromPassportVersion(passport("DRAFT", {
     kind: "DOCUMENT",
