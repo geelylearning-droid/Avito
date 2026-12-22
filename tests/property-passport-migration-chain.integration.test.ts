@@ -10,6 +10,7 @@ import { isMigrationFile } from "../src/infrastructure/db/migration-file-filter.
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
 import { PostgresPropertyResearchStore } from "../src/infrastructure/db/postgres-property-research-store.js";
+import { PostgresAgentProfileStore } from "../src/infrastructure/db/postgres-agent-profile-store.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import type { ContentVersion, Property } from "../src/domain/model.js";
@@ -96,6 +97,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
     assert.ok(expectedFiles.includes("0062_newbuild_batch_context_recovery.sql"));
     assert.ok(expectedFiles.includes("0063_newbuild_batch_lease_fencing.sql"));
     assert.ok(expectedFiles.includes("0064_newbuild_batch_lease_expiry.sql"));
+    assert.ok(expectedFiles.includes("0067_content_studio_agent_profile.sql"));
 
     const first = await runMigrations(url);
     assert.equal(first.code, 0, "fresh-database migration run failed:\n" + first.output);
@@ -128,6 +130,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "content_operator_reviews",
         "newbuild_batch_runs",
         "newbuild_batch_lot_checkpoints",
+        "content_studio_agent_profile",
       ];
       const tables = await pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
@@ -136,6 +139,17 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       for (const table of requiredTables) {
         assert.ok(tableNames.has(table), "missing migrated passport table " + table);
       }
+
+      const agentProfileStore = new PostgresAgentProfileStore(pool);
+      const savedAgentProfile = await agentProfileStore.save({
+        fullName: "Синтетический Агент",
+        role: "Специалист по новостройкам",
+        companyName: "Тестовое агентство",
+        responsibility: "Подбор квартиры и сопровождение покупки",
+      });
+      assert.equal(savedAgentProfile.fullName, "Синтетический Агент");
+      assert.equal((await agentProfileStore.get())?.responsibility, "Подбор квартиры и сопровождение покупки",
+        "the single-operator profile must round-trip through the migrated PostgreSQL table");
 
       const batchContextColumn = await pool.query<{ column_name: string }>(
         "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='newbuild_batch_runs' AND column_name='generation_context'",
