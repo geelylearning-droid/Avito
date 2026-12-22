@@ -172,7 +172,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.doesNotMatch(request.instructions, /include at least two available core unit parameters/i);
     assert.match(request.instructions, /otherwise lead with the strongest distinctive practical feature in allowedFacts/i);
     assert.doesNotMatch(request.instructions, /the first 200 characters do the first-screen work together/i);
-    assert.match(request.instructions, /title must quantify one such buyer-relevant differentiator with its exact supplied value/i);
+    assert.match(request.instructions, /title must state one such buyer-relevant differentiator using its exact supplied fact\/value; the value may be numeric or qualitative/i);
     assert.match(request.instructions, /Prefer a second buyer-relevant supporting fact in the opening when available/i);
     assert.match(request.instructions, /not a rhetorical question/i);
     assert.match(request.instructions, /not permission to repeat every structured characteristic/i);
