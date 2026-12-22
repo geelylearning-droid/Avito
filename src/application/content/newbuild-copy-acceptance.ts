@@ -119,7 +119,7 @@ function priceFactRepeatedInDescription(fact: VerifiedPropertyFact | undefined, 
 }
 
 function normalizeLeadMagnetCopy(value: string): string {
-  return value.toLocaleLowerCase("ru").replace(/[«»„“"'.,:;!?()\\[\\]{}—–-]/gu, " ").replace(/\\s+/gu, " ").trim();
+  return value.toLocaleLowerCase("ru").replace(/[«»„“"'.,:;!?()—–-]/gu, " ").replace(/\s+/gu, " ").trim();
 }
 
 function assetTitleMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
