@@ -122,10 +122,12 @@ export class AvitoMcpSidecar {
       windowsHide: true,
     });
 
-    this.child.stderr.resume(); // Drain diagnostics; stdout is reserved for MCP JSON-RPC frames.\n    this.lines = createInterface({ input: this.child.stdout });
+    this.child = child;
+    child.stderr.resume(); // Drain diagnostics; stdout is reserved for MCP JSON-RPC frames.
+    this.lines = createInterface({ input: child.stdout });
     this.lines.on("line", (line) => this.onLine(line));
-    this.child.on("error", (error) => this.failAll(error));
-    this.child.on("exit", (code, signal) => {
+    child.on("error", (error) => this.failAll(error));
+    child.on("exit", (code, signal) => {
       this.failAll(new Error(`Avito MCP sidecar exited (code=${code ?? "null"}, signal=${signal ?? "none"})`));
     });
 
