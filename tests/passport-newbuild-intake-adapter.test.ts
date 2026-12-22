@@ -1488,7 +1488,7 @@ test("passport copywriter passes verified lot characteristics to description ove
 });
 
 
-test("owner-attached presentation reaches the copywriter without approval workflow", async () => {
+test("explicitly owner-selected presentation reaches the copywriter without a separate approval workflow", async () => {
   const base = passport();
   const version = {
     ...versionFromPassport({
