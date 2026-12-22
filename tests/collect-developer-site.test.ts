@@ -399,3 +399,34 @@ test("collector skips robots-disallowed child HTML and editable documents", asyn
   assert.ok(result.skipped.some(item => item.url.endsWith("/files/passport.docx") && /robots\.txt disallows/i.test(item.reason)));
   assert.deepEqual(requested, ["/robots.txt", "/project"]);
 });
+
+
+test("caller-supplied seed snapshots cannot bypass robots.txt", async () => {
+  const requested: string[] = [];
+  const seedHtml = "<html><head><title>ЖК Речной парк</title></head><body></body></html>";
+  await assert.rejects(() => collectDeveloperSiteCandidates(`${origin}/blocked-project`, {
+    source: {
+      id: "robots-snapshot-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A", title: "Synthetic official developer site", url: origin,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-22T12:00:00.000Z",
+    },
+    observedAt: "2026-12-22T12:00:00.000Z",
+    seedPageSnapshot: {
+      finalUrl: `${origin}/blocked-project`,
+      body: seedHtml,
+      bodyBytes: new Uint8Array(Buffer.from(seedHtml)),
+      contentType: "text/html",
+    },
+    seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-robots-snapshot" },
+    assignPage: () => undefined,
+    createId: kind => kind + "-snapshot",
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async url => {
+        requested.push(url.pathname);
+        return { statusCode: 200, headers: { "content-type": "text/plain" }, body: "User-agent: AvitoContentStudio\\nDisallow: /blocked-project" };
+      },
+    },
+  }), /robots\.txt disallows/i);
+  assert.deepEqual(requested, ["/robots.txt"]);
+});
