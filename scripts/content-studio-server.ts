@@ -76,6 +76,8 @@ import { HostRateLimiter } from "../src/integrations/property-collector/host-rat
 import { fetchPublicHtml } from "../src/integrations/property-collector/safe-http-fetcher.js";
 import { extractStructuredPropertyPage } from "../src/integrations/property-collector/structured-page-extractor.js";
 import { buildListingDocx } from "../src/integrations/content-export/docx-listing-export.js";
+import { PostgresAvitoWebhookInboxStore } from "../src/infrastructure/db/postgres-avito-webhook-inbox-store.js";
+import { handleAvitoWebhookIngress, type AvitoWebhookIngressConfig } from "../src/integrations/avito/webhook-ingress.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
 const isLoopbackHost = host === "127.0.0.1" || host === "::1" || host === "localhost";
@@ -90,6 +92,41 @@ const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
 const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
+const avitoWebhookSecret = process.env.AVITO_WEBHOOK_SECRET?.trim();
+const avitoWebhookPath = process.env.AVITO_WEBHOOK_PATH?.trim() || "/avito/webhook";
+let avitoWebhookIngressConfig: AvitoWebhookIngressConfig | undefined;
+const avitoWebhookInboxStore = pool ? new PostgresAvitoWebhookInboxStore(pool) : undefined;
+if (avitoWebhookSecret) {
+  const hmacKey = process.env.AVITO_CONVERSATION_HMAC_KEY?.trim();
+  const encryptionKeyBase64 = process.env.AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64?.trim();
+  if (Buffer.byteLength(avitoWebhookSecret, "utf8") < 32 ||
+      !/^[A-Za-z0-9_-]{32,}$/.test(avitoWebhookSecret)) {
+    throw new Error("AVITO_WEBHOOK_SECRET must be a URL-safe random secret of at least 32 bytes");
+  }
+  if (!pool || !avitoWebhookInboxStore) {
+    throw new Error("AVITO_WEBHOOK_SECRET requires DATABASE_URL; webhook deliveries must be durable before acknowledgement");
+  }
+  if (!hmacKey || Buffer.byteLength(hmacKey, "utf8") < 32) {
+    throw new Error("AVITO_CONVERSATION_HMAC_KEY must contain at least 32 bytes when webhook ingress is enabled");
+  }
+  if (!encryptionKeyBase64 || !/^[A-Za-z0-9+/]{43}=$/.test(encryptionKeyBase64)) {
+    throw new Error("AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64 must be a canonical 32-byte base64 key");
+  }
+  const encryptionKey = Buffer.from(encryptionKeyBase64, "base64");
+  if (encryptionKey.length !== 32) throw new Error("AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64 must decode to exactly 32 bytes");
+  if (!/^\/[A-Za-z0-9/_-]+$/.test(avitoWebhookPath) || avitoWebhookPath.endsWith("/")) {
+    throw new Error("AVITO_WEBHOOK_PATH must be an absolute path without a trailing slash");
+  }
+  avitoWebhookIngressConfig = {
+    secret: avitoWebhookSecret,
+    path: avitoWebhookPath,
+    crypto: {
+      referenceHmacKey: hmacKey,
+      encryptionKey,
+      encryptionKeyVersion: process.env.AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION?.trim() || "v1",
+    },
+  };
+}
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
 const agentProfileStore = pool ? new PostgresAgentProfileStore(pool) : undefined;
 const newBuildBatchStore = pool ? new PostgresNewBuildBatchStore(pool) : undefined;
@@ -2478,6 +2515,10 @@ const server = createServer(async (req, res) => {
       sendJson(res, 200, { status: "ok" });
       return;
     }
+    // Avito webhook ingress is the only public callback and uses its own secret-path authentication.
+    // It must be handled before the operator's Basic Auth gate; the route is inert unless configured.
+    if (avitoWebhookIngressConfig && avitoWebhookInboxStore &&
+        await handleAvitoWebhookIngress(req, res, avitoWebhookIngressConfig, avitoWebhookInboxStore)) return;
     if (authConfigured && !isValidBasicAuth(req.headers.authorization, accessUsername, accessPassword!)) {
       res.writeHead(401, {
         "content-type": "text/plain; charset=utf-8",
