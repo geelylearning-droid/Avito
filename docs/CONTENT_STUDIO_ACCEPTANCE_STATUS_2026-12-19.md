@@ -8,9 +8,9 @@ This document separates implemented functionality from a completed manager accep
 
 ## Current lead-magnet rule — 2026-12-22
 
-Every NEW_BUILD selling description must end with exactly one Avito-chat CTA offering the detailed presentation of the advertised ЖК. This is the mandatory primary lead magnet. The owner prepares and delivers the presentation; an attached file or asset metadata is optional and does not block generation, editing, saving or export. If an asset is attached, use only its supplied title and buyer-benefit summary; never invent contents or delivery timing. Mortgage calculation, developer catalogue, video, floor-plan material and viewing are secondary and may not replace the presentation CTA or create a competing primary action.
+For every NEW_BUILD lot, the owner selects one primary lead magnet in the current passport version. The final selling copy must contain exactly one clear Avito-chat CTA naming that exact deliverable and explaining only its configured buyer value. A detailed ЖК presentation is the preferred option, but the generator must not default to it or substitute it for another owner-selected asset. The selected asset must match the current passport version. If no asset is selected or the asset does not match, do not fabricate an offer or use a generic chat invitation; the draft remains editable/exportable but acceptance is NOT_READY. Do not invent contents, availability, delivery timing or fulfilment promises. Mortgage calculations, approval, developer catalogues and viewing require their real data and fulfilment process.
 
-This current rule supersedes the historical 2026-12-20 notes below that describe arbitrary per-lot owner-selected assets as the primary offer, require an attached deliverable for READY, or permit an ordinary CTA / omission of the presentation CTA. Those entries remain in the log only as historical implementation states, not current product policy.
+This current rule supersedes earlier notes below that permit a generic property-specific CTA when no owner-selected deliverable exists. Historical alternatives remain only as a decision log, not current runtime policy.
 
 ## Implemented
 
