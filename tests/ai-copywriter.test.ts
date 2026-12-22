@@ -1126,7 +1126,7 @@ test("FACT_FIRST requires one useful lot fact, not a repeated complex name or fo
   assert.equal(lateComplexName.angleConformance?.status, "PASS");
 
   const correctOpening = critiqueCopy(
-    { ...base!.content, description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат." },
+    { ...base!.content, description: "Двухкомнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат." },
     facts,
     undefined,
     { angle: "FACT_FIRST" },
@@ -1139,7 +1139,7 @@ test("FACT_FIRST requires one useful lot fact, not a repeated complex name or fo
     undefined,
     { angle: "FACT_FIRST" },
   );
-  assert.equal(noLotArgument.angleConformance?.status, "REVIEW");
+  assert.equal(noLotArgument.angleConformance?.status, "NOT_ASSESSABLE");
 });
 
 test("INVESTMENT requires financial context beyond merely repeating the entry price", async () => {
