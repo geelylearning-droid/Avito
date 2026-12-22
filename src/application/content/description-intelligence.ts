@@ -74,8 +74,11 @@ export function isLeadMagnetBoundToPassportVersion(
   const media = version.snapshot.media.find((item) => item.id === evidence.passportMediaId);
   const artifact = version.snapshot.artifacts.find((item) => item.id === evidence.passportArtifactId);
   const source = artifact && version.snapshot.sources.find((item) => item.id === artifact.sourceId);
-  if (!media || !artifact || !source || media.kind !== "PRESENTATION" ||
-      asset.kind !== "PRESENTATION" || media.artifactId !== artifact.id ||
+  const mediaLeadMagnetKind = media?.kind === "PRESENTATION" ? "PRESENTATION"
+    : media?.kind === "VIDEO" ? "VIDEO"
+      : media?.kind === "UNIT_PLAN" || media?.kind === "MASTER_PLAN" ? "FLOOR_PLAN"
+        : "OTHER";
+  if (!media || !artifact || !source || mediaLeadMagnetKind !== asset.kind || media.artifactId !== artifact.id ||
       media.leadMagnet?.deliverableSummary !== asset.deliverableSummary ||
       media.sourceId !== artifact.sourceId ||
       artifact.sha256.toLowerCase() !== evidence.sha256.toLowerCase()) return false;
@@ -932,11 +935,9 @@ function analyzeQuality(
   const proposedLeadMagnetKinds = detectedLeadMagnetKinds.filter((kind) =>
     !(kind === "FLOOR_PLAN" && presentationContainsFloorPlan));
   const readyAssets = assets.filter((asset) => isOperationallyReadyLeadMagnet(asset));
-  // The ЖК presentation is the owner's default lead magnet; its preparation and delivery
-  // are outside the generator's responsibility. Operational checks remain for other assets.
-  const operationallyCheckedLeadMagnetKinds = proposedLeadMagnetKinds
-    .filter((kind) => kind !== "PRESENTATION");
-  const leadMagnetIssues = operationallyCheckedLeadMagnetKinds
+  // Every non-presentation deliverable must be attached and operationally ready.
+  // Presentation is owner-managed, but it is still selected explicitly in the passport.
+  const leadMagnetIssues = proposedLeadMagnetKinds
     .filter((kind) => !readyAssets.some((asset) => asset.kind === kind))
     .map((kind) => "В тексте обещан материал типа " + kind + ", но нет подтверждённого готового и доступного файла.");
 
@@ -958,7 +959,7 @@ function analyzeQuality(
     issues.push({ code: "hook_rhetorical_question", severity: "REVIEW", message: "Первое предложение построено как риторический вопрос. Замените вопрос прямым утверждением о подтверждённом факте и его значении для покупателя." });
   }
   if (!ctaPresent) {
-    issues.push({ code: "cta_missing", severity: "REVIEW", message: "В продающем объявлении обязателен один конкретный CTA с предложением получить подробную презентацию ЖК." });
+    issues.push({ code: "cta_missing", severity: "REVIEW", message: "В продающем объявлении обязателен один конкретный CTA с предложением владельца, выбранным для этого объекта." });
   } else {
     if (ctaSentences.length > 1 || ctaActionCount > 1) {
       issues.push({ code: "multiple_cta", severity: "REVIEW", message: "Оставьте один основной призыв к действию вместо нескольких конкурирующих просьб." });
