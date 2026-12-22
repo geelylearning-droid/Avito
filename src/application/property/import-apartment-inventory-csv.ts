@@ -59,7 +59,7 @@ interface ParsedCsv {
 }
 
 const MAX_BYTES = 5 * 1024 * 1024;
-const MAX_ROWS = 5000;
+const MAX_ROWS = 500;
 const MAX_COLUMNS = 40;
 const MAX_CELL_LENGTH = 1000;
 
@@ -129,7 +129,7 @@ function parseRows(text: string): ParsedCsv {
       row.push(cell);
       if (row.some((value) => value.trim() !== "")) rows.push(row);
       row = []; cell = ""; afterQuote = false;
-      if (rows.length > MAX_ROWS + 1) throw new Error("Файл содержит более 5000 строк данных.");
+      if (rows.length > MAX_ROWS + 1) throw new Error("Файл содержит более 500 квартир. Разделите его на несколько импортов.");
     } else {
       if (afterQuote && (char === " " || char === "\t")) continue;
       cell += char;
@@ -323,6 +323,9 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
         if (externalId && !existing.externalPropertyKey) {
           const lotIndex = lots.findIndex((item) => item.id === existing.id);
           lots[lotIndex] = { ...existing, externalPropertyKey: externalId };
+        } else if (externalId && existing.externalPropertyKey === externalId && existing.unitReference !== unitReference) {
+          const lotIndex = lots.findIndex((item) => item.id === existing.id);
+          lots[lotIndex] = { ...existing, unitReference };
         }
         updatedLots += 1;
       } else {
