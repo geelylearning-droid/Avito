@@ -105,7 +105,7 @@ const scenarios: Scenario[] = [
   makeScenario({
     id: "first-home",
     name: "Первая покупка",
-    brokerProfile: { name: "Анна Соколова", role: "брокер по новостройкам", responsibility: "лично разберу планировку и сопоставлю отдельную спальню и общую зону с вашим запросом" },
+    brokerProfile: { name: "Анна Соколова", role: "брокер по новостройкам", responsibility: "сопоставлю отдельную спальню и общую зону с вашим запросом" },
     complex: "ЖК «Северный парк»",
     rooms: 1,
     area: 33.2,
@@ -149,7 +149,7 @@ const scenarios: Scenario[] = [
   makeScenario({
     id: "family",
     name: "Семья с ребёнком",
-    brokerProfile: { name: "Анна Соколова", role: "брокер по новостройкам", responsibility: "лично сопоставлю планировку с потребностью семьи в отдельных спальнях и общем пространстве" },
+    brokerProfile: { name: "Анна Соколова", role: "брокер по новостройкам", responsibility: "сопоставлю две спальни и общее пространство с задачами вашей семьи" },
     complex: "ЖК «Речной квартал»",
     rooms: 2,
     area: 61.4,
@@ -194,7 +194,7 @@ const scenarios: Scenario[] = [
   makeScenario({
     id: "investor-incomplete",
     name: "Инвестор: данных пока недостаточно",
-    brokerProfile: { name: "Анна Соколова", role: "брокер по новостройкам", responsibility: "отделю подтверждённые параметры объекта от данных, которых не хватает для расчёта аренды и окупаемости" },
+    brokerProfile: { name: "Анна Соколова", role: "брокер по новостройкам", responsibility: "покажу, какие параметры подтверждены и каких данных не хватает для оценки аренды и окупаемости" },
     complex: "ЖК «Маяк»",
     rooms: 0,
     area: 26.8,
@@ -256,7 +256,7 @@ class DeterministicSyntheticCopywriter implements CopywriterModel {
       const variant = this.scenario.variants.find((item) => item.angle === angle);
       if (!variant) throw new Error("Synthetic demo angle is not configured: " + angle);
       if (!input.brokerProfile) throw new Error("Synthetic demo broker profile is missing");
-      const brokerStatement = `За разбор этого варианта отвечаю я — ${input.brokerProfile.name}, ${input.brokerProfile.role}. ${input.brokerProfile.responsibility}.`;
+      const brokerStatement = `Я, ${input.brokerProfile.name}, ${input.brokerProfile.role}, отвечаю за этот вариант: ${input.brokerProfile.responsibility}.`;
       const cta = /(Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК\.)$/u;
       if (!cta.test(variant.description)) throw new Error("Synthetic demo presentation CTA is missing");
       return { ...structuredClone(variant), description: variant.description.replace(cta, `${brokerStatement} $1`) };
