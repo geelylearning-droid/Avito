@@ -25,6 +25,7 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
     );
     await scoped.query(migration);
     await scoped.query(await readFile(new URL("../migrations/0062_newbuild_batch_context_recovery.sql", import.meta.url), "utf8"));
+    await scoped.query(await readFile(new URL("../migrations/0063_newbuild_batch_lease_fencing.sql", import.meta.url), "utf8"));
 
     const input = {
       passportId: "passport-integration",
@@ -44,20 +45,22 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
       firstStore.claimLot(run.batchId, "lot-1"),
       new PostgresNewBuildBatchStore(scoped).claimLot(run.batchId, "lot-1"),
     ]);
-    assert.deepEqual(claims.sort(), [false, true]);
+    assert.equal(claims.filter((claim) => typeof claim === "string").length, 1);
+    const lotOneLease = claims.find((claim): claim is string => typeof claim === "string");
+    assert.ok(lotOneLease);
     await firstStore.persistLotResult({
       batchId: run.batchId, lotId: "lot-1",
-      idempotencyKey: lotOneKey, status: "GENERATED",
+      idempotencyKey: lotOneKey, leaseToken: lotOneLease, status: "GENERATED",
       contentVersionIds: ["content-version-1", "content-version-2"],
     });
-    await firstStore.markLotStarted(run.batchId, "lot-2");
-    await firstStore.recordLotFailure(run.batchId, "lot-2", "synthetic failure");
+    const lotTwoLease = await firstStore.markLotStarted(run.batchId, "lot-2");
+    await firstStore.recordLotFailure(run.batchId, "lot-2", lotTwoLease, "synthetic failure");
     const lotThreeKey = initialCheckpoints.find((item) => item.lotId === "lot-3")?.idempotencyKey;
     assert.ok(lotThreeKey);
-    await firstStore.markLotStarted(run.batchId, "lot-3");
+    const lotThreeLease = await firstStore.markLotStarted(run.batchId, "lot-3");
     await firstStore.persistLotResult({
       batchId: run.batchId, lotId: "lot-3",
-      idempotencyKey: lotThreeKey, status: "BLOCKED",
+      idempotencyKey: lotThreeKey, leaseToken: lotThreeLease, status: "BLOCKED",
       errorMessage: "passport fact is not verified",
     });
 
@@ -107,6 +110,7 @@ test("PostgreSQL batch run idempotency is scoped to immutable input", {
     );
     await scoped.query(migration);
     await scoped.query(await readFile(new URL("../migrations/0062_newbuild_batch_context_recovery.sql", import.meta.url), "utf8"));
+    await scoped.query(await readFile(new URL("../migrations/0063_newbuild_batch_lease_fencing.sql", import.meta.url), "utf8"));
     const store = new PostgresNewBuildBatchStore(scoped);
     const base = {
       passportId: "passport-idempotency",
@@ -156,6 +160,7 @@ test("batch migration prevents duplicate content versions after a persistence/ch
     const migration = await readFile(new URL("../migrations/0061_newbuild_batch_checkpoints.sql", import.meta.url), "utf8");
     await scoped.query(migration);
     await scoped.query(await readFile(new URL("../migrations/0062_newbuild_batch_context_recovery.sql", import.meta.url), "utf8"));
+    await scoped.query(await readFile(new URL("../migrations/0063_newbuild_batch_lease_fencing.sql", import.meta.url), "utf8"));
     const key = "lot-key";
     const firstVersionId = randomUUID();
     await scoped.query(
@@ -190,6 +195,7 @@ test("PostgreSQL batch worker lease heartbeat prevents reclaim until the lease e
     await scoped.query("CREATE TABLE content_versions (id uuid PRIMARY KEY, generator jsonb NOT NULL DEFAULT '{}'::jsonb)");
     await scoped.query(await readFile(new URL("../migrations/0061_newbuild_batch_checkpoints.sql", import.meta.url), "utf8"));
     await scoped.query(await readFile(new URL("../migrations/0062_newbuild_batch_context_recovery.sql", import.meta.url), "utf8"));
+    await scoped.query(await readFile(new URL("../migrations/0063_newbuild_batch_lease_fencing.sql", import.meta.url), "utf8"));
 
     const store = new PostgresNewBuildBatchStore(scoped);
     const run = await store.createOrResumeRun({
@@ -200,16 +206,17 @@ test("PostgreSQL batch worker lease heartbeat prevents reclaim until the lease e
       generationContext: {},
       selectedLotIds: ["lot-lease"],
     });
-    assert.equal(await store.claimLot(run.batchId, "lot-lease"), true);
+    const firstLease = await store.claimLot(run.batchId, "lot-lease");
+    assert.ok(firstLease);
     const competingStore = new PostgresNewBuildBatchStore(scoped);
-    assert.equal(await competingStore.claimLot(run.batchId, "lot-lease"), false);
+    assert.equal(await competingStore.claimLot(run.batchId, "lot-lease"), null);
 
     // Simulate a long-running generator whose heartbeat refreshes the lease.
     await scoped.query(
       "UPDATE newbuild_batch_lot_checkpoints SET started_at=now()-interval '31 minutes' WHERE batch_id=$1 AND lot_id=$2",
       [run.batchId, "lot-lease"],
     );
-    await store.heartbeatLot(run.batchId, "lot-lease");
+    await store.heartbeatLot(run.batchId, "lot-lease", firstLease);
     assert.equal(await competingStore.claimLot(run.batchId, "lot-lease"), false);
 
     // Once the heartbeat has stopped and the lease expires, exactly one worker may reclaim it.
@@ -221,7 +228,8 @@ test("PostgreSQL batch worker lease heartbeat prevents reclaim until the lease e
       store.claimLot(run.batchId, "lot-lease"),
       competingStore.claimLot(run.batchId, "lot-lease"),
     ]);
-    assert.deepEqual(reclaimed.sort(), [false, true]);
+    assert.equal(reclaimed.filter((claim) => typeof claim === "string").length, 1);
+    assert.equal(reclaimed.filter((claim) => claim === null).length, 1);
   } finally {
     await scoped?.end();
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
