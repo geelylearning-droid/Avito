@@ -3487,6 +3487,7 @@ const server = createServer(async (req, res) => {
         displayLabel: raw.title.trim(),
         leadMagnet: {
           deliverableSummary: raw.deliverableSummary.trim(),
+          primary: true,
           ownerId: accessUsername,
           approvalStatus: "APPROVED",
           approvedBy: accessUsername,
@@ -3494,12 +3495,19 @@ const server = createServer(async (req, res) => {
           deliveryChannels: ["AVITO_CHAT"],
         },
       };
+      const mediaWithOwnerSelection = latest.snapshot.media.map((existing) =>
+        existing.leadMagnet &&
+        existing.subjectScope === media.subjectScope &&
+        existing.subjectId === media.subjectId
+          ? { ...existing, leadMagnet: { ...existing.leadMagnet, primary: false } }
+          : existing,
+      );
       const version = {
         id: randomUUID(),
         passportId: latest.passportId,
         version: latest.version + 1,
         status: "DRAFT" as const,
-        snapshot: { ...latest.snapshot, media: [...latest.snapshot.media, media] },
+        snapshot: { ...latest.snapshot, media: [...mediaWithOwnerSelection, media] },
         createdAt: now,
         createdBy: accessUsername,
       };
