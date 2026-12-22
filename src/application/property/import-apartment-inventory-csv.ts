@@ -259,7 +259,7 @@ function importApartmentInventoryParsed(
   let updatedLots = 0;
 
   const addFact = (lotId: string, key: string, value: string | number, rawValue: string | number, unit: string | undefined, rowNumber: number, columnIndex: number) => {
-    // Replace unreviewed candidate observations for this exact lot/key; historical snapshots retain prior values.
+    // Supersede prior candidate or owner-confirmed observations for this exact lot/key; historical snapshots retain prior values.
     for (let i = 0; i < facts.length; i += 1) {
       const prior = facts[i]!;
       if (prior.scope === "LOT" && prior.subjectId === lotId && prior.factKey === key &&
