@@ -31,7 +31,7 @@ export class PostgresContentStudioStore {
       for (const v of versions) {
         await client.query(
           `INSERT INTO content_versions(id,property_id,listing_id,title,description,audience,selling_points,claims,generator,compliance_status,created_at)
-           VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11) ON CONFLICT(id) DO NOTHING`,
+           VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11) ON CONFLICT DO NOTHING`,
           [v.id,v.propertyId,v.listingId ?? null,v.title,v.description,v.audience ?? null,
            JSON.stringify(v.sellingPoints),JSON.stringify(v.claims),JSON.stringify(v.generator ?? {}),
            v.complianceStatus,v.createdAt],
@@ -43,6 +43,16 @@ export class PostgresContentStudioStore {
       await client.query("ROLLBACK");
       throw error;
     } finally { client.release(); }
+  }
+
+  async listBatchLotContentVersionIds(idempotencyKey: string): Promise<string[]> {
+    const result = await this.db.query(
+      `SELECT id FROM content_versions
+       WHERE generator->>'batchLotIdempotencyKey'=$1
+       ORDER BY created_at,id`,
+      [idempotencyKey],
+    );
+    return result.rows.map((row) => String(row.id));
   }
 
   async getObject(id: string): Promise<Record<string, unknown> | undefined> {
