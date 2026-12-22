@@ -199,3 +199,35 @@ test("lot idempotency key includes buyer generation context", () => {
   const base = newBuildBatchIdempotencyKey("passport", 1, "lot-1", "PLANNED", "context-a");
   assert.notEqual(base, newBuildBatchIdempotencyKey("passport", 1, "lot-1", "PLANNED", "context-b"));
 });
+
+
+test("batch generation processes the full 500-lot upper bound with bounded concurrency", async () => {
+  const lotIds = Array.from({ length: 500 }, (_, index) => "lot-" + String(index + 1).padStart(3, "0"));
+  let active = 0;
+  let maximumActive = 0;
+  let generated = 0;
+  let persisted = 0;
+  const result = await generateNewBuildBatch({
+    passportId: "passport-500",
+    passportVersion: 9,
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: lotIds,
+    concurrency: 4,
+    generateLot: async (lotId) => {
+      active += 1;
+      maximumActive = Math.max(maximumActive, active);
+      generated += 1;
+      await Promise.resolve();
+      active -= 1;
+      return { lotId };
+    },
+    persistLot: async () => { persisted += 1; },
+  });
+  assert.equal(result.requestedCount, 500);
+  assert.equal(result.uniqueCount, 500);
+  assert.equal(generated, 500);
+  assert.equal(persisted, 500);
+  assert.equal(maximumActive, 4);
+  assert.equal(result.summary.GENERATED, 500);
+  assert.equal(result.summary.FAILED, 0);
+});
