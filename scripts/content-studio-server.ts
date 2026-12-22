@@ -2376,7 +2376,7 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
           generator: {
             ...content.generator,
             agentProfileConfigured: !!brokerPersona,
-            publicationReady: !!brokerPersona && newBuildAcceptance.status === "READY",
+            publicationReady: !!brokerPersona && newBuildAcceptance?.status === "READY",
             ...(brokerPersona ? { brokerPersona } : {}),
             provider: fixtureMode ? "test" : "openai",
             model: fixtureMode ? "fixture" : modelName,
@@ -4694,7 +4694,7 @@ const server = createServer(async (req, res) => {
           automatedChecksPassed: result.variants.some((variant) => variant.content.complianceStatus === "PASSED"),
           managerDecision: "NOT_REVIEWED",
           agentProfileConfigured: !!brokerPersona,
-          publicationReady: !!brokerPersona && result.variants.some(variant => variant.newBuildAcceptance.status === "READY"),
+          publicationReady: !!brokerPersona && result.variants.some(variant => variant.newBuildAcceptance?.status === "READY"),
           note: brokerPersona
             ? "Черновики сохранены. Проверьте редакторские замечания и данные перед ручной публикацией."
             : "Черновики сохранены для редактирования и экспорта, но не готовы к публикации: сначала заполните профиль ответственного агента.",
