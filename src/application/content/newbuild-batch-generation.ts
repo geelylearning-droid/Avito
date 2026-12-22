@@ -118,7 +118,7 @@ export async function generateNewBuildBatch<TResult>(
   const pending: string[] = [];
 
   for (const lotId of uniqueLotIds) {
-    const idempotencyKey = newBuildBatchIdempotencyKey(input.passportId, input.passportVersion, lotId, input.constructionStage);
+    const idempotencyKey = newBuildBatchIdempotencyKey(input.passportId, input.passportVersion, lotId, input.constructionStage, input.generationContextHash);
     const checkpoint = previous.get(idempotencyKey);
     if (checkpoint?.status === "GENERATED" || checkpoint?.status === "BLOCKED") {
       results.push({ lotId, idempotencyKey, status: "SKIPPED_ALREADY_COMPLETED" });
@@ -132,7 +132,7 @@ export async function generateNewBuildBatch<TResult>(
     while (cursor < pending.length) {
       const lotId = pending[cursor++];
       if (!lotId) continue;
-      const idempotencyKey = newBuildBatchIdempotencyKey(input.passportId, input.passportVersion, lotId, input.constructionStage);
+      const idempotencyKey = newBuildBatchIdempotencyKey(input.passportId, input.passportVersion, lotId, input.constructionStage, input.generationContextHash);
       try {
         const claimed = await input.claimLot?.({ lotId, idempotencyKey });
         if (claimed === false) {
