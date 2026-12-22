@@ -172,10 +172,16 @@ function evaluateAngleConformance(
     const areaInOpening = expressed(area, opening);
     const floorInOpening = expressed(floor, opening);
     const roomsInOpening = expressed(rooms, opening);
-    hasAngleEvidence = complexInOpening || areaInOpening || floorInOpening || roomsInOpening;
+    const basicLotFactInOpening = roomsInOpening || areaInOpening || floorInOpening;
+    const baselineKeys = new Set(["complex", "complexName", "rooms", "roomCount", "areaM2", "floor", "floorsTotal", "price", "priceRubles"]);
+    const distinctiveFactKeys = facts
+      .filter((fact) => isTrustedAngleFact(fact) && !baselineKeys.has(fact.key) && expressed(fact, opening))
+      .map((fact) => fact.key);
+    const hasUsefulLotArgument = basicLotFactInOpening || distinctiveFactKeys.length > 0;
+    hasAngleEvidence = complexInOpening || hasUsefulLotArgument;
     checks = [
       { id: "COMPLEX_IN_OPENING", passed: complexInOpening, evidence: complexInOpening ? ["complex fact appears in first 200 characters"] : [], failure: "Вариант FACT_FIRST должен назвать ЖК в первом экране." },
-      { id: "CORE_FACTS_IN_OPENING", passed: areaInOpening && floorInOpening, evidence: [areaInOpening ? "fact:areaM2" : "", floorInOpening ? "fact:floor" : "", roomsInOpening ? "fact:rooms" : ""].filter(Boolean), failure: "В первом экране обязательно должны быть площадь и этаж квартиры. Комнатность усиливает подачу, но не заменяет эти параметры." },
+      { id: "LOT_ARGUMENT_IN_OPENING", passed: hasUsefulLotArgument, evidence: [...(basicLotFactInOpening ? ["a basic lot identifier appears in the opening"] : []), ...distinctiveFactKeys.map((key) => "fact:" + key)], failure: "В первом экране должен быть хотя бы один полезный факт о конкретном лоте или его отличии. Не нужно механически перечислять площадь и этаж одновременно." },
     ];
   } else if (angle === "LIFESTYLE") {
     // Total apartment area alone is not a lifestyle feature. Require a
