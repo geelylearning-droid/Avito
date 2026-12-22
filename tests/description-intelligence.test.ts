@@ -220,7 +220,7 @@ test("missing CTA always requires work even when no operational asset is attache
   const ctaDimension = result.quality.dimensions.find((dimension) => dimension.key === "CTA");
   assert.equal(ctaDimension?.status, "NEEDS_WORK");
   assert.match(ctaDimension?.explanation ?? "", /обязательный CTA/i);
-  assert.match(ctaDimension?.recommendation ?? "", /получить подробную презентацию ЖК/i);
+  assert.match(ctaDimension?.recommendation ?? "", /получить выбранный владельцем материал/i);
 });
 
 test("missing CTA is reviewed when a ready buyer deliverable is attached", () => {
@@ -248,7 +248,7 @@ test("missing CTA is reviewed when a ready buyer deliverable is attached", () =>
   assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
 });
 
-test("presentation CTA is required independently of synthetic asset metadata", () => {
+test("synthetic-only selected asset cannot satisfy the lead-magnet readiness check", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м² отделена от спальни и образует отдельную общую зону."),
     facts,
@@ -272,13 +272,13 @@ test("presentation CTA is required independently of synthetic asset metadata", (
   assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
 });
 
-test("presentation offer does not require generator-side asset readiness evidence", () => {
+test("a textual presentation CTA without an attached owner-selected asset is flagged unavailable", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
     facts,
   });
   assert.equal(result.quality.cta.present, true);
-  assert.equal(result.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
+  assert.equal(result.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), true);
   assert.equal(result.quality.issues.some((issue) => issue.code === "cta_generic"), false);
   assert.equal(result.quality.issues.some((issue) => issue.code === "multiple_cta"), false);
   assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "GOOD");
