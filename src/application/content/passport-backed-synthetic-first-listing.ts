@@ -154,7 +154,8 @@ class SyntheticPassportCopywriter implements CopywriterModel {
           primaryArgument: "Две отдельные спальни отделены от общей кухни-гостиной.",
           supportingFactKeys: ["lot.layout"],
           objectionAddressed: null,
-          narrativeLogic: "Сначала показать разделение личных и общих зон, затем предложить подробную презентацию проекта.",
+          narrativeLogic: "Сначала показать разделение личных и общих зон, затем обозначить персональное сопровождение и предложить подробную презентацию проекта.",
+          referencePattern: "CIAN_EXPERT",
         },
       },
       LIFESTYLE: {
@@ -167,7 +168,8 @@ class SyntheticPassportCopywriter implements CopywriterModel {
           primaryArgument: "Общая кухня-гостиная сочетается с двумя отдельными спальнями и лоджией.",
           supportingFactKeys: ["lot.layout", "lot.loggia"],
           objectionAddressed: null,
-          narrativeLogic: "Показать повседневные сценарии общей зоны, личных комнат и лоджии.",
+          narrativeLogic: "Показать повседневные сценарии общей зоны, личных комнат и лоджии, затем обозначить персональное сопровождение и предложить презентацию.",
+          referencePattern: "CIAN_EXPERT",
         },
       },
       INVESTMENT: {
@@ -180,7 +182,8 @@ class SyntheticPassportCopywriter implements CopywriterModel {
           primaryArgument: "Паспорт подтверждает конфигурацию, но не содержит данных для расчёта доходности.",
           supportingFactKeys: ["lot.layout"],
           objectionAddressed: null,
-          narrativeLogic: "Отделить известную конфигурацию от отсутствующих финансовых показателей.",
+          narrativeLogic: "Отделить известную конфигурацию от отсутствующих финансовых показателей, затем обозначить ответственного специалиста и презентацию.",
+          referencePattern: "CIAN_EXPERT",
         },
       },
     };
