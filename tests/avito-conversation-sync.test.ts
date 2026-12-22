@@ -72,6 +72,10 @@ const fixedNow = () => new Date("2026-12-23T10:00:00.000Z");
 test("sync reads Avito chat pages and persists encrypted history without CRM", async () => {
   const store = new MemoryConversationStore();
   const calls: string[] = [];
+  let providerHistory: unknown[] = [{
+    id: "sync-message-1", direction: "in", type: "text", created: 1790000100,
+    content: { text: "Synthetic enquiry" },
+  }];
   const service = new AvitoConversationSyncService({
     async listChats(input) {
       calls.push("chats:" + input.offset);
@@ -83,10 +87,7 @@ test("sync reads Avito chat pages and persists encrypted history without CRM", a
     },
     async chatMessages(input) {
       calls.push("messages:" + input.offset);
-      return input.offset === 0 ? [{
-        id: "sync-message-1", direction: "in", type: "text", created: 1790000100,
-        content: { text: "Synthetic enquiry" },
-      }] : [];
+      return input.offset === 0 ? providerHistory : [];
     },
   }, store, {
     now: fixedNow,
@@ -112,6 +113,29 @@ test("sync reads Avito chat pages and persists encrypted history without CRM", a
   assert.equal("personKey" in readable[0]!, false);
   assert.equal(store.leaseOwner, undefined);
   assert.equal([...store.syncRuns.values()][0]?.status, "SUCCEEDED");
+
+  // A repeated sync sees the persisted message at the head and does not rewrite it.
+  calls.length = 0;
+  const repeated = await service.syncAccount({
+    avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
+  });
+  assert.equal(repeated.status, "SUCCEEDED");
+  assert.equal(repeated.messagesInserted, 0);
+  assert.equal(repeated.messagesAlreadyPresent, 0);
+  assert.equal(store.messages.size, 1);
+  assert.deepEqual(calls, ["chats:0", "messages:0"]);
+
+  // A new message followed by the last known message is the normal overlap window.
+  providerHistory = [
+    { id: "sync-message-2", direction: "in", type: "text", created: 1790000200, content: { text: "Second enquiry" } },
+    { id: "sync-message-1", direction: "in", type: "text", created: 1790000100, content: { text: "Synthetic enquiry" } },
+  ];
+  const incremental = await service.syncAccount({
+    avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
+  });
+  assert.equal(incremental.status, "SUCCEEDED");
+  assert.equal(incremental.messagesInserted, 1);
+  assert.equal(store.messages.size, 2);
 });
 
 test("sync does not start a second worker while another owner holds the account lease", async () => {
