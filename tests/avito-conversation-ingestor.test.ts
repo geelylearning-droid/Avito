@@ -8,6 +8,7 @@ import {
 } from "../src/application/ingestion/avito-conversation-storage.js";
 import { persistAvitoConversationHistory } from "../src/application/ingestion/avito-conversation-ingestor.js";
 import { AvitoConversationSyncService } from "../src/application/ingestion/avito-conversation-sync.js";
+import { readAvitoConversationMessages } from "../src/application/ingestion/avito-conversation-reader.js";
 
 const hmacKey = "synthetic-conversation-hmac-key-with-at-least-32-characters";
 const encryptionKey = Buffer.from("0123456789abcdef0123456789abcdef", "utf8");
@@ -93,6 +94,14 @@ test("persists chat and message metadata with encrypted identifiers and content,
   assert.equal(JSON.stringify(records).includes("+7 900"), false);
   assert.equal(JSON.stringify(records).includes("Buyer Name"), false);
   assert.equal(JSON.stringify(records).includes("private.example"), false);
+
+  const readable = await readAvitoConversationMessages(store, {
+    conversation, encryptionKey, limit: 10, offset: 0,
+  });
+  assert.equal(readable.length, 2);
+  assert.deepEqual(readable[0]?.content, { text: "My phone is +7 900 000-00-00" });
+  assert.equal("providerMessageId" in readable[0]!, false);
+  assert.equal("personKey" in readable[0]!, false);
 });
 
 test("reprocessing the same provider page keeps stable identities and counts duplicates", async () => {
