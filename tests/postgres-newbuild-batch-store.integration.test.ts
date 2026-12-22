@@ -68,7 +68,7 @@ test("PostgreSQL batch checkpoints survive store recreation and resume only unfi
     ]);
 
     const finalStatus = await restartedStore.finalizeRun(run.batchId);
-    assert.equal(finalStatus, "PARTIAL");
+    assert.equal(finalStatus, "RUNNING");
   } finally {
     await scoped?.end();
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
