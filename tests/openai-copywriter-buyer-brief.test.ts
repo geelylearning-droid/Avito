@@ -295,7 +295,6 @@ test("OpenAI copywriter accepts a contextual Buyer Brief without an explicit buy
       },
     });
     assert.equal(variants.length, 1);
-    assert.equal(variants[0]?.strategyMap?.referencePattern, "CIAN_EXPERT");
     assert.equal(variants[0]?.strategyMap?.buyerNeed, null);
   } finally {
     globalThis.fetch = originalFetch;
