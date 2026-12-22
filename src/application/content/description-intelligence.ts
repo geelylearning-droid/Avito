@@ -437,6 +437,7 @@ const BUYER_BRIEF_FACT_HINTS: readonly { pattern: RegExp; keys: readonly string[
   { pattern: /площад|метраж|квадрат/i, keys: ["areaM2", "kitchenAreaM2"], practicalQuestion: "Соответствует ли подтверждённая площадь запросу покупателя?" },
   { pattern: /цен|стоим|бюджет|платеж/i, keys: ["priceRubles", "price"], practicalQuestion: "Какова актуальная подтверждённая стоимость объекта?" },
   { pattern: /ремонт|отделк|состояни|готовност/i, keys: ["renovation", "finish", "condition"], practicalQuestion: "Какое состояние объекта подтверждено осмотром или документами?" },
+  { pattern: /техник|оборудован|комплект|оста[её]тся|мебел|встроенн/i, keys: ["equipment", "kitchenEquipment", "appliances", "furniture", "customFurniture", "builtInFurniture"], practicalQuestion: "Какая техника и мебель действительно установлены и остаются в квартире? Укажите только подтверждённые позиции." },
   { pattern: /транспорт|метро|дорог|маршрут|времени в пути/i, keys: ["transport", "metro", "distance"], practicalQuestion: "Какой маршрут и время в пути подтверждены и каким способом измерены?" },
   { pattern: /аренд|доход|инвест|окупаем/i, keys: ["rent", "rental", "rentalIncome", "priceRubles"], practicalQuestion: "Какие фактические данные подтверждают этот сценарий? Цена и аренда должны оцениваться раздельно." },
   { pattern: /этаж|лифт/i, keys: ["floor", "floorsTotal", "elevator"], practicalQuestion: "Какие характеристики этажа и дома подтверждены?" },
