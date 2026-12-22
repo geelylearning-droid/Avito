@@ -34,6 +34,7 @@ export interface GenerateNewBuildBatchInput<TResult> {
   passportVersion: number;
   selectedLotIds: readonly string[];
   constructionStage: string;
+  generationContextHash?: string;
   concurrency?: number;
   previousResults?: readonly NewBuildBatchCheckpoint[];
   /** Uses the existing single-lot generator; never combines facts across lots. */
