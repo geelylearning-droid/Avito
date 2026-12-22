@@ -192,11 +192,11 @@ export class PostgresNewBuildBatchStore {
     const leaseToken = randomUUID();
     const claimed = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
-       SET status='RUNNING',lease_token=$3,attempt_count=attempt_count+1,started_at=now(),completed_at=NULL,
+       SET status='RUNNING',lease_token=$3,attempt_count=attempt_count+1,started_at=now(),lease_expires_at=now()+interval '30 minutes',completed_at=NULL,
            error_message=NULL,updated_at=now()
        WHERE batch_id=$1 AND lot_id=$2
          AND (status IN ('PENDING','FAILED') OR
-              (status='RUNNING' AND started_at < now() - interval '30 minutes'))
+              (status='RUNNING' AND (lease_expires_at IS NULL OR lease_expires_at < now())))
        RETURNING lot_id`,
       [batchId, lotId, leaseToken],
     );
@@ -211,7 +211,7 @@ export class PostgresNewBuildBatchStore {
   async heartbeatLot(batchId: string, lotId: string, leaseToken: string): Promise<void> {
     const result = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
-       SET started_at=now(),updated_at=now()
+       SET lease_expires_at=now()+interval '30 minutes',updated_at=now()
        WHERE batch_id=$1 AND lot_id=$2 AND status='RUNNING' AND lease_token=$3`,
       [batchId, lotId, leaseToken],
     );
@@ -228,7 +228,7 @@ export class PostgresNewBuildBatchStore {
   async persistLotResult(input: PersistNewBuildBatchLotInput): Promise<void> {
     const result = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
-       SET status=$3,content_version_ids=$4::jsonb,error_message=$7,lease_token=NULL,completed_at=now(),updated_at=now()
+       SET status=$3,content_version_ids=$4::jsonb,error_message=$7,lease_token=NULL,lease_expires_at=NULL,completed_at=now(),updated_at=now()
        WHERE batch_id=$1 AND lot_id=$2 AND idempotency_key=$5 AND lease_token=$6
          AND status='RUNNING'`,
       [input.batchId, input.lotId, input.status, JSON.stringify(input.contentVersionIds ?? []), input.idempotencyKey,
@@ -240,7 +240,7 @@ export class PostgresNewBuildBatchStore {
   async recordLotFailure(batchId: string, lotId: string, leaseToken: string, error: string): Promise<void> {
     const result = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
-       SET status='FAILED',lease_token=NULL,error_message=$4,completed_at=NULL,updated_at=now()
+       SET status='FAILED',lease_token=NULL,lease_expires_at=NULL,error_message=$4,completed_at=NULL,updated_at=now()
        WHERE batch_id=$1 AND lot_id=$2 AND status='RUNNING' AND lease_token=$3`,
       [batchId, lotId, leaseToken, error.slice(0, 4000)],
     );
