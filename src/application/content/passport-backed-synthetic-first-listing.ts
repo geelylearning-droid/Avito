@@ -170,7 +170,8 @@ class SyntheticPassportCopywriter implements CopywriterModel {
           supportingFactKeys: ["lot.layout", "lot.loggia"],
           objectionAddressed: null,
           narrativeLogic: "Показать повседневные сценарии общей зоны, личных комнат и лоджии, затем обозначить персональное сопровождение и предложить презентацию.",
-          referencePattern: "CIAN_EXPERT",
+          referencePattern: "CONCISE_FACTUAL",
+          trustPattern: "CIAN_EXPERT",
         },
       },
       INVESTMENT: {
@@ -184,7 +185,8 @@ class SyntheticPassportCopywriter implements CopywriterModel {
           supportingFactKeys: ["lot.layout"],
           objectionAddressed: null,
           narrativeLogic: "Отделить известную конфигурацию от отсутствующих финансовых показателей, затем обозначить ответственного специалиста и презентацию.",
-          referencePattern: "CIAN_EXPERT",
+          referencePattern: "CONCISE_FACTUAL",
+          trustPattern: "CIAN_EXPERT",
         },
       },
     };
