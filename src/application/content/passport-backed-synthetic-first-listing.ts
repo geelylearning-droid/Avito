@@ -161,11 +161,11 @@ class SyntheticPassportCopywriter implements CopywriterModel {
         angle: "LIFESTYLE",
         title: "Лоджия и отдельные спальни — ЖК «Северный сад»",
         description: "В ЖК «Северный сад» планировка позволяет разделить кухню-гостиную и две отдельные спальни. Лоджию можно использовать как дополнительное пространство в повседневных сценариях. Запросите подробную презентацию ЖК в чате Авито.",
-        usedFactKeys: ["complex", "lot.layout", "loggia"],
+        usedFactKeys: ["complex", "lot.layout", "lot.loggia"],
         strategyMap: {
           buyerNeed: "Сохранить общее пространство и отдельные личные зоны.",
           primaryArgument: "Общая кухня-гостиная сочетается с двумя отдельными спальнями и лоджией.",
-          supportingFactKeys: ["lot.layout", "loggia"],
+          supportingFactKeys: ["lot.layout", "lot.loggia"],
           objectionAddressed: null,
           narrativeLogic: "Показать повседневные сценарии общей зоны, личных комнат и лоджии.",
         },
