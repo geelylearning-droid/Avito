@@ -122,6 +122,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "property_passport_media",
         "content_critic_feedback",
         "content_operator_reviews",
+        "newbuild_batch_runs",
+        "newbuild_batch_lot_checkpoints",
       ];
       const tables = await pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
@@ -130,6 +132,11 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       for (const table of requiredTables) {
         assert.ok(tableNames.has(table), "missing migrated passport table " + table);
       }
+
+      const batchContextColumn = await pool.query<{ column_name: string }>(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='newbuild_batch_runs' AND column_name='generation_context'",
+      );
+      assert.equal(batchContextColumn.rowCount, 1, "batch runs must persist generation context for process recovery");
 
       const views = await pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.views WHERE table_schema='public' AND table_name='property_passport_latest_facts'",
