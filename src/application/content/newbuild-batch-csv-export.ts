@@ -43,10 +43,10 @@ function csvCell(value: unknown): string {
 export function buildNewBuildBatchCsvExport(
   input: NewBuildBatchCsvExportInput,
 ): NewBuildBatchCsvExportResult {
-  const readyLots = input.lots.filter((lot) => {
+  const exportableLots = input.lots.filter((lot) => {
     const variant = lot.primaryVariant;
     return lot.status === "GENERATED" &&
-      Boolean(variant) &&
+      variant !== undefined &&
       Boolean(variant.title.trim()) &&
       Boolean(variant.description.trim());
   });
@@ -66,7 +66,7 @@ export function buildNewBuildBatchCsvExport(
     "Статус редакторской проверки",
   ]];
 
-  for (const lot of readyLots) {
+  for (const lot of exportableLots) {
     const variant = lot.primaryVariant!;
     rows.push([
       input.complexName,
@@ -86,7 +86,7 @@ export function buildNewBuildBatchCsvExport(
 
   return {
     csv: "\uFEFF" + rows.map((row) => row.map(csvCell).join(";")).join("\r\n") + "\r\n",
-    exportedCount: readyLots.length,
-    excludedCount: input.lots.length - readyLots.length,
+    exportedCount: exportableLots.length,
+    excludedCount: input.lots.length - exportableLots.length,
   };
 }
