@@ -61,6 +61,7 @@ export interface AvitoWebhookInboxStore {
   claimBatch(input: {
     owner: string; now: string; leaseExpiresAt: string; limit: number;
   }): Promise<AvitoWebhookInboxEvent[]>;
+  renew(input: { id: string; owner: string; now: string; leaseExpiresAt: string }): Promise<boolean>;
   complete(input: { id: string; owner: string; processedAt: string }): Promise<boolean>;
   retry(input: {
     id: string; owner: string; failedAt: string; nextAttemptAt: string;
@@ -171,7 +172,9 @@ export class AvitoWebhookInboxWorker {
   constructor(
     private readonly store: AvitoWebhookInboxStore,
     private readonly encryptionKey: Buffer,
-    private readonly options: { now?:()=>Date; leaseMs?:number; maxAttempts?:number } = {},
+    private readonly options: {
+      now?:()=>Date; leaseMs?:number; maxAttempts?:number; concurrency?:number;
+    } = {},
   ) {}
 
   async processBatch(input: {
@@ -179,36 +182,76 @@ export class AvitoWebhookInboxWorker {
     handle: (event: { metadata: AvitoWebhookInboxEvent; payload: unknown })=>Promise<void>;
   }): Promise<{ claimed:number; processed:number; retried:number; deadLettered:number; leaseLost:number }> {
     const now=this.options.now??(()=>new Date());
-    const leaseMs=this.options.leaseMs??30_000;
+    const leaseMs=this.options.leaseMs??120_000;
+    const concurrency=this.options.concurrency??5;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.owner)||
         !Number.isSafeInteger(input.limit)||input.limit<1||input.limit>100||
-        !Number.isSafeInteger(leaseMs)||leaseMs<1_000) throw new Error("Avito webhook worker configuration is invalid");
+        !Number.isSafeInteger(leaseMs)||leaseMs<1_000||
+        !Number.isSafeInteger(concurrency)||concurrency<1||concurrency>20) {
+      throw new Error("Avito webhook worker configuration is invalid");
+    }
     const claimedAt=now().toISOString();
     const events=await this.store.claimBatch({
-      owner:input.owner,now:claimedAt,leaseExpiresAt:new Date(Date.parse(claimedAt)+leaseMs).toISOString(),limit:input.limit,
+      owner:input.owner,now:claimedAt,
+      leaseExpiresAt:new Date(Date.parse(claimedAt)+leaseMs).toISOString(),
+      limit:Math.min(input.limit,concurrency),
     });
     let processed=0,retried=0,deadLettered=0,leaseLost=0;
-    for(const event of events){
+
+    await Promise.all(events.map(async event=>{
+      let eventLeaseLost=false;
+      let renewalPromise:Promise<void>|undefined;
+      const heartbeat=setInterval(()=>{
+        if(renewalPromise||eventLeaseLost)return;
+        const renewedAt=now().toISOString();
+        renewalPromise=this.store.renew({
+          id:event.id,owner:input.owner,now:renewedAt,
+          leaseExpiresAt:new Date(Date.parse(renewedAt)+leaseMs).toISOString(),
+        }).then(renewed=>{
+          if(!renewed)eventLeaseLost=true;
+        }).catch(()=>{
+          // A transient store error is retried on the next heartbeat. If the lease
+          // actually expires, complete/retry will fail closed and recovery can reclaim it.
+        }).finally(()=>{renewalPromise=undefined;});
+      },Math.max(100,Math.floor(leaseMs/3)));
+      heartbeat.unref();
+
+      const stopHeartbeat=async()=>{
+        clearInterval(heartbeat);
+        if(renewalPromise)await renewalPromise;
+      };
+
       try{
         const payload=decryptAvitoWebhookPayload(event,this.encryptionKey);
         await input.handle({metadata:event,payload});
-        const completed=await this.store.complete({id:event.id,owner:input.owner,processedAt:now().toISOString()});
-        if(completed) processed++; else leaseLost++;
+        await stopHeartbeat();
+        if(eventLeaseLost){leaseLost++;return;}
+        const completed=await this.store.complete({
+          id:event.id,owner:input.owner,processedAt:now().toISOString(),
+        });
+        if(completed)processed++;else leaseLost++;
       }catch{
+        await stopHeartbeat();
+        if(eventLeaseLost){leaseLost++;return;}
         const failedAt=now().toISOString();
         const plan=webhookRetryPlan({
           attempts:event.attempts,now:failedAt,
           ...(this.options.maxAttempts===undefined?{}:{maxAttempts:this.options.maxAttempts}),
         });
-        const released=await this.store.retry({
-          id:event.id,owner:input.owner,failedAt,nextAttemptAt:plan.nextAttemptAt,
-          errorCode:"WEBHOOK_HANDLER_FAILED",deadLetter:plan.status==="DEAD_LETTER",
-        });
-        if(!released) leaseLost++;
-        else if(plan.status==="DEAD_LETTER") deadLettered++;
-        else retried++;
+        try{
+          const released=await this.store.retry({
+            id:event.id,owner:input.owner,failedAt,nextAttemptAt:plan.nextAttemptAt,
+            errorCode:"WEBHOOK_HANDLER_FAILED",deadLetter:plan.status==="DEAD_LETTER",
+          });
+          if(!released)leaseLost++;
+          else if(plan.status==="DEAD_LETTER")deadLettered++;
+          else retried++;
+        }catch{leaseLost++;}
+      }finally{
+        clearInterval(heartbeat);
       }
-    }
+    }));
+
     return {claimed:events.length,processed,retried,deadLettered,leaseLost};
   }
 }
