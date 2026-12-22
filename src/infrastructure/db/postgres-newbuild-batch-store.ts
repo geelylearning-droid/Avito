@@ -48,6 +48,7 @@ export interface PersistNewBuildBatchLotInput {
   batchId: string;
   lotId: string;
   idempotencyKey: string;
+  leaseToken: string;
   status: "GENERATED" | "BLOCKED";
   contentVersionIds?: readonly string[];
   errorMessage?: string;
@@ -187,58 +188,61 @@ export class PostgresNewBuildBatchStore {
       }));
   }
 
-  async claimLot(batchId: string, lotId: string): Promise<boolean> {
+  async claimLot(batchId: string, lotId: string): Promise<string | null> {
+    const leaseToken = randomUUID();
     const claimed = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
-       SET status='RUNNING',attempt_count=attempt_count+1,started_at=now(),completed_at=NULL,
+       SET status='RUNNING',lease_token=$3,attempt_count=attempt_count+1,started_at=now(),completed_at=NULL,
            error_message=NULL,updated_at=now()
        WHERE batch_id=$1 AND lot_id=$2
          AND (status IN ('PENDING','FAILED') OR
               (status='RUNNING' AND started_at < now() - interval '30 minutes'))
        RETURNING lot_id`,
-      [batchId, lotId],
+      [batchId, lotId, leaseToken],
     );
-    if (claimed.rowCount !== 1) return false;
+    if (claimed.rowCount !== 1) return null;
     await this.pool.query(
       "UPDATE newbuild_batch_runs SET status='RUNNING',updated_at=now(),completed_at=NULL WHERE batch_id=$1",
       [batchId],
     );
-    return true;
+    return leaseToken;
   }
 
-  async heartbeatLot(batchId: string, lotId: string): Promise<void> {
+  async heartbeatLot(batchId: string, lotId: string, leaseToken: string): Promise<void> {
     const result = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
        SET started_at=now(),updated_at=now()
-       WHERE batch_id=$1 AND lot_id=$2 AND status='RUNNING'`,
-      [batchId, lotId],
+       WHERE batch_id=$1 AND lot_id=$2 AND status='RUNNING' AND lease_token=$3`,
+      [batchId, lotId, leaseToken],
     );
     if (result.rowCount !== 1) throw new Error("Cannot refresh a batch lot lease that is not running.");
   }
 
   /** Compatibility wrapper for single-process callers; concurrent callers should use claimLot. */
-  async markLotStarted(batchId: string, lotId: string): Promise<void> {
-    if (!await this.claimLot(batchId, lotId)) throw new Error("Batch lot is already claimed or completed.");
+  async markLotStarted(batchId: string, lotId: string): Promise<string> {
+    const leaseToken = await this.claimLot(batchId, lotId);
+    if (!leaseToken) throw new Error("Batch lot is already claimed or completed.");
+    return leaseToken;
   }
 
   async persistLotResult(input: PersistNewBuildBatchLotInput): Promise<void> {
     const result = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
-       SET status=$3,content_version_ids=$4::jsonb,error_message=$6,completed_at=now(),updated_at=now()
-       WHERE batch_id=$1 AND lot_id=$2 AND idempotency_key=$5
-         AND status IN ('PENDING','RUNNING','FAILED')`,
+       SET status=$3,content_version_ids=$4::jsonb,error_message=$7,lease_token=NULL,completed_at=now(),updated_at=now()
+       WHERE batch_id=$1 AND lot_id=$2 AND idempotency_key=$5 AND lease_token=$6
+         AND status='RUNNING'`,
       [input.batchId, input.lotId, input.status, JSON.stringify(input.contentVersionIds ?? []), input.idempotencyKey,
-        input.errorMessage?.slice(0, 4000) ?? null],
+        input.leaseToken, input.errorMessage?.slice(0, 4000) ?? null],
     );
     if (result.rowCount !== 1) throw new Error("Batch lot checkpoint was not found or its idempotency key did not match.");
   }
 
-  async recordLotFailure(batchId: string, lotId: string, error: string): Promise<void> {
+  async recordLotFailure(batchId: string, lotId: string, leaseToken: string, error: string): Promise<void> {
     const result = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
-       SET status='FAILED',error_message=$3,completed_at=NULL,updated_at=now()
-       WHERE batch_id=$1 AND lot_id=$2 AND status NOT IN ('GENERATED','BLOCKED')`,
-      [batchId, lotId, error.slice(0, 4000)],
+       SET status='FAILED',lease_token=NULL,error_message=$4,completed_at=NULL,updated_at=now()
+       WHERE batch_id=$1 AND lot_id=$2 AND status='RUNNING' AND lease_token=$3`,
+      [batchId, lotId, leaseToken, error.slice(0, 4000)],
     );
     if (result.rowCount !== 1) throw new Error("Batch lot checkpoint was not found.");
   }
