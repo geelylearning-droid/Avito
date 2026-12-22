@@ -389,10 +389,12 @@ Current integration-branch implementation includes purpose-built PostgreSQL conv
 
 **Webhook foundation added on 2026-12-23:** the verified Avito envelope is normalized into a keyed, encrypted PostgreSQL inbox; the inbox store supports idempotent accept, `SKIP LOCKED` batch claims, expiring leases, acknowledgement, bounded exponential retry and dead-letter state. An offline worker processes decrypted payloads through an injected handler. The HTTP ingress is mounted before operator Basic Auth, uses the documented secret-in-path authentication (no signature header), bounded request parsing and durable-commit-before-ack. It remains inert until its secrets are explicitly configured; Avito subscription registration is not wired or enabled. The secret-bearing path must be redacted from reverse-proxy access logs before activation.
 
+**Conversation-specific event handler added on 2026-12-23:** the durable inbox worker can now invoke a handler that validates account/chat identity, fetches only the addressed chat through the read-only Messenger API, verifies that the webhook message is visible, and reuses the same encrypted conversation/message persistence as polling. Exact item IDs can resolve to internal listings through an injected resolver. CRM identity is still deliberately absent.
+
 Next gates, in order:
-1. Add a conversation-specific sync handler that consumes inbox events, resolves only the exact account/chat/listing association, and reuses encrypted message persistence; keep the existing polling sync as reconciliation/fallback.
+1. Connect the durable inbox worker to the conversation handler with renewable per-event leases, bounded concurrency and safe retry/recovery.
 2. Add retention/deletion and encryption-key rotation/re-encryption procedures before long-term production storage.
-3. Add a scheduler/runtime lifecycle with health checks, bounded concurrency and safe restart/recovery; keep it disabled until an owner-authorized Avito account connection is available.
+3. Add a scheduler/runtime lifecycle with health checks and safe restart/recovery; keep it disabled until an owner-authorized Avito account connection is available.
 4. Build inbox/query HTTP APIs and operator UI over the existing storage read port and controlled decryption service; never expose raw provider IDs or decrypted bodies in logs.
 5. Only after CRM is ready, implement its explicit identity mapping contract through the future identity-link port. No CRM coupling is allowed before then.
 
