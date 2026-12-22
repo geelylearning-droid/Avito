@@ -409,27 +409,32 @@ export class PostgresPropertyPassportStore {
         !artifact.url && artifact.storageRef === `artifact:${artifact.id}`;
       const isCsv = artifact.mediaType === "text/csv" &&
         !artifact.url && artifact.storageRef === `artifact:${artifact.id}`;
+      const isXlsx = artifact.mediaType === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" &&
+        !artifact.url && artifact.storageRef === `artifact:${artifact.id}`;
+      const isInventoryFile = isCsv || isXlsx;
       const bytes = Buffer.from(raw.content);
-      const maxBytes = isDocx || isCsv ? 5 * 1024 * 1024 : 2 * 1024 * 1024;
-      if ((!isHtml && !isDocx && !isCsv) ||
+      const maxBytes = isDocx || isInventoryFile ? 5 * 1024 * 1024 : 2 * 1024 * 1024;
+      if ((!isHtml && !isDocx && !isInventoryFile) ||
           createHash("sha256").update(bytes).digest("hex") !== artifact.sha256.toLowerCase() ||
           bytes.byteLength !== artifact.byteSize ||
           bytes.byteLength < 1 || bytes.byteLength > maxBytes) {
         throw new Error("Raw source artifact content does not match its passport metadata or configured limits.");
       }
 
-      if (isDocx || isCsv) {
+      if (isDocx || isInventoryFile) {
         const fileName = (raw.fileName ?? "").replace(/[\\/]/g, "_")
           .replace(/[^\p{L}\p{N}._ -]/gu, "_").trim().slice(0, 255);
         const uploadedBy = raw.uploadedBy?.trim();
-        const expectedExtension = isDocx ? ".docx" : ".csv";
+        const expectedExtension = isDocx ? ".docx" : isXlsx ? ".xlsx" : ".csv";
         if (!fileName || !fileName.toLowerCase().endsWith(expectedExtension) ||
             !uploadedBy || uploadedBy.length > 160) {
           throw new Error(isDocx
             ? "DOCX uploads require a safe .docx filename and an authenticated uploader ID."
-            : "CSV uploads require a safe .csv filename and an authenticated uploader ID.");
+            : isXlsx
+              ? "XLSX uploads require a safe .xlsx filename and an authenticated uploader ID."
+              : "CSV uploads require a safe .csv filename and an authenticated uploader ID.");
         }
-        return { artifact, bytes, kind: isDocx ? "DOCX" as const : "CSV" as const, fileName, uploadedBy };
+        return { artifact, bytes, kind: isDocx ? "DOCX" as const : isXlsx ? "XLSX" as const : "CSV" as const, fileName, uploadedBy };
       }
       return { artifact, bytes, kind: "HTML" as const };
     });
