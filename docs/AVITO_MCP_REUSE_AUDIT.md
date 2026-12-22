@@ -251,3 +251,22 @@ Not yet complete / not to be represented as production-ready:
 - It fetches pages until the first persisted overlap, then persists only messages newer than that overlap. Repeated runs therefore avoid rewriting/re-encrypting the full conversation history.
 - The provider API caps the offset at 1000. A conversation with more than the accessible history window remains a bounded/partial import; the sync reports `MESSAGE_HISTORY_LIMIT_REACHED` instead of claiming complete history.
 - This remains read-only ingestion. No webhook registration, chat read-state mutation, outbound message, CRM match or OpenAI API call is involved.
+
+
+### Durable Avito webhook inbox and retry worker — 2026-12-23
+
+The pinned upstream Messenger Swagger and `avito-mcp` receiver were inspected before designing the event contract:
+
+- Avito webhook deliveries use an envelope with `id`, `version`, `timestamp`, and `payload.type/value`. The message value documents `chat_id`, `user_id` (the subscribed account), `author_id`, `item_id`, `id`, `created`, `type`, and message `content`.
+- The upstream receiver documents that the protocol has **no signature header**; its authentication mechanism is a high-entropy secret in the registered URL path. It also documents an empty `{}` verification ping and a 2-second response deadline.
+- Do not invent an HMAC signature-header check. The future ingress route must validate the configured path secret in constant time, bound request size/time, acknowledge the empty verification ping without queueing it, and keep the registered URL private.
+- The upstream receiver's default event store is a bounded in-memory ring buffer; its optional JSONL log stores normalized metadata rather than the raw message payload. That is not our durable source of truth.
+
+Content Studio now has:
+- `avito_webhook_inbox`: PostgreSQL durable inbox, unique by Avito account + keyed event reference, with encrypted original envelope and safe searchable metadata.
+- Event identity and conversation references use HMAC; the payload fingerprint detects a provider event ID reused with different content.
+- `PostgresAvitoWebhookInboxStore`: idempotent accept, concurrent `SKIP LOCKED` batch claims, expiring leases, completion and retry/dead-letter transitions.
+- `AvitoWebhookInboxWorker`: decrypts only after claim, invokes an injected handler, stores only a bounded error code, and uses bounded exponential backoff (8 attempts by default).
+- Synthetic tests cover payload privacy, authenticated encryption, duplicate delivery, conflicting event IDs, registration probe, malformed payloads, retry schedule and worker acknowledgement.
+
+This is the durable inbox and processing primitive, not yet a public HTTP route or an active Avito subscription. Route wiring, secret configuration, queue scheduling and a conversation-specific sync handler remain gated. No webhook was registered, no live delivery was sent, and no CRM or outbound message action was used.
