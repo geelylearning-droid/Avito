@@ -60,8 +60,8 @@ export function resolveCopywritingSkills(input: CopywritingOrchestrationInput): 
 }
 
 export function buildCopywritingOrchestrationPlan(input: CopywritingOrchestrationInput): CopywritingOrchestrationPlan {
-  const selected = new Set(resolveCopywritingSkills(input));
-  const ordered = [...CORE_SKILLS, ...CONDITIONAL_SKILLS].filter((skill) => selected.has(skill.id));
+  const definitions = new Map([...CORE_SKILLS, ...CONDITIONAL_SKILLS].map((skill) => [skill.id, skill]));
+  const ordered = resolveCopywritingSkills(input).map((id) => definitions.get(id)).filter((skill): skill is SkillDefinition => !!skill);
   const fieldRules = [
     "FIELD SEPARATION: The platform's structured fields are already visible to the buyer. Never repeat the exact complex name or listing price in description. Do not repeat displayed characteristics unless the practical interpretation adds genuinely new information.",
     input.displayedCharacteristics?.length
