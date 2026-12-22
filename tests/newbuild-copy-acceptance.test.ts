@@ -121,7 +121,7 @@ test("complete evidence-backed new-build draft can pass the 9-of-10 publication 
 
 
 
-test("acceptance follows an owner-selected video offer instead of requiring a presentation", () => {
+test("a video offer cannot replace the mandatory detailed ЖК presentation", () => {
   const videoAsset = {
     ...leadMagnetAssets[0]!,
     kind: "VIDEO" as const,
@@ -166,8 +166,8 @@ test("acceptance follows an owner-selected video offer instead of requiring a pr
     leadMagnetAssets: [videoAsset],
     passportVersion: videoVersion,
   });
-  assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, true);
-  assert.equal(report.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"), false);
+  assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
+  assert.equal(report.hardBlockers.includes("mandatory_presentation_cta_missing"), true);
 });
 test("new-build acceptance rejects a generic CTA even when no presentation asset is attached", () => {
   const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат, чтобы уточнить, подходит ли IV квартал 2027 для вашего плана переезда.";
@@ -183,7 +183,7 @@ test("new-build acceptance rejects a generic CTA even when no presentation asset
     leadMagnetAssets: [],
     passportVersion,
   });
-  assert.ok(report.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
+  assert.ok(report.hardBlockers.includes("mandatory_presentation_cta_missing"));
   assert.ok(report.hardBlockers.includes("cta_not_specific"));
   assert.notEqual(report.status, "READY");
 });
@@ -204,7 +204,7 @@ test("a missing presentation CTA is always a copy-quality blocker", () => {
     passportVersion,
   });
   assert.ok(report.hardBlockers.includes("cta_count_must_equal_one"));
-  assert.ok(report.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
+  assert.ok(report.hardBlockers.includes("mandatory_presentation_cta_missing"));
 });
 
 test("new-build acceptance blocks a generic CTA even when the approved asset and SLA are present", () => {
@@ -221,16 +221,16 @@ test("new-build acceptance blocks a generic CTA even when the approved asset and
   assert.ok(report.hardBlockers.includes("cta_not_specific"));
 });
 
-test("lead magnet must resolve to the exact passport version, attached media, artifact and checksum", () => {
+test("the owner-managed presentation CTA does not require an attached asset or passport media binding", () => {
   const description = "ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК».";
   const withoutSnapshot = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets });
-  assert.ok(withoutSnapshot.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
+  assert.ok(!withoutSnapshot.hardBlockers.includes("mandatory_presentation_cta_missing"));
   const wrongHashVersion = { ...passportVersion, snapshot: { ...passportVersion.snapshot, artifacts: passportVersion.snapshot.artifacts.map((item) => ({ ...item, sha256: "b".repeat(64) })) } };
   const wrongHash = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion: wrongHashVersion });
-  assert.ok(wrongHash.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
+  assert.ok(!wrongHash.hardBlockers.includes("mandatory_presentation_cta_missing"));
   const pendingVersion = { ...passportVersion, status: "DRAFT" as const };
   const unapproved = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion: pendingVersion });
-  assert.ok(!unapproved.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
+  assert.ok(!unapproved.hardBlockers.includes("mandatory_presentation_cta_missing"));
 });
 test("new-build acceptance counts only CTA actions, not ordinary body wording", () => {
   const description = "ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня и кухня-гостиная. Получить ключи можно после подписания акта. Напишите в чат, чтобы договориться о просмотре.";
@@ -241,7 +241,7 @@ test("new-build acceptance counts only CTA actions, not ordinary body wording", 
     buyerBrief,
   });
   assert.equal(report.hardBlockers.includes("cta_count_must_equal_one"), false);
-  assert.ok(report.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
+  assert.ok(report.hardBlockers.includes("mandatory_presentation_cta_missing"));
 });
 
 test("new-build first screen and title carry a buyer-relevant verified distinction", () => {
@@ -525,7 +525,7 @@ test("new-build acceptance does not treat an unconfigured offer as attached", ()
       approved: true, deliverable: true,
     }],
   });
-  assert.ok(report.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
+  assert.ok(!report.hardBlockers.includes("mandatory_presentation_cta_missing"));
 });
 
 
@@ -560,7 +560,7 @@ test("Metropol reference case stays non-publishable when core passport evidence 
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:delivery"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:deal"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:finish"));
-  assert.ok(report.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
+  assert.ok(report.hardBlockers.includes("mandatory_presentation_cta_missing"));
   assert.ok(!report.hardBlockers.includes("unverified_lead_magnet_promise"));
   assert.ok(report.managerQuestions.some((question) => question.includes("срок сдачи")));
 });
