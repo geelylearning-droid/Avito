@@ -116,6 +116,7 @@ function parseRows(text: string): ParsedCsv {
         if (input[i + 1] === '"') { cell += '"'; i += 1; }
         else { quoted = false; afterQuote = true; }
       } else cell += char;
+      if (cell.length > MAX_CELL_LENGTH) throw new Error("Ячейка CSV превышает 1000 символов.");
       continue;
     }
     if (afterQuote && char !== delimiter.candidate && char !== "\r" && char !== "\n" && char !== " " && char !== "\t") {
@@ -236,6 +237,7 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
   const evidence: PassportEvidence[] = [...input.passport.evidence];
   const errors: InventoryCsvRowError[] = [];
   const seenRows = new Set<string>();
+  const seenExternalIds = new Set<string>();
   const importedLotIds = new Set<string>();
   let createdBuildings = 0;
   let createdLots = 0;
@@ -311,9 +313,11 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
         buildings.push(building); createdBuildings += 1;
       }
       const externalId = readCell(row, columns.externalId);
+      if (externalId && seenExternalIds.has(externalId)) throw new Error("Повторяется внешний ID квартиры в файле.");
+      if (externalId) seenExternalIds.add(externalId);
       const existing = lots.find((item) =>
-        item.buildingId === building!.id &&
-        ((externalId && item.externalPropertyKey === externalId) ||
+        (externalId && item.externalPropertyKey === externalId) ||
+        (item.buildingId === building!.id &&
           item.unitReference.trim().toLocaleLowerCase("ru-RU") === unitReference.toLocaleLowerCase("ru-RU")));
       let lotId: string;
       if (existing) {
@@ -321,12 +325,15 @@ export function importApartmentInventoryCsv(input: ImportInventoryCsvInput): Inv
         if (externalId && existing.externalPropertyKey && existing.externalPropertyKey !== externalId) {
           throw new Error("Внешний ID квартиры не совпадает с ранее сохранённым ID.");
         }
-        if (externalId && !existing.externalPropertyKey) {
+        if (externalId && existing.externalPropertyKey && existing.externalPropertyKey !== externalId) {
+          throw new Error("Внешний ID квартиры не совпадает с ранее сохранённым ID.");
+        }
+        if (externalId || existing.buildingId !== building.id || existing.unitReference !== unitReference) {
           const lotIndex = lots.findIndex((item) => item.id === existing.id);
-          lots[lotIndex] = { ...existing, externalPropertyKey: externalId };
-        } else if (externalId && existing.externalPropertyKey === externalId && existing.unitReference !== unitReference) {
-          const lotIndex = lots.findIndex((item) => item.id === existing.id);
-          lots[lotIndex] = { ...existing, unitReference };
+          lots[lotIndex] = {
+            ...existing, buildingId: building.id, unitReference,
+            ...(externalId ? { externalPropertyKey: externalId } : {}),
+          };
         }
         updatedLots += 1;
       } else {
