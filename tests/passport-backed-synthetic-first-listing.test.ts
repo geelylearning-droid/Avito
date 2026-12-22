@@ -62,4 +62,14 @@ test("passport-backed synthetic walkthrough prepares, reviews, and exports one s
   assert.match(extracted.value, /7 этаж/u);
   assert.doesNotMatch(extracted.value, /I квартал 2028/u, "handover timing is not duplicated in the copy or export fixture");
   assert.match(extracted.value, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/u);
+
+  const maleBrokerResult = await runPassportBackedSyntheticFirstListing({
+    fullName: "Илья Воронов",
+    role: "брокер по новостройкам",
+    responsibility: "сверку планировки с требованиями покупателя",
+  });
+  assert.match(maleBrokerResult.listing.description, /За сверку планировки с требованиями покупателя отвечает Илья Воронов, брокер по новостройкам/u);
+  assert.doesNotMatch(maleBrokerResult.listing.description, /(?:он|она) отвечает|(?:он|она) сверяет/u,
+    "broker personification must not guess grammatical gender or insert a mismatched pronoun");
+  assert.ok(maleBrokerResult.listing.description.endsWith("Запросите подробную презентацию ЖК в чате Авито."));
 });
