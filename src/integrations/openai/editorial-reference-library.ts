@@ -13,7 +13,7 @@ Purpose: select a suitable narrative method for this exact lot, then build origi
 GLOBAL SELECTION RULE
 Before drafting, classify the dominant value source from the current lot's allowedFacts and choose only the applicable pattern(s). Select narrative depth from evidence density: concise when only a few useful facts exist; layered when distinct verified layers (lot, building/complex, location) exist; spatial/excursion mode when the layout itself has meaningful relationships that can be explained. Never pad a short fact sheet to imitate a long reference. Reference facts are NEVER property facts. Do not import any reference address, brand, dimension, amenity or claim into the new listing. Do not import source names, wording, locations, agent identities, platform claims or commercial terms. The current passport always wins for property facts. If no pattern fits, write a clear factual description without forcing a template.
 
-REFERENCE: SADOVYE_KVARTALY — FINISHED PREMIUM APARTMENT
+REFERENCE: PRIME_PARK — LAYERED FINISHED PREMIUM APARTMENT
 Archetype: finished premium apartment; value is evidenced by confirmed finish, materials, furnishing/equipment and a clearly organized multi-zone plan.
 Buyer question sequence:
 1. What exact home is this? Identify the lot and its meaningful configuration before praise.
@@ -24,6 +24,7 @@ Buyer question sequence:
 6. What does the wider location add? Select a few verified destinations by real daily-use relevance; no directory dump and no unsupported proximity or travel times.
 7. What is the next useful step? A credible expert close only if the responsible agent is supplied; for Avito new-build copy, preserve the mandatory detailed ЖК presentation CTA in chat.
 Transferable craft: concrete material and equipment proof; functional room relationships; explicit limitations; clear lot → complex → location scope; restrained premium tone; each paragraph answers a different buyer question.
+Prime Park-specific editorial structure: begin with a short authored selling header built from one or two verified differentiators (the source uses a park-facing view and new renovation); do not confuse this with the platform-generated title. Then move through distinct layers: apartment and its room-use logic; building/complex environment; wider location; named responsible broker and personal next step. The named broker is part of the trust architecture, not generic filler. Preserve this layer only when a real configured agent profile is supplied. For NEW_BUILD listings, retain the mandatory detailed ЖК presentation CTA in Avito chat while using the configured broker identity only when available.
 Do not transfer: source apartment's dimensions, floor, materials, brands, views, parking, district, amenities, distances, agent identity, brokerage or resale claims. The source's inconsistent area figures are a reminder to verify every number against the current passport.
 
 REFERENCE: SADOVYE_KVARTALY — UNFINISHED APARTMENT WITH FAMILY PARKING
