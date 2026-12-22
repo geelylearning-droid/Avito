@@ -296,3 +296,22 @@ test("accepts construction-progress child pages but quarantines apartment-select
   const selection = extractStructuredPropertyPage(`<html><head><title>Выбор квартиры</title></head><body><main><h1>Выбор квартиры в ЖК Речной парк</h1></main></body></html>`, selectionUrl);
   assert.equal(isClearlyComplexScopedPage(selection, { name: "ЖК Речной парк", city: "Воронеж" }, { seedUrl, pageUrl: selectionUrl }), false);
 });
+
+
+test("resolves identity from an explicit visible ЖК heading and labelled street address", () => {
+  const extraction = extractStructuredPropertyPage(`
+    <main>
+      <h1>ЖК «Речной парк»</h1>
+      <p>Адрес ЖК: г. Воронеж, ул. Набережная, 10</p>
+      <p>Застройщик: ООО «СЗ Речной парк»</p>
+    </main>`, url);
+  const result = resolveComplexSeedIdentity(extraction, url);
+
+  assert.equal(result.status, "RESOLVED");
+  if (result.status !== "RESOLVED") return;
+  assert.equal(result.identity.name, "ЖК Речной парк");
+  assert.equal(result.identity.city, "Воронеж");
+  assert.equal(result.identity.developer, "ООО «СЗ Речной парк»");
+  assert.equal(isClearlyComplexScopedPage(extraction, { name: "ЖК Речной парк", city: "Воронеж" }), true);
+});
+

@@ -1,15 +1,26 @@
 # Roadmap — Content Studio MVP
 
-> **Requirements map:** [MVP requirements, implementation inventory and research decisions](MVP_REQUIREMENTS_MAP.md) is the working decomposition for the owner journey. It separates required outcomes from existing code, GitHub research candidates and deferred scope. Update it when a requirement or implementation status materially changes.
-## Current verified checkpoint — 2026-12-20
+## Current verified checkpoint — 2026-12-22
 
-Current verified code checkpoint: `1f37b7a409a3db21154a42adbae5af94d67b3c9f` ([commit](https://github.com/geelylearning-droid/Avito/commit/1f37b7a409a3db21154a42adbae5af94d67b3c9f)). CI run [50664451504](https://github.com/geelylearning-droid/Avito/actions/runs/50664451504) passed repository sanity, TypeScript and the full test job; Security scan [50664451488](https://github.com/geelylearning-droid/Avito/actions/runs/50664451488) passed. The verified change separates editorial scoring from passport completeness: only available trusted facts can be required in the copy, while missing mandatory passport facts remain readiness blockers and keep incomplete fixtures at `NEEDS_DATA`. These are repository checks, not browser or business acceptance.
+`main` remains at the merged/deployed passport URL-intake checkpoint from PR #348 (`71c8fa482b2f11d26ae790804b29b145150795e1`). PR #353 remains open and unmerged on `feat/evidence-backed-buyer-intelligence`; current HEAD is `1264bf9208b224584e8e38f3abc05d4dbdcffdc1`. CI run [51015475490](https://github.com/geelylearning-droid/Avito/actions/runs/51015475490) passed TypeScript, **1,419 tests (1 skipped, 0 failed)** and repository sanity. Secret scan [51015475458](https://github.com/geelylearning-droid/Avito/actions/runs/51015475458) passed. The copywriter keeps total lot sale price exclusively in Avito's structured price field; title/description duplication is regression-tested. The overlap diagnostic checks both title and description against displayed structured characteristics. No merge, production deployment, live OpenAI request or paid API call was performed.
+
+The current PR head includes evidence-linked buyer hypotheses and hooks, the offline six-draft copy benchmark, P1.79 pedestrian-metric validation, JSON-LD/Microdata hierarchy extraction, independent multi-scope fact assignment, conflict quarantine, P1.81 same-origin canonical-page deduplication, and the optional end-to-end HeiGIT intake path. Fresh POI observations are persisted as source-linked CANDIDATE facts in the same immutable passport version; the existing marketing-profile builder consumes them automatically and passes the profile through the existing copywriter path. Cache reuse requires complete fresh POI observations; rejected or incomplete walking metrics trigger refresh. Provider failure/absence remains non-blocking. A regression also corrected the cached fact-key matcher and guards optional displayed characteristics in the test. The existing OpenAI adapter injects the canonical editorial reference library into its single model request; this verifies runtime prompt wiring, not live-model output quality.
+
+The six applicable synthetic drafts and passing deterministic tests do not establish live-model persuasion or conversion. No live HeiGIT request/credential, live OpenAI request, paid API call, production migration, merge or deployment was performed for PR #353. Browser/operator acceptance, production database operations, real-material acceptance, actual Avito placement and commercial impact remain unverified. **Do not merge PR #353 without explicit owner approval**: merging to `main` auto-deploys production.
+
+The latest source audit found no verified free, current, commercially permitted automated source for name-only ЖК-to-official-URL discovery. Keep the safe `NEEDS_SOURCE_URL` behavior until a qualifying source is verified; do not weaken the evidence-first rule. Details and source links are in the [Russian New-Build Source Registry](../skills/avito-property-passport/references/RUSSIAN_NEWBUILD_SOURCE_REGISTRY.md).
+
+> **Requirements map:** [MVP requirements, implementation inventory and research decisions](MVP_REQUIREMENTS_MAP.md) is the working decomposition for the owner journey. It separates required outcomes from existing code, GitHub research candidates and deferred scope. Update it when a requirement or implementation status materially changes.
+
+## Historical checkpoint — 2026-12-20
+
+At that checkpoint, commit `1f37b7a409a3db21154a42adbae5af94d67b3c9f` passed CI run [50664451504](https://github.com/geelylearning-droid/Avito/actions/runs/50664451504) and Security scan [50664451488](https://github.com/geelylearning-droid/Avito/actions/runs/50664451488). The change separated editorial scoring from passport completeness: only available trusted facts can be required in the copy, while missing mandatory passport facts remain readiness blockers and keep incomplete fixtures at `NEEDS_DATA`. These are repository checks, not browser or business acceptance.
 
 The current repository includes the passport-backed NEW_BUILD workflow, DOCX/RTF intake and evidence mapping, exact-lot/stage selection, Buyer Brief/JTBD context, existing AI Copywriter pipeline, editing, immutable version history and Avito export. Synthetic disposable-PostgreSQL HTTP coverage verifies generation, edit-save, lineage and recovery after an application-process restart. The latest copywriter changes explicitly pass new-build classification and structured displayed characteristics into the OpenAI request; the request-level regression verifies those fields and the mandatory presentation-CTA prompt rules. This proves request construction, not live-model output quality.
 
-## Passport URL-intake vertical slice — 2026-12-21 (PR #348, Draft)
+## Passport URL-intake vertical slice — 2026-12-21 (PR #348, merged and deployed)
 
-The URL-based passport intake is implemented in [PR #348](https://github.com/geelylearning-droid/Avito/pull/348) but is **not yet in main**. Its latest tested code head `df44432e6dbdd64baddd6120e55511e34aa9335b` passed TypeScript, 1,347 tests (1 skipped), Security scan and isolated live-site smoke.
+The URL-based passport intake was merged into `main` in commit `71c8fa482b2f11d26ae790804b29b145150795e1` after explicit owner approval and deployed to Render (deployment `dep-dckhhig473hc73e4g3pg`). The tested code passed TypeScript, 1,347 tests (1 skipped), Security scan and isolated live-site smoke before merge.
 
 Verified live collection on three project pages (two domains):
 - ЖК «Облака»: 2 assigned pages, 4 CANDIDATE facts, 44 evidence excerpts.
@@ -19,11 +30,11 @@ Verified live collection on three project pages (two domains):
 
 The collector quarantines neighboring projects and apartment-selection pages; it does not bypass robots restrictions. A separate disposable-PostgreSQL HTTP fixture verifies metadata-only identity resolution, safe child-page assignment, DRAFT persistence, two cache hits and zero outbound fetches. No production passport was created.
 
-Remaining constraints are explicit: name-only lookup returns `NEEDS_SOURCE_URL` until a free, commercially permitted discovery source is verified; production intake continues to label user-supplied URLs SECONDARY until authority is established; migration 0060 has not been applied to production. Store-level ambiguous-COMMIT recovery and route-level durable-checkpoint retry are covered; a direct network-level lost-COMMIT-ack injection remains deferred. No Render deployment or paid API was used.
+Remaining constraints are explicit: name-only lookup returns `NEEDS_SOURCE_URL` because no free, current, commercially permitted discovery source has been verified (see the source registry audit of ЕИСЖС, ЕРЗ and the federal Open Data Portal); user-supplied URLs remain SECONDARY until official-domain authority is established. Store-level ambiguous-COMMIT recovery and route-level durable-checkpoint retry are covered; a direct network-level lost-COMMIT-ack injection remains deferred. No paid API was used; the subsequent approved merge triggered the Render deployment recorded above.
 
-**Roadmap discipline:** do not recreate manual page-by-page assignment or build a second collector. Keep PR #348 isolated until reviewed. After this slice is merged or deliberately deferred, the next P0 is to use the existing passport-backed copywriter and synthetic quality benchmark to improve the finished NEW_BUILD listing outcome; do not call the live OpenAI API without explicit owner approval.
+**Roadmap discipline:** do not recreate manual page-by-page assignment or build a second collector. PR #348 is merged and deployed; do not reopen it without a demonstrated defect. The current offline benchmark covers the autonomous no-Brief fallback without promoting hypotheses to observed buyer research. PR #353 also aligns the synthetic demo with the production buyer-angle selector: first-home and family cases receive FACT_FIRST/LIFESTYLE only; the incomplete investor case receives FACT_FIRST/INVESTMENT, while unsupported angles are withheld with reasons. The six applicable drafts are checked for distinct first-screen proof, exact property facts and the mandatory presentation CTA. The next product-quality priority is to validate the existing prompt/critic contract against more owner-approved input material when available; live model quality remains unverified. Do not call the live OpenAI API without explicit owner approval.
 
-The mandatory detailed ЖК presentation CTA is a fixed copywriting rule and must not depend on an attached presentation asset or readiness metadata. Missing asset metadata does not block generation, editing, saving or export. The owner prepares and delivers the presentation; the generator must not invent its contents or delivery timing. Mortgage calculation and viewing remain secondary optional offers.
+The mandatory detailed ЖК presentation CTA is a fixed copywriting rule and must not depend on an attached presentation asset or readiness metadata. Missing asset metadata does not block generation, editing, saving or export. The owner selects and fulfils the presentation offer. Mortgage calculation and viewing remain secondary optional offers.
 
 **Release state:** late MVP implementation with repository-level verification. Real browser/Android WebView usability, clipboard behavior, production database operations, live OpenAI quality, real-material operator acceptance, actual Avito placement and commercial impact remain unverified. Synthetic tests and green CI must never be described as proof of those outcomes.
 
@@ -72,7 +83,7 @@ The MVP is complete only when all of the following hold:
 - An existing ЖК passport can be extended with additional buildings and apartments through a version-bound manager action; the selected-lot list and readiness refresh from the new snapshot. The route and immutable PostgreSQL version behavior are covered by a synthetic HTTP integration test.
 - Deterministic fixtures must cover the normal operator journey with a strong buyer-relevant headline, evidence-backed property value proposition and exactly one final CTA offering the detailed ЖК presentation—even when no presentation file is attached. Preserve versions through edits and keep source context attached. The owner prepares and delivers the presentation; asset metadata must not control whether the generator offers it.
 - The primary manager journey is understandable without unnecessary navigation, repeated data entry, status overload or forced comparison of alternatives. Construction stage must be explicitly selected for each generation; the UI must never silently assume a stage, and an unknown stage must be an explicit available choice. DOCX/RTF import may suggest existing fact fields only from unambiguous extracted label/value structures; it must not infer a multi-building or multi-lot target, and all extracted facts remain candidates for review.
-- Generation uses selected-lot facts plus bounded, re-extracted owner DOCX/RTF research/prior materials as context. Every selling listing must present one concrete, buyer-relevant value proposition grounded in verified facts and end with exactly one clear Avito-chat CTA offering the detailed ЖК presentation. This is the fixed primary lead magnet; the generator must not omit it or make it conditional on a file, readiness flag, approval or SLA. The owner prepares and delivers the presentation; do not invent its contents or delivery timing. Mortgage calculation and viewing are future secondary services and must never replace the presentation CTA. Buyer Brief is optional enrichment, not a prerequisite; the system should still infer the strongest defensible buyer argument from available context. The dated owner-supplied Voronezh market note is strategic context only and its figures or mortgage claims must not be reused as public facts. The context loader prioritizes the eight newest source documents and allocates its character budget fairly; files beyond the limit and truncations are surfaced for review.
+- Generation uses selected-lot facts plus bounded, re-extracted owner DOCX/RTF research/prior materials as context. Every selling listing must present one concrete, buyer-relevant value proposition grounded in verified facts and end with exactly one clear Avito-chat CTA offering the detailed ЖК presentation. This is the fixed primary lead magnet; the generator must not omit it or make it conditional on a file, readiness flag, approval or SLA. The owner selects and fulfils the presentation offer. Mortgage calculation and viewing are future secondary services and must never replace the presentation CTA. Buyer Brief is optional enrichment, not a prerequisite; the system should still infer the strongest defensible buyer argument from available context. The dated owner-supplied Voronezh market note is strategic context only and its figures or mortgage claims must not be reused as public facts. The context loader prioritizes the eight newest source documents and allocates its character budget fairly; files beyond the limit and truncations are surfaced for review.
 - Three owner-supplied premium listing examples («Садовые кварталы», «Шагал», «Прайм Парк») are synthesized in the canonical skill reference library and injected into the live copywriter prompt as a decision model for choosing argument order by property value source. Adapt patterns to the market/platform without copying facts or wording. All three are editorial references, not performance evidence.
 - Prior ad examples inform creative patterns without copying wording or facts. Conversion winners are labelled proven only when metrics are attributable to exact listing versions with valid denominators, cohort scope and dates; unmeasured examples remain editorial references/hypotheses.
 - Fact provenance, scope, applicability and freshness are preserved end-to-end; no invented facts or cross-lot leakage.
@@ -167,7 +178,7 @@ Basic technical protections against account compromise, cross-user data exposure
 
 ## Primary buyer offer — owner decision, 2026-12-20
 
-For NEW_BUILD, the primary lead magnet is always the detailed ЖК presentation. Every selling text must offer it through exactly one clear, final, low-friction Avito-chat CTA, regardless of whether a presentation file or readiness metadata is attached. The generator must not decide whether the owner has a presentation or whether it should be offered; preparation and delivery belong to the owner. Do not invent presentation contents, delivery timing or guarantees. The listing's property-specific value proposition must be grounded in verified facts and tied to the buyer's likely task; generic chat invitations and empty promotional language are not acceptable. Mortgage calculations, approval and viewing are future secondary services that require real data/processes and never replace the presentation CTA. The owner decides what to publish; strong copy diagnostics are quality feedback, not a system publication-permission gate.
+For NEW_BUILD, the primary lead magnet is always the detailed ЖК presentation. Every selling text must offer it through exactly one clear, final, low-friction Avito-chat CTA, regardless of whether a presentation file or readiness metadata is attached. The generator includes the owner-selected presentation offer; preparation and delivery are outside the generator's scope. The listing's property-specific value proposition must be grounded in verified facts and tied to the buyer's likely task; generic chat invitations and empty promotional language are not acceptable. Mortgage calculations, approval and viewing are future secondary services that require real data/processes and never replace the presentation CTA. The owner decides what to publish; strong copy diagnostics are quality feedback, not a system publication-permission gate.
 
 
 ## Operator simplification: direct generation — 2026-12-20
@@ -323,4 +334,136 @@ The existing Complex Marketing Profile builder now derives a bounded set of buye
 This closes the repository-verifiable prompt-alignment slice only. The fixture texts are not live generations; no claim is made that the 9/10 editorial target is now met. No new scoring engine, model call, browser framework, lead-magnet registry or paid service was added. Browser/operator and clipboard acceptance remain deferred, not blockers for repository-first development.
 
 
-**Current next action — Passport Builder research:** implement the one-input name/URL path using approved source adapters, bounded safe discovery and evidence-preserving extraction; then extend the existing Complex Marketing Profile with evidence-linked buyer/JTBD, pains/objections and hooks. Reuse the current passport store, immutable versions and copywriter hand-off. Do not add paid APIs, live model calls, a second profile store or a parallel agent framework. Browser/operator acceptance and live-model copy quality remain separate deferred validations.
+**Current next action — Passport Builder research:** finish name-only discovery only through a verified, permitted source. The official ЕИСЖС API is not an anonymous/free endpoint: its current integration process requires formal onboarding/agreement and its commercial offering includes tariff/optional paid access; treat it as NOT_AVAILABLE until the agency has approved access and terms. The source registry records the official process. Do not reverse-engineer endpoints, scrape search engines, or assume public-page visibility grants crawl permission. Continue direct user-URL research through the existing bounded intake. Buyer voice is a separate evidence track: current ЦИАН and Яндекс Недвижимость terms do not authorize the automated collection/commercial reuse path required here. Prioritize authorized first-party CRM/interview imports, owner-supplied research, or a documented licensed API. Until then, buyer voice is NOT_AVAILABLE and deterministic ICP/JTBD output remains explicitly hypothetical. Keep the existing passport/profile store and copywriter hand-off; no paid APIs, live model calls, second store or parallel agent framework. Browser/operator acceptance and live-model copy quality remain separate deferred validations.
+
+### Evidence-linked buyer intelligence in the existing Complex Marketing Profile — 2026-12-21
+
+The existing deterministic profile now derives up to four supported ICP/JTBD hypotheses, possible buyer pains and objections, and up to five project-level marketing hooks. Every insight and hook carries the exact supporting advantage and passport fact IDs. Unsupported audiences are omitted rather than populated with generic buyer personas. All ICP/JTBD/pain/objection language is explicitly qualified as a hypothesis: it is not represented as interview evidence, demand statistics, competitor research or validated conversion insight. Hooks are assembled only from existing evidence-linked advantages. This is a deterministic first synthesis layer; source-backed qualitative buyer research, independently evidenced triggers/alternatives, lead-magnet fit and model-written synthesis remain separate follow-up work. No second profile store, extra model call, paid API or manager workflow is introduced.\n
+### Exact currency required for abbreviated price evidence — 2026-12-21
+
+Both shared semantic fact matching and investment-angle entry-price checks now require an explicit ruble marker (`₽` or `руб.`) when matching a shortened `млн` price to an exact passport amount. A quantity such as `6,45 млн пользователей` can no longer be mistaken for `6 450 000 ₽`. Regression coverage verifies both the valid currency-marked form and the invalid unrelated-unit form. This tightens evidence matching only; it does not add a publication gate or change the generator's wording policy.
+
+
+### P1.63 — Mobile readability in the synthetic generator benchmark (2026-12-21)
+
+**Implemented and verified at PR head `d2118e1836707b0ec612a67762a2870d6ff50159`.** The six existing deterministic variants had several compound opening sentences that exceeded the editorial readability target. The fixtures now separate apartment orientation, buyer-relevant layout explanation and missing-investment-input statements into shorter sentences without changing facts, first-screen arguments or the owner-selected presentation CTA. The existing synthetic benchmark now asserts average sentence length ≤15 words, no sentence over 25 words, no paragraph over 85 words, and a GOOD readability diagnostic for every applicable variant. No new evaluator or generation path was introduced.
+
+
+### P1.64 — Buyer-fit proof and commercial benchmark score (2026-12-21)
+
+**Implemented and verified at PR head `d2118e1836707b0ec612a67762a2870d6ff50159`.** The deterministic benchmark now supplies the scenario audience to the existing review pipeline and each applicable variant includes a practical, fact-linked buyer-fit sentence. The six cases are checked against the existing editorial acceptance report: total score ≥9/10 and full 2/2 scores for HOOK, JTBD and LEAD_MAGNET. Passport completeness remains separately `NEEDS_DATA`; this assertion does not change generation, save or export permissions. No new critic or scoring system was added.
+
+### P1.65 — preserve the no-Brief first-screen fallback
+
+The NEW_BUILD prompt now conditions buyer-priority wording on a Buyer Brief actually being supplied. Without a brief, it uses a fact-linked provisional buyer hypothesis when available; otherwise it leads with the strongest distinctive verified property fact. This preserves the one-input workflow without inventing or overfitting a buyer task.
+
+### P1.66 — remove synthetic first-response fulfilment
+
+Removed the demo-only first-reply simulation and its isolated unused module. The synthetic demo now ends at the listing and its CTA; it does not invent presentation contents, simulate delivery, or introduce a post-lead qualification workflow. Production lead handling was not changed.
+
+### P1.67 — reject qualitative payback guarantees
+
+The investment critic detects unsupported qualitative promises about guaranteed payback or secured yield even when missing rental/operating data is disclosed elsewhere. Honest statements that the return cannot yet be assessed remain allowed.
+
+### P1.68 — issue-specific critic repair guidance
+
+Repair instructions now match the detected issue: unsupported return promise, missing entry parameter, missing financial context or ungrounded lifestyle feature. The critic no longer sends unrelated Buyer Brief strategy guidance for every angle-related issue.
+
+### P1.69 — preserve the mandatory presentation CTA during optional-offer repair
+
+When an unrelated optional asset is unavailable, repair guidance removes only that optional offer and explicitly preserves the final CTA requesting the detailed ЖК presentation in Avito chat. It adds no delivery-time or automatic-send promise.
+
+### P1.70 — canonical Buyer Brief evidence mapping and first-screen alignment
+
+The existing Buyer Brief analyzer now recognizes the canonical apartment-level passport keys `kitchenLivingAreaM2`, `bedroomOneAreaM2` and `bedroomTwoAreaM2` for layout/room-separation needs, plus `universityDistanceM` for an explicit university-proximity preference. This prevents relevant evidence from being dropped simply because the passport uses canonical lot-specific keys rather than generic kitchen/bedroom aliases.
+
+The family FACT_FIRST headline now leads with the 19.6 m² kitchen-living area, which is directly relevant to the shared-family-space need. The investor INVESTMENT headline combines the verified 6.45m ₽ entry price with the 900 m university distance; the copy continues to state that proximity does not prove rental demand and that missing rent/vacancy/cost data prevents a payback assessment. No demand, yield or return claim was added.
+
+The existing six-variant synthetic benchmark verifies the first-screen and buyer-fit contract, mobile readability, and total score ≥9/10 with HOOK, JTBD and LEAD_MAGNET each 2/2. At exact PR head `d2118e1836707b0ec612a67762a2870d6ff50159`, TypeScript passed; 1,372 tests passed, 1 skipped, 0 failed; repository sanity passed; Security scan passed. CI: https://github.com/geelylearning-droid/Avito/actions/runs/50867301127. Security: https://github.com/geelylearning-droid/Avito/actions/runs/50867301257.
+
+PR #353 remains open and unmerged. No live OpenAI call, paid API, production migration, merge or deployment was performed.
+
+### P1.71 — explicit visible-text fields in developer-page intake
+
+The existing page extractor now converts only narrow, explicitly labelled visible-text patterns into low-confidence passport candidates: a clearly named ЖК in an H1, a labelled ЖК address, and a labelled developer name. General marketing paragraphs remain research context and are not promoted into passport facts. H1 headings may be short so a concise explicit project name is not discarded before parsing.
+
+Each extracted candidate remains `CANDIDATE`, is assigned only to the caller-supplied COMPLEX subject when strict subject hints are enabled, and retains the exact source block separately from its normalized field value. The collector records the evidence locator as `TEXT_EXCERPT`, not a CSS selector. A visible H1 plus a labelled city/street address can resolve project identity without requiring JSON-LD, while an unlabelled heading or generic marketing copy still cannot.
+
+Regression coverage verifies the extractor, identity resolver, collector-to-passport candidate mapping, exact excerpt preservation and scope/provenance. At exact PR code head `f51d702d0e20850809b08bf7b70261e689a9b289`, TypeScript passed; 1,379 tests passed, 1 skipped, 0 failed; repository sanity passed; Security scan passed. CI: https://github.com/geelylearning-droid/Avito/actions/runs/50870717619. Security: https://github.com/geelylearning-droid/Avito/actions/runs/50870717710.
+
+This is deliberately not general-purpose NLP extraction: no unlabelled claims, handover timing, amenities, price or apartment characteristics are inferred from arbitrary prose. All candidate facts remain unverified. PR #353 remains open and unmerged; no production deployment occurred.
+
+### P1.72 — explicitly labelled building floor count
+
+The visible-text extractor now recognizes only an explicit `Этажность` / `Количество этажей` label, optionally qualified as the building/corpus, followed by a bounded integer count. It emits `property.floors_total` with BUILDING subject hint, maps only to `building.floors_total`, and retains the exact source excerpt. The value is not assigned to COMPLEX or LOT. Official developer source authority is already permitted by the existing building characteristic policy; no authority rules were weakened.
+
+### P1.73 — keep commissioning and key handover distinct
+
+The visible-text extractor separately recognizes the explicit labels `Ввод в эксплуатацию` and `Передача ключей`, with a bounded year/quarter or calendar date. These map to `building.commissioning` and `building.handover` respectively, always at BUILDING scope. Generic `Срок сдачи` is intentionally not interpreted as either event. Both facts remain CANDIDATE and preserve their exact source excerpt. Regression tests verify distinct values, scope mapping and existing official-document policy.
+
+At exact PR code head `f51d702d0e20850809b08bf7b70261e689a9b289`, TypeScript passed; 1,379 tests passed, 1 skipped, 0 failed; repository sanity passed; Security scan passed. CI: https://github.com/geelylearning-droid/Avito/actions/runs/50870717619. Security: https://github.com/geelylearning-droid/Avito/actions/runs/50870717710.
+
+PR #353 remains open and unmerged. No merge, production migration, or deployment was performed.
+
+
+### P1.74 — explicit label/value rows in developer-page tables
+
+The existing visible-text extractor now reads only two-cell HTML table rows as a labelled candidate context (label: value). Existing strict field recognizers then decide whether the label and value are sufficiently explicit; building facts remain BUILDING-scoped, CANDIDATE and evidence-linked. Rows with three or more cells are deliberately skipped because units and source-status columns require separate interpretation; no generic table NLP or guessed mapping was added. Regression coverage verifies floor-count and key-handover extraction, exact normalized row excerpt and row locator, plus rejection of an unsupported three-column apartment-area row.
+
+
+### P1.75 — explicitly paired definition-list facts in developer pages
+
+The existing visible-text extractor now recognizes unambiguous HTML definition-list pairs (dt followed by exactly one dd) as labelled context for the same strict field recognizers used by paragraphs and two-cell tables. Candidate facts retain the exact normalized label/value excerpt and a dl term/definition locator. Multiple definitions for one term are skipped rather than choosing an alternative; generic ambiguous labels remain unclassified. Building facts continue to be BUILDING-scoped and unverified. Regression tests cover floor count, key handover, generic Срок сдачи rejection and multi-definition ambiguity.
+
+
+### P1.76 — retain concise labelled building list items
+
+The existing visible-text projection now retains short list items (minimum four characters) rather than applying the paragraph-length threshold. The same strict explicit-label recognizers remain responsible for creating passport candidates; unlabelled list content is context only. This captures compact developer-page specifications such as “Этажность: 25” without broadening field recognition or weakening subject scope. Regression coverage verifies short floor-count and key-handover list items, exact excerpts and BUILDING scope.
+
+### P1.77 — support wrapped HTML definition-list pairs
+
+The existing visible-text extractor now reads `dt`/`dd` pairs nested inside ordinary `div` wrappers within a `dl`. It preserves the same strict label recognizers, exact normalized source excerpts, BUILDING scope and deterministic term/definition locators. Traversal does not enter definitions or nested lists, and multiple definitions for one term remain ambiguous and are skipped. Regression coverage verifies wrapped floor-count and key-handover pairs. No general HTML flattening or broader fact inference was added.
+### P1.78 — exclude hidden definition-list content
+
+Definition-list traversal now applies the same hidden-node and non-content exclusions used by the visible-text projection before collecting `dt`/`dd` entries. This prevents CSS-hidden wrappers or hidden definitions from becoming passport candidates when the extractor handles `div`-wrapped pairs. Regression coverage uses valid HTML markup and verifies hidden floor-count content is excluded while a visible key-handover pair remains extractable. Field recognizers, source authority and BUILDING scope are unchanged.
+
+### P1.79 — reject invalid pedestrian metrics in the marketing profile
+
+Nearby-destination advantages now accept only finite, strictly positive walking times or distances. Zero, negative, `NaN` and infinite values are treated as missing and produce the existing missing-walking-metric diagnostic instead of becoming buyer-facing claims. If one metric is invalid but the other is valid, the valid metric is retained. The change does not add a routing provider, infer walking time, or alter owner-supplied versus pedestrian-route source policy. Regression coverage verifies invalid values, valid-distance fallback and the diagnostic.
+
+
+### P1.80 — evidence-backed JSON-LD and Microdata building/lot hierarchy
+
+The existing structured-page extractor retains JSON-LD and Microdata subject entities and explicit parent-child links for `hasPart`, `containsPlace`, `containedInPlace` and `isPartOf` / their `itemprop` equivalents. The Passport Builder resolves only an exact complex identity and valid COMPLEX → BUILDING → LOT chains; it creates buildings and numbered lots in the initial immutable DRAFT. Discovered pages are assigned only when their resolved entity IDs match the seed hierarchy. Relative JSON-LD `@id` and Microdata `itemid` values are normalized against the source page URL so identical fragments on different pages cannot collide. Strict subject hints keep facts under the correct scope; a page can map distinct BUILDING and LOT candidates independently, while multiple candidate subjects within the same scope remain ambiguous. Repeated IDs with conflicting names/scopes/references are quarantined within each structured graph and their hierarchy edges are removed; ambiguous parent links, unsupported cross-level links, unlinked entities and lots without explicit unit references remain unassigned. Disposable-PostgreSQL HTTP integration verifies the one-URL journey, persisted hierarchy and BUILDING/LOT fact scope for both formats. CI: 1,392 passed, 1 skipped, 0 failed. Representative live developer-source acceptance and cross-format canonical identity edge cases remain open.
+
+
+### P1.81 — deduplicate developer pages by safe canonical identity
+
+The collector now extracts each fetched page before deduplication and uses its declared HTML canonical URL as a deduplication key only when it resolves to the same HTTP(S) origin as the fetched page. Relative canonical paths are resolved against the fetched URL; fragments, trailing slashes and query ordering are normalized consistently. Cross-origin, credential-bearing or invalid canonical URLs fall back to the fetched URL and cannot redirect evidence identity. The actual fetched URL remains the artifact/source URL and the base for relative JSON-LD/Microdata IDs. Regression coverage verifies two distinct page URLs sharing a same-origin canonical URL are collected once and an off-origin canonical declaration is ignored.
+
+
+## Next validation — live official developer pages
+
+The existing `scripts/passport-live-smoke.ts` checks three project landing pages after a `robots.txt` preflight, validates resolved complex identity, and asserts candidate facts retain the expected source and COMPLEX scope. The `Passport live-site smoke` workflow now triggers on pushes to both `feat/passport-research-engine-v2` and `feat/evidence-backed-buyer-intelligence`, in addition to manual dispatch. The live run is the next acceptance gate; synthetic tests and CI do not substitute for it. No paid model calls, production access, merge or deployment are involved.
+
+
+### Live-site smoke findings — 2026-12-21
+
+The first automated live-site run (`50895850940`) completed collection but failed its original three-site/two-multi-page threshold. `Дом 48` and `Эклипс` each resolved official complex identity and produced four COMPLEX-scoped candidate facts; `Дом 48` had two assigned pages. The `Облака` robots preflight timed out and was skipped. Cross-project pages on the shared `semya.group` host and apartment-selection pages on `rzv.ru` were left unassigned without explicit subject evidence; repeated `choice-flat` canonical variants were deduplicated. This is useful negative-scope evidence, not proof that structured building/lot hierarchy works on real sites. The smoke now retries robots timeouts once and emits per-page structured entities/relations, cross-page identity conflicts/references, and seed hierarchy resolution. The next run will distinguish absence of published graph data from a parser or resolver defect. The workflow now runs only when collector/resolver/smoke files or its own definition change, avoiding repeated external requests for unrelated commits.
+
+
+### Live structured-data acceptance — first cohort, 2026-12-21
+
+The revised live smoke completed successfully on all three permitted official pages after retrying one transient `robots.txt` timeout: Облака, Дом 48 and Эклипс. It collected 12 COMPLEX-scoped candidate facts (four per site) across two multi-page collections. Importantly, the 25 fetched page extractions contained **zero structured subject entities and zero hierarchy relations**; all three seed-page hierarchy resolutions therefore returned zero buildings and zero lots, and no cross-page entity conflicts/references could be evaluated. This does not demonstrate a hierarchy parser defect: the selected live pages did not publish the explicit JSON-LD/Microdata graph the feature requires. The next live cohort is Z-town, ЖК «Бунин» and ЖК «Крымский квартал», selected from official developer pages to test whether richer structured graphs are available. Continue to fail closed; do not infer building/lot hierarchy from URLs, page proximity or listing text.
+
+
+### Live-site smoke — second cohort source access
+
+The first second-cohort attempt did not collect any project pages: Z-town returned HTTP 406 during robots preflight, the requested Бунин path was explicitly disallowed by `robots.txt`, and the `www.dsk.vrn.ru` hostname failed TLS certificate validation. These are source-access outcomes, not permission to bypass controls. The smoke now uses the canonical non-www DSK project URL and two other official project pages (ЖК «Лето» and ЖК «Городские сады»). `robots.txt` remains a hard gate; denied or unverifiable pages are skipped.
+
+
+### D — server-side HeiGIT POI and pedestrian-route adapter, 2026-12-22
+
+Added `src/integrations/geospatial/heigit-client.ts` as an isolated server-side integration boundary. It uses the current `api.heigit.org` endpoints: Photon forward geocoding, OpenPOIService POI search, and the OpenRouteService `foot-walking` matrix. Project lookup is constrained by country and must match the requested project/address and locality without relying on a deprecated confidence field; ambiguous or mismatched results fail closed. POI search uses a bounded radius (1,500 m default), explicit supported OSM category IDs, and a maximum of 20 returned destinations. Pedestrian distances and durations are requested together in one origin-to-many-destinations matrix call. Unreachable destinations are omitted rather than assigned straight-line or estimated walking metrics. OSM numeric type codes are normalized to node/way/relation for evidence URLs. The adapter returns provider, observation timestamp and attribution metadata.
+
+`HEIGIT_API_KEY` and timeout are documented in `.env.example`; the key is never placed in a URL or returned in errors. The key is optional at application level and must be configured only in server-side secret storage. Tests use mocked responses and cover geocoding mismatch/ambiguity, OSM numeric IDs/categories, matrix alignment, unreachable destinations, timeout/config bounds and sanitized provider errors. **No live HeiGIT request was made, no key was added, and the adapter is not yet wired into passport persistence or copy generation.** The next step is a versioned passport POI/evidence contract and automatic marketing-profile hydration, followed by durable cache and server workflow integration. HeiGIT confirms Standard-plan commercial use is allowed within quotas, but its results are CC-BY-SA 4.0 and attribution/license terms must be respected; there is no SLA.

@@ -225,7 +225,7 @@ Score each check YES=1 or NO=0. Maximum 10. A draft can be called publication-re
 
 | Criterion | Binary acceptance checks |
 |---|---|
-| Hook | H1: Within the first 200 characters, the opening identifies the ЖК and includes two or three concise core parameters selected from confirmed room format, total area and floor; the strongest segment-relevant proof point appears in the opening. Do not overload the first screen. H2: The opening includes the strongest verified fact that addresses the selected buyer scenario; it is not a generic promise or unsupported claim. |
+| Hook | H1: Within the first 200 characters, the opening identifies the ЖК and adds a distinct, verified fact relevant to the selected buyer beyond the title. Do not require room format, total area, floor or price to be repeated: these belong in Avito's structured listing fields. Do not overload the first screen. H2: The opening includes the strongest verified fact that addresses the selected buyer scenario; it is not a generic promise or unsupported claim. |
 | Buyer pain | P1: One primary segment and JTBD are explicit; at least three relevant pains are mapped to evidence or manager questions. P2: The main pain selected for the first screen is addressed by a trusted fact actually expressed in the copy; missing evidence is never presented as resolved. |
 | JTBD | J1: Copy is written for one primary scenario from the operator Buyer Brief or an explicitly labelled segment hypothesis. J2: The benefits and argument order serve that job; the copy does not mix competing audiences or use demographic stereotypes. |
 | Lead magnet | L1: Exactly one selected lead magnet is real, current, approved, accessible and deliverable by the responsible manager. L2: The single CTA tells the buyer what they will receive/do and states a confirmed response/delivery SLA. |
@@ -239,7 +239,7 @@ The following always return BLOCKED / NOT_READY, regardless of score:
 
 - A required new-build field is absent, ambiguous, stale or lacks provenance.
 - Delivery date/quarter is missing from the copy or differs from the trusted field.
-- The opening omits the ЖК or contains fewer than two concise core parameters, or the strongest segment proof is missing.
+- The opening omits the ЖК or lacks a distinct, verified buyer-relevant fact beyond the title.
 - A rhetorical question is used as the opening hook.
 - A phone-call solicitation or forbidden external contact instruction appears in the description.
 - Service/internal phrases remain, including variants of: «тестовый», «перед публикацией», «необходимо подтвердить», «уточнить у менеджера», «проверить перед публикацией», «для внутреннего использования».
@@ -345,8 +345,8 @@ The text checker must report, at minimum:
 - distance expressed only in metres without walking time for the same named destination;
 - generic headings «О квартире» and «О жилом комплексе»;
 - CTA count: exactly one;
-- fewer than two concise core parameters in the first 200 characters;
-- missing ЖК or fewer than two concise core parameters in the first 200 characters;
+- missing a distinct, verified buyer-relevant fact in the first 200 characters;
+- missing ЖК or a distinct, verified buyer-relevant fact in the first 200 characters;
 - opening rhetorical question;
 - lead magnet without a ready asset or confirmed SLA;
 - missing mandatory intake fields;
@@ -363,7 +363,7 @@ For the user-facing scorecard, report each criterion as 0, 1 or 2 and show evide
 
 | Criterion | 2 points | 1 point | 0 points |
 |---|---|---|---|
-| Hook | ЖК plus at least two concise parameters selected from room format, area and floor in the first 200 characters; strongest segment proof is present; no question or cliché | ЖК and some core parameters are present, but the opening is overloaded or the segment proof is weak | No concrete facts, or opening question/cliché |
+| Hook | ЖК plus a distinct buyer-relevant verified fact beyond the title in the first 200 characters; no duplication of structured room count, total area, floor or price; no question or cliché | ЖК and some core parameters are present, but the opening is overloaded or the segment proof is weak | No concrete facts, or opening question/cliché |
 | Buyer pain | Five buyer questions addressed with trusted facts: delivery, transaction, money, finish scope and location/walking time | Three or four are addressed | Two or fewer |
 | JTBD | One named segment, explicit purchase job, hook serves its main concern and at least one fact-grounded “for whom” statement | Segment is named but opening/argument order only partly supports it | No segment or mixed audiences |
 | Lead magnet | Exactly one real, current, approved and deliverable asset/service; clear buyer benefit and confirmed SLA | CTA exists but value, readiness or SLA is incomplete | No useful CTA, unavailable promise or phone solicitation |

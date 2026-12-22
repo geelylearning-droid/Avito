@@ -166,9 +166,23 @@ export function factContradictsText(fact: VerifiedPropertyFact, text: string): b
 }
 function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
   if (factContradictsText(fact, text)) return false;
-  const body = normalize(text);
+  const body = normalize(text.replace(/м²/giu, "м2"));
   const value = normalize(String(fact.value));
   if (!value) return false;
+
+  // Allow an exact monetary fact to use the common Russian "млн ₽" shorthand.
+  // This is a numeric equivalence check, not fuzzy matching or a rounded estimate.
+  if (/^(?:priceRubles|price|purchaseCost)$/i.test(fact.key)) {
+    const compactAmount = String(fact.value).replace(/\s+/g, "").replace(/[^\d.,-]/g, "");
+    const exactAmount = Number(compactAmount.replace(",", "."));
+    if (Number.isFinite(exactAmount) && exactAmount > 0) {
+      // A currency marker is mandatory: "6,45 млн пользователей" is not a price.
+      const millionAmounts = [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*млн\s*(?:₽|руб(?:лей|ля)?)/giu)];
+      if (millionAmounts.some((match) =>
+        Math.round(Number(match[1]!.replace(",", ".")) * 1_000_000) === Math.round(exactAmount),
+      )) return true;
+    }
+  }
 
   if (fact.key === "rooms") {
     const count = Number(value);
@@ -176,8 +190,10 @@ function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
     return roomPattern.test(body) || tokens(body).some((token) => ROOM_WORDS[token] === count);
   }
   if (["areaM2", "kitchenAreaM2"].includes(fact.key)) {
-    const number = value.replace(".", "\\.");
-    return new RegExp("(?:^|\\s)" + number + "\\s*(?:м²|м2|кв м|квадратн\\w* метр\\w*)", "i").test(body);
+    // normalize() turns both a Russian decimal comma and a decimal point into whitespace.
+    // Match the normalized number as a sequence so 33,2 m² remains linked to 33.2.
+    const number = value.replace(/\s+/g, "\\s+");
+    return new RegExp("(?:^|\\s)" + number + "\\s*(?:м2|кв\\s*м|квадратн\\w*\\s+метр\\w*)", "i").test(body);
   }
   if (fact.key === "floor" || fact.key === "floorsTotal") {
     return new RegExp("(?:^|\\s)" + value.replace(".", "\\.") + "\\s*(?:этаж\\w*|/)", "i").test(body);

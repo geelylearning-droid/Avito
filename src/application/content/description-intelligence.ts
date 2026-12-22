@@ -319,7 +319,7 @@ function normalizeCharacteristicText(value: string): string {
     .trim();
 }
 function analyzeCharacteristicsOverlap(
-  description: string,
+  copyText: string,
   displayedCharacteristics: readonly string[] | undefined,
 ): CharacteristicsOverlapReport {
   if (!displayedCharacteristics?.length) {
@@ -329,13 +329,13 @@ function analyzeCharacteristicsOverlap(
       limitation: "Структурированные характеристики объявления не переданы; проверка пересечений не выполнялась.",
     };
   }
-  const normalizedDescription = normalizeCharacteristicText(description);
+  const normalizedCopyText = normalizeCharacteristicText(copyText);
   const repeatedCharacteristics = [...new Set(displayedCharacteristics
     .map((item) => item.trim())
     .filter((item) => item.length >= 3)
     .filter((item) => {
       const normalized = normalizeCharacteristicText(item);
-      return normalized.length >= 3 && normalizedDescription.includes(normalized);
+      return normalized.length >= 3 && normalizedCopyText.includes(normalized);
     }))];
   return {
     status: repeatedCharacteristics.length ? "REVIEW" : "PASS",
@@ -378,8 +378,8 @@ function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedProp
     // Match each number against every relevant area key in that context.
     eligible = facts.filter((fact) =>
       fact.key === "areaM2" ||
-      (bedroomContext && fact.key === "bedroomAreaM2") ||
-      (kitchenContext && ["kitchenAreaM2", "layout"].includes(fact.key)),
+      (bedroomContext && ["bedroomAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"].includes(fact.key)) ||
+      (kitchenContext && ["kitchenAreaM2", "kitchenLivingAreaM2", "layout"].includes(fact.key)),
     );
   } else if (/этаж/i.test(lower)) {
     eligible = facts.filter((fact) => /этаж(?:ей|н)/i.test(lower)
@@ -426,11 +426,13 @@ function suggestedCopyForFact(fact: VerifiedPropertyFact): string {
 }
 
 const BUYER_BRIEF_FACT_HINTS: readonly { pattern: RegExp; keys: readonly string[]; practicalQuestion: string }[] = [
-  { pattern: /планировк|комнат|зон|пространств|спальн/i, keys: ["layout", "rooms", "areaM2", "kitchenAreaM2", "bedroomAreaM2"], practicalQuestion: "Как подтверждённые характеристики помогают оценить организацию пространства?" },
+  { pattern: /кухн[а-яё-]*гостин/i, keys: ["kitchenLivingAreaM2", "kitchenAreaM2"], practicalQuestion: "Как подтверждённая кухня-гостиная помогает оценить общее пространство?" },
+  { pattern: /планировк|комнат|зон|пространств|спальн/i, keys: ["layout", "rooms", "areaM2", "kitchenAreaM2", "kitchenLivingAreaM2", "bedroomAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"], practicalQuestion: "Как подтверждённые характеристики помогают оценить организацию пространства?" },
   { pattern: /цен.{0,30}(?:за\s*(?:кв(?:адратн[а-яё]*)?\.?\s*)?м(?:етр)?|м²)|(?:за\s*(?:кв(?:адратн[а-яё]*)?\.?\s*)?м(?:етр)?|м²).{0,30}цен/i, keys: ["pricePerM2"], practicalQuestion: "Какова подтверждённая цена за квадратный метр и на какую общую стоимость она опирается?" },
   { pattern: /площад|метраж|квадрат/i, keys: ["areaM2", "kitchenAreaM2"], practicalQuestion: "Соответствует ли подтверждённая площадь запросу покупателя?" },
   { pattern: /цен|стоим|бюджет|платеж/i, keys: ["priceRubles", "price"], practicalQuestion: "Какова актуальная подтверждённая стоимость объекта?" },
   { pattern: /ремонт|отделк|состояни|готовност/i, keys: ["renovation", "finish", "condition"], practicalQuestion: "Какое состояние объекта подтверждено осмотром или документами?" },
+  { pattern: /университет|вуз|кампус/i, keys: ["universityDistanceM"], practicalQuestion: "Какое подтверждённое расстояние до университета?" },
   { pattern: /транспорт|метро|дорог|маршрут|времени в пути/i, keys: ["transport", "metro", "distance"], practicalQuestion: "Какой маршрут и время в пути подтверждены и каким способом измерены?" },
   { pattern: /аренд|доход|инвест|окупаем/i, keys: ["rent", "rental", "rentalIncome", "priceRubles"], practicalQuestion: "Какие фактические данные подтверждают этот сценарий? Цена и аренда должны оцениваться раздельно." },
   { pattern: /этаж|лифт/i, keys: ["floor", "floorsTotal", "elevator"], practicalQuestion: "Какие характеристики этажа и дома подтверждены?" },
@@ -1176,16 +1178,16 @@ export function analyzeDescriptionIntelligence(input: {
   const factIntegrity = analyzeFactIntegrity(input.content, input.facts);
   const baseValidation = validateContent(input.content, input.facts);
   const characteristicsOverlap = analyzeCharacteristicsOverlap(
-    input.content.description,
+    input.content.title + "\\n" + input.content.description,
     input.displayedCharacteristics,
   );
   if (characteristicsOverlap.status === "REVIEW") {
     quality.issues.push({
       code: "characteristics_description_overlap",
       severity: "REVIEW",
-      message: "Описание повторяет сведения из блока характеристик: " +
+      message: "Заголовок или описание повторяет сведения из блока характеристик: " +
         characteristicsOverlap.repeatedCharacteristics.join("; ") +
-        ". Удалите повтор или добавьте самостоятельную практическую ценность, не переписывая характеристику.",
+        ". Удалите повтор из заголовка/описания или добавьте самостоятельную практическую ценность, не переписывая характеристику.",
     });
   }
   if (semantic.unsupportedTerms.length) {

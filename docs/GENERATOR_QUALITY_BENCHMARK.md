@@ -17,12 +17,12 @@ Run on synthetic, incomplete or deliberately varied input. It evaluates:
 1. **Hook and headline (0–2):** title identifies the offer, uses an exact verified number when useful, and communicates one concrete buyer-relevant differentiator. A number alone, a bare category/area title, a generic adjective or a vague promise is weak. Use one dominant trigger, not a list. Respect a platform-supplied title limit; do not assume one universal editable Avito title field or character cap. The first visible description line continues the promise with a second, non-duplicative verified argument.
 2. **Buyer-specific value proposition (0–2):** the copy connects the strongest verified property feature to the selected buyer's actual task. A list of specifications, generic lifestyle language or unsupported claims is not an offer.
 3. **JTBD (0–2):** reflects the buyer's situation and desired progress; does not stereotype or promise outcomes.
-4. **Lead magnet and CTA (0–2):** exactly one final, low-friction Avito-chat action offering the detailed ЖК presentation. No generic «напишите/узнайте подробнее», no competing actions. The owner prepares and delivers the presentation; the generator must not condition the offer on file/readiness metadata or invent contents/timing.
+4. **Lead magnet and CTA (0–2):** exactly one final, low-friction Avito-chat action offering the detailed ЖК presentation. No generic «напишите/узнайте подробнее», no competing actions. The owner selects the lead magnet; preparing and delivering it is outside the generator's responsibility.
 5. **Editorial compliance (0–2):** concise, natural, mobile-readable; no contacts, service notes, keyword stuffing, unsupported claims or duplicated characteristics.
 
-Target: **at least 9/10**, and the three commercial criteria—Hook/headline, buyer-specific value proposition, and lead magnet/CTA—must each score **2/2**. Hard blockers override the average. This is an editorial acceptance standard, not a factual verification or conversion score.
+Target: **at least 9/10**, and the three commercial criteria—Hook/headline, buyer-specific value proposition, and lead magnet/CTA—must each score **2/2**. Hard blockers override the average. This is an editorial acceptance standard, not a factual verification or conversion score. The existing readability diagnostic is part of this criterion: target average sentence length is at most 15 words, no sentence exceeds 25 words, and no paragraph exceeds 85 words. Split compound thoughts where doing so preserves the buyer argument and factual context.
 
-A strong offer is not an invented discount or generic superlative. It is the strongest verified reason this exact property deserves attention from this buyer, expressed in the buyer's language. Headline triggers such as monthly payment, subsidized rate, discount, savings versus developer price, keys/hand-over date, finish, layout dimensions or walking time are candidates only when the exact condition and source facts are present. Never claim "cheaper than the developer", savings, a payment, rate, eligibility, rent, yield, walking time, last lot or urgency without the corresponding verified evidence. A slightly lower CTR may be commercially better if the title filters out unqualified clicks; CTR is diagnostic and must be read with qualified-lead and deal outcomes. The presentation is the concrete value offered in exchange for contact; do not claim what it contains beyond calling it the detailed ЖК presentation.
+A strong offer is not an invented discount or generic superlative. It is the strongest verified reason this exact property deserves attention from this buyer, expressed in the buyer's language. Headline triggers such as monthly payment, subsidized rate, discount, savings versus developer price, keys/hand-over date, finish, layout dimensions or walking time are candidates only when the exact condition and source facts are present. Never claim "cheaper than the developer", savings, a payment, rate, eligibility, rent, yield, walking time, last lot or urgency without the corresponding verified evidence. A slightly lower CTR may be commercially better if the title filters out unqualified clicks; CTR is diagnostic and must be read with qualified-lead and deal outcomes. The detailed ЖК presentation is the owner-selected value offered in exchange for contact; the benchmark evaluates the clarity of the offer, not its operational fulfilment.
 
 ### B. Production readiness — deferred until real objects enter publication
 
@@ -122,7 +122,6 @@ Any one of these fails the generator-quality case regardless of score:
 - missing presentation offer, generic chat CTA, non-final CTA or multiple competing actions;
 - phone, messenger handle, external contact or request to leave Avito chat;
 - internal service note such as “перед публикацией нужно уточнить” in public copy;
-- invented contents, timing or operational guarantees for the owner-managed presentation;
 - materially duplicate variants that differ only by synonyms;
 - contradiction of a supplied value.
 
@@ -447,3 +446,174 @@ readiness. No live API call or spend is authorized.
 **Smallest correction:** the existing OpenAI prompt now requires the first 200 description characters to combine the exact ЖК, at least two available core parameters and a verified feature tied to a supplied Buyer Brief priority. The title must quantify a buyer-relevant verified differentiator when one is supported. The opening should use a second relevant fact when available to extend the title rather than mechanically repeat it; missing evidence must not be invented or padded.
 
 **Evidence boundary:** the nine texts are canned fake-model fixtures. This change tightens the request contract and is covered by a mocked-request regression; it does not demonstrate live-model output quality, persuasion, conversion or publication readiness. No live API request or spend was made.
+
+
+## Autonomous buyer-task fallback — evidence-linked hypothesis (2026-12-21)
+
+A Buyer Brief is valuable when the owner has one, but the one-input product flow must not require a manager to invent a persona or fill a long brief. When no Buyer Brief is supplied, the existing copywriter may provide a provisional `strategyMap.buyerHypothesis`. Editorial acceptance can use that hypothesis only when:
+- the statement is non-empty and explicitly provisional;
+- at least one `evidenceReferences` entry resolves to an exact trusted fact key from the current listing;
+- the exact referenced fact is expressed in the headline/opening where the buyer-task proof is evaluated;
+- the body contains a practical buyer-fit sentence grounded in a trusted fact.
+
+The hypothesis is not treated as a buyer-reported statement, observed pain, or CRM insight. Without a valid fact link, it cannot satisfy buyer-specific hook or JTBD checks. A single hypothesis also cannot satisfy the three-item pain-map check: that criterion remains unsatisfied rather than inflating one inference into several buyer pains.
+
+**Offline regression:** `tests/newbuild-copy-acceptance.test.ts` verifies both a fact-linked no-Brief case (9/10 editorial score with the pain-map criterion intentionally unpassed) and an unlinked hypothesis case that fails buyer-specific hook/JTBD checks.
+
+This closes a product gap between the autonomous one-input workflow and the editorial benchmark. It does not establish live-model quality, real buyer research, conversion lift or publication readiness. No live OpenAI request or spend was made.
+
+
+## P1.45 — First-screen argument extension and commercial acceptance (2026-12-21)
+
+**Status: implemented; CI verified at PR #353 head `d8751be386cbf87fbc8fb6d0d980cd45b3168df3` (run `50813994108`).**
+
+The benchmark requires the title to make one buyer-relevant promise and the first description screen to continue it with a second, non-duplicative verified argument when another suitable fact exists. The previous acceptance check could count the same fact in both places and still pass H1.
+
+The existing NEW_BUILD acceptance now:
+- resolves buyer-relevant facts from the supplied Buyer Brief, or from the provisional fact-linked buyer hypothesis when no brief exists;
+- records which buyer-relevant facts are used by the title and which additional buyer-relevant facts appear in the first 200 description characters;
+- requires a distinct opening fact only when more than one buyer-relevant fact is available; it never forces filler when the evidence offers only one;
+- keeps the exact title differentiator and the supporting opening fact tied to trusted facts from the current listing.
+
+A second gap was found in the readiness calculation: a 9/10 total could be marked READY even if one of the three commercial criteria was only 1/2. READY now requires all three commercial criteria to score 2/2: HOOK, JTBD and LEAD_MAGNET. The remaining single point may be lost only in a non-commercial criterion, consistent with the benchmark's stated 9/10 target.
+
+Offline regressions cover (1) repeated title/opening proof despite another relevant fact being available and (2) a 9/10 total with an incomplete HOOK criterion. The existing complete-draft and autonomous no-Brief cases retain their positive path.
+
+This is a deterministic editorial gate, not semantic persuasion evaluation or a conversion prediction. No live OpenAI request or spend was made.
+
+
+## P1.46 — Buyer-fit explanation must use buyer-relevant evidence (2026-12-21)
+
+**Status: implemented; CI verified at PR #353 head `d8751be386cbf87fbc8fb6d0d980cd45b3168df3` (run `50813994108`).**
+
+The JTBD acceptance previously required a grounded practical buyer-fit sentence, but the sentence could be grounded by any trusted property fact. That allowed an unrelated fact such as total price to substantiate a sentence about separating private and shared space, provided a separate buyer-relevant fact appeared elsewhere in the opening.
+
+The existing check now requires the practical buyer-fit sentence itself to express a trusted fact from the grounded Buyer Brief evidence set, or from the provisional fact-linked hypothesis when no Buyer Brief exists. If a Buyer Brief is supplied but no relevant fact can be mapped, unrelated facts cannot fill the gap. This preserves the distinction between "the copy contains a true fact" and "the fact supports the buyer's stated task."
+
+An offline regression confirms that the buyer-relevant feature in the first screen does not validate a buyer-fit sentence that relies only on an unrelated grounded price.
+
+This is a deterministic evidence-link check, not semantic proof that the feature actually satisfies the buyer or persuades them. No live OpenAI request or spend was made.
+
+
+
+## P1.47 — Synthetic buyer-angle applicability and first-screen differentiation (2026-12-21)
+
+**Status: implemented; CI verified at application/test code head `a7532c3765553826660548bae12f5cc60188a019` (run `50815637657`; 1,357 passed, 1 skipped, 0 failed).**
+
+The deterministic Content Studio demo previously emitted all three editorial angles for every scenario. That created an investment-labelled draft for first-home and family owner-occupier briefs, and a lifestyle-labelled draft for the incomplete investor case even though its only relevant location evidence was a 900 m distance with no route or daily-use context.
+
+The demo now reuses the production `requiredNewBuildCopyAngles` selector:
+- First-home: FACT_FIRST and LIFESTYLE. INVESTMENT is withheld because the brief is about the buyer's own first home.
+- Family: FACT_FIRST and LIFESTYLE. INVESTMENT is withheld because the brief is about an owner-occupier move.
+- Incomplete investor: FACT_FIRST and INVESTMENT. LIFESTYLE is withheld because distance alone does not support a practical route or daily-use claim.
+
+Each withheld angle is returned with a reason rather than silently fabricated. The demo therefore returns six applicable variants instead of nine forced combinations. The six drafts use the same scenario facts but distinct title/opening arguments; the first screen identifies the exact complex, apartment area and floor, and adds the second buyer-relevant fact. Every draft retains one final Avito-chat CTA offering the detailed ЖК presentation. The investor copy identifies missing rent, vacancy, tax and operating-cost inputs without estimating returns.
+
+**Offline regressions:** `tests/synthetic-content-studio-demo.test.ts` checks the selected and withheld angle sets, reasons, distinct first-screen proof, exact complex/area/floor, claim lineage, one final presentation CTA, continued `NEEDS_DATA` publication status and PASS conformance for every selected angle. `tests/description-intelligence.test.ts` verifies Russian decimal-comma areas (for example, `33,2 м²`) remain linked to decimal passport values (`33.2`). The HTTP smoke test confirms the demo endpoint exposes only the applicable first-home angles.
+
+**Evidence boundary:** these remain deterministic fictional fixtures, not live-model generations. The change demonstrates correct angle selection and stable copy structure only; it does not prove persuasion, live OpenAI quality, conversion lift or publication readiness. No live API request or spend was made.
+
+
+## P1.45 — Property narrative references are separate from adviser trust (2026-12-22)
+
+### Defect corrected
+
+The first synthetic broker fixture marked every variant as `CIAN_EXPERT`. That conflated two different editorial decisions:
+- the **property narrative archetype** explains which verified property value should lead the description;
+- the **adviser trust layer** explains how a supplied named broker and their bounded responsibility are introduced.
+
+The strategy contract now stores these independently:
+- `referencePattern`: `SADOVYE_KVARTALY`, `SHAGAL`, `PRIME_PARK`, or `CONCISE_FACTUAL`;
+- `trustPattern`: `CIAN_EXPERT` only when a supplied broker persona is naturally integrated.
+
+CIAN brand claims, the Expert badge, safe-deal language, legal guarantees and other CIAN services remain prohibited unless independently supplied for the current listing.
+
+### Three synthetic reference-contract scenarios
+
+| Scenario | Buyer task | Supplied property evidence | Expected property pattern | Separate trust layer |
+|---|---|---|---|---|
+| Finished interior | Assess the exact finish and included fit-out before viewing | Engineering board, natural stone, built-in furniture, multi-zone layout | `SADOVYE_KVARTALY` | `CIAN_EXPERT` |
+| White-box multi-level home | Compare vertical zoning, private outdoor space and completion boundary | Two levels, first-floor shared zone, upper-floor bedrooms, private terrace, white-box status | `SHAGAL` | `CIAN_EXPERT` |
+| Engineering-led apartment | Compare installed systems and equipment against the specification | Supply-and-exhaust ventilation, multi-zone climate control, listed built-in equipment | `PRIME_PARK` | `CIAN_EXPERT` |
+
+Each fixture has its own fictional buyer brief, named fictional broker, buyer-facing broker responsibility, original title/description and one final detailed-presentation CTA. The examples are deliberately synthetic and are not publishable listings.
+
+### Verification boundary
+
+The new mocked-transport test verifies that:
+- each scenario's exact `allowedFacts`, Buyer Brief and fictional broker persona reach the model request;
+- the model response contract can return the three distinct property patterns while retaining `CIAN_EXPERT` as a separate trust layer;
+- the selected metadata survives parsing;
+- each fixture's copy contains its supplied broker and ends with the mandatory presentation CTA;
+- the runtime prompt contains the reference-selection and anti-transfer rules.
+
+**This is a contract/fixture test, not a live-model quality test.** The mocked transport returns authored fixture responses; it does not demonstrate that a live model will independently choose the correct pattern or produce persuasive copy. No paid API request was made. Live-model review and conversion lift remain unverified.
+
+
+## P1.46 — Gender-neutral broker responsibility phrasing (2026-12-22)
+
+A code review of the synthetic broker path found that the deterministic passport walkthrough hardcoded the pronoun `она` when interpolating a supplied persona. The three-scenario fixture included a male fictional broker, so the template's grammatical assumption was unsafe.
+
+The persona contract now treats `responsibility` as a concise noun phrase and uses a gender-neutral construction: `За [responsibility] отвечает [fullName], [role].` The runtime prompt instructs the model not to guess grammatical gender or add services beyond that responsibility. The offline regression runs the passport-backed flow with both Анна Соколова and Илья Воронов and checks the male case contains no guessed `он/она` construction while retaining the final presentation CTA.
+
+This corrects a deterministic copy defect; it does not establish that a live model will follow the prompt or that the resulting paragraph is persuasive. CI for this latest change is not yet available; do not treat the earlier green run at head `35de3f0b0f1d272777afeb2f96b5d9d0fae38cb1` as verification of this follow-up.
+
+
+## P1.48 — Three buyer-specific editorial targets versus a generic baseline (2026-12-22)
+
+**Purpose:** make the intended quality difference observable in the existing synthetic scenarios. The generic baseline below is deliberately representative of a one-line generic ChatGPT request; the target copy is an editorial reference authored from the exact synthetic Buyer Brief and fact set. Neither is a live-model output or evidence of conversion.
+
+### Scenario 1 — finished interior / buyer does not want to assemble the fit-out
+
+**Generic baseline:** «Квартира с качественной отделкой и мебелью. Отличный вариант для комфортной жизни. За подробностями обращайтесь к брокеру».
+
+**Target title:** «Отделка: инженерная доска и натуральный камень»
+
+**Target description:** «В ЖК „Лесная резиденция“ в отделке заявлены инженерная доска и натуральный камень, а в комплектацию включена встроенная мебель. Если вы не хотите собирать интерьер с нуля, важно заранее отделить уже предусмотренные материалы и мебель от того, что останется докупить. За сверку состава отделки и комплектации с требованиями покупателя отвечает Анна Соколова, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито».
+
+**What changed:** the text answers the actual concern about what is included, names the exact supplied material/equipment facts, gives the fictional broker a bounded responsibility and offers the mandatory presentation. It does not claim that the entire apartment is turnkey or that every furnishing item is included.
+
+### Scenario 2 — white-box multi-level home / buyer compares shared and private zones
+
+**Generic baseline:** «Просторный таунхаус для всей семьи. Удобная планировка, своя терраса и много возможностей для комфортной жизни».
+
+**Target title:** «Общая зона внизу, спальни — на втором уровне»
+
+**Target description:** «В таунхаусе ЖК „Речной берег“ первый уровень отведён общей зоне, спальни расположены на втором. Так планировка разделяет общие и приватные помещения; частная терраса добавляет отдельное открытое пространство. В описании указано white-box — перед выбором стоит сверить, какие именно работы входят в эту комплектацию. За разбор связи уровней и границ текущей отделки по плану объекта отвечает Илья Воронов, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито».
+
+**What changed:** the buyer can understand the spatial relationship, see the outdoor-space fact and identify the unresolved finish question. The text does not pretend that white-box means completed finish or claim family suitability as a fact.
+
+### Scenario 3 — engineering-led apartment / buyer compares systems and equipment
+
+**Generic baseline:** «Премиальная квартира с современными технологиями и высоким уровнем комфорта. Идеальное решение для ценителей качества».
+
+**Target title:** «Приточно-вытяжная вентиляция и климат-контроль»
+
+**Target description:** «В ЖК „Городской квартал“ спецификация квартиры включает приточно-вытяжную вентиляцию и мультизональную систему климат-контроля. Встроенная техника вынесена в отдельный перечень: можно сверить не только наличие систем, но и точный состав оборудования. Для покупателя, который сравнивает инженерное оснащение, это предметная основа вместо общих заявлений об уровне проекта. За сверку инженерных систем и состава оборудования со спецификацией квартиры отвечает Мария Белова, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито».
+
+**What changed:** vague «премиум» and «комфорт» are replaced by the exact engineering systems and the separate equipment list. The named broker's responsibility maps directly to the buyer's comparison task; no unsupported class, brand, performance or savings claim is added.
+
+### Evaluation boundary and regression
+
+The three target descriptions are now the response fixtures in the mocked model-contract test. The regression checks:
+- each Buyer Brief and exact fact allowlist reaches the model request;
+- every property fact used in a target is present in both `usedFactKeys` and `strategyMap.supportingFactKeys`;
+- the selected property reference is distinct from the optional CIAN adviser-trust layer;
+- the buyer-specific proof, named broker and single final detailed-presentation CTA are present;
+- generic filler phrases do not leak into the target examples.
+
+This makes the **reference target** more concrete and protects its fact lineage. It still does not measure live-model output: the mocked transport returns authored target text. It also does not establish a 9/10 acceptance score, human buyer preference, lead quality or conversion. The existing production acceptance gate and fact-integrity diagnostics remain the evaluation tools; no second scoring system is introduced.
+
+
+## P1.49 — Default angle selection follows the Buyer Brief (2026-12-22)
+
+A review of the shared generation pipeline found a strategy-selection defect: when callers did not explicitly pass `requiredAngles`, `generateCopyVariants` requested all three angles even for a supplied new-build Buyer Brief whose primary goal was owner-occupation. The downstream critic could flag an investment/buyer mismatch, but the generator still spent a variant slot producing an angle that did not serve that buyer.
+
+**Correction:** when `newBuild=true`, a Buyer Brief is present, and the caller has not explicitly overridden `requiredAngles`, the shared generator now derives angles from the existing `requiredNewBuildCopyAngles` evidence rules:
+- first-home owner-occupier: FACT_FIRST + LIFESTYLE when a trusted functional layout fact exists; no INVESTMENT angle;
+- family owner-occupier: FACT_FIRST + LIFESTYLE when room/layout evidence exists; no INVESTMENT angle;
+- buyer explicitly considering rental/investment: FACT_FIRST + INVESTMENT when a trusted entry-price fact exists; LIFESTYLE is not fabricated from a bare university-distance fact.
+
+Explicit `requiredAngles` remains authoritative. Non-new-build calls and calls without a Buyer Brief retain the prior default behavior, avoiding an unrelated behavior change. A separate regression supplies an explicit FACT_FIRST override alongside an owner-occupier Buyer Brief and confirms the caller's choice is preserved.
+
+The existing three-case offline pipeline regression now asserts the derived angle list reaches the model request and that any extra angle returned by a misbehaving model is filtered before review. It checks two variants for each owner-occupier case and two for the incomplete investor case. This is a deterministic selection/contract test; the model response remains mocked, and it does not prove live model copy quality.

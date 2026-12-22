@@ -29,6 +29,7 @@ export interface GeneratePassportNewBuildCopyInput {
   constructionStage: NewBuildConstructionStage;
   audience?: string;
   buyerBrief?: BuyerBriefInput;
+  brokerPersona?: CopywriterInput["brokerPersona"];
   maxTitleLength?: number;
   editorialGuidance?: CopywriterInput["editorialGuidance"];
 }
@@ -147,6 +148,54 @@ function copywriterFacts(
   return result;
 }
 
+function copywriterNearbyLocationFacts(
+  version: PropertyPassportVersion,
+  profile: ReturnType<typeof buildComplexMarketingProfile>,
+  asOf = new Date().toISOString(),
+): VerifiedPropertyFact[] {
+  const referenceTime = Date.parse(asOf);
+  if (!Number.isFinite(referenceTime)) return [];
+  const allowedFactIds = new Set(profile.nearbyDestinations.flatMap((destination) => destination.sourceFactIds ?? []));
+  const sources = new Map(version.snapshot.sources.map((source) => [source.id, source]));
+  const evidence = new Map(version.snapshot.evidence.map((item) => [item.id, item]));
+  const result: VerifiedPropertyFact[] = [];
+  for (const fact of version.snapshot.facts) {
+    if (!allowedFactIds.has(fact.id) || fact.status !== "VERIFIED" || fact.reviewedBy !== "system:heigit" ||
+        fact.scope !== "COMPLEX" || fact.subjectId !== version.snapshot.complex.id) continue;
+    const match = /^location\.poi\.(node|way|relation)_\d+\.(name|category|walking_distance_meters|walking_minutes)$/.exec(fact.factKey);
+    if (!match) continue;
+    const observedTime = Date.parse(fact.observedAt);
+    if (!Number.isFinite(observedTime) || observedTime > referenceTime ||
+        referenceTime - observedTime > 30 * 86_400_000) continue;
+    const source = sources.get(fact.sourceId);
+    const sourceEvidence = evidence.get(fact.evidenceId);
+    if (source?.authority !== "MAP_PROVIDER" || source.accessStatus !== "ALLOWED" ||
+        sourceEvidence?.sourceId !== source.id) continue;
+    const value = fact.normalizedValue ?? fact.rawValue;
+    if ((typeof value !== "string" && typeof value !== "number") ||
+        (typeof value === "string" && !value.trim()) ||
+        (typeof value === "number" && (!Number.isFinite(value) || value <= 0))) continue;
+    result.push({
+      key: `complex.${fact.factKey}`,
+      value,
+      provenance: {
+        source: "property_system",
+        sourceRecordId: fact.id,
+        observedAt: fact.observedAt,
+        verifiedAt: fact.reviewedAt,
+        confidence: fact.confidence,
+        sourceReference: source.url,
+        evidenceReference: sourceEvidence.locator,
+        passportId: version.passportId,
+        passportVersion: version.version,
+        passportScope: "COMPLEX",
+        passportSubjectId: version.snapshot.complex.id,
+      },
+    });
+  }
+  return result;
+}
+
 function numericFact(facts: readonly VerifiedPropertyFact[], key: string): number | undefined {
   const fact = facts.find((item) => item.key === key);
   return typeof fact?.value === "number" && Number.isFinite(fact.value) ? fact.value : undefined;
@@ -227,7 +276,7 @@ export function preparePassportNewBuildCopywriterInput(
       recordId: input.selectedLotId,
     });
   }
-  const facts = copywriterFacts(version, lot?.facts ?? [], issues);
+  const listingFacts = copywriterFacts(version, lot?.facts ?? [], issues);
   const selectedLot = version.snapshot.lots.find((item) => item.id === input.selectedLotId);
   const scopedMarketingPassport = {
     ...version.snapshot,
@@ -237,7 +286,9 @@ export function preparePassportNewBuildCopywriterInput(
       (fact.scope === "LOT" && fact.subjectId === input.selectedLotId)),
   };
   const marketingProfile = buildComplexMarketingProfile(scopedMarketingPassport, { passportVersion: version.version });
-  if (facts.length === 0) {
+  const locationContextFacts = copywriterNearbyLocationFacts(version, marketingProfile);
+  const facts = [...listingFacts, ...locationContextFacts];
+  if (listingFacts.length === 0) {
     issues.push({ code: "no_verified_facts_for_copywriter", severity: "REVIEW", message: "В паспорте пока нет подтверждённых фактов для контекста. Черновик можно создать и дополнить вручную.", recordId: input.selectedLotId });
   }
   const hasBlocker = issues.some((issue) => issue.severity === "BLOCK");
@@ -283,8 +334,9 @@ export function preparePassportNewBuildCopywriterInput(
     ...(leadMagnetAssets.length ? { leadMagnetAssets } : {}),
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
-    displayedCharacteristics: buildDisplayedCharacteristics(facts),
-    requiredAngles: requiredNewBuildCopyAngles(facts, input.buyerBrief),
+    ...(input.brokerPersona ? { brokerPersona: input.brokerPersona } : {}),
+    displayedCharacteristics: buildDisplayedCharacteristics(listingFacts),
+    requiredAngles: requiredNewBuildCopyAngles(listingFacts, input.buyerBrief),
     ...(input.maxTitleLength !== undefined ? { maxTitleLength: input.maxTitleLength } : {}),
     newBuild: true,
     ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),

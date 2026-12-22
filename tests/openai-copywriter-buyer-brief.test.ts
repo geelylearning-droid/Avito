@@ -115,6 +115,8 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /SADOVYE_KVARTALY — FINISHED PREMIUM APARTMENT/i);
     assert.match(request.instructions, /SHAGAL — MULTI-LEVEL TOWNHOUSE WITH PRIVATE OUTDOOR SPACE/i);
     assert.match(request.instructions, /PRIME_PARK — FINISHED PREMIUM APARTMENT WITH ENGINEERING AND EQUIPMENT/i);
+    assert.match(request.instructions, /CIAN_EXPERT — NAMED ADVISER AND TRUSTED NEXT STEP/i);
+    assert.match(request.instructions, /referencePattern \(one property narrative mechanism selected from SADOVYE_KVARTALY, SHAGAL, PRIME_PARK, CONCISE_FACTUAL/i);
     assert.match(request.instructions, /select narrative depth from evidence density/i);
     assert.match(request.instructions, /reference facts are NEVER property facts/i);
     assert.match(request.instructions, /do not import any reference address, brand, dimension, amenity or claim/i);
@@ -137,13 +139,15 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /must differ in the buyer argument and information order/i);
     assert.match(request.instructions, /different opening argument/i);
     assert.match(request.instructions, /FIELD SEPARATION/i);
+    assert.match(request.instructions, /PRICE FIELD RULE: the lot price is always a separate Avito structured characteristic/i);
+    assert.match(request.instructions, /NEVER put the lot purchase price in the generated title or description/i);
     assert.match(request.instructions, /Buyer Brief outranks the requested creative angle/i);
     assert.match(request.instructions, /must not turn the offer into an investment thesis/i);
     assert.match(request.instructions, /avoid empty CTAs such as/i);
     assert.match(request.instructions, /first description sentence must add a distinct supported reason/i);
     assert.match(request.instructions, /the first 200 characters do the first-screen work together: identify the exact residential complex; include at least two available core unit parameters/i);
     assert.match(request.instructions, /the first 200 characters do the first-screen work together/i);
-    assert.match(request.instructions, /express a verified feature that directly supports one supplied Buyer Brief priority/i);
+    assert.match(request.instructions, /when a Buyer Brief supplies a relevant priority, express a verified feature that directly supports it; otherwise use the strongest fact-linked provisional buyer hypothesis when available/i);
     assert.match(request.instructions, /title must quantify one such buyer-relevant differentiator with its exact supplied value/i);
     assert.match(request.instructions, /Prefer a second buyer-relevant supporting fact in the opening when available/i);
     assert.match(request.instructions, /not a rhetorical question/i);
@@ -199,7 +203,8 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.match(request!.instructions, /CTA POLICY \(Avito-first\)/i);
   assert.match(request!.instructions, /The detailed ЖК presentation is always the primary lead magnet/i);
   assert.match(request!.instructions, /owner is responsible for preparing and delivering/i);
-  assert.match(request!.instructions, /Do not claim specific presentation contents or delivery timing unless supplied/i);
+  assert.doesNotMatch(request!.instructions, /Do not claim specific presentation contents or delivery timing/i,
+    "presentation fulfilment is outside the copy generator's responsibility");
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
   assert.match(request!.instructions, /Missing presentation file setup never blocks drafting, editing, saving or export/i);
   assert.match(request!.instructions, /never guarantee bank approval/i);
@@ -520,3 +525,295 @@ test("OpenAI copywriter rejects a null buyer need when Buyer Brief contains expl
   }
 });
 
+
+
+test("evidence-linked buyer insights and marketing hooks reach the copywriter as hypotheses, not facts", async () => {
+  const originalFetch = globalThis.fetch;
+  let request: { instructions: string; input: string } | undefined;
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [{
+          angle: "FACT_FIRST",
+          title: "Квартира 42 м²",
+          description: "Квартира площадью 42 м². Напишите в чат, чтобы получить подробности.",
+          usedFactKeys: ["areaM2"],
+          strategyMap: {
+            buyerNeed: null,
+            primaryArgument: "Подтверждённая площадь как параметр сравнения",
+            supportingFactKeys: ["areaM2"],
+            objectionAddressed: null,
+            narrativeLogic: "Сначала показать точный параметр, затем оставить его для сравнения",
+          },
+        }],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  const marketingProfile = {
+    passportId: "passport-1",
+    passportVersion: 3,
+    complexId: "complex-1",
+    complexName: "ЖК Пример",
+    city: "Воронеж",
+    productSummary: "ЖК Пример",
+    characteristics: [],
+    advantages: [{
+      id: "advantage-courtyard",
+      title: "Двор без машин",
+      explanation: "В характеристиках проекта указан двор без машин.",
+      buyerRelevance: "Может быть важно тем, кто гуляет во дворе.",
+      useCases: ["FAMILY_WITH_CHILDREN"],
+      supportingCharacteristicIds: ["characteristic-courtyard"],
+      supportingFactIds: ["fact-courtyard"],
+      strength: "DIRECT",
+    }],
+    nearbyDestinations: [],
+    positioning: [],
+    buyerInsights: [{
+      id: "buyer-insight-family",
+      audience: "FAMILY_WITH_CHILDREN",
+      icpHypothesis: "Гипотеза ICP: покупатель выбирает жильё для семейной жизни.",
+      jtbdHypothesis: "Когда выбираю жильё для семьи, хочу оценить повседневные сценарии.",
+      painHypotheses: ["Сложно оценить семейный быт по площади."],
+      objectionHypotheses: ["Подходит ли двор для прогулок?"],
+      marketingHooks: ["Двор без машин как возможный аргумент."],
+      supportingAdvantageIds: ["advantage-courtyard"],
+      supportingFactIds: ["fact-courtyard"],
+      qualification: "Гипотеза, не результат интервью.",
+    }],
+    marketingHooks: [{
+      id: "hook-family-courtyard",
+      audience: "FAMILY_WITH_CHILDREN",
+      statement: "Двор без машин: возможный сценарий прогулок.",
+      supportingAdvantageIds: ["advantage-courtyard"],
+      supportingFactIds: ["fact-courtyard"],
+      qualification: "Редакционный угол на основе паспорта.",
+    }],
+    uspHypotheses: [],
+    diagnostics: [],
+  } as const;
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    await model.generate({
+      allowedFacts: { areaM2: 42, courtyard: "Двор без машин" },
+      requiredAngles: ["FACT_FIRST"],
+      marketingProfile,
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.ok(request);
+  const payload = JSON.parse(request!.input) as { marketingProfile: typeof marketingProfile };
+  assert.deepEqual(payload.marketingProfile, marketingProfile);
+  assert.match(request!.instructions, /buyerInsights and marketingHooks/i);
+  assert.match(request!.instructions, /Use buyerInsights as provisional reasoning cues only/i);
+  assert.match(request!.instructions, /never describe their generic pain or objection templates as something real buyers said/i);
+  assert.match(request!.instructions, /supportingFactIds and supportingAdvantageIds are provenance references, not substitutes for allowedFacts keys/i);
+  assert.match(request!.instructions, /Use marketingHooks to prioritize possible copy angles only when the corresponding claim is independently present in allowedFacts/i);
+});
+
+
+test("fictional broker persona reaches the actual OpenAI request with anti-fabrication boundaries", async () => {
+  const originalFetch = globalThis.fetch;
+  let request: { instructions: string; input: string } | undefined;
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [{
+          angle: "FACT_FIRST",
+          title: "Две отдельные спальни в ЖК Пример",
+          description: "Планировка разделяет общую зону и спальни. За разбор планировок и сопоставление требований семьи с характеристиками квартиры отвечает Анна Соколова, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито.",
+          usedFactKeys: ["layout"],
+          strategyMap: {
+            buyerNeed: "Разделить общую зону и личные комнаты",
+            referencePattern: "CONCISE_FACTUAL",
+            trustPattern: "CIAN_EXPERT",
+            primaryArgument: "Две отдельные спальни отделены от общей зоны",
+            supportingFactKeys: ["layout"],
+            objectionAddressed: null,
+            narrativeLogic: "Сначала показать разделение пространства, затем обозначить персональное сопровождение и предложить презентацию",
+          },
+        }],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  const brokerPersona = {
+    fullName: "Анна Соколова",
+    role: "брокер по новостройкам",
+    responsibility: "разбор планировок и сопоставление требований семьи с характеристиками квартиры",
+  };
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    const variants = await model.generate({
+      allowedFacts: { layout: "кухня-гостиная и две отдельные спальни" },
+      requiredAngles: ["FACT_FIRST"],
+      newBuild: true,
+      buyerBrief: { primaryGoal: "Разделить общую зону и личные комнаты" },
+      brokerPersona,
+    });
+    assert.equal(variants.length, 1);
+    assert.equal(variants[0]?.strategyMap?.referencePattern, "CONCISE_FACTUAL");
+    assert.equal(variants[0]?.strategyMap?.trustPattern, "CIAN_EXPERT");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.ok(request);
+  const payload = JSON.parse(request!.input) as { brokerPersona: typeof brokerPersona };
+  assert.deepEqual(payload.brokerPersona, brokerPersona);
+  assert.match(request!.instructions, /when brokerPersona is supplied, use that exact fictional or owner-supplied identity naturally/i);
+  assert.match(request!.instructions, /without gendered pronouns or guessed grammatical gender/i);
+  assert.match(request!.instructions, /Do not invent biography, years of experience, credentials, awards/i);
+  assert.match(request!.instructions, /If brokerPersona is absent, do not invent a name/i);
+  assert.match(request!.instructions, /mandatory detailed ЖК presentation CTA remains the single final action/i);
+  assert.match(request!.instructions, /trustPattern \(CIAN_EXPERT only when a supplied brokerPersona is naturally integrated/i);
+  assert.match(request!.instructions, /referencePattern \(one property narrative mechanism selected from SADOVYE_KVARTALY, SHAGAL, PRIME_PARK, CONCISE_FACTUAL/i);
+});
+
+
+test("three mocked synthetic listing scenarios preserve distinct property references and the separate CIAN adviser trust layer", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests: Array<{ instructions: string; input: string }> = [];
+  const scenarios = [
+    {
+      name: "finished interior and material proof",
+      pattern: "SADOVYE_KVARTALY",
+      facts: {
+        complex: "ЖК «Лесная резиденция»",
+        lotFormat: "трёхкомнатная квартира",
+        areaM2: 112,
+        finishMaterials: "инженерная доска и натуральный камень",
+        furnishing: "встроенная мебель",
+        layout: "кухня-гостиная, мастер-спальня и отдельная детская",
+      },
+      supportingKeys: ["complex", "finishMaterials", "furnishing"],
+      buyerProof: "не хотите собирать интерьер с нуля",
+      buyerBrief: {
+        audienceContext: "Пара, которая выбирает готовую квартиру и не хочет самостоятельно комплектовать интерьер",
+        primaryGoal: "Оценить состав готовой отделки и комплектации до просмотра",
+        hardRequirements: ["Подтверждённые материалы отделки"],
+        preferences: ["Встроенная мебель"],
+        concerns: ["Что именно входит в комплектацию?"],
+      },
+      persona: { fullName: "Анна Соколова", role: "брокер по новостройкам", responsibility: "сверку состава отделки и комплектации с требованиями покупателя" },
+      title: "Отделка: инженерная доска и натуральный камень",
+      description: "В ЖК «Лесная резиденция» в отделке заявлены инженерная доска и натуральный камень, а в комплектацию включена встроенная мебель. Если вы не хотите собирать интерьер с нуля, важно заранее отделить уже предусмотренные материалы и мебель от того, что останется докупить. За сверку состава отделки и комплектации с требованиями покупателя отвечает Анна Соколова, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито.",
+      argument: "Подтверждённые материалы и комплектация позволяют оценить объём уже выполненных работ",
+      narrative: "Сначала назвать конкретные материалы, затем раскрыть состав комплектации и предложить проверку по презентации",
+    },
+    {
+      name: "white-box multi-level home with outdoor space",
+      pattern: "SHAGAL",
+      facts: {
+        complex: "ЖК «Речной берег»",
+        lotFormat: "двухуровневый таунхаус",
+        areaM2: 168,
+        finishStatus: "white-box",
+        levels: 2,
+        terrace: "частная терраса 18 м²",
+        layout: "общая зона на первом уровне, спальни на втором",
+      },
+      supportingKeys: ["complex", "levels", "layout", "terrace", "finishStatus"],
+      buyerProof: "разделяет общие и приватные помещения",
+      buyerBrief: {
+        audienceContext: "Семья, которой важно разделить общую и приватную части дома",
+        primaryGoal: "Сопоставить вертикальное зонирование и частное открытое пространство с планом жизни семьи",
+        hardRequirements: ["Два функционально разделённых уровня"],
+        preferences: ["Частная терраса"],
+        concerns: ["В каком состоянии объект передаётся?"],
+      },
+      persona: { fullName: "Илья Воронов", role: "брокер по новостройкам", responsibility: "разбор связи уровней и границ текущей отделки по плану объекта" },
+      title: "Общая зона внизу, спальни — на втором уровне",
+      description: "В таунхаусе ЖК «Речной берег» первый уровень отведён общей зоне, спальни расположены на втором. Так планировка разделяет общие и приватные помещения; частная терраса добавляет отдельное открытое пространство. В описании указано white-box — перед выбором стоит сверить, какие именно работы входят в эту комплектацию. За разбор связи уровней и границ текущей отделки по плану объекта отвечает Илья Воронов, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито.",
+      argument: "Вертикальное зонирование отделяет общую часть дома от приватных комнат",
+      narrative: "Провести покупателя от первого уровня ко второму, затем обозначить террасу и честную границу готовности",
+    },
+    {
+      name: "premium engineering and installed equipment",
+      pattern: "PRIME_PARK",
+      facts: {
+        complex: "ЖК «Городской квартал»",
+        lotFormat: "четырёхкомнатная квартира",
+        areaM2: 128,
+        ventilation: "приточно-вытяжная вентиляция",
+        climate: "мультизональная система климат-контроля",
+        equipment: "встроенная техника перечислена в спецификации",
+      },
+      supportingKeys: ["complex", "ventilation", "climate", "equipment"],
+      buyerProof: "сравнивает инженерное оснащение",
+      buyerBrief: {
+        audienceContext: "Покупатель сравнивает квартиры по инженерному оснащению и составу установленного оборудования",
+        primaryGoal: "Сравнить инженерные системы и установленное оборудование до выбора квартиры",
+        hardRequirements: ["Подтверждённый перечень инженерных систем"],
+        preferences: ["Встроенная техника"],
+        concerns: ["Какие системы и приборы входят в состав объекта?"],
+      },
+      persona: { fullName: "Мария Белова", role: "брокер по новостройкам", responsibility: "сверку инженерных систем и состава оборудования со спецификацией квартиры" },
+      title: "Приточно-вытяжная вентиляция и климат-контроль",
+      description: "В ЖК «Городской квартал» спецификация квартиры включает приточно-вытяжную вентиляцию и мультизональную систему климат-контроля. Встроенная техника вынесена в отдельный перечень: можно сверить не только наличие систем, но и точный состав оборудования. Для покупателя, который сравнивает инженерное оснащение, это предметная основа вместо общих заявлений об уровне проекта. За сверку инженерных систем и состава оборудования со спецификацией квартиры отвечает Мария Белова, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито.",
+      argument: "Инженерные системы и перечень оборудования дают предметную основу для сравнения",
+      narrative: "Сначала раскрыть инженерные системы, затем уточнить состав оборудования и предложить сверку спецификации",
+    },
+  ] as const;
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    requests.push(body);
+    const scenario = scenarios[requests.length - 1]!;
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [{
+          angle: "FACT_FIRST",
+          title: scenario.title,
+          description: scenario.description,
+          usedFactKeys: [...scenario.supportingKeys],
+          strategyMap: {
+            buyerNeed: scenario.buyerBrief.primaryGoal,
+            primaryArgument: scenario.argument,
+            supportingFactKeys: [...scenario.supportingKeys],
+            objectionAddressed: null,
+            narrativeLogic: scenario.narrative,
+            referencePattern: scenario.pattern,
+            trustPattern: "CIAN_EXPERT",
+          },
+        }],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    for (const scenario of scenarios) {
+      const variants = await model.generate({
+        allowedFacts: scenario.facts,
+        buyerBrief: scenario.buyerBrief,
+        requiredAngles: ["FACT_FIRST"],
+        newBuild: true,
+        brokerPersona: scenario.persona,
+      });
+      assert.equal(variants.length, 1, scenario.name);
+      assert.equal(variants[0]?.strategyMap?.referencePattern, scenario.pattern, scenario.name);
+      assert.equal(variants[0]?.strategyMap?.trustPattern, "CIAN_EXPERT", scenario.name);
+      assert.equal(variants[0]?.strategyMap?.buyerNeed, scenario.buyerBrief.primaryGoal, scenario.name);
+      assert.deepEqual(variants[0]?.usedFactKeys, scenario.supportingKeys, scenario.name);
+      assert.deepEqual(variants[0]?.strategyMap?.supportingFactKeys, scenario.supportingKeys, scenario.name);
+      assert.ok(variants[0]?.description.endsWith("Запросите подробную презентацию ЖК в чате Авито."), scenario.name);
+      assert.ok(variants[0]?.description.includes(scenario.persona.fullName), scenario.name);
+      assert.ok(variants[0]?.description.includes(scenario.buyerProof), scenario.name + ": buyer-specific proof missing");
+      assert.doesNotMatch(variants[0]!.title + variants[0]!.description, /комфортная жизнь|идеальное место|уникальное предложение|всё для жизни/iu, scenario.name + ": generic baseline language leaked into target copy");
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(requests.length, 3);
+  const inputs = requests.map((request) => JSON.parse(request.input) as { allowedFacts: Record<string, string | number>; buyerBrief: { primaryGoal: string }; brokerPersona: { fullName: string } });
+  assert.deepEqual(inputs.map((input) => input.allowedFacts), scenarios.map((scenario) => scenario.facts));
+  assert.deepEqual(inputs.map((input) => input.buyerBrief.primaryGoal), scenarios.map((scenario) => scenario.buyerBrief.primaryGoal));
+  assert.deepEqual(inputs.map((input) => input.brokerPersona.fullName), scenarios.map((scenario) => scenario.persona.fullName));
+  for (const request of requests) {
+    assert.match(request.instructions, /finished interior with confirmed material\/equipment facts: use Sadovye Kvartaly and Prime Park methods/i);
+    assert.match(request.instructions, /unfinished or white-box with multi-level \/ outdoor-space facts: use Shagal method/i);
+    assert.match(request.instructions, /named accountable adviser and a concrete buyer-facing responsibility: use the CIAN Expert trust pattern only for the adviser\/next-step layer/i);
+    assert.match(request.instructions, /referencePattern \(one property narrative mechanism selected from SADOVYE_KVARTALY, SHAGAL, PRIME_PARK, CONCISE_FACTUAL/i);
+    assert.match(request.instructions, /trustPattern \(CIAN_EXPERT only when a supplied brokerPersona is naturally integrated/i);
+  }
+});

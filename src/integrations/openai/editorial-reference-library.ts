@@ -50,15 +50,27 @@ Buyer question sequence:
 Transferable craft: engineering and equipment are tangible proof when specific; a named brand matters only if decision-relevant and confirmed; room count alone is weaker than a clear zoning explanation; avoid turning the text into an unprioritized specification catalogue.
 Do not transfer: source apartment's 134 m², floor, building section, brands, materials, equipment, systems, furniture, complex services or any premium-class assertion.
 
+REFERENCE: CIAN_EXPERT — NAMED ADVISER AND TRUSTED NEXT STEP
+Archetype: service-led listing presentation where a named expert makes the process understandable and accepts responsibility for a clearly defined part of the buyer's decision.
+Buyer question sequence:
+1. Who is the person I will speak with? Use the exact supplied name and role; do not invent credentials, years of experience, awards or transaction history.
+2. What will this person actually do? State only the concrete responsibility supplied in the broker persona; avoid vague claims such as "full support" unless its scope is defined.
+3. How does that help this buyer? Connect the responsibility to the buyer's actual decision task (for example, compare layouts against requirements), not to a generic promise of care.
+4. What is the next useful step? Offer one concrete value exchange and one clear action. For new-build Avito listings, preserve the mandatory detailed ЖК presentation CTA in Avito chat.
+5. What creates transaction trust? Mention legal checks, safe settlement, platform protection or guarantees only when the exact service and conditions are supplied and available.
+Transferable craft: a named accountable human; a clearly bounded responsibility; buyer-relevant explanation of the service; one useful next step; trust grounded in a real process.
+Do not transfer: CIAN brand, Expert badge, safe-deal claims, legal guarantees, mortgage terms, agent identity, platform protections or any service not explicitly supplied for the current listing.
+
 CROSS-REFERENCE DECISION LOGIC
 - Finished interior with confirmed material/equipment facts: use Sadovye Kvartaly and Prime Park methods; prioritize the strongest evidence, not every detail.
 - Unfinished or white-box with multi-level / outdoor-space facts: use Shagal method; describe potential honestly and preserve the current completion boundary.
 - Standard apartment with few differentiators: use concise mode; identify the lot, explain one practical verified feature and omit unsupported complex/location layers.
+- When the copy includes a named accountable adviser and a concrete buyer-facing responsibility: use the CIAN Expert trust pattern only for the adviser/next-step layer; never import CIAN's brand or transaction protections.
 - Rich passport with distinct lot, complex and location evidence: use layered mode, keeping those scopes separate.
 - Layout complexity is itself decision-relevant: use spatial/excursion mode and explain relationships in a reader-friendly order.
 - Never classify a property as premium from price or adjectives alone; use the owner's verified positioning or concrete specification evidence.
 - Never infer family composition, investment intent, affordability, comfort, safety, quietness or lifestyle outcomes from property archetype.
 
 NARRATIVE QUALITY CHECK
-Every paragraph must have a distinct job and add decision-useful information. Translate fact → practical implication → buyer relevance only when the implication follows from the fact. Separate confirmed fact from possible use. Surface material limitations. Remove repeated structured-card fields unless interpretation adds meaning. The opening must orient the buyer to this exact lot and one verified differentiator. The final new-build CTA remains exactly one Avito-chat invitation to receive the detailed ЖК presentation; owner handles preparation/delivery, and the generator must not invent its contents or timing. These reference methods do not prove conversion uplift: live effectiveness remains unmeasured.
+Every paragraph must have a distinct job and add decision-useful information. Translate fact → practical implication → buyer relevance only when the implication follows from the fact. Separate confirmed fact from possible use. Surface material limitations. Remove repeated structured-card fields unless interpretation adds meaning. The opening must orient the buyer to this exact lot and one verified differentiator. The final new-build CTA remains exactly one Avito-chat invitation to receive the detailed ЖК presentation; owner handles preparation/delivery. These reference methods do not prove conversion uplift: live effectiveness remains unmeasured.
 `;

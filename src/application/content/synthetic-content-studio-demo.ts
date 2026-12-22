@@ -2,9 +2,8 @@ import type { Property } from "../../domain/model.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import type { CopyVariant, CopywriterModel } from "./ai-copywriter.js";
 import { createReviewedVariants } from "./content-pipeline.js";
-import { critiqueCopy } from "./copy-critic.js";
+import { critiqueCopy, requiredNewBuildCopyAngles } from "./copy-critic.js";
 import { evaluateNewBuildCopyAcceptance } from "./newbuild-copy-acceptance.js";
-import { buildSyntheticFirstReply } from "./synthetic-first-reply.js";
 
 const observedAt = "2026-12-19T00:00:00.000Z";
 const provenance = {
@@ -28,8 +27,8 @@ type Scenario = {
   property: Property;
   facts: VerifiedPropertyFact[];
   displayedCharacteristics: string[];
-  presentationTitle: string;
   variants: CopyVariant[];
+  withheldAngles: Array<{ angle: CopyVariant["angle"]; reason: string }>;
 };
 
 function makeScenario(input: {
@@ -44,8 +43,8 @@ function makeScenario(input: {
   buyerBrief: Scenario["buyerBrief"];
   factValues: Array<[string, string | number]>;
   displayedCharacteristics: string[];
-  presentationTitle: string;
   variants: CopyVariant[];
+  withheldAngles: Array<{ angle: CopyVariant["angle"]; reason: string }>;
 }): Scenario {
   return {
     id: input.id,
@@ -73,7 +72,7 @@ function makeScenario(input: {
     },
     facts: input.factValues.map(([key, value]) => ({ key, value, provenance })),
     displayedCharacteristics: input.displayedCharacteristics,
-    presentationTitle: input.presentationTitle,
+    withheldAngles: input.withheldAngles,
     variants: input.variants.map((variant) => {
       const openingArgument = (variant.description.split(/(?<=[.!?])\s+/u)[0] ?? variant.description).trim();
       const narrativeLogic = variant.strategyMap?.narrativeLogic ?? (
@@ -111,12 +110,11 @@ const scenarios: Scenario[] = [
     priceRubles: 5140000,
     buyerBrief: {
       audienceContext: "Первая самостоятельная покупка; сейчас покупатель арендует жильё.",
-      primaryGoal: "Найти компактную квартиру с отдельной спальней и понятным общим бюджетом.",
-      hardRequirements: ["Отдельная спальня", "Цена не выше 5,3 млн ₽"],
+      primaryGoal: "Найти компактную квартиру с отдельной спальней и отдельной общей зоной для готовки и отдыха в понятном бюджете.",
+      hardRequirements: ["Отдельная спальня", "Отдельная общая зона для готовки и отдыха", "Цена не выше 5,3 млн ₽"],
       preferences: ["Лоджия", "Невысокий этаж"],
       concerns: ["Что входит в черновую отделку?", "Какой будет ежемесячный ипотечный платёж?"],
     },
-    presentationTitle: "Подробная презентация ЖК",
     factValues: [
       ["rooms", 1], ["areaM2", 33.2], ["floor", 2], ["floorsTotal", 24],
       ["kitchenAreaM2", 16.8], ["bedroomAreaM2", 10.4], ["loggia", "есть"],
@@ -124,25 +122,23 @@ const scenarios: Scenario[] = [
       ["complexName", "ЖК Северный парк"],
     ],
     displayedCharacteristics: ["1 комната", "33,2 м²", "2 этаж", "5 140 000 ₽", "черновая отделка"],
+    withheldAngles: [
+      { angle: "INVESTMENT", reason: "Buyer Brief описывает первую покупку для собственного проживания, а не инвестиционную или арендную задачу." },
+    ],
     variants: [
       {
         angle: "FACT_FIRST",
-        title: "33,2 м² с отдельной спальней 10,4 м² — ЖК «Северный парк»",
-        description: "Кухня-гостиная 16,8 м² и отдельная спальня 10,4 м² дают два самостоятельных пространства вместо одной общей комнаты. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["complexName", "rooms", "kitchenAreaM2", "bedroomAreaM2"],
-        strategyMap: { buyerNeed: null, primaryArgument: "Отдельная спальня отвечает обязательному требованию первой покупки.", supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать разделение зон, затем предложить обсудить планировку." },
+        title: "Отдельная спальня 10,4 м² · ЖК «Северный парк»",
+        description: "В ЖК «Северный парк» отдельная спальня 10,4 м². Для пары, которой важно разделить личную и общую зоны, она помогает отделить место для сна; кухня-гостиная 16,8 м² остаётся общей зоной. Сдача запланирована на I квартал 2028 года. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
+        usedFactKeys: ["complexName", "kitchenAreaM2", "bedroomAreaM2", "delivery"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Для пары, которой важно разделить личную и общую зоны, отдельная спальня 10,4 м² помогает отделить место для сна.", supportingFactKeys: ["bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать отдельную спальню как ключевое требование, затем пояснить отделение места для сна от кухни." },
       },
       {
         angle: "LIFESTYLE",
-        title: "Кухня-гостиная 16,8 м² и спальня 10,4 м² — ЖК «Северный парк»",
-        description: "Кухня-гостиная 16,8 м² подходит для приготовления еды и отдыха, а отдельная спальня 10,4 м² остаётся самостоятельным местом для сна. Такое разделение особенно важно, когда покупатель переезжает из аренды и выбирает первое собственное жильё. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["kitchenAreaM2", "bedroomAreaM2"],
-      },
-      {
-        angle: "INVESTMENT",
-        title: "Спальня 10,4 м²: планировка для первой покупки — ЖК «Северный парк»",
-        description: "Для оценки покупки можно начать с планировки: отдельная спальня 10,4 м² и кухня-гостиная 16,8 м². До финансового решения отдельно сопоставьте первоначальный взнос, ипотечный платёж и остальные расходы. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["bedroomAreaM2", "kitchenAreaM2"],
+        title: "Кухня-гостиная 16,8 м² — ЖК «Северный парк»",
+        description: "В ЖК «Северный парк» отдельная спальня 10,4 м² подойдёт паре, которой важно сохранить личную зону. Кухня-гостиная остаётся общей зоной для готовки и отдыха. Сдача запланирована на I квартал 2028 года. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
+        usedFactKeys: ["complexName", "kitchenAreaM2", "bedroomAreaM2", "delivery"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Кухня-гостиная 16,8 м² сохраняет отдельную спальню для сна.", supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Начать с общей зоны, затем показать, что место для сна вынесено в отдельную комнату." },
       },
     ],
   }),
@@ -162,7 +158,6 @@ const scenarios: Scenario[] = [
       preferences: ["Кладовая", "Двор без машин"],
       concerns: ["Как проходит маршрут до школы?", "Что входит в white-box отделку?"],
     },
-    presentationTitle: "Подробная презентация ЖК",
     factValues: [
       ["complexName", "ЖК Речной квартал"], ["rooms", 2], ["areaM2", 61.4],
       ["floor", 5], ["floorsTotal", 17], ["kitchenLivingAreaM2", 19.6],
@@ -171,24 +166,23 @@ const scenarios: Scenario[] = [
       ["priceRubles", 12400000], ["delivery", "IV квартал 2027 года"],
     ],
     displayedCharacteristics: ["2 комнаты", "61,4 м²", "5 этаж", "12 400 000 ₽", "white-box"],
+    withheldAngles: [
+      { angle: "INVESTMENT", reason: "Buyer Brief описывает переезд семьи для собственного проживания; инвестиционная подача подменяла бы задачу покупателя." },
+    ],
     variants: [
       {
         angle: "FACT_FIRST",
-        title: "Две спальни 14,2 и 11,8 м² — ЖК «Речной квартал»",
-        description: "Планировка предусматривает две спальни и общую кухню-гостиную. Это позволяет не превращать общую комнату в единственное пространство для всех домашних сценариев. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["complexName", "rooms", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
+        title: "Спальня 14,2 м² · ЖК «Речной квартал»",
+        description: "В ЖК «Речной квартал» для семьи, которой важно разделить личные зоны, вторая спальня 11,8 м² даёт отдельное место для сна. Кухня-гостиная 19,6 м² остаётся общей зоной. Сдача запланирована на IV квартал 2027 года. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
+        usedFactKeys: ["complexName", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "delivery"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Две отдельные спальни 14,2 м² и 11,8 м² дают семье личные комнаты, а кухня-гостиная 19,6 м² остаётся общей зоной.", supportingFactKeys: ["bedroomOneAreaM2", "bedroomTwoAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать разделение личных комнат, затем обозначить отдельное общее пространство семьи." },
       },
       {
         angle: "LIFESTYLE",
-        title: "Кухня-гостиная 19,6 м² и две спальни — ЖК «Речной квартал»",
-        description: "Кухня-гостиная 19,6 м² может стать общей зоной для еды и отдыха. Спальни 14,2 м² и 11,8 м² остаются отдельными комнатами — у каждого сценария есть своё пространство. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
-      },
-      {
-        angle: "INVESTMENT",
-        title: "Семейная планировка: спальни 14,2 и 11,8 м² — ЖК «Речной квартал»",
-        description: "Перед финансовым решением важно отдельно оценить цену, расходы на сделку и условия финансирования. По самой планировке подтверждены две отдельные спальни и общая кухня-гостиная; данных об инвестиционной доходности нет. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["bedroomOneAreaM2", "bedroomTwoAreaM2", "kitchenLivingAreaM2"],
+        title: "Кухня-гостиная 19,6 м² · две спальни",
+        description: "В ЖК «Речной квартал» для семьи, которой важно сохранить отдельные личные зоны, спальни 14,2 м² и 11,8 м² позволяют разделить места для сна. Кухня-гостиная остаётся общей зоной для совместных занятий. Сдача запланирована на IV квартал 2027 года. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
+        usedFactKeys: ["complexName", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "delivery"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Кухня-гостиная 19,6 м² предназначена для общего времени, а спальни 14,2 м² и 11,8 м² остаются отдельными комнатами.", supportingFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"], objectionAddressed: null, narrativeLogic: "Начать с общего пространства и объяснить его практическую роль рядом с отдельными спальнями." },
       },
     ],
   }),
@@ -208,34 +202,36 @@ const scenarios: Scenario[] = [
       preferences: ["Близость к университету"],
       concerns: ["Арендная ставка", "Вакантность", "Налоги и расходы на управление", "Окупаемость"],
     },
-    presentationTitle: "Подробная презентация ЖК",
     factValues: [
       ["complexName", "ЖК Маяк"], ["areaM2", 26.8], ["floor", 14],
       ["floorsTotal", 25], ["priceRubles", 6450000], ["universityDistanceM", 900],
     ],
     displayedCharacteristics: ["Студия", "26,8 м²", "14 этаж", "6 450 000 ₽"],
+    withheldAngles: [
+      { angle: "LIFESTYLE", reason: "Единственный релевантный факт о локации — расстояние 900 м до университета; без маршрута или другой повседневной особенности lifestyle-вывод был бы натяжкой." },
+    ],
     variants: [
       {
         angle: "FACT_FIRST",
-        title: "Студия 26,8 м²: до университета 900 м — ЖК «Маяк»",
-        description: "Университет указан на расстоянии 900 м от комплекса. Это один из исходных параметров для дальнейшего сравнения локации; время в пути и арендный спрос не подтверждены. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["complexName", "areaM2", "floor", "universityDistanceM"],
-      },
-      {
-        angle: "LIFESTYLE",
-        title: "До университета 900 м: студия 26,8 м² — ЖК «Маяк»",
-        description: "Расстояние до университета в исходных данных — 900 м. Этого недостаточно, чтобы утверждать конкретное время пешего пути или удобство маршрута, но параметр можно включить в сравнение локаций. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["universityDistanceM"],
+        title: "900 м до университета · ЖК «Маяк»",
+        description: "В ЖК «Маяк» для покупателя, которому важно сопоставить локацию с бюджетом, 900 м до университета — ориентир. Это не доказательство арендного спроса. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
+        usedFactKeys: ["complexName", "universityDistanceM"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Для покупателя, которому важно сопоставить локацию с бюджетом, 900 м до университета — ориентир, но не доказательство арендного спроса.", supportingFactKeys: ["universityDistanceM"], objectionAddressed: null, narrativeLogic: "Сначала сопоставить известные параметры лота и расположения, затем отделить их от неподтверждённого спроса." },
       },
       {
         angle: "INVESTMENT",
-        title: "900 м до университета: цена входа 6,45 млн ₽ — ЖК «Маяк»",
-        description: "Для предварительного анализа известны цена объекта и расстояние до университета — 900 м. Данных об арендной ставке, вакантности, налогах, управлении и расходах пока нет, поэтому вывод об окупаемости делать рано. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
-        usedFactKeys: ["priceRubles", "universityDistanceM"],
+        title: "900 м до университета · ЖК «Маяк»",
+        description: "В ЖК «Маяк» 900 м до университета — ориентир для покупателя, которому важно сравнить локации под аренду. Это не доказательство спроса. Без данных об арендной ставке, вакантности, налогах и расходах на управление окупаемость оценить нельзя. Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК.",
+        usedFactKeys: ["complexName", "universityDistanceM"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Для покупателя, который сравнивает локации, 900 м до университета — ориентир для оценки расположения.", supportingFactKeys: ["universityDistanceM"], objectionAddressed: null, narrativeLogic: "Назвать подтверждённый ориентир локации и сразу обозначить, каких финансовых данных не хватает для оценки окупаемости." },
       },
     ],
   }),
 ];
+function requiredAnglesForScenario(scenario: Scenario): CopyVariant["angle"][] {
+  return requiredNewBuildCopyAngles(scenario.facts, scenario.buyerBrief)
+    .filter((angle) => !scenario.withheldAngles.some((item) => item.angle === angle));
+}
 
 function scenarioById(id: string): Scenario {
   const scenario = scenarios.find((item) => item.id === id);
@@ -261,6 +257,8 @@ class DeterministicSyntheticCopywriter implements CopywriterModel {
 async function reviewScenario(scenario: Scenario) {
   const reviewed = await createReviewedVariants(new DeterministicSyntheticCopywriter(scenario), {
     property: scenario.property,
+    audience: scenario.buyerBrief.audienceContext,
+    requiredAngles: requiredAnglesForScenario(scenario),
     facts: scenario.facts,
     newBuild: true,
     buyerBrief: scenario.buyerBrief,
@@ -269,19 +267,11 @@ async function reviewScenario(scenario: Scenario) {
   return {
     id: scenario.id,
     name: scenario.name,
+    withheldAngles: scenario.withheldAngles,
     fixture: {
       name: scenario.name + " — " + scenario.property.complex,
       label: "СИНТЕТИЧЕСКИЕ ДАННЫЕ · НЕ ДЛЯ ПУБЛИКАЦИИ",
       buyerBrief: scenario.buyerBrief,
-      leadMagnet: {
-        title: scenario.presentationTitle,
-        readiness: "OWNER_MANAGED_PRESENTATION_CTA_ONLY",
-      },
-      firstReply: buildSyntheticFirstReply({
-        scenarioId: scenario.id,
-        leadMagnetTitle: scenario.presentationTitle,
-        facts: scenario.facts,
-      }),
       property: {
         rooms: scenario.property.rooms,
         areaM2: scenario.property.areaM2,
@@ -336,6 +326,7 @@ export async function reviewSyntheticContentStudioEdit(input: {
   const scenario = scenarioById(input.scenarioId ?? "first-home");
   const generated = await createReviewedVariants(new DeterministicSyntheticCopywriter(scenario), {
     property: scenario.property,
+    requiredAngles: requiredAnglesForScenario(scenario),
     facts: scenario.facts,
     newBuild: true,
     buyerBrief: scenario.buyerBrief,

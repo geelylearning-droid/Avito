@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - feat/passport-research-engine-v2
+      - feat/evidence-backed-buyer-intelligence
+    paths:
+      - .github/workflows/passport-live-smoke.yml
+      - scripts/passport-live-smoke.ts
+      - src/integrations/property-collector/**
+      - src/application/property/resolve-*.ts
   workflow_dispatch:
 
 permissions:

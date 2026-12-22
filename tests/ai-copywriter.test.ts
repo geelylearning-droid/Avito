@@ -4,6 +4,7 @@ import { createReviewedVariants, rankReviewedVariants, type ReviewedContent } fr
 import { analyzeDescriptionIntelligence } from "../src/application/content/description-intelligence.js";
 import { critiqueCopy, requiredNewBuildCopyAngles } from "../src/application/content/copy-critic.js";
 import { generateCopyVariants, type CopywriterModel } from "../src/application/content/ai-copywriter.js";
+import { isVerifiedFactExpressedInText } from "../src/application/content/semantic-intelligence.js";
 
 const property = {
   id: "p1", propertyType: "apartment", status: "AVAILABLE",
@@ -75,6 +76,7 @@ test("explicit new-build classification and displayed characteristics reach the 
     property,
     facts: [],
     newBuild: true,
+    buyerBrief: { primaryGoal: "Найти квартиру для собственного проживания" },
     displayedCharacteristics,
     requiredAngles: ["FACT_FIRST"],
   });
@@ -129,11 +131,87 @@ test("reviewed content persists the buyer strategy map alongside grounded claims
     evidenceCapturedAt: "2026-12-19T12:00:00.000Z",
   };
   const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief });
-  assert.deepEqual(reviewed?.content.generator?.strategyMap, strategyMap);
+  assert.deepEqual(reviewed?.content.generator?.strategyMap, { ...strategyMap, buyerNeed: null, objectionAddressed: null }, "model metadata is retained only when it exactly matches supplied Buyer Brief fields and evidence");
   assert.deepEqual(reviewed?.content.generator?.strategyMap?.buyerHypothesis, strategyMap.buyerHypothesis);
   assert.deepEqual(reviewed?.content.generator?.buyerBrief, buyerBrief);
 });
 
+test("objection metadata is retained only for an exact Buyer Brief concern answered by a relevant trusted fact", async () => {
+  const provenance = { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" };
+  const buyerBrief = { primaryGoal: "Найти квартиру с отдельной спальней", concerns: ["Нужно отдельное пространство для сна"] };
+  const concern = buyerBrief.concerns[0]!;
+  const fact = { key: "bedroomAreaM2", value: 12.4, provenance };
+  const supportedModel: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "LIFESTYLE",
+        title: "Отдельная спальня 12,4 м²",
+        description: "Отдельная спальня 12,4 м² позволяет выделить место для сна отдельно от общей зоны.",
+        usedFactKeys: ["bedroomAreaM2"],
+        strategyMap: {
+          buyerNeed: buyerBrief.primaryGoal,
+          primaryArgument: "Отдельное место для сна подтверждено площадью спальни.",
+          supportingFactKeys: ["bedroomAreaM2"],
+          objectionAddressed: concern,
+          narrativeLogic: "Сначала показать отдельную спальню, затем связать её с задачей покупателя.",
+        },
+      }];
+    },
+  };
+  const [supported] = await createReviewedVariants(supportedModel, { property, facts: [fact], buyerBrief });
+  assert.equal(supported?.content.generator?.strategyMap?.buyerNeed, buyerBrief.primaryGoal);
+  assert.equal(supported?.content.generator?.strategyMap?.objectionAddressed, concern);
+
+  const unsupportedModel: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира за 5,14 млн ₽",
+        description: "Цена квартиры — 5 140 000 ₽.",
+        usedFactKeys: ["priceRubles"],
+        strategyMap: {
+          buyerNeed: buyerBrief.primaryGoal,
+          primaryArgument: "Цена квартиры.",
+          supportingFactKeys: ["priceRubles"],
+          objectionAddressed: concern,
+          narrativeLogic: "Сначала показать цену.",
+        },
+      }];
+    },
+  };
+  const priceFact = { key: "priceRubles", value: 5140000, provenance };
+  const [unsupported] = await createReviewedVariants(unsupportedModel, { property, facts: [priceFact], buyerBrief });
+  assert.equal(unsupported?.content.generator?.strategyMap?.objectionAddressed, null);
+
+  const compoundBrief = { primaryGoal: "Оценить финансовые условия", concerns: ["Налоги и расходы на управление"] };
+  const taxFact = { key: "taxRate", value: "6%", provenance };
+  const incompleteCompoundModel: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "INVESTMENT",
+        title: "Налоговая ставка 6%",
+        description: "Налоговая ставка — 6%.",
+        usedFactKeys: ["taxRate"],
+        strategyMap: {
+          buyerNeed: compoundBrief.primaryGoal,
+          primaryArgument: "Известна налоговая ставка.",
+          supportingFactKeys: ["taxRate"],
+          objectionAddressed: compoundBrief.concerns[0]!,
+          narrativeLogic: "Назвать известную часть расходов.",
+        },
+      }];
+    },
+  };
+  const [incompleteCompound] = await createReviewedVariants(incompleteCompoundModel, {
+    property,
+    facts: [taxFact],
+    buyerBrief: compoundBrief,
+  });
+  assert.equal(incompleteCompound?.content.generator?.strategyMap?.objectionAddressed, null,
+    "one part of a compound concern cannot stand in for all requested cost inputs");
+});
+
+// Prompt version tracks the model-input contract, including explicit broker personification.
 test("reviewed passport copy preserves owner research source lineage without storing raw document text", async () => {
   const ownerContext = [{
     artifactId: "artifact-market-research",
@@ -180,7 +258,7 @@ test("reviewed passport copy preserves owner research source lineage without sto
     truncated: true,
   }]);
   assert.equal(JSON.stringify(reviewed?.content.generator).includes(ownerContext[0].text), false);
-  assert.equal(reviewed?.content.generator?.promptVersion, "copywriter-v8-buyer-hypothesis-lineage");
+  assert.equal(reviewed?.content.generator?.promptVersion, "copywriter-v9-reference-persona-lineage");
 });
 
 test("new-build variants without a strategy map are sent to editorial review", async () => {
@@ -621,8 +699,8 @@ test("each generated angle receives an independent conformance diagnosis and wea
         {
           angle: "FACT_FIRST",
           title: "ЖК Северный парк, 1-комнатная, 33,2 м²",
-          description: "ЖК Северный парк — 1-комнатная квартира площадью 33,2 м² на 2 этаже. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
-          usedFactKeys: ["complexName", "rooms", "areaM2", "floor"],
+          description: "ЖК Северный парк — кухня-гостиная 16,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
+          usedFactKeys: ["complexName", "kitchenAreaM2"],
         },
         {
           angle: "LIFESTYLE",
@@ -668,7 +746,7 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
         ["floor", 2], ["kitchenAreaM2", 16.8], ["bedroomAreaM2", 10.4], ["priceRubles", 5140000],
       ]),
       variants: [
-        { angle: "FACT_FIRST" as const, title: "ЖК Северный парк, 1-комн., 33,2 м²", description: "ЖК Северный парк — 1-комнатная квартира площадью 33,2 м² на 2 этаже. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "rooms", "areaM2", "floor"] },
+        { angle: "FACT_FIRST" as const, title: "ЖК Северный парк, 1-комн., 33,2 м²", description: "ЖК Северный парк — кухня-гостиная 16,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "kitchenAreaM2"] },
         { angle: "LIFESTYLE" as const, title: "Отдельная спальня 10,4 м²", description: "Отдельная спальня площадью 10,4 м² позволяет выделить место для сна отдельно от кухни-гостиной 16,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["bedroomAreaM2", "kitchenAreaM2"] },
         { angle: "INVESTMENT" as const, title: "Цена квартиры 5,14 млн ₽", description: "Цена квартиры — 5 140 000 ₽. Это известный параметр покупки; остальные финансовые условия можно отдельно сопоставить. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["priceRubles"] },
       ],
@@ -681,7 +759,7 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
         ["bedroomTwoAreaM2", 11.8], ["priceRubles", 12400000],
       ]),
       variants: [
-        { angle: "FACT_FIRST" as const, title: "ЖК Речной квартал, 2-комн., 61,4 м²", description: "ЖК Речной квартал — 2-комнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "rooms", "areaM2", "floor"] },
+        { angle: "FACT_FIRST" as const, title: "ЖК Речной квартал, 2-комн., 61,4 м²", description: "ЖК Речной квартал — отдельная спальня 11,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "bedroomTwoAreaM2"] },
         { angle: "LIFESTYLE" as const, title: "Кухня-гостиная 19,6 м²", description: "Кухня-гостиная площадью 19,6 м² позволяет организовать общую зону для еды и отдыха, а отдельные спальни сохраняют разделение комнат. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"] },
         { angle: "INVESTMENT" as const, title: "Цена квартиры 12,4 млн ₽", description: "Цена квартиры — 12 400 000 ₽. Это известный параметр входа; остальные расходы и условия сделки требуют отдельного расчёта. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["priceRubles"] },
       ],
@@ -693,7 +771,7 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
         ["floor", 14], ["priceRubles", 6450000], ["universityDistanceM", 900],
       ]),
       variants: [
-        { angle: "FACT_FIRST" as const, title: "ЖК Маяк, студия, 26,8 м²", description: "ЖК Маяк — студия площадью 26,8 м² на 14 этаже. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "areaM2", "floor"] },
+        { angle: "FACT_FIRST" as const, title: "ЖК Маяк, студия, 26,8 м²", description: "ЖК Маяк — до университета 900 м. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "universityDistanceM"] },
         { angle: "LIFESTYLE" as const, title: "Студия площадью 26,8 м²", description: "Площадь студии 26,8 м² позволяет организовать компактную зону для сна и отдыха. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["areaM2"] },
         { angle: "INVESTMENT" as const, title: "Цена студии 6,45 млн ₽", description: "Цена студии — 6 450 000 ₽. Университет находится в 900 м; данных об аренде и эксплуатационных расходах нет. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["priceRubles", "universityDistanceM"] },
       ],
@@ -844,6 +922,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
   const cases = [
     {
       name: "first-home compact apartment",
+      expectedAngles: ["FACT_FIRST", "LIFESTYLE"] as const,
       buyerBrief: {
         audienceContext: "Покупатель впервые приобретает собственную квартиру вместо аренды",
         primaryGoal: "Найти компактную квартиру с отдельной спальней в пределах бюджета",
@@ -862,6 +941,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
     },
     {
       name: "family room separation",
+      expectedAngles: ["FACT_FIRST", "LIFESTYLE"] as const,
       buyerBrief: {
         audienceContext: "Семья с одним ребёнком переезжает из однокомнатной квартиры",
         primaryGoal: "Получить отдельные спальни и общее пространство",
@@ -882,6 +962,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
     },
     {
       name: "incomplete investor intent",
+      expectedAngles: ["FACT_FIRST", "INVESTMENT"] as const,
       buyerBrief: {
         audienceContext: "Покупатель сравнивает небольшие квартиры для возможной сдачи в аренду",
         primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа",
@@ -946,9 +1027,9 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
 
     assert.deepEqual(received?.buyerBrief, scenario.buyerBrief, scenario.name);
     assert.deepEqual(received?.allowedFacts, allowedFacts, scenario.name);
-    assert.deepEqual(received?.requiredAngles, ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"], scenario.name);
-    assert.deepEqual(reviewed.map((item) => item.angle), ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"], scenario.name);
-    assert.equal(new Set(reviewed.map((item) => item.content.title)).size, 3, scenario.name);
+    assert.deepEqual(received?.requiredAngles, scenario.expectedAngles, scenario.name);
+    assert.deepEqual(reviewed.map((item) => item.angle), scenario.expectedAngles, scenario.name);
+    assert.equal(new Set(reviewed.map((item) => item.content.title)).size, scenario.expectedAngles.length, scenario.name);
     assert.ok(reviewed.every((item) => item.newBuildAcceptance?.status === "NEEDS_DATA"), scenario.name);
     assert.ok(reviewed.every((item) => item.content.complianceStatus !== "BLOCKED"), scenario.name + ": missing publication-readiness data must not block a draft");
     assert.ok(reviewed.every((item) => item.critique.verdict !== "BLOCK"), scenario.name);
@@ -970,11 +1051,11 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
 
     assert.deepEqual(
       reviewed.map((item) => item.content.claims.map((claim) => claim.claim)),
-      [
-        [`complexName=${allowedFacts.complexName}`, `areaM2=${allowedFacts.areaM2}`],
-        scenario.lifestyleKeys.map((key) => `${key}=${allowedFacts[key]}`),
-        [`priceRubles=${allowedFacts.priceRubles}`],
-      ],
+      scenario.expectedAngles.map((angle) => angle === "FACT_FIRST"
+        ? [`complexName=${allowedFacts.complexName}`, `areaM2=${allowedFacts.areaM2}`]
+        : angle === "LIFESTYLE"
+          ? scenario.lifestyleKeys.map((key) => `${key}=${allowedFacts[key]}`)
+          : [`priceRubles=${allowedFacts.priceRubles}`]),
       scenario.name,
     );
   }
@@ -1085,7 +1166,7 @@ test("lifestyle conformance requires a functional fact and its practical explana
 });
 
 
-test("FACT_FIRST requires complex, area and floor in the opening; room count cannot substitute", async () => {
+test("FACT_FIRST requires the ЖК and a distinct verified fact, not duplicated structured characteristics", async () => {
   const provenance = {
     source: "operator" as const,
     observedAt: "2026-12-19T00:00:00Z",
@@ -1096,29 +1177,30 @@ test("FACT_FIRST requires complex, area and floor in the opening; room count can
     { key: "rooms", value: 2, provenance },
     { key: "areaM2", value: 61.4, provenance },
     { key: "floor", value: 5, provenance },
+    { key: "bedroomAreaM2", value: 13.1, provenance },
   ];
   const [base] = await createReviewedVariants({
     async generate() {
       return [{
         angle: "FACT_FIRST" as const,
-        title: "Квартира",
-        description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м². Пятый этаж. Напишите в чат.",
-        usedFactKeys: ["complexName", "rooms", "areaM2", "floor"],
+        title: "Отдельная спальня 13,1 м²",
+        description: "ЖК Северный парк — отдельная спальня 13,1 м². Напишите в чат.",
+        usedFactKeys: ["complexName", "bedroomAreaM2"],
       }];
     },
   }, { property, facts });
-  const missingFloor = critiqueCopy(
-    { ...base!.content, description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м². Напишите в чат." },
+  const missingDistinctFact = critiqueCopy(
+    { ...base!.content, description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат." },
     facts,
     undefined,
     { angle: "FACT_FIRST" },
   );
-  assert.equal(missingFloor.angleConformance?.status, "REVIEW");
-  assert.ok(missingFloor.angleConformance?.checks
-    .some((check) => check.id === "CORE_FACTS_IN_OPENING" && !check.passed));
+  assert.equal(missingDistinctFact.angleConformance?.status, "REVIEW");
+  assert.ok(missingDistinctFact.angleConformance?.checks
+    .some((check) => check.id === "BUYER_RELEVANT_FACT_IN_OPENING" && !check.passed));
 
   const missingComplex = critiqueCopy(
-    { ...base!.content, description: "Двухкомнатная квартира площадью 61,4 м² на 5 этаже. " + "Описание без названия комплекса. ".repeat(8) + "ЖК Северный парк." },
+    { ...base!.content, description: "Отдельная спальня 13,1 м². " + "Описание без названия комплекса. ".repeat(8) + "ЖК Северный парк." },
     facts,
     undefined,
     { angle: "FACT_FIRST" },
@@ -1126,7 +1208,7 @@ test("FACT_FIRST requires complex, area and floor in the opening; room count can
   assert.equal(missingComplex.angleConformance?.status, "REVIEW");
 
   const correctOpening = critiqueCopy(
-    { ...base!.content, description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат." },
+    { ...base!.content, description: "ЖК Северный парк — отдельная спальня 13,1 м². Напишите в чат." },
     facts,
     undefined,
     { angle: "FACT_FIRST" },
@@ -1134,7 +1216,7 @@ test("FACT_FIRST requires complex, area and floor in the opening; room count can
   assert.equal(correctOpening.angleConformance?.status, "PASS");
 });
 
-test("INVESTMENT requires financial context beyond merely repeating the entry price", async () => {
+test("INVESTMENT uses structured sale price without copying it and still requires financial context", async () => {
   const provenance = {
     source: "operator" as const,
     observedAt: "2026-12-19T00:00:00Z",
@@ -1145,8 +1227,8 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
     async generate() {
       return [{
         angle: "INVESTMENT" as const,
-        title: "Цена 6,45 млн ₽",
-        description: "Цена квартиры — 6 450 000 ₽. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
+        title: "Студия 26,8 м²",
+        description: "Студия 26,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["priceRubles"],
       }];
     },
@@ -1161,8 +1243,30 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
   assert.ok(priceOnly.angleConformance?.checks
     .some((check) => check.id === "FINANCIAL_CONTEXT" && !check.passed));
 
+  const priceFact = facts[0]!;
+  assert.equal(isVerifiedFactExpressedInText(priceFact, "Цена — 6,45 млн ₽."), true);
+  assert.equal(isVerifiedFactExpressedInText(priceFact, "Аудитория — 6,45 млн пользователей."), false,
+    "a million-count with a different unit must not substantiate a ruble price");
+
+  const wrongUnit = critiqueCopy(
+    {
+      ...base!.content,
+      title: "6,45 млн пользователей",
+      description: "В проекте — аудитория 6,45 млн пользователей. Арендная ставка и расходы требуют отдельного расчёта.",
+    },
+    facts,
+    undefined,
+    {
+      angle: "INVESTMENT",
+      buyerBrief: { primaryGoal: "Оценить цену входа и достаточность данных для финансового анализа" },
+    },
+  );
+  assert.equal(wrongUnit.angleConformance?.checks
+    .some((check) => check.id === "KNOWN_ENTRY_PARAMETER" && check.passed), true,
+  "the verified sale price remains available as a structured listing characteristic, independent of copy text");
+
   const missingBuyerBrief = critiqueCopy(
-    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
+    { ...base!.content, description: "Студия 26,8 м². Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
     facts,
     undefined,
     { angle: "INVESTMENT" },
@@ -1171,8 +1275,82 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
   assert.ok(missingBuyerBrief.angleConformance?.checks
     .some((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE" && !check.passed));
 
+  const disclaimerCannotMaskYield = critiqueCopy(
+    { ...base!.content, description: "Студия 26,8 м². Данных об аренде нет, но доходность составит 12% годовых." },
+    facts,
+    undefined,
+    {
+      angle: "INVESTMENT",
+      buyerBrief: { primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа" },
+    },
+  );
+  assert.equal(disclaimerCannotMaskYield.angleConformance?.checks
+    .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
+  "a missing-data disclaimer must not neutralize a quantified unsupported yield claim");
+
+  const unsupportedRent = critiqueCopy(
+    { ...base!.content, description: "Студия 26,8 м². Арендная ставка составит 45 000 ₽ в месяц." },
+    facts,
+    undefined,
+    {
+      angle: "INVESTMENT",
+      buyerBrief: { primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа" },
+    },
+  );
+  assert.equal(unsupportedRent.angleConformance?.checks
+    .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
+  "an unverified rental rate must not be presented as a fact");
+
+  const disclaimerCannotMaskQualitativeIncomePromise = critiqueCopy(
+    { ...base!.content, description: "Студия 26,8 м². Данных об аренде пока нет, но квартира будет приносить стабильный доход." },
+    facts,
+    undefined,
+    {
+      angle: "INVESTMENT",
+      buyerBrief: { primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа" },
+    },
+  );
+  assert.equal(disclaimerCannotMaskQualitativeIncomePromise.angleConformance?.checks
+    .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
+  "a missing-data disclaimer must not neutralize an unquantified positive rental-income promise");
+
+  const disclaimerCannotMaskGuaranteedPayback = critiqueCopy(
+    { ...base!.content, description: "Студия 26,8 м². Данных об аренде и эксплуатационных расходах нет, но окупаемость гарантирована." },
+    facts,
+    undefined,
+    {
+      angle: "INVESTMENT",
+      buyerBrief: { primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа" },
+    },
+  );
+  assert.equal(disclaimerCannotMaskGuaranteedPayback.angleConformance?.checks
+    .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
+  "a missing-data disclaimer must not neutralize a qualitative guarantee of payback");
+  assert.match(
+    disclaimerCannotMaskGuaranteedPayback.issues.find((issue) => issue.code === "angle_no_unsupported_return_promise")?.suggestedAction ?? "",
+    /Удалите неподтверждённое обещание аренды, доходности или окупаемости/u,
+    "the repair instruction must address the unsupported financial promise rather than redirecting the buyer strategy",
+  );
+
+  const verifiedRentDoesNotProveYield = critiqueCopy(
+    { ...base!.content, description: "Студия 26,8 м². Арендная ставка — 45 000 ₽ в месяц. Доходность составит 12% годовых." },
+    [...facts, { key: "rentRublesPerMonth", value: 45000, provenance: {
+      source: "operator" as const,
+      observedAt: "2026-12-19T00:00:00Z",
+      verifiedAt: "2026-12-19T00:00:00Z",
+    } }],
+    undefined,
+    {
+      angle: "INVESTMENT",
+      buyerBrief: { primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа" },
+    },
+  );
+  assert.equal(verifiedRentDoesNotProveYield.angleConformance?.checks
+    .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed), true,
+  "a verified rent amount must not be treated as evidence for a claimed yield");
+
   const honestGap = critiqueCopy(
-    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
+    { ...base!.content, description: "Студия 26,8 м². Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
     facts,
     undefined,
     {
@@ -1512,6 +1690,65 @@ test("same apartment produces buyer-specific arguments when only Buyer Brief cha
 });
 
 
+test("shared pipeline flags a central argument that contradicts the actual buyer-specific copy", async () => {
+  const provenance = { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" };
+  const buyerBrief = {
+    primaryGoal: "Найти квартиру с отдельной спальней",
+    hardRequirements: ["Отдельная спальня"],
+  };
+  const facts = [
+    { key: "bedroomAreaM2", value: 12.4, provenance },
+    { key: "priceRubles", value: "5 140 000 ₽", provenance },
+  ];
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "LIFESTYLE",
+        title: "Отдельная спальня 12,4 м²",
+        description: "Отдельная спальня 12,4 м² позволяет выделить личное место для сна отдельно от общей зоны.",
+        usedFactKeys: ["bedroomAreaM2"],
+        strategyMap: {
+          buyerNeed: buyerBrief.primaryGoal,
+          primaryArgument: "Цена квартиры — 5 140 000 ₽.",
+          supportingFactKeys: ["bedroomAreaM2"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать отдельную спальню, затем связать её с задачей покупателя.",
+        },
+      }];
+    },
+  };
+  const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief });
+  assert.equal(reviewed?.critique.issues.some((issue) =>
+    issue.code === "variant_strategy_evidence_mismatch" &&
+    issue.reason.includes("центральный аргумент содержит факты вне supportingFactKeys/usedFactKeys"),
+  ), true);
+  assert.equal(reviewed?.critique.verdict, "REVIEW");
+  assert.notEqual(reviewed?.content.complianceStatus, "BLOCKED", "strategy diagnostics remain advisory");
+
+  const unrelatedButDeclaredModel: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "LIFESTYLE",
+        title: "Отдельная спальня 12,4 м²",
+        description: "Отдельная спальня 12,4 м² выделяет личное место для сна. Цена квартиры — 5 140 000 ₽.",
+        usedFactKeys: ["bedroomAreaM2", "priceRubles"],
+        strategyMap: {
+          buyerNeed: buyerBrief.primaryGoal,
+          primaryArgument: "Цена квартиры — 5 140 000 ₽.",
+          supportingFactKeys: ["bedroomAreaM2", "priceRubles"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать цену, затем перейти к спальне.",
+        },
+      }];
+    },
+  };
+  const [unrelatedButDeclared] = await createReviewedVariants(unrelatedButDeclaredModel, { property, facts, buyerBrief });
+  assert.equal(unrelatedButDeclared?.critique.issues.some((issue) =>
+    issue.code === "variant_strategy_evidence_mismatch" &&
+    issue.reason.includes("центральный аргумент опирается на факт, не относящийся к выбранной задаче покупателя"),
+  ), true, "declaring an unrelated fact must not make it relevant to the selected buyer need");
+});
+
 test("primary draft ranking chooses the strongest reviewed result, never a blocked draft", () => {
   const make = (
     angle: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT",
@@ -1654,3 +1891,92 @@ test("shared pipeline accepts a context-only Buyer Brief without inventing a buy
   assert.notEqual(reviewed?.content.complianceStatus, "BLOCKED");
 });
 
+
+
+test("optional unavailable lead magnets do not instruct removing the mandatory presentation CTA", () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const report = critiqueCopy(
+    {
+      id: "copy-lead-magnet-guidance",
+      propertyId: "p1",
+      title: "1-комнатная квартира 42,6 м²",
+      description: "1-комнатная квартира площадью 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ», чтобы запросить подробную презентацию ЖК. Дополнительно можно запросить видеообзор квартиры.",
+      sellingPoints: [],
+      claims: [],
+      complianceStatus: "REVIEW",
+      createdAt: "2026-12-19T00:00:00Z",
+    },
+    [{ key: "areaM2", value: 42.6, provenance }],
+  );
+  assert.equal(report.intelligence.quality.cta.present, true);
+  const optionalAssetIssue = report.issues.find((issue) => issue.code === "lead_magnet_unavailable");
+  assert.ok(optionalAssetIssue);
+  assert.match(optionalAssetIssue.suggestedAction, /Обязательный финальный CTA с запросом подробной презентации ЖК сохраните/u);
+  assert.match(optionalAssetIssue.suggestedAction, /не добавляйте обещаний срока или автоматической отправки/u);
+});
+
+
+test("central strategy facts must be visible in the title or first 200 description characters", async () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const facts = [
+    { key: "areaM2", value: 42.6, provenance },
+    { key: "priceRubles", value: "5 140 000 ₽", provenance },
+  ];
+  const lateArgumentModel: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира 42,6 м²",
+        description: "В ЖК «Северный парк» — квартира площадью 42,6 м². В описании раскрыта только базовая информация об объекте, без финансового вывода и без дополнительных обещаний покупателю. Планировка и параметры объекта позволяют сначала оценить доступное пространство, а затем перейти к финансовым условиям. Цена квартиры — 5 140 000 ₽.",
+        usedFactKeys: ["areaM2", "priceRubles"],
+        strategyMap: {
+          buyerNeed: null,
+          primaryArgument: "Цена квартиры — 5 140 000 ₽.",
+          supportingFactKeys: ["priceRubles"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать цену как основной параметр сравнения.",
+        },
+      }];
+    },
+  };
+  const [lateArgument] = await createReviewedVariants(lateArgumentModel, { property, facts });
+  assert.ok(lateArgument?.critique.issues.some((issue) =>
+    issue.code === "variant_strategy_evidence_mismatch" &&
+    issue.reason.includes("центральный аргумент не раскрыт в заголовке/первом экране") &&
+    issue.reason.includes("priceRubles"),
+  ), "a strategy fact mentioned only after the first screen must not represent the visible central argument");
+  assert.equal(lateArgument?.critique.verdict, "REVIEW");
+  assert.notEqual(lateArgument?.content.complianceStatus, "BLOCKED",
+    "the first-screen strategy diagnostic remains advisory");
+
+  const visibleArgumentModel: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "5,14 млн ₽ · квартира 42,6 м²",
+        description: "В ЖК «Северный парк» — квартира площадью 42,6 м². Остальные параметры можно сопоставить отдельно.",
+        usedFactKeys: ["areaM2", "priceRubles"],
+        strategyMap: {
+          buyerNeed: null,
+          primaryArgument: "Цена квартиры — 5 140 000 ₽.",
+          supportingFactKeys: ["priceRubles"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать цену как основной параметр сравнения.",
+        },
+      }];
+    },
+  };
+  const [visibleArgument] = await createReviewedVariants(visibleArgumentModel, { property, facts });
+  assert.equal(visibleArgument?.critique.issues.some((issue) =>
+    issue.code === "variant_strategy_evidence_mismatch" &&
+    issue.reason.includes("центральный аргумент не раскрыт в заголовке/первом экране"),
+  ), false, "a verified central-argument fact in the headline is visible to the buyer");
+});

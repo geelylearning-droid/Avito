@@ -341,7 +341,39 @@ export async function createReviewedVariants(
               : "для этой задачи не найдено подтверждённых фактов"),
           );
         }
+        const argumentFactKeys = input.facts.filter((fact) =>
+          fact.provenance.source !== "ai" &&
+          (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt) &&
+          isVerifiedFactExpressedInText(fact, strategy.primaryArgument),
+        ).map((fact) => fact.key);
+        if (argumentFactKeys.length > 0 &&
+            !argumentFactKeys.some((key) => selectedNeed.evidenceFactKeys.includes(key))) {
+          problems.push("центральный аргумент опирается на факт, не относящийся к выбранной задаче покупателя");
+        }
       }
+    }
+    // Any concrete passport fact asserted inside the strategy argument must
+    // be part of this variant's declared/used evidence bundle. The argument is
+    // an editorial summary, so it need not be a verbatim copy sentence.
+    const concreteArgumentFacts = input.facts.filter((fact) =>
+      fact.provenance.source !== "ai" &&
+      (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt) &&
+      isVerifiedFactExpressedInText(fact, strategy.primaryArgument),
+    );
+    // The strategy is useful only when its concrete central argument is visible
+    // to the buyer, not merely buried later in the description or retained as metadata.
+    const firstScreenText = variant.title + "\n" + variant.description.slice(0, 200);
+    const argumentFactsOutsideFirstScreen = concreteArgumentFacts
+      .filter((fact) => !isVerifiedFactExpressedInText(fact, firstScreenText));
+    if (argumentFactsOutsideFirstScreen.length) {
+      problems.push("центральный аргумент не раскрыт в заголовке/первом экране: " +
+        argumentFactsOutsideFirstScreen.map((fact) => fact.key).join(", "));
+    }
+    const undeclaredArgumentFacts = concreteArgumentFacts
+      .filter((fact) => !declaredKeys.has(fact.key) || !usedKeys.has(fact.key));
+    if (undeclaredArgumentFacts.length) {
+      problems.push("центральный аргумент содержит факты вне supportingFactKeys/usedFactKeys: " +
+        undeclaredArgumentFacts.map((fact) => fact.key).join(", "));
     }
     const missingTrace = [...declaredKeys].filter((key) => !usedKeys.has(key));
     if (missingTrace.length) problems.push("опорные факты стратегии отсутствуют в usedFactKeys: " + missingTrace.join(", "));

@@ -1,4 +1,5 @@
-import type { PropertyPassportDraft, PropertyPassportVersion, PassportSource, PassportValidationReport } from "../../domain/property-passport.js";
+import { validatePropertyPassportDraft, type PropertyPassportDraft, type PropertyPassportVersion, type PassportSource, type PassportValidationReport } from "../../domain/property-passport.js";
+import { mergeNearbyDestinationsIntoPassport, type NearbyDestinationObservation } from "./merge-nearby-destinations-into-passport.js";
 import {
   collectDeveloperSiteCandidates,
   type DeveloperCollectorOptions,
@@ -37,6 +38,8 @@ export interface IngestDeveloperSiteInput {
   strictSubjectHints?: boolean;
   allowSecondarySource?: boolean;
   beforePersist?: (details: { passportId: string; versionId: string; versionNumber: number }) => Promise<void>;
+  /** Optional server-only provider. Omit when no authorized API key is configured. */
+  discoverNearbyDestinations?: (input: { complexName: string; city: string; countryCode?: string }) => Promise<readonly NearbyDestinationObservation[]>;
 }
 
 export interface IngestDeveloperSiteResult {
@@ -44,6 +47,7 @@ export interface IngestDeveloperSiteResult {
   collection: Awaited<ReturnType<typeof collectDeveloperSiteCandidates>>;
   passportValidation: ReturnType<typeof mergeDeveloperCollectionIntoPassport>["validation"];
   persistence: Awaited<ReturnType<PropertyPassportVersionStore["saveVersion"]>>;
+  geospatial: { status: "NOT_CONFIGURED" | "CACHED" | "ENRICHED" | "EMPTY" | "UNAVAILABLE"; destinationCount: number };
 }
 
 /**
@@ -90,12 +94,65 @@ export async function ingestDeveloperSiteIntoPassport(
     ...(input.fetchOptions ? { fetchOptions: input.fetchOptions } : {}),
   });
   const merged = mergeDeveloperCollectionIntoPassport(input.passport, collection);
+  let passport = merged.passport;
+  let geospatial: IngestDeveloperSiteResult["geospatial"] = { status: "NOT_CONFIGURED", destinationCount: 0 };
+  if (input.discoverNearbyDestinations) {
+    const referenceTime = Date.parse(input.observedAt);
+    const mapSourceAllowed = passport.sources.some((source) =>
+      source.id === "source-heigit-geospatial" && source.authority === "MAP_PROVIDER" && source.accessStatus === "ALLOWED");
+    const observations = new Map<string, Map<number, Set<string>>>();
+    if (Number.isFinite(referenceTime) && mapSourceAllowed) {
+      for (const fact of passport.facts) {
+        if (fact.sourceId !== "source-heigit-geospatial" ||
+            ["STALE", "REJECTED", "UNKNOWN", "CONFLICTED"].includes(fact.status)) continue;
+        const match = /^location\.poi\.(node|way|relation)_\d+\.(name|category|route_basis|walking_distance_meters|walking_minutes)$/.exec(fact.factKey);
+        const observedTime = Date.parse(fact.observedAt);
+        if (!match || !Number.isFinite(observedTime) || observedTime > referenceTime ||
+            referenceTime - observedTime > 30 * 86_400_000) continue;
+        const destinationId = match[0].slice(0, match[0].lastIndexOf("."));
+        const byObservation = observations.get(destinationId) ?? new Map<number, Set<string>>();
+        const attributes = byObservation.get(observedTime) ?? new Set<string>();
+        attributes.add(fact.factKey.slice(fact.factKey.lastIndexOf(".") + 1));
+        byObservation.set(observedTime, attributes);
+        observations.set(destinationId, byObservation);
+      }
+    }
+    const cachedDestinationIds = [...observations.values()].filter((byObservation) => {
+      const latest = [...byObservation.entries()].sort(([left], [right]) => right - left)[0]?.[1];
+      return !!latest &&
+        latest.has("name") && latest.has("category") && latest.has("route_basis") &&
+        (latest.has("walking_distance_meters") || latest.has("walking_minutes"));
+    });
+    const hasIncompleteFreshObservation = observations.size !== cachedDestinationIds.length;
+    if (cachedDestinationIds.length > 0 && !hasIncompleteFreshObservation) {
+      geospatial = { status: "CACHED", destinationCount: cachedDestinationIds.length };
+    } else {
+      try {
+        const destinations = await input.discoverNearbyDestinations({
+          complexName: passport.complex.name,
+          city: passport.complex.city,
+          countryCode: "RU",
+        });
+        if (destinations.length > 0) {
+          const enriched = mergeNearbyDestinationsIntoPassport({ passport, destinations, createId: input.createId });
+          passport = enriched.passport;
+          geospatial = { status: "ENRICHED", destinationCount: enriched.addedDestinationIds.length };
+        } else {
+          geospatial = { status: "EMPTY", destinationCount: 0 };
+        }
+      } catch {
+        // Geospatial enrichment is optional; it must never block the core passport intake.
+        geospatial = { status: "UNAVAILABLE", destinationCount: 0 };
+      }
+    }
+  }
+  const passportValidation = validatePropertyPassportDraft(passport);
   const version: PropertyPassportVersion = {
     id: input.versionId,
-    passportId: merged.passport.passportId,
+    passportId: passport.passportId,
     version: input.versionNumber,
     status: "DRAFT",
-    snapshot: merged.passport,
+    snapshot: passport,
     createdAt: input.observedAt,
     createdBy: input.createdBy,
   };
@@ -110,9 +167,10 @@ export async function ingestDeveloperSiteIntoPassport(
   });
 
   return {
-    passport: merged.passport,
+    passport,
     collection,
-    passportValidation: merged.validation,
+    passportValidation,
     persistence,
+    geospatial,
   };
 }
