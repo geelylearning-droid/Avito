@@ -525,7 +525,7 @@ test("new-build acceptance does not treat an unconfigured offer as attached", ()
       approved: true, deliverable: true,
     }],
   });
-  assert.ok(!report.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
+  assert.ok(report.hardBlockers.includes("owner_selected_lead_magnet_missing_or_not_named"));
 });
 
 
