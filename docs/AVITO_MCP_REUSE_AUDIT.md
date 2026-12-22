@@ -141,3 +141,21 @@ Regression tests run both paths through the real stdio gateway using fictional i
 This remains an offline integration prototype, not a production account connection. The real Avito API is still not called; a fictional tool response is used only in gateway tests. Next adapters: Autoload schema/reports and buyer-chat reads, followed by listing statistics, all preserving current application contracts and provenance.
 
 **Current status:** the package and offline gateway prototype are added on the integration branch. No live Avito API call has been made, no OpenAI API has been called, and no deployment/publication has occurred.
+
+
+## Implementation checkpoint — 2026-12-23
+
+The branch now contains the pinned `avito-mcp@2.1.1` dependency, stdio sidecar, typed read facade, and four read adapters (inventory, statistics, Autoload schema, VAS prices), with fake-server regression tests. The package check script also verifies the installed package's offline health response and real MCP initialize/tools/list handshake with credentials removed.
+
+**Do not describe the MCP integration as connected to the running Content Studio yet.** The current server composition root (`scripts/content-studio-server.ts`) still constructs `AvitoReadOnlyApi` and uses it for the CPX-bid and VAS-price endpoints. The MCP adapters are currently tested integration components, not the active runtime transport. No parity-based transport switch or server lifecycle management has been completed.
+
+Verified upstream contracts at reference revision `047b21e6b787c88313255b86e44279f6eb5d1de0` for the listing, analytics, VAS, account, and Autoload tools. In particular, `items_get_items_info` accepts `page`, `per_page`, `status`, `category`, and `updatedAtFrom`; `items_post_vas_prices` accepts `itemIds` and optional `userId`; and `items_post_item_analytics` uses the documented camelCase body fields plus optional `user_id`.
+
+The latest branch head checked during this audit was `a3edc0e6dd81fde90fb3809e41687d6fe4e4c669`. Its GitHub Actions CI and Security scan both completed successfully. This confirms the branch's automated checks, not live Avito account access or runtime cutover.
+
+### Next implementation gate
+
+1. Add contract tests against the pinned package's actual tool manifest/schema, not only a hand-written fake server.
+2. Normalize each MCP response into the existing application port and prove parity with current Avito adapters using fixtures.
+3. Add a managed runtime lifecycle with explicit startup/shutdown and safe failure behavior.
+4. Only then propose a separately gated, owner-authorized read-only account acceptance. Until that authorization, no Avito account calls are permitted.
