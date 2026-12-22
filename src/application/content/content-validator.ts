@@ -29,7 +29,7 @@ export function validateContent(
 
   const trustedFacts = facts.filter((f) => f.provenance.source !== "ai" && (f.provenance.source !== "derived" || !!f.provenance.verifiedAt));
   const trustedKeys = new Set(trustedFacts.map((f) => f.key));
-  const claimedKeys = new Set(content.claims.map((claim) => claim.claim.split("=")[0] ?? ""));
+  const claimedKeys = new Set((content.claims ?? []).map((claim) => claim.claim.split("=")[0] ?? ""));
   const body = `${content.title}\n${content.description}`.toLowerCase();
   const normalizedNumber = (value: string): string | null => {
     const match = value.replace(",", ".").match(/\d+(?:\.\d+)?/);
