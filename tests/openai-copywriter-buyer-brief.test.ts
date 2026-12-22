@@ -29,6 +29,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     allowedFacts: { complex: "ЖК Пример", areaM2: 42.6, availability: "AVAILABLE" },
     maxTitleLength: 50,
     requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as ("FACT_FIRST" | "LIFESTYLE" | "INVESTMENT")[],
+    newBuild: true,
   };
   const firstBrief = {
     audienceContext: "Покупатель работает из дома",
@@ -220,13 +221,13 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.match(request!.instructions, /otherwise lead with the strongest distinctive practical feature in allowedFacts/i);
   assert.deepEqual(payload.displayedCharacteristics, ["56 м²", "5 этаж"]);
   assert.match(request!.instructions, /owner-selected primary lead magnet for this exact lot/i);
-  assert.match(request!.instructions, /Use attached asset metadata only to describe optional secondary services/i);
+  assert.match(request!.instructions, /Use buyerValue only to explain the value in the terms supplied/i);
   assert.match(request!.instructions, /CTA POLICY/i);
   assert.match(request!.instructions, /owner-selected primary lead magnet/i);
   assert.match(request!.instructions, /Never substitute a ЖК presentation or another offer/i);
   assert.match(request!.instructions, /do not expand it into unverified contents/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
-  assert.match(request!.instructions, /owner has not selected a lead magnet for this exact lot/i);
+  assert.match(request!.instructions, /owner-selected primary lead magnet for this exact lot/i);
   assert.match(request!.instructions, /never guarantee bank approval/i);
   assert.match(request!.instructions, /built-in Avito chat/i);
   assert.match(request!.instructions, /WhatsApp\/Telegram\/another messenger/i);
