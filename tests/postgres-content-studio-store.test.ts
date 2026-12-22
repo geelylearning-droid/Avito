@@ -68,7 +68,7 @@ test("batch draft content and generated checkpoint commit in one lease-fenced tr
   const property = {
     id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", propertyType: "apartment", status: "UNKNOWN",
     features: [], advantages: [], disadvantages: [], infrastructureFacts: [], transportFacts: [],
-    targetAudiences: [], provenance: {}, createdAt: "2026-12-22T10:00:00.000Z",
+    targetAudiences: [], provenance: {}, createdAt: "2026-12-22T10:00:00.000Z", updatedAt: "2026-12-22T10:00:00.000Z",
   } as Property;
   const versions = ids.map((id, index) => ({
     id, propertyId: property.id, title: "Вариант " + index, description: "Описание варианта " + index,
