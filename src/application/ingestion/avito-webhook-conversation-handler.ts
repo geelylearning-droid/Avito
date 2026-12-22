@@ -50,7 +50,6 @@ export interface AvitoWebhookConversationHandlerResult {
   messagesReceived:number;
   messagesInserted:number;
   messagesAlreadyPresent:number;
-  historyLimitReached:boolean;
 }
 
 /**
@@ -111,7 +110,6 @@ export class AvitoWebhookConversationHandler {
       ? avitoMessageReferenceHash(conversationRefHash,targetMessageId,this.config.referenceHmacKey)
       : undefined;
     let targetFound=!targetHash||knownHashes.has(targetHash);
-    let historyLimitReached=false;
     let messagesReceived=0;
     const newMessages:unknown[]=[];
 
@@ -137,7 +135,6 @@ export class AvitoWebhookConversationHandler {
         newMessages.push(rawMessage);
       }
       if(overlapFound||targetFound||page.length<PAGE_SIZE)break;
-      if(offset===MAX_OFFSET)historyLimitReached=true;
     }
 
     if(!targetFound) {
@@ -168,7 +165,6 @@ export class AvitoWebhookConversationHandler {
       messagesReceived,
       messagesInserted:persisted.insertedMessages,
       messagesAlreadyPresent:persisted.existingMessages,
-      historyLimitReached,
     };
   }
 }
