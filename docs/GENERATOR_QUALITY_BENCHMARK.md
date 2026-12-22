@@ -614,6 +614,6 @@ A review of the shared generation pipeline found a strategy-selection defect: wh
 - family owner-occupier: FACT_FIRST + LIFESTYLE when room/layout evidence exists; no INVESTMENT angle;
 - buyer explicitly considering rental/investment: FACT_FIRST + INVESTMENT when a trusted entry-price fact exists; LIFESTYLE is not fabricated from a bare university-distance fact.
 
-Explicit `requiredAngles` remains authoritative. Non-new-build calls and calls without a Buyer Brief retain the prior default behavior, avoiding an unrelated behavior change.
+Explicit `requiredAngles` remains authoritative. Non-new-build calls and calls without a Buyer Brief retain the prior default behavior, avoiding an unrelated behavior change. A separate regression supplies an explicit FACT_FIRST override alongside an owner-occupier Buyer Brief and confirms the caller's choice is preserved.
 
 The existing three-case offline pipeline regression now asserts the derived angle list reaches the model request and that any extra angle returned by a misbehaving model is filtered before review. It checks two variants for each owner-occupier case and two for the incomplete investor case. This is a deterministic selection/contract test; the model response remains mocked, and it does not prove live model copy quality.
