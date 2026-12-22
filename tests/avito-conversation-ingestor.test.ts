@@ -33,6 +33,7 @@ class MemoryConversationStore implements AvitoConversationStorage {
     return "INSERTED";
   }
   async claimSyncLease(): Promise<boolean> { return true; }
+  async renewSyncLease(): Promise<boolean> { return true; }
   async completeSync(): Promise<boolean> { return true; }
   async failSync(): Promise<boolean> { return true; }
   async startSyncRun(): Promise<void> {}
