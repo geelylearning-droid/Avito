@@ -154,10 +154,10 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const delivery = required.get("delivery");
   const firstScreenFacts = facts.filter((fact) => trusted(fact) && factExpressed(fact, opening));
   const roomCount = factByAliases(facts, ["rooms", "roomCount"]);
-  const coreParametersInOpening = [roomCount, area, floor]
-    .filter((fact) => factExpressed(fact, opening)).length;
-  const openingHasCoreFacts = factExpressed(complex, opening) &&
-    coreParametersInOpening >= 2 && !/[?？]/u.test(opening);
+  // Avito already displays room count, total area, floor and price as structured fields.
+  // Requiring them in public copy creates duplication; the first screen needs the ЖК
+  // identity and buyer-relevant proof, not a second rendering of listing characteristics.
+  const openingIdentifiesComplex = factExpressed(complex, opening) && !/[?？]/u.test(opening);
   const readyAssets = (input.leadMagnetAssets ?? []).filter((asset) =>
     isOperationallyReadyLeadMagnet(asset, asOf) &&
     isLeadMagnetBoundToPassportVersion(asset, input.passportVersion) &&
@@ -325,7 +325,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "H1_FIRST_SCREEN",
       criterion: "HOOK",
-      passed: openingHasCoreFacts && titleHasDistinctiveProof && openingExtendsTitle,
+      passed: openingIdentifiesComplex && titleHasDistinctiveProof && openingExtendsTitle,
       evidence: [
         "opening_chars:" + opening.length,
         ...(titleHasDistinctiveProof ? ["title_buyer_fact_keys:" + buyerRelevantTitleFactKeys.join(",")] : []),
@@ -442,7 +442,6 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (availableLocationFact && !locationExpressed) blockers.push("walking_location_fact_missing_from_copy");
   if (missingPaymentInputs.length) blockers.push("monthly_payment_missing_required_inputs");
   if (/[?？]/u.test(opening)) blockers.push("rhetorical_question_in_hook");
-  if (coreParametersInOpening < 2) blockers.push("fewer_than_two_core_parameters_in_first_200_chars");
   if (!complex || !factExpressed(complex, opening)) blockers.push("complex_missing_from_first_screen");
   if (phoneSolicitation) blockers.push("phone_solicitation");
   if (externalMessengerSolicitation) blockers.push("external_messenger_solicitation");
