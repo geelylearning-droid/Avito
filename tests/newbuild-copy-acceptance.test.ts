@@ -121,6 +121,19 @@ test("complete evidence-backed new-build draft can pass the 9-of-10 publication 
 
 
 
+test("acceptance rejects multiple valid owner-selected offers instead of choosing array order", () => {
+  const description = "Квартира с отдельной спальней 13,1 м² и кухней-гостиной 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content(description),
+    facts: completeFacts,
+    asOf: at,
+    leadMagnetAssets: [...leadMagnetAssets, ...leadMagnetAssets],
+    passportVersion,
+  });
+  assert.notEqual(report.status, "READY");
+  assert.ok(report.hardBlockers.includes("multiple_owner_selected_lead_magnets"));
+});
+
 test("acceptance validates the exact owner-selected video offer instead of forcing a presentation", () => {
   const videoAsset = {
     ...leadMagnetAssets[0]!,
