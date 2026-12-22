@@ -35,6 +35,8 @@ const CONDITIONAL_SKILLS: readonly SkillDefinition[] = [
 
 export interface CopywritingOrchestrationInput {
   newBuild?: boolean;
+  audience?: string;
+  searchIntent?: string;
   requiredAngles: readonly string[];
   allowedFacts: Readonly<Record<string, string | number>>;
   displayedCharacteristics?: readonly string[];
@@ -51,7 +53,7 @@ export interface CopywritingOrchestrationPlan {
 
 export function resolveCopywritingSkills(input: CopywritingOrchestrationInput): CopywritingSkillId[] {
   const selected = new Set<CopywritingSkillId>(CORE_SKILLS.map((skill) => skill.id));
-  if (input.buyerBrief) selected.add("BUYER_JTBD");
+  if (input.buyerBrief || input.audience || input.searchIntent || input.ownerContext?.length || input.marketingProfile) selected.add("BUYER_JTBD");
   if (input.newBuild || input.marketingProfile || Object.keys(input.allowedFacts).some((key) =>
     /bedroom|kitchen|layout|courtyard|building|complex|school|kindergarten|walkTime/i.test(key),
   )) selected.add("NARRATIVE_ARCHITECTURE");
