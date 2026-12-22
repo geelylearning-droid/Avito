@@ -63,6 +63,7 @@ export function buildNewBuildBatchCsvExport(
     "Угол",
     "ID версии текста",
     "Статус готовности",
+    "Редакторский статус",
   ]];
 
   for (const lot of readyLots) {
@@ -79,6 +80,7 @@ export function buildNewBuildBatchCsvExport(
       variant.angle ?? "",
       variant.id,
       "READY",
+      variant.complianceStatus,
     ]);
   }
 
