@@ -179,3 +179,16 @@ The application-facing `AvitoMcpReadClient` now exposes read-only chat discovery
 Focused tests assert exact argument mapping and verify that the chat read path invokes no send, mark-as-read, subscribe, or delete operation. The offline package handshake now checks the chat-detail schema as well.
 
 **Scope is intentionally limited:** this is a repository-level read adapter, not yet CRM ingestion or a live inbox. It does not persist buyer messages, mark chats read, register webhooks, or send replies. Do not persist message bodies or phone numbers. Before a durable conversation reference is written, reuse the existing keyed HMAC delivery-evidence mechanism and append-only `execution_audit_log`; do not introduce a parallel event store. Account-level Real Estate entitlement and main-account authorization remain unverified, so no live Avito request is permitted in this milestone.
+
+
+### Conversation-to-listing association checkpoint — 2026-12-23
+
+Added `AvitoMcpConversationSource` and a privacy-safe chat-summary normalizer on top of the read-only MCP facade.
+
+- Reads the documented `chats[]` collection and maps the chat's `context.value.id` to the external Avito item ID.
+- Resolves the internal listing UUID only through an injected exact external-item-ID lookup; no title or fuzzy matching.
+- Converts the provider chat ID to the existing keyed HMAC reference before exposing the summary.
+- Keeps only chat timestamps, context type, external item/listing identity and last-message metadata (provider message ID, direction, type, timestamp). Drops participant names/IDs, profile URLs, listing title, message content and phone numbers.
+- Explicitly returns `crmPersonMatch: UNRESOLVED`. Avito's participant identifier is not the CRM `personKey`; matching by name, phone-like text or guessed identity is prohibited. A future CRM identity bridge must be an explicit, authorized mapping source with its own provenance.
+
+Offline tests cover exact listing mapping, missing IDs, invalid timestamps, page argument forwarding, and PII/body omission. This is a safe association candidate, **not yet CRM persistence or an inbox UI**. The CRM `lead_events` table remains sales-funnel events and is not repurposed as a conversation store. No new table, webhook, OAuth flow, live account call, or outbound action was added.
