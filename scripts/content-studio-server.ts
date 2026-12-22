@@ -4994,7 +4994,8 @@ const server = createServer(async (req, res) => {
         copyChecksPassed: variants.some(v => v.content.complianceStatus === "PASSED"),
         managerDecision: "NOT_REVIEWED",
         agentProfileConfigured: !!brokerPersona,
-        publicationReady: !!brokerPersona && variants.every(variant => variant.content.complianceStatus === "PASSED") && newBuildReview?.gallery.status !== "BLOCKED",
+        exportAvailable: true,
+        publicationReady: !!brokerPersona && variants.every(variant => variant.content.complianceStatus === "PASSED"),
         note: brokerPersona
           ? "Экспорт текста доступен после проверки фактов и редакторских замечаний. Размещение на Avito выполняется вручную."
           : "Текст можно редактировать и экспортировать, но он не готов к публикации: сначала заполните профиль ответственного агента.",
