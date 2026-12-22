@@ -12,6 +12,7 @@ import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres
 import { PostgresPropertyResearchStore } from "../src/infrastructure/db/postgres-property-research-store.js";
 import { PostgresAgentProfileStore } from "../src/infrastructure/db/postgres-agent-profile-store.js";
 import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
+import { readAvitoConversationMessages } from "../src/application/ingestion/avito-conversation-reader.js";
 import { decryptAvitoValue, encryptAvitoValue, fingerprintAvitoBody } from "../src/application/ingestion/avito-conversation-storage.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
@@ -180,6 +181,21 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         body: encryptAvitoValue(messageBody, encryptionKey, "test-k1",
           `avito-message-body:${conversationId}:${"b".repeat(64)}`),
       }), "ALREADY_EXISTS", "same message retry must be idempotent despite fresh AES-GCM nonce");
+
+      const conversationPage = await conversationStore.listConversations({
+        avitoAccountId: 123456, limit: 20, offset: 0,
+      });
+      assert.equal(conversationPage.length, 1);
+      assert.equal(conversationPage[0]?.id, conversationId);
+      const messagePage = await conversationStore.listMessages({
+        conversationId, limit: 20, offset: 0,
+      });
+      assert.equal(messagePage.length, 1);
+      assert.equal(messagePage[0]?.id, messageId);
+      const readableMessages = await readAvitoConversationMessages(conversationStore, {
+        conversation: conversationPage[0]!, encryptionKey, limit: 20, offset: 0,
+      });
+      assert.deepEqual(readableMessages[0]?.content, { text: messageBody });
 
       const chatEnvelope = await pool.query<{ provider_chat_id_ciphertext: Buffer; provider_chat_id_nonce: Buffer; provider_chat_id_auth_tag: Buffer; provider_chat_id_key_version: string }>(
         "SELECT provider_chat_id_ciphertext,provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version FROM avito_conversations WHERE id=$1",
