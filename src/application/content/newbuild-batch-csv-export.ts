@@ -31,7 +31,7 @@ export interface NewBuildBatchCsvExportResult {
 function csvCell(value: unknown): string {
   let text = value == null ? "" : String(value);
   // Prevent spreadsheet formula execution when a CSV is opened in Excel/Sheets.
-  if (/^[\\u0000-\\u0020]*[=+@-]/u.test(text)) text = "'" + text;
+  if (/^[\u0000-\u0020]*[=+@-]/u.test(text)) text = "'" + text;
   return '"' + text.replace(/"/gu, '""') + '"';
 }
 
