@@ -192,3 +192,16 @@ Added `AvitoMcpConversationSource` and a privacy-safe chat-summary normalizer on
 - Explicitly returns `crmPersonMatch: UNRESOLVED`. Avito's participant identifier is not the CRM `personKey`; matching by name, phone-like text or guessed identity is prohibited. A future CRM identity bridge must be an explicit, authorized mapping source with its own provenance.
 
 Offline tests cover exact listing mapping, missing IDs, invalid timestamps, page argument forwarding, and PII/body omission. This is a safe association candidate, **not yet CRM persistence or an inbox UI**. The CRM `lead_events` table remains sales-funnel events and is not repurposed as a conversation store. No new table, webhook, OAuth flow, live account call, or outbound action was added.
+
+
+### Message-history observation and CRM boundary checkpoint — 2026-12-23
+
+Implemented a read-only, page-based message-history ingestion slice using the existing immutable `execution_audit_log`:
+
+- `AvitoMcpMessageObservationSource` reads one `messenger_get_messages_v3` page and appends one `AVITO_CHAT_MESSAGE_OBSERVED` audit fact per message.
+- Message and conversation identifiers are separately HMACed with the dedicated server-side key; the message HMAC is scoped to the conversation HMAC. Deterministic event UUIDs make retries idempotent through the existing Postgres `appendAuditEvent` conflict-and-compare contract.
+- Persisted payload contains only keyed references, optional exact listing IDs, direction, content type, provider timestamp and source label. It excludes message bodies, quoted text, attachments/URLs, names, phone numbers, participant IDs and raw provider IDs.
+- The adapter does not mark chats read, send messages, register webhooks, or create/update CRM `lead_events`. A message observation is not a CRM CONTACT and does not establish a `personKey`.
+- Exact listing association is carried only when the caller provides an exact internal listing lookup result; no fuzzy match or inference is performed.
+
+Offline tests cover body/PII omission, invalid message records, page argument forwarding, event retry identity and the no-CRM-stage boundary. This remains an offline-tested adapter; no account or database connection has been exercised. Runtime composition, scheduled incremental sync, checkpoint/watermarking, provider entitlement, and live account authorization remain future gates. In particular, do not claim a durable inbox is ready: the append-only audit log is evidence storage, not a query-optimized conversation UI or CRM contact store.
