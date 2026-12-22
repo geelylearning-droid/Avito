@@ -2151,7 +2151,11 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "GET" && req.url === "/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      res.end(html);
+      res.end(isLoopbackHost ? html : html
+        .replace('id="passport-synthetic-run"', 'id="passport-synthetic-run" disabled')
+        .replace('Сформировать пример объявления', 'Доступно только при локальном запуске')
+        .replace('Быстрый просмотр полного процесса', 'Локальная демонстрация полного процесса')
+        .replace('Результат не сохраняется и не публикуется.', 'На удалённом сервере демонстрация отключена. Запустите Content Studio локально, чтобы использовать синтетические данные.'));
       return;
     }
     if (req.method === "GET" && req.url === "/api/financial-center/latest") {
