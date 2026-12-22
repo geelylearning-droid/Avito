@@ -30,11 +30,12 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
     const result = await this.pool.query(
       `INSERT INTO avito_conversations(
         id,avito_account_id,provider_chat_ref_hash,provider_chat_id_ciphertext,
-        listing_id,listing_external_item_id,chat_type,provider_created_at,provider_updated_at,last_message_at
-      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+        provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version,listing_id,listing_external_item_id,chat_type,provider_created_at,provider_updated_at,last_message_at
+      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
       ON CONFLICT (avito_account_id,provider_chat_ref_hash) DO NOTHING
       RETURNING id`,
       [record.id,record.avitoAccountId,record.conversationRefHash,record.providerChatId.ciphertext,
+        record.providerChatId.nonce,record.providerChatId.authTag,record.providerChatId.keyVersion,
         record.listingId??null,record.listingExternalItemId??null,record.chatType??null,
         record.providerCreatedAt??null,record.providerUpdatedAt??null,record.lastMessageAt??null],
     );
@@ -66,12 +67,13 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
     const result=await this.pool.query(
       `INSERT INTO avito_conversation_messages(
         id,conversation_id,provider_message_ref_hash,provider_message_id_ciphertext,
-        direction,content_type,occurred_at,body_ciphertext,body_nonce,body_auth_tag,
+        provider_message_id_nonce,provider_message_id_auth_tag,provider_message_id_key_version,direction,content_type,occurred_at,body_ciphertext,body_nonce,body_auth_tag,
         body_fingerprint,encryption_key_version,safe_metadata
-      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb)
+      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb)
       ON CONFLICT (conversation_id,provider_message_ref_hash) DO NOTHING
       RETURNING id`,
       [record.id,record.conversationId,record.messageRefHash,record.providerMessageId.ciphertext,
+        record.providerMessageId.nonce,record.providerMessageId.authTag,record.providerMessageId.keyVersion,
         record.direction,record.contentType,record.occurredAt,record.body?.ciphertext??null,
         record.body?.nonce??null,record.body?.authTag??null,record.bodyFingerprint??null,
         record.body?.keyVersion??null,JSON.stringify(metadata)],
