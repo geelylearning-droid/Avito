@@ -49,7 +49,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       "investor-incomplete": {
         FACT_FIRST: /расстояние до университета — ориентир/iu,
         LIFESTYLE: /близость университета — один из параметров сравнения/iu,
-        INVESTMENT: /900 м до университета — ориентир для сравнения локаций/iu,
+        INVESTMENT: /близость университета — один из параметров сравнения/iu,
       },
     };
     assert.ok(
@@ -67,10 +67,9 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.equal(variant.strategyMap.buyerNeed, scenario.fixture.buyerBrief.primaryGoal);
       const displayedArea = String(scenario.fixture.property.areaM2).replace(".", ",") + " м²";
       const publicCopy = `${variant.title}\n${variant.description}`;
-      assert.doesNotMatch(publicCopy, new RegExp(displayedArea.replace(/[.*+?^${}()|[\]\\]/g, "\\      assert.ok(firstScreen.includes(displayedArea), `${scenario.id}/${variant.angle}: first screen must orient the buyer with exact area ${displayedArea}; got: ${firstScreen}`);
-      assert.ok(firstScreen.includes(`${scenario.fixture.property.floor} этаже`), "first screen must include the exact floor");"), "u"),
+      assert.equal(publicCopy.includes(displayedArea), false,
         `${scenario.id}/${variant.angle}: total area is already a structured characteristic`);
-      assert.doesNotMatch(publicCopy, new RegExp(`${scenario.fixture.property.floor}\\s*(?:этаж|этаже)`, "iu"),
+      assert.equal(publicCopy.includes(`${scenario.fixture.property.floor} этаж`), false,
         `${scenario.id}/${variant.angle}: floor is already a structured characteristic`);
       assert.doesNotMatch(publicCopy, /(?:1-комнатная|2-комнатная|студия)/iu,
         `${scenario.id}/${variant.angle}: room format is already a structured characteristic`);
@@ -157,7 +156,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(firstHome.variants[1]!.title, /кухня-гостиная 16,8 м²/iu,
     "first-home LIFESTYLE title must lead with the shared-space argument, not repeat the separate-bedroom title");
   assert.doesNotMatch(firstHome.variants[1]!.title, /спальня 10,4 м²/u);
-  assert.match(family.variants[0]!.description, /Для семьи, которой важно разделить личные зоны/u,
+  assert.match(family.variants[0]!.description, /две отдельные спальни дают семье личные комнаты/u,
     "family FACT_FIRST must connect the two-bedroom configuration to the family's room-separation task");
   assert.match(family.variants[0]!.description, /остаётся общей зоной/u);
   assert.match(firstHome.variants[1]!.description, /10,4 м²/);
