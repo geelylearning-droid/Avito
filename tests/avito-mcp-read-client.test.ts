@@ -64,6 +64,25 @@ test("Avito MCP read facade maps buyer chat requests without marking chats read"
   ]);
 });
 
+test("Avito MCP read facade resolves chat details and paginates history using read-only tools", async () => {
+  const { client, calls } = clientWith({
+    content: [{ type: "text", text: 'status=200\n{"chat":{"id":"chat-fixture"},"messages":[]}' }],
+  });
+  await client.chatDetails("chat-fixture", 456);
+  await client.chatMessages({ chatId: "chat-fixture", limit: 100, offset: 100, userId: 456 });
+  assert.deepEqual(calls, [
+    {
+      name: "messenger_get_chat_by_id_v2",
+      args: { chat_id: "chat-fixture", user_id: 456 },
+    },
+    {
+      name: "messenger_get_messages_v3",
+      args: { chat_id: "chat-fixture", limit: 100, offset: 100, user_id: 456 },
+    },
+  ]);
+  assert.equal(calls.some((call) => /send|read|subscribe|delete/i.test(call.name)), false);
+});
+
 test("Avito MCP read facade prefers structured content and rejects malformed payloads", async () => {
   const structured = clientWith({
     content: [{ type: "text", text: "status=200\nignored" }],
