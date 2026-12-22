@@ -272,16 +272,17 @@ test("synthetic-only selected asset cannot satisfy the lead-magnet readiness che
   assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
 });
 
-test("a textual presentation CTA without an attached owner-selected asset is flagged unavailable", () => {
+test("the owner-managed presentation CTA remains valid without an attached file", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
     facts,
   });
   assert.equal(result.quality.cta.present, true);
-  assert.equal(result.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), true);
+  assert.equal(result.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
   assert.equal(result.quality.issues.some((issue) => issue.code === "cta_generic"), false);
   assert.equal(result.quality.issues.some((issue) => issue.code === "multiple_cta"), false);
   assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "GOOD");
+  assert.equal(result.quality.leadMagnet.issues.length, 0);
 });
 
 test("rhetorical-question hooks are reviewed even when they mention a verified fact", () => {
