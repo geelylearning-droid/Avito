@@ -17,11 +17,11 @@ Examples:
 - “How does this project compare?” → a fair, like-for-like comparison with dated sources.
 - “What is actually around the building?” → a map with named, verified facilities and clearly defined routes/distances.
 
-A generic brochure or presentation is not automatically a strong magnet. The system should use the attached project context to explain its concrete buyer value for the exact object or project.
+A generic brochure is not automatically a strong magnet. In the current NEW_BUILD MVP, the detailed presentation of the advertised ЖК is the mandatory primary lead magnet. Explain its buyer value only from supplied project context; do not invent contents, comparisons, photos or delivery timing.
 
 ### Current MVP selection rule — owner decision
 
-For every selling NEW_BUILD listing, the owner explicitly selects the primary lead magnet for the exact advertised lot in the passport. The final copy must contain exactly one Avito-chat CTA offering that selected deliverable by its configured name. The generator must never silently substitute a detailed ЖК presentation or another offer. The selected asset must be attached to the current immutable passport version and include a concrete buyer-benefit summary; the generator must not invent contents, delivery timing or guarantees. If no offer is selected, the system may create an editable draft but must mark it NOT_READY until the owner configures one. This is an editorial readiness requirement, not a generation/save/export permission gate.
+For every selling NEW_BUILD listing, the final copy must contain exactly one clear Avito-chat CTA offering the detailed presentation of the advertised ЖК. The presentation is owner-managed: the owner prepares and delivers it. An attached presentation file is optional and is not required for drafting, generation, editing, saving or export. If a presentation asset is attached to the passport, use its configured title and buyer-benefit summary only as supplied; if no file is attached, still offer the detailed presentation without claiming that a file is already attached, approved, ready or sent. Do not invent its contents or delivery timing. Mortgage calculation/approval, a developer catalogue, floor-plan material, video or viewing are secondary and may not replace the mandatory presentation CTA; mention them only when their actual data and fulfilment process are supplied, without creating a competing primary action.
 
 
 
@@ -54,15 +54,13 @@ Use the buyer's stated need when available. Otherwise, make a cautious hypothesi
 
 Post-purchase material may be useful for nurture and service, but it is usually mismatched to a first-contact CTA from a person choosing a new-build apartment. Match the magnet to the current job.
 
-## Owner-defined default offer order for NEW_BUILD
+## Owner-defined offer order for NEW_BUILD
 
-Use this owner-defined hierarchy. The primary offer is not selected by the generator:
+1. **Mandatory primary:** detailed presentation of the advertised ЖК. The owner prepares and delivers it; a file attachment is not a prerequisite for the CTA.
+2. **Secondary, conditional:** an evidence-based catalogue of Voronezh developers, a current mortgage comparison/calculation or approval assistance only when the actual data and fulfilment process are available.
+3. **Secondary, conditional:** a real viewing appointment only when property access and an actual slot/process are confirmed.
 
-1. The exact owner-selected deliverable attached to the current passport version — one primary offer per selected lot. A presentation is a valid choice, not a universal default.
-2. Mortgage comparison/calculation or approval — secondary, only when current data and a real fulfilment process exist.
-3. Viewing appointment — secondary, only when property access and an actual slot/process are confirmed.
-
-The owner chooses the primary offer in the passport; the generator uses that exact choice and writes one final Avito-chat CTA naming it. The generator does not select, substitute or invent offers. Do not add competing actions. If no offer is configured, keep the draft editable but NOT_READY. The selected deliverable must be attached to the current passport version with a buyer-benefit summary; do not invent contents or timing.
+The generator always writes one final Avito-chat CTA for the detailed ЖК presentation. It does not invent the presentation's contents or delivery timing. Secondary offers never replace the presentation or create a competing primary action.
 
 ## 4. Lead-magnet library by buyer outcome
 
@@ -242,7 +240,7 @@ For optional secondary magnets, READY means:
 - channel, delivery process and realistic SLA are confirmed;
 - material caveats and exclusions are visible.
 
-The readiness checklist applies to the owner-selected primary magnet. The exact selected deliverable must be attached to the current passport version with a buyer-benefit summary and must be named in the final CTA. A missing selection or mismatched asset marks the copy NOT_READY but does not prevent generation, editing, saving or export. Never default to a presentation or silently replace the owner's choice.
+The presentation CTA is owner-managed and does not require an attached file. If the owner also configures a secondary asset or service, that secondary promise must be attached or operationally ready, match its CTA wording and have a real fulfilment process. Missing secondary assets must not remove or replace the mandatory presentation CTA.
 
 ## 7. Avito delivery profile
 
@@ -313,7 +311,7 @@ Return:
 8. one qualification question to ask only after delivery;
 9. measurement metric for subsequent evaluation.
 
-If no READY magnet exists, say so. Offer a safe next step only if it is operationally supported. A draft can be prepared for internal review, but cannot be marked publication-ready with an unfulfilled lead-magnet promise.
+The mandatory detailed ЖК presentation remains the primary CTA even when no presentation file is attached; the owner is responsible for fulfilment. Do not promise any secondary magnet or service unless it is ready and operationally supported.
 
 ## 11. Research limits and source notes
 
