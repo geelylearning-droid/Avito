@@ -24,7 +24,7 @@ export interface NewBuildBatchCsvExportInput {
 
 export interface NewBuildBatchCsvExportResult {
   csv: string;
-  readyCount: number;
+  exportedCount: number;
   excludedCount: number;
 }
 
@@ -36,9 +36,9 @@ function csvCell(value: unknown): string {
 }
 
 /**
- * Exports only the primary listing for each lot when the persisted new-build
- * acceptance report explicitly marks it READY. Drafts that need review remain
- * in Content Studio and are counted as excluded rather than silently exported.
+ * Exports the primary persisted draft for each successfully generated lot.
+ * Editorial acceptance and compliance diagnostics are included as metadata,
+ * never used as permission to withhold the owner's draft from export.
  */
 export function buildNewBuildBatchCsvExport(
   input: NewBuildBatchCsvExportInput,
@@ -46,7 +46,7 @@ export function buildNewBuildBatchCsvExport(
   const readyLots = input.lots.filter((lot) => {
     const variant = lot.primaryVariant;
     return lot.status === "GENERATED" &&
-      variant?.newBuildAcceptance?.status === "READY" &&
+      Boolean(variant) &&
       Boolean(variant.title.trim()) &&
       Boolean(variant.description.trim());
   });
@@ -62,8 +62,8 @@ export function buildNewBuildBatchCsvExport(
     "Характеристики для Avito",
     "Угол",
     "ID версии текста",
-    "Статус готовности",
-    "Редакторский статус",
+    "Статус материала",
+    "Статус редакторской проверки",
   ]];
 
   for (const lot of readyLots) {
@@ -79,14 +79,14 @@ export function buildNewBuildBatchCsvExport(
       variant.displayedCharacteristics.join(" | "),
       variant.angle ?? "",
       variant.id,
-      "READY",
-      variant.complianceStatus,
+      "DRAFT",
+      variant.newBuildAcceptance?.status ?? variant.complianceStatus ?? "NOT_ASSESSED",
     ]);
   }
 
   return {
     csv: "\uFEFF" + rows.map((row) => row.map(csvCell).join(";")).join("\r\n") + "\r\n",
-    readyCount: readyLots.length,
+    exportedCount: readyLots.length,
     excludedCount: input.lots.length - readyLots.length,
   };
 }
