@@ -76,35 +76,7 @@ export function readyLeadMagnetsFromPassportVersion(
       result.push(asset);
     }
   }
-  // An explicit owner selection wins. Legacy snapshots without a primary flag
-  // retain the established scope fallback so existing passports remain readable.
-  const scopePriority = (asset: ReadyLeadMagnet): number => {
-    const mediaId = asset.operationalEvidence?.passportMediaId;
-    const media = version.snapshot.media.find((item) => item.id === mediaId);
-    return media?.subjectScope === "LOT" ? 3 : media?.subjectScope === "BUILDING" ? 2 : 1;
-  };
-  const explicitSelectedMediaId = [...explicitlyPrimaryMediaIds].sort((leftId, rightId) => {
-    const priority = (mediaId: string): number => {
-      const media = version.snapshot.media.find((item) => item.id === mediaId);
-      return media?.subjectScope === "LOT" ? 3 : media?.subjectScope === "BUILDING" ? 2 : 1;
-    };
-    return priority(rightId) - priority(leftId) || leftId.localeCompare(rightId);
-  })[0];
-  if (explicitSelectedMediaId) {
-    const selected = result.find((asset) =>
-      asset.operationalEvidence?.passportMediaId === explicitSelectedMediaId,
-    );
-    return selected ? [selected] : [];
-  }
-  const candidates = result.filter((asset) => {
-    const media = version.snapshot.media.find((item) =>
-      item.id === asset.operationalEvidence?.passportMediaId,
-    );
-    return media?.leadMagnet?.primary !== false;
-  });
-  const selected = candidates.sort((left, right) =>
-    scopePriority(right) - scopePriority(left) ||
-    left.title.localeCompare(right.title, "ru") ||
-    (left.operationalEvidence?.passportMediaId ?? "").localeCompare(right.operationalEvidence?.passportMediaId ?? ""));
-  return selected.slice(0, 1);
+  // No implicit selection: legacy attached assets remain available in the
+  // passport, but only an explicit owner primary flag may enter generation.
+  return [];
 }
