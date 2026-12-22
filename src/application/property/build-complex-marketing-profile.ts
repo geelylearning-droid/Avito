@@ -117,6 +117,7 @@ function hasPositiveValue(value: string | number | boolean): boolean {
 function deriveAdvantage(characteristic: MarketingCharacteristic): Omit<BuyerAdvantage, "id" | "supportingCharacteristicIds" | "supportingFactIds"> | undefined {
   const key = characteristic.factKey.toLowerCase();
   const value = asText(characteristic.value).toLowerCase();
+  if (/^complex\\.(?:park|square|school|kindergarten|hospital|clinic|healthcare|pharmacy|grocery|shopping|public_transport|transport_stop)$/u.test(key)) return undefined;
   if (isExplicitlyNegative(characteristic.value)) return undefined;
   if (/bedroom_area|bedroomaream2/.test(key) && hasPositiveValue(characteristic.value)) {
     const area = typeof characteristic.value === "number" ? `${characteristic.value} м²` : asText(characteristic.value);
@@ -254,19 +255,27 @@ function destinationAdvantage(
   }));
   if (!supportingFactIds.length) return undefined;
   const category = destinationCategory(destination);
-  const label = category === "GREEN_SPACE" ? "Зелёная зона"
-    : category === "EDUCATION" ? "Образовательный объект"
-    : category === "HEALTHCARE" ? "Медицинский объект"
-    : category === "TRANSPORT" ? "Общественный транспорт"
-    : "Объект повседневной инфраструктуры";
+  const buyerRelevance = destination.category === "PARK" || destination.category === "SQUARE"
+    ? "Конкретная точка для прогулок вне территории ЖК; это не описание двора или благоустройства самого проекта."
+    : destination.category === "SCHOOL" || destination.category === "KINDERGARTEN"
+      ? "Показывает конкретный образовательный объект и заявленное время пешком; наличие мест, закрепление адреса и условия приёма не следуют из расстояния."
+      : destination.category === "HEALTHCARE"
+        ? "Показывает конкретное медицинское учреждение; профиль услуг и условия приёма нужно уточнять у учреждения."
+        : destination.category === "PHARMACY"
+          ? "Конкретная точка для покупки лекарств; ассортимент и часы работы не предполагаются."
+          : destination.category === "GROCERY" || destination.category === "SHOPPING"
+            ? "Конкретная точка для повседневных покупок; ассортимент и часы работы не предполагаются."
+            : destination.category === "PUBLIC_TRANSPORT"
+              ? "Даёт ориентир по пешему доступу к остановке; маршруты, интервалы и время поездки не выводятся из расстояния."
+              : "Конкретная точка окружения с указанным временем пешком; дополнительные свойства объекта не предполагаются.";
   const useCases: BuyerUseCase[] = category === "GREEN_SPACE" ? ["ACTIVE_LIFESTYLE", "FAMILY_WITH_CHILDREN"]
     : category === "EDUCATION" ? ["FAMILY_WITH_CHILDREN", "DAILY_CONVENIENCE"]
     : category === "HEALTHCARE" ? ["DAILY_CONVENIENCE", "FAMILY_WITH_CHILDREN"]
     : category === "TRANSPORT" ? ["COMMUTER", "DAILY_CONVENIENCE"] : ["DAILY_CONVENIENCE"];
   return {
-    id: `destination-${destination.id}`, title: `${label} в пешей доступности`,
-    explanation: `${destination.name} расположен(а) ${metric} от проекта.`,
-    buyerRelevance: "Близость может сократить время на регулярные прогулки, поездки или бытовые задачи — в зависимости от типа объекта.",
+    id: `destination-${destination.id}`, title: `${destination.name} — ${metric}`,
+    explanation: `${destination.name}: ${metric} от проекта.`,
+    buyerRelevance,
     useCases, supportingCharacteristicIds: [], supportingFactIds, strength: "DIRECT",
   };
 }
