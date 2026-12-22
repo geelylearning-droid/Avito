@@ -236,11 +236,11 @@ If no cache/run-state implementation exists, mark it as a product requirement an
 
 ## 7. Lead magnets and CTA boundary
 
-Respect the owner-defined hierarchy:
-1. detailed ЖК presentation — primary new-build offer and required final CTA in the copywriting contract;
-2. mortgage comparison/calculation or approval — only with current terms, eligibility and real fulfilment process;
-3. viewing — only with a real booking process/availability;
-4. other assets — only if they exist and can be delivered.
+Respect the owner's explicit selection for the exact passport subject:
+1. the selected attached asset is the primary new-build offer passed to the copywriter;
+2. use its exact title and supplied buyer deliverable; do not default to a presentation or silently select another asset;
+3. mortgage comparison/calculation, approval and viewing may be offered only when their current data and real fulfilment process are supplied;
+4. if no asset is selected, do not invent one; surface this as an editorial diagnostic without blocking draft creation or export.
 
 This skill may explain buyer relevance and fulfilment dependencies. It must not rewrite the canonical CTA, invent presentation contents, rates, approval, deadlines or delivery promises.
 
