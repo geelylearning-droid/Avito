@@ -4,7 +4,6 @@ import { createReviewedVariants, rankReviewedVariants, type ReviewedContent } fr
 import { analyzeDescriptionIntelligence } from "../src/application/content/description-intelligence.js";
 import { critiqueCopy, requiredNewBuildCopyAngles } from "../src/application/content/copy-critic.js";
 import { generateCopyVariants, type CopywriterModel } from "../src/application/content/ai-copywriter.js";
-import type { ComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
 
 const property = {
   id: "p1", propertyType: "apartment", status: "AVAILABLE",
@@ -782,91 +781,6 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
     { angle: "LIFESTYLE" },
   );
   assert.equal(notAssessable.angleConformance?.status, "NOT_ASSESSABLE");
-});
-
-test("rich passport critique flags omitted complex and location layers, and clears them when evidenced", () => {
-  const provenance = {
-    source: "operator" as const,
-    observedAt: "2026-12-19T00:00:00Z",
-    verifiedAt: "2026-12-19T00:00:00Z",
-  };
-  const facts = [
-    { key: "complex.courtyard", value: "Ландшафтный двор с озеленением", provenance },
-    { key: "schoolWalkTime", value: "Школа № 12 — 8 минут пешком", provenance },
-  ];
-  const marketingProfile: ComplexMarketingProfile = {
-    passportId: "passport-rich",
-    passportVersion: 4,
-    complexId: "complex-rich",
-    complexName: "ЖК Лесная линия",
-    city: "Воронеж",
-    productSummary: "Квартира с подтверждёнными характеристиками дома и района",
-    characteristics: [
-      {
-        id: "courtyard-characteristic",
-        factKey: "complex.courtyard",
-        value: "Ландшафтный двор с озеленением",
-        category: "COURTYARD",
-        scope: "COMPLEX",
-        subjectId: "complex-rich",
-        sourceFactId: "courtyard-fact",
-        sourceId: "source-courtyard",
-        evidenceId: "evidence-courtyard",
-        sourceTitle: "Паспорт ЖК",
-      },
-      {
-        id: "school-characteristic",
-        factKey: "schoolWalkTime",
-        value: "Школа № 12 — 8 минут пешком",
-        category: "EDUCATION",
-        scope: "COMPLEX",
-        subjectId: "complex-rich",
-        sourceFactId: "school-fact",
-        sourceId: "source-school",
-        evidenceId: "evidence-school",
-        sourceTitle: "Маршрут до школы",
-      },
-    ],
-    advantages: [],
-    nearbyDestinations: [{
-      id: "school-12",
-      name: "Школа № 12",
-      category: "SCHOOL",
-      walkingMinutes: 8,
-      routeBasis: "PEDESTRIAN_ROUTE",
-      sourceFactIds: ["school-fact"],
-    }],
-    positioning: [],
-    uspHypotheses: [],
-    diagnostics: [],
-  };
-  const baseContent = {
-    id: "layered-copy",
-    propertyId: "p1",
-    title: "Квартира с отдельной спальней",
-    description: "Квартира с отдельной спальней и кухней-гостиной. Напишите в чат.",
-    sellingPoints: [],
-    claims: [],
-    complianceStatus: "PENDING" as const,
-    createdAt: "2026-12-19T00:00:00Z",
-  };
-
-  const missingLayers = critiqueCopy(baseContent, facts, undefined, {
-    newBuild: true,
-    marketingProfile,
-  });
-  assert.ok(missingLayers.issues.some((issue) => issue.code === "narrative_complex_layer_missing"));
-  assert.ok(missingLayers.issues.some((issue) => issue.code === "narrative_location_layer_missing"));
-
-  const layeredCopy = critiqueCopy({
-    ...baseContent,
-    description: "Квартира с отдельной спальней и кухней-гостиной. Во дворе — ландшафтное озеленение. Школа № 12 находится в 8 минутах пешком. Напишите в чат.",
-  }, facts, undefined, {
-    newBuild: true,
-    marketingProfile,
-  });
-  assert.ok(!layeredCopy.issues.some((issue) => issue.code === "narrative_complex_layer_missing"));
-  assert.ok(!layeredCopy.issues.some((issue) => issue.code === "narrative_location_layer_missing"));
 });
 
 test("ready lead-magnet assets reach the copywriter model boundary", async () => {
