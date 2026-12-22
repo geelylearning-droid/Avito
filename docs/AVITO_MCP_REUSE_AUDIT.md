@@ -290,3 +290,10 @@ This is still not an active Avito subscription. The route does not register itse
 - Batch claims are capped by worker concurrency so queued-but-not-started events do not consume expiring leases.
 - Events are processed concurrently only up to the configured cap; each event retains its own lease and idempotent completion/retry transition.
 - Offline tests cover lease renewal during a long-running handler and that a requested batch larger than the configured concurrency does not over-claim.
+
+
+### Composed conversation worker and supervised scheduler — 2026-12-23
+
+- `AvitoWebhookConversationWorker` composes the durable inbox worker with the exact-chat conversation handler. Decrypted payloads are passed directly to the handler; the runtime does not need to understand Avito envelope details.
+- `AvitoWebhookConversationScheduler` provides explicit-start, single-flight polling, bounded batch size, graceful stop/wait, and a health/status snapshot containing counts and a fixed error code only.
+- The scheduler is not instantiated or started by the Content Studio server yet. This keeps live Avito reads disabled until an authorized account connection and owner-approved activation are available.
