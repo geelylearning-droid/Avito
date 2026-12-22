@@ -156,7 +156,6 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
     }
   }
 
-}
   async claimSyncLease(input: { avitoAccountId: number; owner: string; now: string; expiresAt: string }): Promise<boolean> {
     if (!Number.isSafeInteger(input.avitoAccountId) || input.avitoAccountId <= 0 ||
         !input.owner.trim() || !Number.isFinite(Date.parse(input.now)) ||
@@ -224,4 +223,4 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
     );
     return (result.rowCount ?? 0) === 1;
   }
-
+}
