@@ -31,6 +31,8 @@ export interface CopywriterPerformanceContext {
     confidence: "LOW" | "MEDIUM";
   }>;
 }
+export type EditorialReferencePattern = "SADOVYE_KVARTALY" | "SHAGAL" | "PRIME_PARK" | "CIAN_EXPERT" | "CONCISE_FACTUAL";
+
 export interface CopyVariantStrategyMap {
   /** Exact primary goal or a variant-specific requirement, preference, or concern from Buyer Brief; null when no brief was supplied. */
   buyerNeed: string | null;
@@ -42,6 +44,8 @@ export interface CopyVariantStrategyMap {
   objectionAddressed: string | null;
   /** Short explanation of the order in which the copy develops the argument. */
   narrativeLogic: string;
+  /** Primary source-derived writing mechanism selected for this variant. */
+  referencePattern?: EditorialReferencePattern;
   /** Explicitly provisional buyer-task hypothesis; never a reported buyer need or public claim. */
   buyerHypothesis?: { statement: string; evidenceReferences: string[]; confidence: "LOW" | "MEDIUM" } | null;
 }
