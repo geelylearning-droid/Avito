@@ -117,7 +117,7 @@ function hasPositiveValue(value: string | number | boolean): boolean {
 function deriveAdvantage(characteristic: MarketingCharacteristic): Omit<BuyerAdvantage, "id" | "supportingCharacteristicIds" | "supportingFactIds"> | undefined {
   const key = characteristic.factKey.toLowerCase();
   const value = asText(characteristic.value).toLowerCase();
-  if (/^complex\\.(?:park|square|school|kindergarten|hospital|clinic|healthcare|pharmacy|grocery|shopping|public_transport|transport_stop)$/u.test(key)) return undefined;
+  if (/^complex\.(?:park|square|school|kindergarten|hospital|clinic|healthcare|pharmacy|grocery|shopping|public_transport|transport_stop)$/u.test(key)) return undefined;
   if (isExplicitlyNegative(characteristic.value)) return undefined;
   if (/bedroom_area|bedroomaream2/.test(key) && hasPositiveValue(characteristic.value)) {
     const area = typeof characteristic.value === "number" ? `${characteristic.value} м²` : asText(characteristic.value);
