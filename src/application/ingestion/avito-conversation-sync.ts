@@ -76,7 +76,10 @@ export class AvitoConversationSyncService {
         !Number.isSafeInteger(leaseMs) || leaseMs < 10_000) {
       throw new Error("Avito conversation sync account or lease configuration is invalid");
     }
-    const syncRunId = input.leaseOwner?.trim() || randomUUID();
+    if (input.leaseOwner !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.leaseOwner)) {
+      throw new Error("Avito conversation sync lease owner must be a UUID");
+    }
+    const syncRunId = input.leaseOwner ?? randomUUID();
     const startedAt = now().toISOString();
     const initialExpiry = new Date(Date.parse(startedAt) + leaseMs).toISOString();
     const claimed = await this.store.claimSyncLease({
@@ -163,7 +166,8 @@ export class AvitoConversationSyncService {
             });
             messagesInserted += persisted.messagesInserted;
             messagesAlreadyPresent += persisted.messagesAlreadyPresent;
-          } catch {
+          } catch (error) {
+            if (error instanceof Error && error.message.toLowerCase().includes("lease")) throw error;
             partial = true;
             partialErrorCode ??= "CHAT_HISTORY_FAILED";
           }
