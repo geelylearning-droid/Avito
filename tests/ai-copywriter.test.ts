@@ -210,6 +210,7 @@ test("objection metadata is retained only for an exact Buyer Brief concern answe
     "one part of a compound concern cannot stand in for all requested cost inputs");
 });
 
+// Prompt version tracks the model-input contract, including explicit broker personification.
 test("reviewed passport copy preserves owner research source lineage without storing raw document text", async () => {
   const ownerContext = [{
     artifactId: "artifact-market-research",
