@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { AvitoMcpSidecar } from "../src/integrations/avito/mcp-sidecar.js";
 import { AvitoMcpInventorySource } from "../src/integrations/avito/mcp-inventory-source.js";
+import { AvitoMcpAutoloadSchemaSource } from "../src/integrations/avito/mcp-autoload-schema-source.js";
 
 const fixture = fileURLToPath(new URL("./fixtures/avito-mcp-fake-sidecar.mjs", import.meta.url));
 
@@ -16,7 +17,10 @@ test("Avito MCP gateway initializes, discovers tools and reads fictional data th
   try {
     await sidecar.start();
     const tools = await sidecar.listTools();
-    assert.deepEqual(tools.map((tool) => tool.name), ["user_get_user_balance", "items_get_items_info"]);
+    assert.deepEqual(tools.map((tool) => tool.name), [
+      "user_get_user_balance", "items_get_items_info",
+      "autoload_user_docs_tree", "autoload_user_docs_node_fields",
+    ]);
 
     const result = await sidecar.callReadTool("user_get_user_balance");
     assert.deepEqual(result.structuredContent, {
@@ -81,6 +85,26 @@ test("Avito MCP inventory adapter maps the existing application port from a fict
       status: "active",
       raw: { id: 987654, status: "active", title: "Fictional two-bedroom apartment" },
     }]);
+  } finally {
+    await sidecar.close();
+  }
+});
+
+test("Avito MCP Autoload adapter resolves an exact category path and parses fields", async () => {
+  const sidecar = new AvitoMcpSidecar({
+    command: process.execPath,
+    args: [fixture],
+    requestTimeoutMs: 2_000,
+  });
+  try {
+    await sidecar.start();
+    const source = new AvitoMcpAutoloadSchemaSource(sidecar);
+    const schema = await source.autoloadCategoryFieldsByPath([
+      "Недвижимость", "Квартиры", "Продажа квартир",
+    ]);
+    assert.deepEqual(schema.node, { name: "Продажа квартир", slug: "sale-flats" });
+    assert.equal(schema.fields[0]?.tag, "Title");
+    assert.equal(schema.fields[0]?.content[0]?.required, true);
   } finally {
     await sidecar.close();
   }
