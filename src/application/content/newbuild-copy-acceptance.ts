@@ -118,11 +118,6 @@ function priceFactRepeatedInDescription(fact: VerifiedPropertyFact | undefined, 
   return new RegExp("(?<![\\d])" + millions + "\\s*(?:млн\\.?|миллион[а-яё]*)(?![\\p{L}])", "iu").test(description);
 }
 
-function assetMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
-  const title = asset.title.trim().toLocaleLowerCase("ru");
-  return title.length >= 3 && description.toLocaleLowerCase("ru").includes(title);
-}
-
 export function evaluateNewBuildCopyAcceptance(input: {
   content: ContentVersion;
   facts: readonly VerifiedPropertyFact[];
@@ -171,11 +166,12 @@ export function evaluateNewBuildCopyAcceptance(input: {
     isOperationallyReadyLeadMagnet(asset, asOf) &&
     isLeadMagnetBoundToPassportVersion(asset, input.passportVersion) &&
     ["PRESENTATION", "PAYMENT_CALCULATION", "VIDEO", "FLOOR_PLAN", "NEIGHBORHOOD_GUIDE", "OTHER"].includes(asset.kind));
-  const selectedAsset = readyAssets[0];
+  const presentationAsset = readyAssets.find((asset) => asset.kind === "PRESENTATION");
+  const readyPaymentCalculation = readyAssets.some((asset) => asset.kind === "PAYMENT_CALCULATION");
   // If the owner supplied an optional delivery timeframe, exclude it from
   // property-fact numeric matching so it is not mistaken for a walking-time claim.
-  const integrityContent = selectedAsset?.deliverySla
-    ? { ...content, description: description.replaceAll(selectedAsset.deliverySla, "в подтверждённый срок") }
+  const integrityContent = presentationAsset?.deliverySla
+    ? { ...content, description: description.replaceAll(presentationAsset.deliverySla, "в подтверждённый срок") }
     : content;
   const intelligence = analyzeDescriptionIntelligence({
     content: integrityContent,
@@ -211,13 +207,12 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const ctaText = extractCtaSentences(description).join(" ");
   const ctaActionCount = countPrimaryCtaActions(ctaText);
   const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
-  // Only the first ready asset passed by the passport adapter is the owner's
-  // selected offer. The CTA must name that exact deliverable; never substitute
-  // a presentation or silently accept a different attached asset.
-  const selectedOfferPresent = !!selectedAsset && assetMatchesCopy(selectedAsset, ctaText);
-  const ctaSpecific = selectedOfferPresent &&
+  // The detailed ЖК presentation is the mandatory primary lead magnet.
+  // Its file is owner-managed and optional; the final CTA must offer it by name.
+  const presentationOfferPresent = /презентац[а-яё]*\s+(?:жк|жилого комплекса|проекта)/iu.test(ctaText);
+  const ctaSpecific = presentationOfferPresent &&
     !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
-  const ctaDescribesValue = selectedOfferPresent;
+  const ctaDescribesValue = presentationOfferPresent;
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
   const genericHeading = GENERIC_HEADINGS.test(description);
@@ -237,13 +232,13 @@ export function evaluateNewBuildCopyAcceptance(input: {
     (!required.get("finish") || finishExpressed) &&
     (!availableLocationFact || locationExpressed);
   const monthlyPaymentFact = factByAliases(facts, ["monthlyPaymentRubles", "monthlyPayment", "paymentAmount", "mortgagePayment"]);
-  const paymentClaimed = selectedAsset?.kind === "PAYMENT_CALCULATION" || /(?:плат[её]ж|ежемесячн[а-яё]*\s+плат[её]ж)[^.!?\n]{0,80}\d[^.!?\n]{0,40}(?:₽|руб)/i.test(description);
+  const paymentClaimed = readyPaymentCalculation || /(?:плат[её]ж|ежемесячн[а-яё]*\s+плат[её]ж)[^.!?\n]{0,80}\d[^.!?\n]{0,40}(?:₽|руб)/i.test(description);
   const paymentInputs = ["bank", "mortgageBank", "rate", "interestRate", "downPayment", "downPaymentPercent", "loanTerm", "mortgageTerm", "loanAmount", "monthlyPaymentRubles", "monthlyPayment", "paymentAmount", "paymentType", "calculationDate"];
   const missingPaymentInputs = paymentClaimed
     ? paymentInputs.filter((key) => !factByAliases(facts, [key]))
     : [];
   const moneyCovered = priceExpressed &&
-    (factExpressed(monthlyPaymentFact, description) || selectedAsset?.kind === "PAYMENT_CALCULATION");
+    (factExpressed(monthlyPaymentFact, description) || readyPaymentCalculation);
   const buyerQuestionCount = [
     deliveryExpressed, dealExpressed, moneyCovered, finishExpressed, locationExpressed,
   ].filter(Boolean).length;
@@ -325,16 +320,16 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "L1_READY_LEAD_MAGNET",
       criterion: "LEAD_MAGNET",
-      passed: selectedOfferPresent,
-      evidence: selectedOfferPresent ? ["owner_selected_offer_named_in_final_cta:" + selectedAsset?.kind] : ["owner_selected_offer_not_named_in_final_cta"],
-      failure: "Если владелец выбрал материал, назовите именно его в одном финальном CTA. Не подменяйте выбранное предложение презентацией.",
+      passed: presentationOfferPresent,
+      evidence: presentationOfferPresent ? ["mandatory_detailed_complex_presentation_offer"] : ["mandatory_presentation_cta_missing"],
+      failure: "В каждом объявлении NEW_BUILD предложите подробную презентацию ЖК через один финальный CTA в чате Авито.",
     },
     {
       id: "L2_VALUE_AND_SLA",
       criterion: "LEAD_MAGNET",
       passed: ctaExactlyOne && ctaSpecific && ctaDescribesValue,
-      evidence: [...(selectedOfferPresent ? ["owner_selected_offer:" + selectedAsset?.title] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
-      failure: "Оставьте один финальный CTA в чате Авито и назовите в нём выбранный владельцем материал; не обещайте другой файл или услугу.",
+      evidence: [...(presentationOfferPresent ? ["detailed_complex_presentation_offer"] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
+      failure: "Оставьте один конкретный финальный CTA в чате Авито с предложением подробной презентации ЖК.",
     },
     {
       id: "C1_CLAIMS_AND_LANGUAGE",
@@ -382,9 +377,9 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (genericHeading) blockers.push("generic_section_heading");
   if (!titleHasDistinctiveProof) blockers.push("title_missing_buyer_relevant_distinction");
   if (!ctaExactlyOne) blockers.push("cta_count_must_equal_one");
-  if (!selectedAsset || !selectedOfferPresent) blockers.push("owner_selected_lead_magnet_missing_or_not_named");
-  if (selectedAsset && !ctaSpecific) blockers.push("cta_not_specific");
-  // A new-build draft is not READY until the owner's selected deliverable is attached and named in its final CTA.
+  if (!presentationOfferPresent) blockers.push("mandatory_presentation_cta_missing");
+  if (presentationOfferPresent && !ctaSpecific) blockers.push("cta_not_specific");
+  // The presentation CTA is owner-managed; its file is not a prerequisite for copy readiness.
   if (distanceOnlyClaims.length) blockers.push("distance_without_walking_time");
   if (!factIntegrityPass) blockers.push("fact_integrity_not_pass");
 
