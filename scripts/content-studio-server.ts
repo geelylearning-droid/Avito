@@ -11,7 +11,8 @@ import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopy
 import { generateNewBuildBatch, newBuildBatchIdempotencyKey } from "../src/application/content/newbuild-batch-generation.js";
 import { buildNewBuildBatchCsvExportFromPersisted } from "../src/application/content/newbuild-batch-csv-export.js";
 import { PostgresNewBuildBatchStore } from "../src/infrastructure/db/postgres-newbuild-batch-store.js";
-import type { CopyVariant, CopywriterModel } from "../src/application/content/ai-copywriter.js";
+import type { CopyVariant, CopywriterInput, CopywriterModel } from "../src/application/content/ai-copywriter.js";
+import { reviewEditedNewBuildContent } from "../src/application/content/review-edited-newbuild-content.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { exactPhotoHash, findExactDuplicates } from "../src/application/media/photo-intelligence.js";
@@ -5719,6 +5720,95 @@ const server = createServer(async (req, res) => {
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось сохранить новую версию." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/property-passport/review-version") {
+      if (!contentStore || !pool) {
+        sendJson(res,503,{error:"Для повторной проверки настройте DATABASE_URL и примените миграции."});
+        return;
+      }
+      const raw = await readBody(req, 10_000);
+      if (!isObject(raw) ||
+          typeof raw.passportId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.passportId) ||
+          typeof raw.selectedLotId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.selectedLotId) ||
+          typeof raw.versionId !== "string" || !/^[0-9a-f-]{36}$/i.test(raw.versionId) ||
+          !Number.isSafeInteger(raw.passportVersion) || Number(raw.passportVersion) < 1 ||
+          !["FACT_FIRST","LIFESTYLE","INVESTMENT"].includes(String(raw.angle)) ||
+          !["PLANNED","UNDER_CONSTRUCTION","COMMISSIONED","UNKNOWN"].includes(String(raw.constructionStage))) {
+        sendJson(res,400,{error:"Передайте сохранённую версию объявления, паспорт, квартиру, стадию строительства и редакционный угол."});
+        return;
+      }
+      try {
+        const history = await contentStore.listVersions(raw.selectedLotId);
+        const saved = history.find((item) => item.id === raw.versionId);
+        if (!saved || saved.propertyId !== raw.selectedLotId) {
+          sendJson(res,404,{error:"Сохранённая версия объявления не найдена для выбранной квартиры."});
+          return;
+        }
+        const metadata = (saved.generator ?? {}) as unknown as Record<string,unknown>;
+        if (metadata.passportId !== raw.passportId ||
+            Number(metadata.passportVersion) !== Number(raw.passportVersion) ||
+            metadata.selectedLotId !== raw.selectedLotId ||
+            metadata.constructionStage !== raw.constructionStage ||
+            metadata.angle !== raw.angle) {
+          sendJson(res,409,{error:"Сохранённая версия не связана с указанными паспортом, квартирой, версией паспорта, стадией строительства и редакционным углом.",status:"CONTENT_SOURCE_LINEAGE_MISMATCH"});
+          return;
+        }
+        const passportVersion = await new PostgresPropertyPassportStore(pool).getVersion(raw.passportId,Number(raw.passportVersion));
+        if (!passportVersion) {
+          sendJson(res,404,{error:"Зафиксированная версия паспорта для объявления не найдена."});
+          return;
+        }
+        if (passportVersion.status !== "APPROVED") {
+          sendJson(res,409,{error:"Повторная проверка не может дать допуск на основе неутверждённой или заменённой версии паспорта.",status:"PASSPORT_VERSION_NOT_APPROVED"});
+          return;
+        }
+        const buyerBrief = isObject(metadata.buyerBrief) ? metadata.buyerBrief as BuyerBriefInput : undefined;
+        const brokerPersona = isObject(metadata.brokerPersona) ? metadata.brokerPersona as CopywriterInput["brokerPersona"] : undefined;
+        const prepared = preparePassportNewBuildCopywriterInput({
+          version:passportVersion,
+          selectedLotId:raw.selectedLotId,
+          constructionStage:raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
+          ...(buyerBrief ? {buyerBrief} : {}),
+          ...(brokerPersona ? {brokerPersona} : {}),
+        });
+        if (prepared.status === "BLOCKED" || !prepared.input) {
+          sendJson(res,409,{error:"Для повторной проверки не удалось восстановить подтверждённый контекст объявления.",status:"CONTENT_REVIEW_CONTEXT_BLOCKED",issues:prepared.issues});
+          return;
+        }
+        const reviewed = reviewEditedNewBuildContent(saved,prepared.input,raw.angle as "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT");
+        const persisted = await contentStore.recordAutomatedReview({
+          versionId:saved.id,
+          complianceStatus:reviewed.complianceStatus as "PASSED" | "REVIEW" | "BLOCKED",
+          automatedReview:{
+            verdict:reviewed.critique.verdict,
+            issues:reviewed.critique.issues,
+            reviewedAt:reviewed.reviewedAt,
+          },
+          newBuildAcceptance:reviewed.newBuildAcceptance,
+        });
+        if (!persisted) {
+          sendJson(res,404,{error:"Версия объявления исчезла до сохранения результата проверки."});
+          return;
+        }
+        sendJson(res,200,{
+          reviewed:true,
+          versionId:saved.id,
+          complianceStatus:reviewed.complianceStatus,
+          critique:{
+            verdict:reviewed.critique.verdict,
+            issues:reviewed.critique.issues,
+            angleConformance:reviewed.critique.angleConformance,
+          },
+          newBuildAcceptance:reviewed.newBuildAcceptance,
+          reviewedAt:reviewed.reviewedAt,
+          xmlEligible:reviewed.complianceStatus === "PASSED" && reviewed.newBuildAcceptance?.status === "READY",
+          note:"Проверена именно сохранённая версия. Результат привязан к её ID; текст не генерировался и не изменялся.",
+        });
+      } catch (error) {
+        sendJson(res,422,{error:error instanceof Error?error.message:"Не удалось повторно проверить сохранённую версию."});
       }
       return;
     }
