@@ -515,6 +515,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       const lotOneId = randomUUID();
       const lotTwoId = randomUUID();
       const sourceId = "source-" + randomUUID();
+      const inventorySourceId = "inventory-source-" + randomUUID();
       const facts = [
         {
           id: "fact-courtyard",
@@ -573,7 +574,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           subjectId: lotOneId,
           rawValue: "В продаже",
           normalizedValue: "AVAILABLE",
-          sourceId,
+          sourceId: inventorySourceId,
           evidenceId: "evidence-availability-lot-one",
           status: "VERIFIED" as const,
           extractionMethod: "MANUAL" as const,
@@ -592,7 +593,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           subjectId: lotTwoId,
           rawValue: "В продаже",
           normalizedValue: "AVAILABLE",
-          sourceId,
+          sourceId: inventorySourceId,
           evidenceId: "evidence-availability-lot-two",
           status: "VERIFIED" as const,
           extractionMethod: "MANUAL" as const,
@@ -649,7 +650,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         ["evidence-app-elevators", "applicability/building-elevators"],
       ].map(([id, locator]) => ({
         id: id!,
-        sourceId,
+        sourceId: id!.includes("availability") ? inventorySourceId : sourceId,
         locatorKind: "MANUAL_CONFIRMATION" as const,
         locator: locator!,
         excerpt: "Synthetic migration acceptance evidence.",
@@ -674,6 +675,15 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           evidenceClass: "A" as const,
           title: "Synthetic project declaration",
           url: "https://developer.example.org/project/declaration",
+          accessStatus: "ALLOWED" as const,
+          registeredAt: passportCreatedAt,
+        }, {
+          id: inventorySourceId,
+          kind: "AUTHORIZED_INVENTORY" as const,
+          authority: "AUTHORIZED_INVENTORY" as const,
+          evidenceClass: "A" as const,
+          title: "Synthetic authorized inventory snapshot",
+          url: "https://inventory.example.org/complex/availability",
           accessStatus: "ALLOWED" as const,
           registeredAt: passportCreatedAt,
         }],
