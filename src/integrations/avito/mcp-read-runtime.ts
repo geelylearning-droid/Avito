@@ -4,6 +4,7 @@ import { AvitoMcpSidecar } from "./mcp-sidecar.js";
 
 export interface AvitoMcpReadRuntime {
   client: AvitoMcpReadClient;
+  availableTools: readonly string[];
   close(): Promise<void>;
 }
 
@@ -55,6 +56,7 @@ export async function startAvitoMcpReadRuntime(
     }
     return {
       client: new AvitoMcpReadClient(sidecar),
+      availableTools: Object.freeze(tools.map((tool) => tool.name)),
       close: () => sidecar.close(),
     };
   } catch (error) {
