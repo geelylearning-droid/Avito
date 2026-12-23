@@ -35,5 +35,7 @@ test("retention review rejects missing, non-UTC and invalid cutoffs before query
   await assert.rejects(() => readAvitoRetentionReview(client, { ...base, messagesBefore: "" }));
   await assert.rejects(() => readAvitoRetentionReview(client, { ...base, messagesBefore: "2026-01-01" }));
   await assert.rejects(() => readAvitoRetentionReview(client, { ...base, messagesBefore: "2026-02-30T00:00:00.000Z" }));
+  await assert.rejects(() => readAvitoRetentionReview(client, { ...base, extra: "2026-01-05T00:00:00.000Z" } as never));
+  await assert.rejects(() => readAvitoRetentionReview(client, { messagesBefore: base.messagesBefore } as never));
   assert.equal(called, false);
 });
