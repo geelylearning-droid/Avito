@@ -30,7 +30,7 @@ function makeFact(input:{
     ...(input.checked?{
       checkedAt:asOf,
       checkedBy:"manager-1",
-      checkEvidenceId:"evidence-availability-check",
+      checkEvidenceId:input.key==="lot.price"?"evidence-price-check":"evidence-availability-check",
     }:{}),
   };
 }
@@ -72,6 +72,7 @@ function makeVersion(status:"APPROVED"|"DRAFT"="APPROVED"):PropertyPassportVersi
       evidence:[
         {id:"evidence-inventory",sourceId:"inventory",locatorKind:"MANUAL_CONFIRMATION",locator:"inventory row 101",excerpt:"Lot 101 facts"},
         {id:"evidence-availability-check",sourceId:"inventory",locatorKind:"MANUAL_CONFIRMATION",locator:"availability check 2026-12-23",excerpt:"Confirmed available"},
+        {id:"evidence-price-check",sourceId:"inventory",locatorKind:"MANUAL_CONFIRMATION",locator:"price check 2026-12-23",excerpt:"Confirmed current lot price"},
         {id:"evidence-developer",sourceId:"developer",locatorKind:"TEXT_EXCERPT",locator:"project/building details",excerpt:"Official project characteristics"},
       ],
       facts,
@@ -98,6 +99,10 @@ test("builds a trusted new-build intake only from an approved passport and expli
   assert.equal(result.profile?.complexFacts[0]?.appliesTo?.targetSubjectId,"lot-1");
   assert.deepEqual(result.imageUrls,["https://cdn.example.test/plan.jpg"]);
   assert.ok(result.profile?.media.some(item=>item.kind==="VISUALIZATION"&&item.displayLabel==="Визуализация"));
+  const price=result.profile?.lots[0]?.facts.find(item=>item.key==="lot.price");
+  assert.equal(price?.checkedAt,asOf);
+  assert.equal(price?.checkedBy,"manager-1");
+  assert.equal(price?.checkEvidenceReference,"price check 2026-12-23");
 });
 
 test("refuses draft passport versions and unknown lots",()=>{
