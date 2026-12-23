@@ -40,6 +40,8 @@ test("imports semicolon-delimited Russian inventory and retains per-cell evidenc
   assert.equal(result.importedRows, 2);
   assert.equal(result.createdBuildings, 1);
   assert.equal(result.createdLots, 2);
+  assert.deepEqual(result.changedLotIds, result.passport.lots.map((lot) => lot.id));
+  assert.deepEqual(result.unchangedLotIds, []);
   assert.equal(result.errors.length, 0);
   assert.equal(result.passport.facts.length, 8);
   assert.ok(result.passport.facts.every((fact) => fact.status === "OPERATOR_CONFIRMED"));
@@ -111,6 +113,8 @@ test("identical file hash is idempotent and does not append another artifact", (
   assert.equal(second.duplicateFile, true);
   assert.equal(second.passport.artifacts.length, 1);
   assert.equal(second.importedRows, 0);
+  assert.deepEqual(second.changedLotIds, []);
+  assert.deepEqual(second.unchangedLotIds, []);
 });
 
 test("owner-uploaded inventory facts are operator-confirmed without asserting agency ownership", () => {
