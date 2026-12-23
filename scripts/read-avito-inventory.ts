@@ -14,7 +14,7 @@ async function main(): Promise<void> {
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 10_000 });
   let runtime: Awaited<ReturnType<typeof startAvitoMcpReadRuntime>> = undefined;
   try {
-    runtime = await startAvitoMcpReadRuntime();
+    runtime = await startAvitoMcpReadRuntime(process.env, { requiredTools: ["items_get_items_info"] });
     if (!runtime) {
       throw new Error("Avito MCP is not configured; set AVITO_CLIENT_ID, AVITO_CLIENT_SECRET and AVITO_PROFILE_ID (or AVITO_USER_ID)");
     }
