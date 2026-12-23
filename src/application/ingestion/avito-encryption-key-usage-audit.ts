@@ -6,7 +6,7 @@ export interface AvitoEncryptionKeyUsageRow {
 }
 
 export interface AvitoEncryptionAuditQueryPort {
-  query<T extends Record<string, unknown> = Record<string, unknown>>(
+  query<T = unknown>(
     sql: string,
   ): Promise<{ rows: T[] }>;
 }
