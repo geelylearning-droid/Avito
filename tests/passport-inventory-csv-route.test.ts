@@ -48,6 +48,12 @@ test("inventory import UI exposes CSV/XLSX upload and warns that rows do not pro
   assert.ok(server.includes("Квартиры с изменениями (для выборочной регенерации)"));
   assert.ok(server.includes("data.changedLotIds"));
   assert.ok(server.includes("data.unchangedLots"));
+  assert.ok(server.includes("data-generate-changed-lots"));
+  assert.ok(server.includes("await passportGenerateBatch(changedIds)"));
+  assert.ok(server.includes("passportPendingChangedLotIdsVersion=data.version.version"));
+  assert.ok(server.includes("passportWorkspaceState.version!==passportPendingChangedLotIdsVersion"));
+  assert.ok(server.includes("Array.isArray(lotIdsOverride)"));
+  assert.ok(server.includes("selectedLotIds=Array.isArray(lotIdsOverride)"));
   assert.ok(server.includes("Введите публичную ссылку на страницу ЖК или проекта."));
   assert.ok(!server.includes("Все импортированные факты имеют статус «кандидат»"));
   assert.ok(server.includes("/inventory-file"));
