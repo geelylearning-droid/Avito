@@ -1165,7 +1165,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           id: "source-availability",
           kind: "AUTHORIZED_INVENTORY" as const,
           authority: "AUTHORIZED_INVENTORY" as const,
-          evidenceClass: "C" as const,
+          evidenceClass: "A" as const,
           title: "Synthetic current inventory",
           url: "https://agency.example/inventory",
           accessStatus: "ALLOWED" as const,
