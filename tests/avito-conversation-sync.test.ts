@@ -204,7 +204,7 @@ test("history pagination cap remains durable across later incremental syncs", as
     id: "history-message-" + index,
     direction: "in" as const,
     type: "text",
-    created: 1790000000 + index,
+    created: 1790000000 + (1100 - index),
     content: { text: "Synthetic history " + index },
   }));
   const service = new AvitoConversationSyncService({
