@@ -37,3 +37,28 @@ test("refuses to decrypt stored message bodies with a different configured key v
     /different encryption key version/,
   );
 });
+
+
+test("decrypts historical message versions through the retained keyring", async () => {
+  const historicalKey = Buffer.from("abcdef0123456789abcdef0123456789", "utf8");
+  const historicalMessage = {
+    ...message,
+    body: encryptAvitoValue(JSON.stringify({ text: "Encrypted before key rotation" }), historicalKey, "v1",
+      "avito-message-body:conversation-1:" + "b".repeat(64)),
+  };
+  const rows = await readAvitoConversationMessages(
+    { async listMessages() { return [historicalMessage]; } },
+    { conversation, encryptionKey: key, encryptionKeyVersion: "v2", encryptionKeys: new Map([["v1", historicalKey], ["v2", key]]) },
+  );
+  assert.deepEqual(rows[0]?.content, { text: "Encrypted before key rotation" });
+});
+
+test("does not fall back to the active key when a stored historical key version is unavailable", async () => {
+  await assert.rejects(
+    readAvitoConversationMessages(
+      { async listMessages() { return [message]; } },
+      { conversation, encryptionKey: key, encryptionKeyVersion: "v2", encryptionKeys: new Map([["v2", key]]) },
+    ),
+    /unavailable encryption key version/,
+  );
+});
