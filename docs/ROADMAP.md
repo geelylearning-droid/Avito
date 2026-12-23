@@ -436,3 +436,20 @@ This closes the backend read API slice, **not the operator chat UI**. Next work 
 The conversation read API now has a minimal operator page at `/conversations`, linked from the main Content Studio header. It lists persisted dialogs, opens messages in chronological order with bounded pagination, and labels history completeness. Rendering uses DOM text nodes rather than inserting message content as HTML. The page is intentionally read-only: no sending, mark-read, deletion, CRM identity matching or promotion actions.
 
 This is a functional first read surface, not a complete Messenger experience. The backend remains independently account-scoped and the UI consumes only its safe read contract. The next gates remain owner-approved retention/deletion policy, a verified key re-encryption process before retiring historical keys, and later explicit CRM identity linking once CRM is ready.
+
+
+## Verified continuation checkpoint — 2026-12-23 (supersedes earlier conversation-infrastructure status notes)
+
+Exact code head: `c4bbffcf53f254b85b84a44469083364bf0f238f` ([commit](https://github.com/geelylearning-droid/Avito/commit/c4bbffcf53f254b85b84a44469083364bf0f238f)). CI run [51307727314](https://github.com/geelylearning-droid/Avito/actions/runs/51307727314) completed successfully: TypeScript passed; 1,556 tests total, 1,555 passed, 0 failed, 1 skipped; repository sanity and Avito MCP offline sidecar health passed. Full-history secret scan [51307727318](https://github.com/geelylearning-droid/Avito/actions/runs/51307727318) passed. This is offline branch verification only.
+
+The conversation operator read surface is implemented at `/conversations`. The two account-scoped read endpoints are protected by the existing Content Studio Basic Auth gate. The message endpoint supplies the active and historical encryption keyring to the bounded reader, decrypts only after account-scoped conversation lookup, and fails closed if a required historical key is absent. The page renders message content as text and provides bounded chronological pagination plus a history-completeness warning. It remains read-only: no send, mark-read, delete, CRM match or Avito network call.
+
+This corrects two stale statements in the earlier checkpoints above: (1) the stored-message reader is no longer merely an unexposed application primitive; it is used by the authenticated read API and operator page; (2) the earlier claim that no application endpoint supplies the historical keyring is superseded by the verified message-route wiring. Multi-version decryption is available, but automated re-encryption/backfill and identifier-envelope rotation are still not implemented. Do not retire historical keys.
+
+Remaining production-readiness gates are deliberately limited to decisions or work that cannot be safely guessed:
+1. Owner-approved retention/deletion policy and corresponding tested deletion workflow. No retention period or deletion scope is to be invented.
+2. A verified key-usage inventory and re-encryption/backfill procedure before any historical key retirement.
+3. Production activation only after explicit authorization and operational verification. The worker remains disabled and has not been started; no webhook subscription has been registered.
+4. CRM identity linking only after the CRM contract is ready; identity remains UNRESOLVED and no participant-to-contact inference is allowed.
+
+No OpenAI API request, live Avito account call, message send, mark-read, publication, production migration, Render deployment, merge or PR approval was performed for this checkpoint. PR #379 remains Draft/open.
