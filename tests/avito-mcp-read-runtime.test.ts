@@ -36,3 +36,20 @@ test("Avito MCP runtime validates its request timeout before spawning a process"
     /AVITO_MCP_REQUEST_TIMEOUT_MS/,
   );
 });
+
+
+test("Avito MCP runtime validates only the capabilities required by the calling workflow", async () => {
+  const { assertAvitoMcpReadToolsAvailable } = await import("../src/integrations/avito/mcp-read-runtime.js");
+  assert.doesNotThrow(() => assertAvitoMcpReadToolsAvailable(
+    ["items_get_items_info"],
+    ["items_get_items_info"],
+  ));
+  assert.doesNotThrow(() => assertAvitoMcpReadToolsAvailable(
+    ["autoload_user_docs_tree"],
+    [],
+  ));
+  assert.throws(
+    () => assertAvitoMcpReadToolsAvailable(["items_get_items_info"], ["items_post_item_analytics"]),
+    /missing required read tools: items_post_item_analytics/,
+  );
+});
