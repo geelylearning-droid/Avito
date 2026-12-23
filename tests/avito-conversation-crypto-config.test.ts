@@ -91,3 +91,16 @@ test("rejects malformed, duplicate-version, weak or reused historical encryption
   assert.throws(() => loadAvitoConversationCryptoConfig({ ...base, AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS: JSON.stringify({ v1: "short" }) }), /32 bytes/);
   assert.throws(() => loadAvitoConversationCryptoConfig({ ...base, AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS: JSON.stringify({ v1: encryptionKey.toString("base64") }) }), /must be distinct/);
 });
+
+
+test("rejects unsafe active encryption key versions", () => {
+  const base = {
+    AVITO_CONVERSATION_HMAC_KEY: "separate-hmac-key-material-at-least-32-bytes",
+    AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64: encryptionKey.toString("base64"),
+  };
+  for (const version of ["", "../v1", "v1:other", "x".repeat(65), "v1\n"]) {
+    assert.throws(() => loadAvitoConversationCryptoConfig({
+      ...base, AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION: version,
+    }), /safe version characters/);
+  }
+});
