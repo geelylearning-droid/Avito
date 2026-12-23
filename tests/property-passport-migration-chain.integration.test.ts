@@ -195,7 +195,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal(messagePage.length, 1);
       assert.equal(messagePage[0]?.id, messageId);
       const readableMessages = await readAvitoConversationMessages(conversationStore, {
-        conversation: conversationPage[0]!, encryptionKey, limit: 20, offset: 0,
+        conversation: conversationPage[0]!, encryptionKey, encryptionKeyVersion: "v1", limit: 20, offset: 0,
       });
       assert.deepEqual(readableMessages[0]?.content, { text: "Synthetic private message body" });
 
