@@ -281,8 +281,16 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const practicalUseContext = practicalUseIndex >= 0
     ? descriptionSentences.slice(Math.max(0, practicalUseIndex - 1), practicalUseIndex + 1).join(". ")
     : "";
-  const fitSentenceGrounded = !!practicalUseContext &&
-    facts.some((fact) => trusted(fact) && factExpressed(fact, practicalUseContext));
+  // For an explicit Buyer Brief, the practical-use explanation must express
+  // the same trusted fact that grounds a stated buyer need. An unrelated fact
+  // (for example, courtyard wording after a bedroom hook) must not satisfy JTBD.
+  const buyerTaskFactInPracticalUse = !!practicalUseContext && relevantBriefItems.some((item) =>
+    item.evidenceStatus === "GROUNDED" &&
+    item.evidenceFactKeys.some((key) => {
+      const supportingFact = facts.find((fact) => fact.key === key && trusted(fact));
+      return factExpressed(supportingFact, practicalUseContext);
+    }),
+  );
   const strategyMap = content.generator?.strategyMap;
   const buyerHypothesis = strategyMap?.buyerHypothesis;
   const hypothesisSupportingFactKeys = strategyMap?.supportingFactKeys ?? [];
@@ -376,11 +384,11 @@ export function evaluateNewBuildCopyAcceptance(input: {
       id: "J2_COPY_ALIGNS_WITH_JOB",
       criterion: "JTBD",
       passed: input.buyerBrief
-        ? buyerContextAvailable && explicitBuyerJobAvailable && painFactInOpening && fitSentenceGrounded
+        ? buyerContextAvailable && explicitBuyerJobAvailable && painFactInOpening && buyerTaskFactInPracticalUse
         : inferredBuyerJobAvailable && buyerHypothesisPracticalUseGrounded,
       evidence: [
         ...(painFactInOpening ? ["opening supports the stated buyer job"] : []),
-        ...(fitSentenceGrounded ? ["fact-grounded for-whom sentence"] : []),
+        ...(buyerTaskFactInPracticalUse ? ["buyer-need fact is expressed in the practical-use explanation"] : []),
         ...(inferredBuyerJobAvailable && buyerHypothesisPracticalUseGrounded
           ? ["provisional buyer hypothesis is linked to a trusted fact expressed in the practical-use explanation"]
           : []),
