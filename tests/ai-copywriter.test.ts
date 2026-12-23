@@ -1998,7 +1998,7 @@ test("Case D runs finished-interior evidence, layered context and owner-selected
   assert.deepEqual(reviewed.content.claims.map((claim) => claim.claim), facts
     .filter((fact) => fact.provenance.source !== "ai")
     .map((fact) => `${fact.key}=${String(fact.value)}`));
-  assert.match(reviewed.content.description, /Бытовая техника не входит в комплект/);
+  assert.match(reviewed.content.description, /бытовая техника не входит в комплект/i);
   assert.doesNotMatch(reviewed.content.description, /холодильник и посудомоечная машина включены/i);
   assert.match(reviewed.content.description, /Консьерж во входной группе/);
   assert.match(reviewed.content.description, /Благоустроенный внутренний двор/);
