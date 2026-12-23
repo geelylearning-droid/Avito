@@ -24,7 +24,15 @@ export async function readAvitoRetentionReview(
   client: AvitoRetentionReviewQueryPort,
   cutoffs: AvitoRetentionReviewCutoffs,
 ): Promise<AvitoRetentionReviewRow[]> {
-  for (const [name, value] of Object.entries(cutoffs)) {
+  const requiredKeys = [
+    "messagesBefore", "conversationsBefore", "processedWebhookBefore", "syncRunsBefore",
+  ];
+  if (!cutoffs || typeof cutoffs !== "object" || Array.isArray(cutoffs) ||
+      Object.keys(cutoffs).sort().join(",") !== requiredKeys.slice().sort().join(",")) {
+    throw new Error("Exactly four explicit UTC cutoffs are required");
+  }
+  for (const name of requiredKeys) {
+    const value = cutoffs[name as keyof AvitoRetentionReviewCutoffs];
     if (!validIso(value)) throw new Error(`Invalid explicit UTC cutoff: ${name}`);
   }
   const result = await client.query(`
