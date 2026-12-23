@@ -1223,7 +1223,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           createdBy: "manager-acceptance",
         };
         const savedVersionFive = await passportStore.saveVersion({ version: versionFive, rawArtifacts: [] });
-        assert.equal(savedVersionFive.validation.status, "VALID");
+        assert.equal(savedVersionFive.validation.status, "VALID", JSON.stringify(savedVersionFive.validation));
         const approvedVersionSix = approvePropertyPassportVersion({
           current: versionFive,
           reviewerId: "manager-acceptance",
