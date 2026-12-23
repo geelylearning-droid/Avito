@@ -104,10 +104,18 @@ async function main():Promise<void> {
     const processor=new AvitoWebhookConversationWorker(inboxWorker,handler);
     scheduler=new AvitoWebhookConversationScheduler({
       async processBatch(input) {
-        const result=await processor.processBatch(input);
-        // Metrics only: no chat IDs, buyer data, message content or credentials.
-        process.stdout.write(JSON.stringify({event:"avito_webhook_batch",...result})+"\n");
-        return result;
+        try {
+          const result=await processor.processBatch(input);
+          // Metrics only: no chat IDs, buyer data, message content or credentials.
+          if(result.claimed>0||result.leaseLost>0) {
+            process.stdout.write(JSON.stringify({event:"avito_webhook_batch",...result})+"\\n");
+          }
+          return result;
+        } catch {
+          process.stderr.write(JSON.stringify({event:"avito_webhook_batch_failed",errorCode:"WEBHOOK_BATCH_FAILED"})+"\\n");
+          throw new Error("Avito webhook batch failed");
+        }
+      },
       },
     },{intervalMs,batchSize});
 
