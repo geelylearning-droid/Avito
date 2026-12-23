@@ -25,7 +25,7 @@ export class PostgresAvitoWebhookInboxStore implements AvitoWebhookInboxStore {
         received_at,payload_ciphertext,payload_nonce,payload_auth_tag,encryption_key_version,
         status,attempts,next_attempt_at
       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'PENDING',0,$11)
-      ON CONFLICT(avito_account_id,event_ref_hash) DO NOTHING
+      ON CONFLICT DO NOTHING
       RETURNING id`,
       [event.id,event.avitoAccountId,event.eventRefHash,event.payloadFingerprint,event.conversationRefHash,
         event.payloadType,event.messageType??null,event.externalItemId??null,event.providerEventAt??null,
