@@ -304,3 +304,41 @@ test("sync stops before persisting a chat when its account lease expires during 
   assert.equal(store.leaseOwner, undefined);
   assert.equal([...store.syncRuns.values()][0]?.status, "FAILED");
 });
+
+test("sync aborts at a provider page boundary and leaves no partially complete history", async () => {
+  const store = new MemoryConversationStore();
+  const controller = new AbortController();
+  let releaseHistory!: (value: unknown) => void;
+  let notifyHistoryRequested!: () => void;
+  const historyRequested = new Promise<void>(resolve => { notifyHistoryRequested = resolve; });
+  const historyResponse = new Promise<unknown>(resolve => { releaseHistory = resolve; });
+  const service = new AvitoConversationSyncService({
+    async listChats() {
+      return { chats: [{ id: "shutdown-chat" }] };
+    },
+    async chatMessages() {
+      notifyHistoryRequested();
+      return historyResponse;
+    },
+  }, store, { now: fixedNow });
+
+  const syncing = service.syncAccount({
+    avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
+    signal: controller.signal,
+  });
+  await historyRequested;
+  controller.abort();
+  releaseHistory([{
+    id: "shutdown-message", direction: "in", type: "text",
+    created: 1790000100, content: { text: "Must not persist after shutdown" },
+  }]);
+
+  const result = await syncing;
+  assert.equal(result.status, "FAILED");
+  assert.equal(result.errorCode, "SYNC_CANCELLED");
+  assert.equal(store.conversations.size, 0);
+  assert.equal(store.messages.size, 0);
+  assert.equal(store.leaseOwner, undefined);
+  assert.equal([...store.syncRuns.values()][0]?.status, "FAILED");
+});
+
