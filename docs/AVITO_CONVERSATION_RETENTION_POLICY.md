@@ -81,3 +81,21 @@ No enforcement code should be enabled until all of the following are true:
 ## 8. Current implementation status
 
 This document is a decision draft only. There is no retention scheduler, TTL, purge endpoint, deletion worker, deletion ledger, legal-hold store, automated re-encryption/backfill or key-destruction path. Existing read-only encryption-key usage inventory is not a deletion tool and does not authorize key retirement.
+
+
+## 9. Read-only age review (implemented; not a purge preview)
+
+A bounded read-only age inventory is available as `npm run avito:retention-review`. It requires `DATABASE_URL` and an explicit `AVITO_RETENTION_REVIEW_CUTOFFS` JSON object with four UTC timestamps:
+
+```json
+{
+  "messagesBefore": "2026-01-01T00:00:00.000Z",
+  "conversationsBefore": "2026-01-01T00:00:00.000Z",
+  "processedWebhookBefore": "2026-01-01T00:00:00.000Z",
+  "syncRunsBefore": "2026-01-01T00:00:00.000Z"
+}
+```
+
+The example dates illustrate the input format only; they are not recommended or approved retention periods. The command runs inside a PostgreSQL `READ ONLY` transaction and reports aggregate counts by data class/status. It separately reports pending, retry, processing and dead-letter webhook rows, and running sync rows. It never outputs record IDs, account IDs, ciphertext or message content.
+
+**Important:** rows older than a supplied cutoff are age matches only, not deletion candidates. The current schema has no legal/privacy-hold registry and the report cannot assess backup retention, restore reconciliation, provider replay horizons or case-specific exceptions. The output explicitly states `deletionAllowed: false`. No deletion, mutation, decryption or scheduling is performed.
