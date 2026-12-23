@@ -275,20 +275,15 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const practicalUseIndex = descriptionSentences.findIndex((sentence) =>
     /(?:могут\s+(?:спать|готовить|работать|учиться|отдыхать|хранить|проводить)|(?:можно|позволяет|помогает)\s+(?:разделить|отделить|организовать|разместить|хранить|готовить|работать|учиться|отдыхать|проводить)|оста[её]тся\s+(?:общей|семейной|рабочей|личной|отдельной)\s+(?:зоной|комнатой|пространством)|для\s+(?:приготовления|работы|уч[её]бы|отдыха|хранения|совместного времени)|(?:спать|готовить|работать|учиться|отдыхать)\s+(?:в|по|на))/iu.test(sentence),
   );
-  // The practical-use sentence may naturally follow the fact it explains.
-  // Evaluate it together with the immediately preceding sentence; do not
-  // require a boilerplate "подойдёт такой-то аудитории" construction.
-  const practicalUseContext = practicalUseIndex >= 0
-    ? descriptionSentences.slice(Math.max(0, practicalUseIndex - 1), practicalUseIndex + 1).join(". ")
-    : "";
-  // For an explicit Buyer Brief, the practical-use explanation must express
-  // the same trusted fact that grounds a stated buyer need. An unrelated fact
-  // (for example, courtyard wording after a bedroom hook) must not satisfy JTBD.
-  const buyerTaskFactInPracticalUse = !!practicalUseContext && relevantBriefItems.some((item) =>
+  // The practical-use sentence itself must express the buyer-relevant fact.
+  // Including the previous sentence would let a bare opening hook validate an
+  // unrelated explanation that happens to follow it.
+  const practicalUseSentence = practicalUseIndex >= 0 ? descriptionSentences[practicalUseIndex] ?? "" : "";
+  const buyerTaskFactInPracticalUse = !!practicalUseSentence && relevantBriefItems.some((item) =>
     item.evidenceStatus === "GROUNDED" &&
     item.evidenceFactKeys.some((key) => {
       const supportingFact = facts.find((fact) => fact.key === key && trusted(fact));
-      return factExpressed(supportingFact, practicalUseContext);
+      return factExpressed(supportingFact, practicalUseSentence);
     }),
   );
   const strategyMap = content.generator?.strategyMap;
@@ -303,10 +298,10 @@ export function evaluateNewBuildCopyAcceptance(input: {
       const supportingFact = facts.find((fact) => fact.key === key && trusted(fact));
       return factExpressed(supportingFact, opening);
     });
-  const buyerHypothesisPracticalUseGrounded = !!practicalUseContext &&
+  const buyerHypothesisPracticalUseGrounded = !!practicalUseSentence &&
     hypothesisEvidenceFactKeys.some((key) => {
       const supportingFact = facts.find((fact) => fact.key === key && trusted(fact));
-      return factExpressed(supportingFact, practicalUseContext);
+      return factExpressed(supportingFact, practicalUseSentence);
     });
   // Buyer Brief is optional enrichment. Its audience context is sufficient when
   // supplied; without it, only a source-linked, fact-expressed strategy hypothesis
