@@ -141,3 +141,10 @@ Do not emit a production feed merely because CSV/XLSX inventory contains buildin
 7. official validator acceptance for a synthetic one-item feed and then a representative multi-item feed.
 
 The existing inventory importer intentionally does not invent these values or promote developer stock to proof of agency rights. A future feed-readiness report should distinguish **missing data**, **missing Avito directory mapping**, and **missing authority/permission evidence** rather than silently filling defaults.
+
+
+## Optional owner-confirmed Avito new-development directory ID
+
+The new-build passport UI permits recording `avito.NewDevelopmentId` as a manual candidate at either complex or building scope. This is an optional handoff for an ID obtained by the owner from Avito's directory/account; it is not inferred from a project name and is not treated as an official required-field conclusion.
+
+The fact remains excluded until separately reviewed. The feed mapper uses it only when the approved passport contains a current explicit applicability relation to the exact apartment and the selected category metadata exposes the matching XML tag. If the selected category does not expose that tag, the mapper does not emit it. This does not resolve the official new-build template/validator gap or establish that the field is mandatory for every account/category.

@@ -55,3 +55,28 @@ test("allows the same canonical fact key at its explicitly declared building and
   assert.equal(lot.fact.scope, "LOT");
   assert.equal(lot.fact.factKey, "property.name");
 });
+
+
+test("allows an optional Avito new-development directory ID at complex or building scope as a candidate",()=>{
+  const complex=addPassportFact({
+    passport:passport(),scope:"COMPLEX",factKey:"avito.NewDevelopmentId",
+    subjectId:"complex-1",value:"directory-123",
+    rationale:"ID получен из справочника Avito для всего ЖК.",
+    reviewerId:"manager-1",observedAt:at,createId:ids,
+  });
+  assert.equal(complex.fact.status,"CANDIDATE");
+  assert.equal(complex.fact.scope,"COMPLEX");
+  assert.equal(complex.fact.factKey,"avito.NewDevelopmentId");
+  assert.equal(complex.fact.normalizedValue,"directory-123");
+
+  const building=addPassportFact({
+    passport:passport(),scope:"BUILDING",factKey:"avito.NewDevelopmentId",
+    subjectId:"building-1",value:"section-456",
+    rationale:"ID получен из справочника Avito для конкретного корпуса.",
+    reviewerId:"manager-1",observedAt:at,createId:ids,
+  });
+  assert.equal(building.fact.status,"CANDIDATE");
+  assert.equal(building.fact.scope,"BUILDING");
+  assert.equal(building.fact.factKey,"avito.NewDevelopmentId");
+  assert.equal(building.fact.normalizedValue,"section-456");
+});

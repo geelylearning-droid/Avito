@@ -185,3 +185,29 @@ test("maps configured values to nested XML category fields",()=>{
   assert.equal(result.record?.values.NewDevelopmentId,"directory-123");
   assert.deepEqual(result.warnings,[]);
 });
+
+
+test("maps a reviewed Avito development directory ID only to its explicitly linked lot",()=>{
+  const base=makeProfile();
+  const profile:NewBuildIntakeProfile={
+    ...base,
+    lots:base.lots.map(lot=>({...lot,facts:lot.facts.filter(item=>item.key==="availability")})),
+    buildingFacts:[],
+    complexFacts:[fact("avito.NewDevelopmentId","directory-123","COMPLEX",{appliesTo:appliesTo("lot-1")})],
+  };
+  const nestedGroup:AvitoAutoloadField={
+    ...field("Development"),
+    feedFormats:[],
+    children:[field("NewDevelopmentId")],
+  };
+  const result=mapNewBuildLotToAvitoAutoloadRecord({
+    profile,lotId:"lot-1",category:"Квартиры",
+    title:"Заголовок квартиры",description:"Описание квартиры",
+    fields:[field("Title"),field("Description"),nestedGroup],asOf,
+  });
+  assert.equal(result.valid,true);
+  assert.equal(result.complete,true);
+  assert.equal(result.record?.values.NewDevelopmentId,"directory-123");
+  assert.deepEqual(result.factKeysUsed,["avito.NewDevelopmentId"]);
+  assert.deepEqual(result.warnings,[]);
+});

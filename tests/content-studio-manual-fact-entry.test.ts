@@ -11,6 +11,9 @@ test("passport fact registry exposes a provenance-aware manual candidate form", 
   assert.ok(source.includes('id="passport-manual-fact-origin"'));
   assert.ok(source.includes('id="passport-manual-fact-save"'));
   assert.ok(source.includes("passportRenderManualFactOptions();"));
+  assert.ok(source.includes('COMPLEX|avito.NewDevelopmentId'));
+  assert.ok(source.includes('BUILDING|avito.NewDevelopmentId'));
+  assert.ok(source.includes("явной применимости к квартире"));
 });
 
 test("manual fact API is version-bound and stores a candidate before manager review", () => {

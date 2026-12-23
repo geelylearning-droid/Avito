@@ -306,6 +306,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <details class="result" style="margin:12px 0;padding:14px" id="passport-manual-fact-panel">
           <summary style="cursor:pointer;font-weight:700">Добавить факт вручную</summary>
           <p class="hint">Внесите известное значение и укажите, откуда оно получено. Новый факт сохранится как кандидат и не попадёт в объявление до отдельной проверки. Ручной ввод не заменяет документ застройщика или актуальную выгрузку.</p>
+          <p class="hint">Для XML новостройки можно добавить ID из справочника Avito на уровне ЖК или корпуса. Он останется кандидатом до проверки и попадёт в фид только при явной применимости к квартире и наличии соответствующего поля в выбранной категории.</p>
           <div class="field"><label for="passport-manual-fact-key">Характеристика</label><select id="passport-manual-fact-key" class="field"></select></div>
           <div class="field"><label for="passport-manual-fact-subject">К какому объекту относится</label><select id="passport-manual-fact-subject" class="field"></select></div>
           <div class="field"><label for="passport-manual-fact-value">Значение</label><input id="passport-manual-fact-value" maxlength="300" placeholder="Например, 42.6 или IV квартал 2027"></div>
@@ -1002,10 +1003,12 @@ const passportFactChoices=[
  {value:"COMPLEX|property.street",label:"Адрес ЖК",scope:"COMPLEX"},
  {value:"COMPLEX|property.postal_code",label:"Индекс ЖК",scope:"COMPLEX"},
  {value:"COMPLEX|property.developer",label:"Застройщик",scope:"COMPLEX"},
+ {value:"COMPLEX|avito.NewDevelopmentId",label:"ID новостройки Avito · весь ЖК",scope:"COMPLEX"},
  {value:"BUILDING|property.name",label:"Название корпуса",scope:"BUILDING"},
  {value:"BUILDING|property.description",label:"Описание корпуса",scope:"BUILDING"},
  {value:"BUILDING|property.city",label:"Город корпуса",scope:"BUILDING"},
  {value:"BUILDING|property.street",label:"Адрес корпуса",scope:"BUILDING"},
+ {value:"BUILDING|avito.NewDevelopmentId",label:"ID корпуса/секции Avito",scope:"BUILDING"},
  {value:"LOT|property.name",label:"Название / тип квартиры",scope:"LOT"},
  {value:"LOT|property.description",label:"Описание квартиры",scope:"LOT"},
  {value:"LOT|property.price",label:"Цена квартиры",scope:"LOT"},
