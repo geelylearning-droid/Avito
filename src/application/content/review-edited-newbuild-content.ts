@@ -5,7 +5,7 @@ import type { CopywriterInput } from "./ai-copywriter.js";
 export interface EditedNewBuildReviewResult {
   critique: CritiqueResult;
   complianceStatus: ContentVersion["complianceStatus"];
-  newBuildAcceptance: NonNullable<ContentVersion["generator"]>["newBuildAcceptance"];
+  newBuildAcceptance?: import("./newbuild-copy-acceptance.js").NewBuildCopyAcceptanceReport;
   reviewedAt: string;
 }
 
@@ -36,16 +36,7 @@ export function reviewEditedNewBuildContent(
   return {
     critique,
     complianceStatus,
-    newBuildAcceptance: critique.newBuildAcceptance
-      ? {
-          status: critique.newBuildAcceptance.status,
-          score: critique.newBuildAcceptance.score,
-          maximumScore: critique.newBuildAcceptance.maximumScore,
-          threshold: critique.newBuildAcceptance.threshold,
-          hardBlockers: [...critique.newBuildAcceptance.hardBlockers],
-          managerQuestions: [...critique.newBuildAcceptance.managerQuestions],
-        }
-      : undefined,
+    newBuildAcceptance: critique.newBuildAcceptance,
     reviewedAt: asOf,
   };
 }
