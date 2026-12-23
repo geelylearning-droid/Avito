@@ -958,7 +958,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
 const passportCreateButton=document.getElementById("passport-create"),passportUploadButton=document.getElementById("passport-upload"),passportMapButton=document.getElementById("passport-map");
 const passportStatus=document.getElementById("passport-workspace-status"),passportUploadFields=document.getElementById("passport-upload-fields"),passportReviewFields=document.getElementById("passport-review-fields");
 const passportMappingRows=document.getElementById("passport-mapping-rows"),passportCandidateResults=document.getElementById("passport-candidate-results"),passportVersionHistory=document.getElementById("passport-version-history");
-let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0,passportGenerationRequestSequence=0,passportMarketingProfileRequestSequence=0,passportPendingChangedLotIds=[];
+let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0,passportGenerationRequestSequence=0,passportMarketingProfileRequestSequence=0,passportPendingChangedLotIds=[],passportPendingChangedLotIdsVersion=0,passportPendingChangedLotIdsPassportId="";
 const passportFactChoices=[
  {value:"COMPLEX|property.name",label:"Название ЖК",scope:"COMPLEX"},
  {value:"COMPLEX|property.description",label:"Описание ЖК",scope:"COMPLEX"},
@@ -1361,6 +1361,7 @@ async function passportGenerateBatch(lotIdsOverride){
  const selectedLotIds=Array.isArray(lotIdsOverride)
   ?[...new Set(lotIdsOverride.filter(id=>typeof id==="string"&&availableLotIds.has(id)))]
   :lots.map(lot=>lot.id).filter(Boolean);
+ if(Array.isArray(lotIdsOverride)&&(passportWorkspaceState.version!==passportPendingChangedLotIdsVersion||passportWorkspaceState.passportId!==passportPendingChangedLotIdsPassportId)){status.textContent="Паспорт изменился после импорта. Повторно загрузите реестр перед выборочной регенерацией.";return;}
  if(Array.isArray(lotIdsOverride)&&selectedLotIds.length!==lotIdsOverride.length){status.textContent="Список изменившихся квартир устарел. Повторно загрузите реестр.";return;}
  if(!selectedLotIds.length||selectedLotIds.length>500){status.textContent="Для генерации выберите от 1 до 500 квартир.";return;}
  const constructionStage=document.getElementById("passport-copy-stage").value;
@@ -2021,7 +2022,7 @@ button.addEventListener("click",async()=>{
   const errorHtml=(data.errors||[]).map(item=>"<li>Строка "+esc(item.row)+": "+esc(item.message)+"</li>").join("");
   const warningHtml=(data.warnings||[]).map(item=>"<li>"+esc(item)+"</li>").join("");
   const changedIds=(data.changedLotIds||[]).map(id=>String(id));
-  passportPendingChangedLotIds=changedIds;
+  passportPendingChangedLotIds=changedIds;passportPendingChangedLotIdsVersion=data.version.version;passportPendingChangedLotIdsPassportId=passportId;
   const changedSummary=changedIds.length
    ?"<p><strong>Квартиры с изменениями:</strong> "+esc(changedIds.join(", "))+"</p><button class='copy' type='button' data-generate-changed-lots>Сгенерировать объявления только для изменившихся квартир ("+esc(changedIds.length)+")</button>"
    :"<p>Изменений в характеристиках существующих квартир нет. Повторная генерация не требуется.</p>";
