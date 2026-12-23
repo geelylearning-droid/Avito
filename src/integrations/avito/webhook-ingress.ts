@@ -12,6 +12,7 @@ export interface AvitoWebhookIngressConfig {
   crypto: AvitoWebhookCryptoConfig;
   maxBodyBytes?: number;
   bodyDeadlineMs?: number;
+  persistenceDeadlineMs?: number;
 }
 
 export function avitoWebhookSecretsMatch(provided: string, expected: string): boolean {
@@ -60,9 +61,11 @@ async function readBoundedBody(
 }
 
 /**
- * Handles only the configured Avito webhook path. The path secret is the
- * documented Avito authentication mechanism; there is no signature header.
+ * Handles only the configured Avito webhook path. The path secret is an
+ * application-level shared-secret guard; Avito's public webhook contract does
+ * not document a signature header or callback authentication scheme.
  * A valid delivery is acknowledged only after the encrypted inbox commit.
+ * The handler keeps the total response budget below Avito's documented 2s timeout.
  */
 export async function handleAvitoWebhookIngress(
   req:IncomingMessage,
@@ -81,7 +84,9 @@ export async function handleAvitoWebhookIngress(
   } catch { provided=""; }
   const secretValid=avitoWebhookSecretsMatch(provided,config.secret);
   const startedAt=Date.now();
-  const bodyResult=await readBoundedBody(req,config.maxBodyBytes??1_000_000,config.bodyDeadlineMs??1_000);
+  const responseBudgetMs=1_750;
+  const bodyBudgetMs=Math.min(config.bodyDeadlineMs??750,Math.max(1,responseBudgetMs-(Date.now()-startedAt)));
+  const bodyResult=await readBoundedBody(req,config.maxBodyBytes??1_000_000,bodyBudgetMs);
   if(bodyResult.timedOut) res.once("finish",()=>{if(!req.complete&&!req.destroyed)req.destroy();});
   if(!secretValid||bodyResult.tooLarge||bodyResult.timedOut||!bodyResult.body) {
     await uniformOk(res,startedAt);
@@ -92,7 +97,18 @@ export async function handleAvitoWebhookIngress(
   catch { await uniformOk(res,startedAt); return true; }
   try {
     const event=normalizeAvitoWebhookEvent(raw,config.crypto);
-    if(event) await store.accept(event);
+    if(event) {
+      const remainingMs=Math.min(config.persistenceDeadlineMs??1_000,responseBudgetMs-(Date.now()-startedAt));
+      if(remainingMs<=0) throw new Error("Avito webhook acknowledgement deadline exceeded");
+      let timeout:ReturnType<typeof setTimeout>|undefined;
+      const persistence=store.accept(event);
+      const deadline=new Promise<never>((_,reject)=>{
+        timeout=setTimeout(()=>reject(new Error("Avito webhook persistence deadline exceeded")),remainingMs);
+        timeout.unref();
+      });
+      try { await Promise.race([persistence,deadline]); }
+      finally { if(timeout) clearTimeout(timeout); }
+    }
     await uniformOk(res,startedAt);
   } catch {
     // A durable-commit failure must not be acknowledged as accepted. The
