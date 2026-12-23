@@ -1179,7 +1179,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           excerpt: "Lot 1-101 — в продаже.",
         };
         const availabilityFact = {
-          id: "fact-availability-lot-one",
+          id: "fact-availability-lot-one-edit",
           factKey: "lot.availability",
           scope: "LOT" as const,
           subjectId: lotOneId,
