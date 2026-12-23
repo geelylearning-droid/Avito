@@ -45,7 +45,7 @@ test("inventory import UI exposes CSV/XLSX upload and warns that rows do not pro
   assert.ok(server.includes("не подтверждает право агентства на продажу"));
   assert.ok(server.includes("подтверждены владельцем загрузки"));
   assert.ok(server.includes("автор, дата и исходные ячейки сохраняются"));
-  assert.ok(server.includes("Квартиры с изменениями (для выборочной регенерации)"));
+  assert.ok(server.includes("Квартиры с изменениями:"));
   assert.ok(server.includes("data.changedLotIds"));
   assert.ok(server.includes("data.unchangedLots"));
   assert.ok(server.includes("data-generate-changed-lots"));
