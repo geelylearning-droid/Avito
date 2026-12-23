@@ -724,3 +724,80 @@ test("new-build acceptance requires the configured personal broker identity and 
   assert.equal(splitBrokerDetails.checks.find((check) => check.id === "C3_PERSONAL_BROKER")?.passed, false);
   assert.ok(splitBrokerDetails.hardBlockers.includes("configured_broker_profile_missing_from_copy"));
 });
+
+
+test("Buyer Brief audience context is enough for JTBD diagnostics without a duplicate audience field", () => {
+  const draft = content("Отдельная спальня 13,1 м² позволяет отделить место для сна от общей зоны.");
+  delete draft.audience;
+  const report = evaluateNewBuildCopyAcceptance({
+    content: draft,
+    facts: [fact("bedroomAreaM2", 13.1)],
+    buyerBrief: {
+      audienceContext: "Покупатель ищет квартиру с отдельной спальней",
+      primaryGoal: "Разделить место для сна и общую зону",
+    },
+  });
+  assert.equal(
+    report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.passed,
+    true,
+    "the Buyer Brief already contains audience context and should not require the same value twice",
+  );
+});
+
+test("a source-linked buyer-task hypothesis can support JTBD when Buyer Brief is absent", () => {
+  const draft = content("Отдельная спальня площадью 13,1 м² позволяет отделить место для сна от общей зоны.");
+  delete draft.audience;
+  draft.title = "Отдельная спальня 13,1 м²";
+  draft.generator = {
+    promptVersion: "test",
+    strategyMap: {
+      buyerNeed: null,
+      primaryArgument: "Отдельная спальня помогает разделить личное и общее пространство",
+      supportingFactKeys: ["bedroomAreaM2"],
+      objectionAddressed: null,
+      narrativeLogic: "Сначала показать отдельную спальню, затем объяснить её практическую роль",
+      buyerHypothesis: {
+        statement: "Покупатель может искать разделение места для сна и общей зоны",
+        evidenceReferences: ["bedroomAreaM2"],
+        confidence: "LOW",
+      },
+    },
+  };
+  const report = evaluateNewBuildCopyAcceptance({
+    content: draft,
+    facts: [fact("bedroomAreaM2", 13.1)],
+    asOf: at,
+  });
+  assert.equal(report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, true);
+  assert.ok(report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.evidence
+    .some((item) => item.includes("provisional_buyer_hypothesis")));
+  assert.ok(report.status !== "READY", "an editorial hypothesis must not override missing publication evidence");
+});
+
+test("an ungrounded buyer-task hypothesis does not satisfy JTBD", () => {
+  const draft = content("Отдельная спальня площадью 13,1 м² позволяет отделить место для сна от общей зоны.");
+  delete draft.audience;
+  draft.generator = {
+    promptVersion: "test",
+    strategyMap: {
+      buyerNeed: null,
+      primaryArgument: "Отдельная спальня помогает разделить личное и общее пространство",
+      supportingFactKeys: ["bedroomAreaM2"],
+      objectionAddressed: null,
+      narrativeLogic: "Сначала показать отдельную спальню, затем объяснить её практическую роль",
+      buyerHypothesis: {
+        statement: "Покупатель ищет квартиру рядом с университетом",
+        evidenceReferences: ["unverified-university-source"],
+        confidence: "LOW",
+      },
+    },
+  };
+  const report = evaluateNewBuildCopyAcceptance({
+    content: draft,
+    facts: [fact("bedroomAreaM2", 13.1)],
+    asOf: at,
+  });
+  assert.equal(report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.passed, false);
+  assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, false);
+});
