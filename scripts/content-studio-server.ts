@@ -1877,7 +1877,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
   try{
    const response=await fetch("/api/property-passport/review-version",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
     passportId:card.getAttribute("data-passport-id"),
-    passportVersion:Number(card.getAttribute("data-passport-version")),
+    passportVersion:Number(card.getAttribute("data-source-passport-version")||card.getAttribute("data-passport-version")),
     selectedLotId:card.getAttribute("data-selected-lot-id"),
     constructionStage:card.getAttribute("data-construction-stage"),
     versionId,angle
