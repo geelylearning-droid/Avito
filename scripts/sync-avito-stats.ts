@@ -23,9 +23,10 @@ async function main(): Promise<void> {
   const now = new Date().toISOString();
   const to = iso("AVITO_STATS_TO", now);
   const from = iso("AVITO_STATS_FROM", new Date(Date.parse(to) - 24 * 3600000).toISOString());
-  const accountId = Number(required("AVITO_USER_ID"));
-  if (!Number.isSafeInteger(accountId) || accountId <= 0) {
-    throw new Error("AVITO_USER_ID must be a positive safe integer");
+  const accountIdValue = process.env.AVITO_USER_ID?.trim() || process.env.AVITO_PROFILE_ID?.trim();
+  const accountId = Number(accountIdValue);
+  if (!accountIdValue || !Number.isSafeInteger(accountId) || accountId <= 0) {
+    throw new Error("AVITO_USER_ID or AVITO_PROFILE_ID must be a positive safe integer for stats sync");
   }
 
   const pool = new Pool({
