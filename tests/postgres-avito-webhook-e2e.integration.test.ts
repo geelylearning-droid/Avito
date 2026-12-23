@@ -87,14 +87,12 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
       assert.ok(address&&typeof address==="object","HTTP ingress must bind an ephemeral localhost port");
       const webhookUrl="http://127.0.0.1:"+address.port+"/avito/webhook/"+ingressConfig.secret;
       try {
-        const firstDelivery=await fetch(webhookUrl,{
+        const concurrentDeliveries=await Promise.all(Array.from({length:8},()=>fetch(webhookUrl,{
           method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(rawWebhook),
-        });
-        assert.equal(firstDelivery.status,200,"valid webhook must be acknowledged after durable inbox commit");
-        const duplicateDelivery=await fetch(webhookUrl,{
-          method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(rawWebhook),
-        });
-        assert.equal(duplicateDelivery.status,200,"duplicate provider delivery remains safely acknowledged");
+        })));
+        assert.equal(concurrentDeliveries.length,8);
+        assert.ok(concurrentDeliveries.every(response=>response.status===200),
+          "concurrent duplicate deliveries must all be acknowledged after durable deduplication");
       } finally {
         await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
       }
