@@ -102,7 +102,7 @@ test("PostgreSQL webhook acceptance treats simultaneous primary-key and event-ke
   const result=await store.accept(event);
 
   assert.equal(result,"DUPLICATE");
-  assert.match(statements[0]!,/ON CONFLICT\\s+DO NOTHING/);
-  assert.doesNotMatch(statements[0]!,/ON CONFLICT\\s*\\(/);
+  assert.ok(statements[0]!.includes("ON CONFLICT DO NOTHING"));
+  assert.equal(statements[0]!.includes("ON CONFLICT("),false);
   assert.equal(call,2);
 });
