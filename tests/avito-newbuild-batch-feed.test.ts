@@ -39,7 +39,7 @@ function passport(status: "APPROVED" | "DRAFT" = "APPROVED"): PropertyPassportVe
       buildings: [{ id: "building-1", complexId: "complex-1", name: "Корпус 1" }],
       lots: [{ id: "lot-1", buildingId: "building-1", unitReference: "101" }],
       sources: [
-        { id: "inventory", kind: "AUTHORIZED_INVENTORY", authority: "AUTHORIZED_INVENTORY", evidenceClass: "A", title: "Inventory", accessStatus: "ALLOWED", registeredAt: asOf },
+        { id: "inventory", kind: "AUTHORIZED_INVENTORY", authority: "AUTHORIZED_INVENTORY", evidenceClass: "A", title: "Inventory", url: "https://example.com/inventory.csv", accessStatus: "ALLOWED", registeredAt: asOf },
       ],
       artifacts: [],
       evidence: [
