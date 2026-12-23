@@ -46,10 +46,14 @@ class MemoryConversationStore implements AvitoConversationStorage {
       .slice(input.offset, input.offset + input.limit);
   }
   async isConversationHistoryComplete(conversationId: string): Promise<boolean> {
-    return !this.incompleteHistory.has(conversationId);
+    const conversation=[...this.conversations.values()].find(record=>record.id===conversationId);
+    return conversation?.historyComplete ?? !this.incompleteHistory.has(conversationId);
   }
   async markConversationHistoryIncomplete(conversationId: string): Promise<void> {
     this.incompleteHistory.add(conversationId);
+    for (const [key,record] of this.conversations) {
+      if (record.id===conversationId) this.conversations.set(key,{...record,historyComplete:false});
+    }
   }
   async claimSyncLease(input: { owner: string }): Promise<boolean> {
     if (this.leaseOwner) return false;
@@ -133,29 +137,37 @@ test("sync reads Avito chat pages and persists encrypted history without CRM", a
   assert.equal(store.messages.size, 1);
   assert.deepEqual(calls, ["chats:0", "messages:0"]);
 
-  // Once a history cap has been recorded, ordinary incremental sync must not
-  // silently relabel that conversation as complete.
+  // A conversation created by a webhook is incomplete. A full history scan must
+  // continue past its known overlap and recover the older messages.
   const conversationId = conversations[0]!.id;
   await store.markConversationHistoryIncomplete(conversationId);
-  const stillIncomplete = await service.syncAccount({
+  providerHistory = [
+    ...Array.from({ length: 249 }, (_, index) => ({
+      id: "backfill-message-" + (index + 2), direction: "in" as const, type: "text",
+      created: 1790000500 - index, content: { text: "Backfilled message " + index },
+    })),
+    { id: "sync-message-1", direction: "in", type: "text", created: 1790000100, content: { text: "Synthetic enquiry" } },
+  ];
+  const backfill = await service.syncAccount({
     avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
   });
-  assert.equal(stillIncomplete.status, "PARTIAL");
-  assert.equal(stillIncomplete.errorCode, "MESSAGE_HISTORY_INCOMPLETE");
-  assert.equal(stillIncomplete.messagesInserted, 0);
+  assert.equal(backfill.status, "SUCCEEDED");
+  assert.equal(backfill.messagesInserted, 249);
+  assert.equal(store.messages.size, 250);
+  assert.equal([...store.conversations.values()][0]?.historyComplete, true);
 
-  // A new message followed by the last known message is the normal overlap window.
+  // Once backfill proves completeness, the next sync can safely stop at overlap.
   providerHistory = [
-    { id: "sync-message-2", direction: "in", type: "text", created: 1790000200, content: { text: "Second enquiry" } },
-    { id: "sync-message-1", direction: "in", type: "text", created: 1790000100, content: { text: "Synthetic enquiry" } },
+    { id: "sync-message-251", direction: "in", type: "text", created: 1790000500, content: { text: "New enquiry" } },
+    { id: "backfill-message-2", direction: "in", type: "text", created: 1790000200, content: { text: "Backfilled message 0" } },
   ];
   const incremental = await service.syncAccount({
     avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
   });
-  assert.equal(incremental.status, "PARTIAL");
-  assert.equal(incremental.errorCode, "MESSAGE_HISTORY_INCOMPLETE");
+  assert.equal(incremental.status, "SUCCEEDED");
   assert.equal(incremental.messagesInserted, 1);
-  assert.equal(store.messages.size, 2);
+  assert.equal(store.messages.size, 251);
+  assert.equal([...store.conversations.values()][0]?.historyComplete, true);
 });
 
 test("sync does not start a second worker while another owner holds the account lease", async () => {
@@ -229,7 +241,9 @@ test("history pagination cap remains durable across later incremental syncs", as
     avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
   });
   assert.equal(second.status, "PARTIAL");
-  assert.equal(second.errorCode, "MESSAGE_HISTORY_INCOMPLETE");
+  assert.equal(second.errorCode, "MESSAGE_HISTORY_LIMIT_REACHED");
   assert.equal(second.messagesInserted, 0);
+  assert.equal(second.messagesAlreadyPresent, 1000);
+  assert.equal([...store.conversations.values()][0]?.historyComplete, false);
   assert.equal(store.messages.size, 1100);
 });
