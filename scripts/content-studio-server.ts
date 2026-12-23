@@ -1000,6 +1000,31 @@ const passportCreateButton=document.getElementById("passport-create"),passportUp
 const passportStatus=document.getElementById("passport-workspace-status"),passportUploadFields=document.getElementById("passport-upload-fields"),passportReviewFields=document.getElementById("passport-review-fields");
 const passportMappingRows=document.getElementById("passport-mapping-rows"),passportCandidateResults=document.getElementById("passport-candidate-results"),passportVersionHistory=document.getElementById("passport-version-history");
 let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0,passportGenerationRequestSequence=0,passportMarketingProfileRequestSequence=0,passportPendingChangedLotIds=[],passportPendingChangedLotIdsVersion=0,passportPendingChangedLotIdsPassportId="";
+const passportPendingChangedLotStoragePrefix="avito2:passport-pending-changed-lots:";
+function passportPendingChangedLotStorageKey(passportId){return passportPendingChangedLotStoragePrefix+encodeURIComponent(passportId);}
+function passportPersistPendingChangedLots(){
+ if(!passportPendingChangedLotIds.length){passportClearPendingChangedLots(passportPendingChangedLotIdsPassportId);return;}
+ try{window.localStorage.setItem(passportPendingChangedLotStorageKey(passportPendingChangedLotIdsPassportId),JSON.stringify({passportId:passportPendingChangedLotIdsPassportId,version:passportPendingChangedLotIdsVersion,lotIds:passportPendingChangedLotIds}));}catch{}
+}
+function passportClearPendingChangedLots(passportId=passportPendingChangedLotIdsPassportId){
+ if(passportId){try{window.localStorage.removeItem(passportPendingChangedLotStorageKey(passportId));}catch{}}
+ if(!passportId||passportPendingChangedLotIdsPassportId===passportId){passportPendingChangedLotIds=[];passportPendingChangedLotIdsVersion=0;passportPendingChangedLotIdsPassportId="";}
+}
+function passportRestorePendingChangedLots(passportId,version,lots){
+ passportPendingChangedLotIds=[];passportPendingChangedLotIdsVersion=0;passportPendingChangedLotIdsPassportId="";
+ try{
+  const key=passportPendingChangedLotStorageKey(passportId),raw=window.localStorage.getItem(key);
+  if(!raw)return [];
+  const saved=JSON.parse(raw),available=new Set((lots||[]).map(lot=>lot.id).filter(Boolean));
+  if(saved?.passportId!==passportId||saved.version!==version||!Array.isArray(saved.lotIds)||saved.lotIds.some(id=>typeof id!=="string"||!available.has(id))||new Set(saved.lotIds).size!==saved.lotIds.length){window.localStorage.removeItem(key);return [];}
+  passportPendingChangedLotIds=[...saved.lotIds];passportPendingChangedLotIdsVersion=version;passportPendingChangedLotIdsPassportId=passportId;
+  return [...passportPendingChangedLotIds];
+ }catch{return [];}
+}
+function passportRenderPendingChangedLotAction(message){
+ if(!passportPendingChangedLotIds.length){passportInventoryReport.textContent=message;return;}
+ passportInventoryReport.innerHTML="<strong>"+esc(message)+"</strong><p><strong>Квартиры с изменениями:</strong> "+esc(passportPendingChangedLotIds.join(", "))+"</p><button class='copy' type='button' data-generate-changed-lots>Сгенерировать объявления только для изменившихся квартир ("+esc(passportPendingChangedLotIds.length)+")</button>";
+}
 const passportFactChoices=[
  {value:"COMPLEX|property.name",label:"Название ЖК",scope:"COMPLEX"},
  {value:"COMPLEX|property.description",label:"Описание ЖК",scope:"COMPLEX"},
@@ -1466,6 +1491,10 @@ async function passportGenerateBatch(lotIdsOverride){
    const counts=terminal.counts||{};
    status.textContent="Партия завершена: готово "+(counts.GENERATED||0)+", заблокировано "+(counts.BLOCKED||0)+", ошибок "+(counts.FAILED||0)+". Статус: "+terminal.status+".";
    await passportLoadBatchResults(terminal.batchId,0);
+   if(Array.isArray(lotIdsOverride)&&passportPendingChangedLotIdsPassportId===requestedPassportId&&passportPendingChangedLotIdsVersion===expectedPassportVersion&&selectedLotIds.length===passportPendingChangedLotIds.length&&selectedLotIds.every(id=>passportPendingChangedLotIds.includes(id))&&(counts.GENERATED||0)===selectedLotIds.length){
+    passportClearPendingChangedLots(requestedPassportId);
+    passportRenderPendingChangedLotAction("Все изменившиеся квартиры обработаны. Повторная выборочная генерация не требуется.");
+   }
   }
  }catch(error){
   if(requestSequence===passportGenerationRequestSequence)status.textContent=error instanceof Error?error.message:"Ошибка массовой генерации.";
@@ -2025,6 +2054,9 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   passportRenderManualFactOptions();
   passportRenderCopyLotOptions(true);
   passportRenderDocxArtifactOptions();passportRenderLeadMagnetChoices();
+  const restoredChangedLotIds=passportRestorePendingChangedLots(passportId,data.version.version,data.passport.lots||[]);
+  if(restoredChangedLotIds.length)passportRenderPendingChangedLotAction("Восстановлен список изменившихся квартир из предыдущего сеанса.");
+  else passportInventoryReport.textContent="";
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;
   passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+" · фактов "+(data.passport.facts||[]).length+".";
   if(passportArtifactId){try{await passportLoadStoredDocxExtraction(passportArtifactId);}catch(error){passportStatus.textContent="Паспорт открыт, но структуру документа восстановить не удалось: "+(error instanceof Error?error.message:"ошибка чтения документа");}}
@@ -2046,7 +2078,7 @@ passportApproveButton.addEventListener("click",async()=>{
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось утвердить паспорт.");
   if(passportWorkspaceState?.passportId!==passportId||passportWorkspaceState?.version!==expectedVersion)throw new Error("Паспорт изменился во время утверждения. Обновите рабочее пространство.");
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status;
-  if(passportPendingChangedLotIdsPassportId===passportId&&passportPendingChangedLotIdsVersion===expectedVersion)passportPendingChangedLotIdsVersion=data.version.version;
+  if(passportPendingChangedLotIdsPassportId===passportId&&passportPendingChangedLotIdsVersion===expectedVersion){passportPendingChangedLotIdsVersion=data.version.version;passportPersistPendingChangedLots();}
   passportRenderSubjectOptions();passportRenderApplicability();passportRenderManualFactOptions();passportRenderCopyLotOptions();passportRenderLeadMagnetChoices();
   await passportRefreshFactRegistry();await passportRefreshVersions();
   approvalStatus.textContent="Утверждена версия v"+data.version.version+".";
@@ -2216,7 +2248,11 @@ passportInventoryImportButton.addEventListener("click",async()=>{
   for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId)+"/inventory-file",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:file.name,contentBase64:btoa(binary),expectedVersion})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось импортировать квартирный реестр.");
-  if(data.duplicateFile){passportInventoryReport.textContent="Этот файл уже импортирован в паспорт. Новая версия не создавалась.";return;}
+  if(data.duplicateFile){
+   const restoredChangedIds=passportRestorePendingChangedLots(passportId,passportWorkspaceState.version,passportWorkspaceState.passport?.lots||[]);
+   passportRenderPendingChangedLotAction(restoredChangedIds.length?"Файл уже импортирован. Восстановлен список изменившихся квартир; повторный импорт не требуется.":"Этот файл уже импортирован в паспорт. Новая версия не создавалась; актуального списка для выборочной генерации нет.");
+   return;
+  }
   if(passportWorkspaceState?.passportId!==passportId||passportWorkspaceState?.version!==expectedVersion)throw new Error("Паспорт изменился во время импорта. Обновите рабочее пространство.");
   passportApproveButton.disabled=false;passportApproveButton.textContent="Утвердить текущую версию паспорта";document.getElementById("passport-approval-status").textContent="Импорт создал новую DRAFT-версию. Проверьте и утвердите её перед массовой генерацией.";
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";
@@ -2226,7 +2262,7 @@ passportInventoryImportButton.addEventListener("click",async()=>{
   const errorHtml=(data.errors||[]).map(item=>"<li>Строка "+esc(item.row)+": "+esc(item.message)+"</li>").join("");
   const warningHtml=(data.warnings||[]).map(item=>"<li>"+esc(item)+"</li>").join("");
   const changedIds=(data.changedLotIds||[]).map(id=>String(id));
-  passportPendingChangedLotIds=changedIds;passportPendingChangedLotIdsVersion=data.version.version;passportPendingChangedLotIdsPassportId=passportId;
+  passportPendingChangedLotIds=changedIds;passportPendingChangedLotIdsVersion=data.version.version;passportPendingChangedLotIdsPassportId=passportId;passportPersistPendingChangedLots();
   const changedSummary=changedIds.length
    ?"<p><strong>Квартиры с изменениями:</strong> "+esc(changedIds.join(", "))+"</p><button class='copy' type='button' data-generate-changed-lots>Сгенерировать объявления только для изменившихся квартир ("+esc(changedIds.length)+")</button>"
    :"<p>Изменений в характеристиках существующих квартир нет. Повторная генерация не требуется.</p>";
