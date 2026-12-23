@@ -11,6 +11,7 @@ export interface AvitoAutoloadValidationIssue {
 
 export interface AvitoAutoloadRecordValidation {
   valid: boolean;
+  complete: boolean;
   errors: AvitoAutoloadValidationIssue[];
   warnings: AvitoAutoloadValidationIssue[];
 }
@@ -238,6 +239,17 @@ export function validateAvitoAutoloadXmlRecord(
       continue;
     }
     const active = state.rule;
+    if (active) {
+      for (const warning of active.content.warnings) {
+        const title=typeof warning.title==="string"?warning.title:"Avito field warning";
+        const detail=typeof warning.content==="string"?warning.content:"";
+        warnings.push({
+          code:"AVITO_FIELD_WARNING",
+          tag:field.tag,
+          message:detail?title+": "+detail:title,
+        });
+      }
+    }
     if (!active || active.hidden) {
       if (!isEmpty(value)) {
         errors.push({ code: "FIELD_NOT_AVAILABLE", tag: field.tag, message: `${field.tag} is not available for the supplied category selections` });
@@ -251,5 +263,5 @@ export function validateAvitoAutoloadXmlRecord(
     if (!isEmpty(value)) validateScalar(field, active.content, value, errors, warnings);
   }
 
-  return { valid: errors.length === 0, errors, warnings };
+  return { valid: errors.length === 0, complete: errors.length === 0 && warnings.length === 0, errors, warnings };
 }

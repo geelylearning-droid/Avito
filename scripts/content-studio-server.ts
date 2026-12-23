@@ -3210,7 +3210,28 @@ const server = createServer(async (req, res) => {
       try {
         const schema=await avitoMcpAutoloadSchemaSource.autoloadCategoryFieldsByPath(raw.categoryPath as string[]);
         const validation=validateAvitoAutoloadXmlRecord(schema.fields,raw.values);
-        sendJson(res,200,{...validation,category:schema.node,format:"xml",source:"avito-mcp",readOnly:true});
+        const categoryAlert=schema.alert;
+        const alertType=categoryAlert?.type;
+        const alertTitle=typeof categoryAlert?.title==="string"?categoryAlert.title:"Avito category alert";
+        const alertDetail=typeof categoryAlert?.description==="string"?categoryAlert.description:"";
+        const alertIssue=categoryAlert?{
+          code:"AVITO_CATEGORY_ALERT",
+          tag:"",
+          message:alertDetail?alertTitle+": "+alertDetail:alertTitle,
+        }:undefined;
+        const errors=[...validation.errors,...(alertIssue&&alertType==="error"?[alertIssue]:[])];
+        const warnings=[...validation.warnings,...(alertIssue&&alertType!=="error"?[alertIssue]:[])];
+        sendJson(res,200,{
+          valid:errors.length===0,
+          complete:errors.length===0&&warnings.length===0,
+          errors,
+          warnings,
+          category:schema.node,
+          categoryAlert:categoryAlert??null,
+          format:"xml",
+          source:"avito-mcp",
+          readOnly:true,
+        });
       } catch {
         sendJson(res,502,{status:"UNAVAILABLE",error:"Avito category schema is temporarily unavailable for validation"});
       }

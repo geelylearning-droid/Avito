@@ -117,6 +117,28 @@ test("Avito XML validator fails closed on overlapping rules and reports unresolv
   ];
   const result = validateAvitoAutoloadXmlRecord(fields, { RoomType: "Студия", Developer: "Застройщик" });
   assert.equal(result.valid, false);
+  assert.equal(result.complete, false);
   assert.equal(result.errors[0]?.code, "FIELD_RULE_AMBIGUOUS");
   assert.equal(result.warnings[0]?.code, "FIELD_CATALOG_NOT_RESOLVED");
+});
+
+test("Avito XML validator distinguishes no known errors from a complete validation", () => {
+  const fields = [
+    field("Developer", [rule({
+      fieldType: "select", dataType: "string", isCatalog: true,
+      valuesLinkJson: "https://example.invalid/developers",
+      warnings: [{ title: "Catalog update", content: "Use current developer catalogue" }],
+    })]),
+  ];
+  const result = validateAvitoAutoloadXmlRecord(fields, {
+    Developer: "Developer A",
+    UnmappedTag: "unverified",
+  });
+  assert.equal(result.valid, true);
+  assert.equal(result.complete, false);
+  assert.deepEqual(result.warnings.map(issue => issue.code), [
+    "AVITO_FIELD_WARNING",
+    "FIELD_CATALOG_NOT_RESOLVED",
+    "UNKNOWN_FIELD_IGNORED",
+  ]);
 });
