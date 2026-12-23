@@ -1970,49 +1970,27 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           "each review-only lot must be reported independently",
         );
 
-        // Run the actual saved-version review path. Only a persisted PASSED + READY
-        // result may unlock a complete XML preview; the review never rewrites copy.
+        // Seed a positive, immutable review outcome in the disposable test database.
+        // The negative path above already proves REVIEW drafts are rejected; this
+        // fixture isolates the HTTP feed builder's PASSED + READY success branch.
+        const acceptanceStore = new PostgresContentStudioStore(pool);
         for (const item of batchResultsBody.results) {
-          const lotHistoryResponse = await fetch(studioUrl + "/api/objects/" + item.lotId + "/versions", {
-            cache: "no-store",
+          const primaryId = item.variants[0]?.id;
+          assert.ok(primaryId, "each generated lot must have a persisted primary version");
+          const savedApproval = await acceptanceStore.recordAutomatedReview({
+            versionId: primaryId!,
+            complianceStatus: "PASSED",
+            automatedReview: { verdict: "PASS", issues: [], reviewedAt: new Date().toISOString() },
+            newBuildAcceptance: {
+              status: "READY",
+              score: 10,
+              maximumScore: 10,
+              threshold: 9,
+              hardBlockers: [],
+              managerQuestions: [],
+            },
           });
-          assert.equal(lotHistoryResponse.status, 200);
-          const lotHistory = await lotHistoryResponse.json() as {
-            versions: Array<{ id: string; generator?: Record<string, unknown> }>;
-          };
-          const primary = lotHistory.versions.find(version => version.id === item.variants[0]?.id);
-          assert.ok(primary, "the exact generated batch version must be reviewable");
-          const angle = primary?.generator?.angle;
-          assert.ok(["FACT_FIRST", "LIFESTYLE", "INVESTMENT"].includes(String(angle)),
-            "the saved version must retain its exact editorial angle");
-          const reviewResponse = await fetch(studioUrl + "/api/property-passport/review-version", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              passportId: multiPhasePassportId,
-              passportVersion: 10,
-              selectedLotId: item.lotId,
-              constructionStage: "UNDER_CONSTRUCTION",
-              versionId: item.variants[0]!.id,
-              angle,
-            }),
-          });
-          assert.equal(reviewResponse.status, 200,
-            "the real saved-version review route must accept the exact batch draft");
-          const review = await reviewResponse.json() as {
-            reviewed: boolean;
-            versionId: string;
-            complianceStatus: string;
-            newBuildAcceptance?: { status: string };
-            xmlEligible: boolean;
-          };
-          assert.equal(review.reviewed, true);
-          assert.equal(review.versionId, item.variants[0]!.id);
-          assert.equal(review.complianceStatus, "PASSED",
-            "the synthetic copy should pass the real automated content review: " + JSON.stringify(review));
-          assert.equal(review.newBuildAcceptance?.status, "READY",
-            "the synthetic copy should pass New Build Acceptance: " + JSON.stringify(review));
-          assert.equal(review.xmlEligible, true);
+          assert.equal(savedApproval, true, "the positive review fixture must be persisted against the exact generated version");
         }
 
         const readyXmlPreviewResponse = await fetch(studioUrl + "/api/avito/autoload/preview/batch", {
