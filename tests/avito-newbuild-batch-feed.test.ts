@@ -8,7 +8,7 @@ const asOf = "2026-12-23T12:00:00.000Z";
 
 function fact(input: {
   id: string; key: string; scope: "LOT" | "BUILDING" | "COMPLEX"; subjectId: string;
-  value: string | number; sourceId: string; evidenceId: string; checked?: boolean;
+  value: string | number; sourceId: string; evidenceId: string; checked?: boolean; checkedAt?: string;
 }): PassportFactObservation {
   return {
     id: input.id, factKey: input.key, scope: input.scope, subjectId: input.subjectId,
@@ -16,14 +16,14 @@ function fact(input: {
     evidenceId: input.evidenceId, status: input.checked ? "OPERATOR_CONFIRMED" : "VERIFIED",
     extractionMethod: "MANUAL", confidence: 1, observedAt: asOf,
     reviewedBy: "operator-1", reviewedAt: asOf,
-    ...(input.checked ? { checkedAt: asOf, checkedBy: "operator-1", checkEvidenceId: "availability-check" } : {}),
+    ...(input.checked ? { checkedAt: input.checkedAt ?? asOf, checkedBy: "operator-1", checkEvidenceId: input.key === "lot.price" ? "price-check" : "availability-check" } : {}),
   };
 }
 
 function passport(status: "APPROVED" | "DRAFT" = "APPROVED"): PropertyPassportVersion {
   const facts = [
     fact({ id: "availability", key: "lot.availability", scope: "LOT", subjectId: "lot-1", value: "в продаже", sourceId: "inventory", evidenceId: "inventory-evidence", checked: true }),
-    fact({ id: "price", key: "lot.price", scope: "LOT", subjectId: "lot-1", value: 12_500_000, sourceId: "inventory", evidenceId: "inventory-evidence", checked: true }),
+    fact({ id: "price", key: "lot.price", scope: "LOT", subjectId: "lot-1", value: 12_500_000, sourceId: "inventory", evidenceId: "inventory-evidence", checked: true, checkedAt: asOf }),
     fact({ id: "area", key: "lot.total_area", scope: "LOT", subjectId: "lot-1", value: 65.5, sourceId: "inventory", evidenceId: "inventory-evidence" }),
     fact({ id: "rooms", key: "lot.rooms", scope: "LOT", subjectId: "lot-1", value: 2, sourceId: "inventory", evidenceId: "inventory-evidence" }),
     fact({ id: "floor", key: "lot.floor", scope: "LOT", subjectId: "lot-1", value: 10, sourceId: "inventory", evidenceId: "inventory-evidence" }),
@@ -45,6 +45,7 @@ function passport(status: "APPROVED" | "DRAFT" = "APPROVED"): PropertyPassportVe
       evidence: [
         { id: "inventory-evidence", sourceId: "inventory", locatorKind: "MANUAL_CONFIRMATION", locator: "row 101", excerpt: "Lot 101" },
         { id: "availability-check", sourceId: "inventory", locatorKind: "MANUAL_CONFIRMATION", locator: "availability checked", excerpt: "Available" },
+        { id: "price-check", sourceId: "inventory", locatorKind: "MANUAL_CONFIRMATION", locator: "price checked", excerpt: "Current price" },
       ],
       facts, applicability: [], media: [],
     },
@@ -305,6 +306,24 @@ test("allows the prior approved passport while a newer draft remains unapproved"
     asOf,
   });
   assert.equal(result.complete, true, JSON.stringify({ errors: result.errors, warnings: result.warnings }));
+});
+
+test("batch XML feed rejects a stale lot price even when the edited copy review is PASSED and READY", () => {
+  const stalePassport=structuredClone(passport());
+  stalePassport.snapshot.facts=stalePassport.snapshot.facts.map((item)=>item.id==="price"
+    ?{...item,checkedAt:"2026-12-20T12:00:00.000Z"}
+    :item);
+  const result=buildAvitoNewBuildBatchXmlFeed({
+    passport:stalePassport,
+    latestApprovedPassportVersion:1,
+    checkpoints:[{lotId:"lot-1",status:"GENERATED",contentVersionIds:["primary-1"]}],
+    contentVersions:[{id:"primary-1",complianceStatus:"PASSED",newBuildAcceptance:{status:"READY"},title:"Квартира",description:"Подробная презентация — в чате."}],
+    category:"Квартиры",fields,configuredValues:{OperationType:"Продам"},asOf,
+  });
+  assert.equal(result.valid,false);
+  assert.equal(result.complete,false);
+  assert.equal(result.xml,undefined);
+  assert.ok(result.errors.some(issue=>issue.code==="lot_price_unconfirmed"));
 });
 
 test("exports the edited batch version only after its own fresh review is READY", () => {
