@@ -52,7 +52,7 @@ test("current and reopened listing cards can export the visible draft as editabl
 
 test("passport copy actions copy visible fields without checking saved history or review status", () => {
   const handlerStart = source.indexOf('const copyButton=target?.closest("button[data-copy-passport]")');
-  const handlerEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-save]")', handlerStart);
+  const handlerEnd = source.indexOf('const reviewButton=target?.closest("button[data-passport-edit-review]")', handlerStart);
   const handler = source.slice(handlerStart, handlerEnd);
   assert.ok(source.includes("async function passportWriteClipboardText(value)"), "copy must provide a compatibility helper");
   assert.ok(source.includes('document.execCommand("copy")'), "copy must fall back when the Clipboard API is unavailable or denied");
@@ -72,7 +72,7 @@ test("passport copywriter preparation has one unambiguous module import", () => 
 
 test("saving an edited variant does not rerun or require automated acceptance", () => {
   const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
-  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/synthetic-demo")', routeStart);
+  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-version")', routeStart);
   const route = source.slice(routeStart, routeEnd);
   assert.ok(route.includes("contentStore.updateVersion"), "edited text must be saved as an immutable successor");
   assert.ok(!route.includes("createReviewedVariants"), "saving an edit must not run Copy Critic or New Build Acceptance");
