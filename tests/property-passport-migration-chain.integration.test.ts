@@ -566,6 +566,44 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           reviewedBy: "manager-acceptance",
           reviewedAt,
         },
+        {
+          id: "fact-availability-lot-one",
+          factKey: "lot.availability",
+          scope: "LOT" as const,
+          subjectId: lotOneId,
+          rawValue: "В продаже",
+          normalizedValue: "AVAILABLE",
+          sourceId,
+          evidenceId: "evidence-availability-lot-one",
+          status: "VERIFIED" as const,
+          extractionMethod: "MANUAL" as const,
+          confidence: 1,
+          observedAt: reviewedAt,
+          reviewedBy: "manager-acceptance",
+          reviewedAt,
+          checkedAt: reviewedAt,
+          checkedBy: "manager-acceptance",
+          checkEvidenceId: "evidence-availability-check-lot-one",
+        },
+        {
+          id: "fact-availability-lot-two",
+          factKey: "lot.availability",
+          scope: "LOT" as const,
+          subjectId: lotTwoId,
+          rawValue: "В продаже",
+          normalizedValue: "AVAILABLE",
+          sourceId,
+          evidenceId: "evidence-availability-lot-two",
+          status: "VERIFIED" as const,
+          extractionMethod: "MANUAL" as const,
+          confidence: 1,
+          observedAt: reviewedAt,
+          reviewedBy: "manager-acceptance",
+          reviewedAt,
+          checkedAt: reviewedAt,
+          checkedBy: "manager-acceptance",
+          checkEvidenceId: "evidence-availability-check-lot-two",
+        },
       ];
       const applicability = [
         {
@@ -603,6 +641,10 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         ["evidence-courtyard", "complex.courtyard"],
         ["evidence-elevators", "building.elevators"],
         ["evidence-area", "lot.total_area"],
+        ["evidence-availability-lot-one", "lot/1-101/availability"],
+        ["evidence-availability-check-lot-one", "lot/1-101/availability-recheck"],
+        ["evidence-availability-lot-two", "lot/2-202/availability"],
+        ["evidence-availability-check-lot-two", "lot/2-202/availability-recheck"],
         ["evidence-app-courtyard", "applicability/complex-courtyard"],
         ["evidence-app-elevators", "applicability/building-elevators"],
       ].map(([id, locator]) => ({
@@ -691,7 +733,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "history may identify drafts based on the latest passport snapshot without blocking export");
 
       const normalizedFacts = await passportStore.listNormalizedFacts(multiPhasePassportId, { limit: 20 });
-      assert.equal(normalizedFacts.total, 3);
+      assert.equal(normalizedFacts.total, 5);
       assert.deepEqual(new Set(normalizedFacts.facts.map(item => item.scope)),
         new Set(["COMPLEX", "BUILDING", "LOT"]));
       assert.ok(normalizedFacts.facts.every(item => item.version === 3),
@@ -699,7 +741,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal(normalizedFacts.facts.find(item => item.factKey === "building.elevators")?.normalizedValue, 2,
         "JSONB must preserve numeric normalized values");
       const historicalNormalizedFacts = await passportStore.listNormalizedFacts(multiPhasePassportId, { version: 2, limit: 20 });
-      assert.equal(historicalNormalizedFacts.total, 3);
+      assert.equal(historicalNormalizedFacts.total, 5);
       assert.ok(historicalNormalizedFacts.facts.every(item => item.version === 2),
         "an explicit historical query must read version 2 rather than silently returning the latest snapshot");
 
@@ -707,7 +749,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "SELECT fact_id, passport_version FROM property_passport_latest_facts WHERE passport_id=$1 ORDER BY fact_id",
         [multiPhasePassportId],
       );
-      assert.equal(latestView.rowCount, 3);
+      assert.equal(latestView.rowCount, 5);
       assert.ok(latestView.rows.every(row => Number(row.passport_version) === 3));
 
       const historicalApplicability = await pool.query<{ applicability_id: string; target_scope: string; target_subject_id: string }>(
