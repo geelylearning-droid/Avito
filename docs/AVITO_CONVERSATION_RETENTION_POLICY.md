@@ -85,7 +85,7 @@ This document is a decision draft only. There is no retention scheduler, TTL, pu
 
 ## 9. Read-only age review (implemented; not a purge preview)
 
-A bounded read-only age inventory is available as `npm run avito:retention-review`. It requires `DATABASE_URL` and an explicit `AVITO_RETENTION_REVIEW_CUTOFFS` JSON object with four UTC timestamps:
+A bounded read-only age inventory is available as `npm run avito:retention-review`. It requires `DATABASE_URL` and an explicit `AVITO_RETENTION_REVIEW_CUTOFFS` JSON object with four UTC timestamps. The report separates message bodies from message identifiers, and conversation metadata from encrypted conversation identifiers; these are separate data/envelope classes even though they currently share row-level timestamps:
 
 ```json
 {
@@ -96,6 +96,6 @@ A bounded read-only age inventory is available as `npm run avito:retention-revie
 }
 ```
 
-The example dates illustrate the input format only; they are not recommended or approved retention periods. The command runs inside a PostgreSQL `READ ONLY` transaction and reports aggregate counts by data class/status. It separately reports pending, retry, processing and dead-letter webhook rows, and running sync rows. It never outputs record IDs, account IDs, ciphertext or message content.
+The example dates illustrate the input format only; they are not recommended or approved retention periods. The command runs inside a PostgreSQL `READ ONLY` transaction and reports aggregate counts by data class/status. Message-body counts include only rows with a stored encrypted body; message-identifier counts include all message rows. Conversation metadata and chat-identifier counts currently use the same last-message timestamp as an age proxy, not a separately approved lifecycle event. Processed webhook payloads are counted separately from pending, retry, processing and dead-letter operational rows; running sync rows are also reported. It never outputs record IDs, account IDs, ciphertext or message content.
 
 **Important:** rows older than a supplied cutoff are age matches only, not deletion candidates. The current schema has no legal/privacy-hold registry and the report cannot assess backup retention, restore reconciliation, provider replay horizons or case-specific exceptions. The output explicitly states `deletionAllowed: false`. No deletion, mutation, decryption or scheduling is performed.
