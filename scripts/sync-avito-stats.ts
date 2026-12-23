@@ -53,8 +53,11 @@ async function main(): Promise<void> {
     });
     console.log(JSON.stringify({ status: "SUCCEEDED", transport: "avito-mcp", ...result }, null, 2));
   } finally {
-    await closeRuntime?.();
-    await pool.end();
+    try {
+      await closeRuntime?.();
+    } finally {
+      await pool.end();
+    }
   }
 }
 
