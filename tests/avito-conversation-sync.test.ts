@@ -46,10 +46,14 @@ class MemoryConversationStore implements AvitoConversationStorage {
       .slice(input.offset, input.offset + input.limit);
   }
   async isConversationHistoryComplete(conversationId: string): Promise<boolean> {
-    return !this.incompleteHistory.has(conversationId);
+    const conversation=[...this.conversations.values()].find(record=>record.id===conversationId);
+    return conversation?.historyComplete ?? !this.incompleteHistory.has(conversationId);
   }
   async markConversationHistoryIncomplete(conversationId: string): Promise<void> {
     this.incompleteHistory.add(conversationId);
+    for (const [key,record] of this.conversations) {
+      if (record.id===conversationId) this.conversations.set(key,{...record,historyComplete:false});
+    }
   }
   async claimSyncLease(input: { owner: string }): Promise<boolean> {
     if (this.leaseOwner) return false;
@@ -143,6 +147,7 @@ test("sync reads Avito chat pages and persists encrypted history without CRM", a
   assert.equal(stillIncomplete.status, "PARTIAL");
   assert.equal(stillIncomplete.errorCode, "MESSAGE_HISTORY_INCOMPLETE");
   assert.equal(stillIncomplete.messagesInserted, 0);
+  assert.equal([...store.conversations.values()][0]?.historyComplete, false);
 
   // A new message followed by the last known message is the normal overlap window.
   providerHistory = [
@@ -231,5 +236,6 @@ test("history pagination cap remains durable across later incremental syncs", as
   assert.equal(second.status, "PARTIAL");
   assert.equal(second.errorCode, "MESSAGE_HISTORY_INCOMPLETE");
   assert.equal(second.messagesInserted, 0);
+  assert.equal([...store.conversations.values()][0]?.historyComplete, false);
   assert.equal(store.messages.size, 1100);
 });
