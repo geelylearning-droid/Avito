@@ -41,11 +41,11 @@ export function validateContent(
     if (!value) return false;
     if (body.includes(value)) return true;
     const number = normalizedNumber(value);
-    return !!number && body.replace(",", ".").includes(number);
+    return !!number && body.replace(/,/g, ".").includes(number);
   };
   const semanticRequirements: Array<[string, string[], string[]]> = [
-    ["rooms", ["rooms"], ["комнат", "комн."]],
-    ["areaM2", ["areaM2"], ["м²", "кв. м", "площад"]],
+    ["rooms", ["rooms", "roomCount", "bedroomOneAreaM2", "bedroomTwoAreaM2"], ["комнат", "комн.", "спальн"]],
+    ["areaM2", ["areaM2", "kitchenAreaM2", "bedroomAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "kitchenLivingAreaM2"], ["м²", "кв. м", "площад"]],
     ["floor", ["floor"], ["этаж"]],
     ["complex", ["complex"], ["жилой комплекс", "жк "]],
     ["address", ["address"], ["адрес", "улиц", "проспект"]],
