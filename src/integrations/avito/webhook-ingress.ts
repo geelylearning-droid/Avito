@@ -118,8 +118,9 @@ export async function handleAvitoWebhookIngress(
     }
     await uniformOk(res,startedAt);
   } catch {
-    // A durable-commit failure must not be acknowledged as accepted. The
-    // provider can retry; scheduled read-only reconciliation remains the fallback.
+    // A durable-commit failure must not be acknowledged as accepted.
+    // Avito's public callback docs do not specify delivery retry semantics;
+    // scheduled read-only reconciliation is the recovery fallback.
     await uniformOk(res,startedAt,503);
   }
   return true;
