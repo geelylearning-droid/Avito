@@ -471,3 +471,10 @@ No retention duration or deletion behavior has been selected. Do not implement a
 - Pending/retry events, active leases, unresolved dead letters, legal/privacy holds and restore reconciliation are explicit deletion safeguards.
 - Actual cleanup remains out of scope until owner-approved periods, provider retry/replay horizons, privacy/legal review, deletion-ledger/restore behavior, dry-run evidence and a separately approved execution path are in place.
 - No TTL, purge endpoint, cleanup worker, deletion ledger, legal-hold store, automated re-encryption or key destruction was added. Existing encryption-key inventory remains read-only.
+
+
+## Encryption key inventory checkpoint — 2026-12-23
+
+Added `npm run avito:encryption-key-audit` and its aggregate query port. It runs inside a PostgreSQL `READ ONLY` transaction and counts key-version usage across conversation ID envelopes, message ID envelopes, encrypted message bodies and webhook inbox payloads. The query does not select ciphertext, provider IDs, account IDs, message bodies or key material. Missing version metadata is reported as `<missing>`; the command cannot decrypt, re-encrypt, delete data or authorize retirement.
+
+Exact code head `8c28115b9a1686e034d8b29e9705c8132245d028): TypeScript passed; 1,558 tests total, 1,557 passed, 0 failed, 1 skipped; repository sanity, Avito MCP offline sidecar health and full-history secret scan passed. This validates the offline audit implementation only; the audit command was not run against a database. No key retirement, data mutation, OpenAI API request, live Avito account call, merge or deployment occurred.
