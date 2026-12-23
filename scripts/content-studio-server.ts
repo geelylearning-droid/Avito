@@ -1389,6 +1389,8 @@ async function passportLoadBatchResults(batchId,offset=0){
   results.innerHTML=similaritySummary+exportAction+(cards||'<p class="hint">На этой странице пока нет результатов.</p>');
   if(data.totalCount>data.limit)results.insertAdjacentHTML("beforeend",pager);
   wireCriticFeedback(results);
+  const xmlTools=results.querySelector("[data-batch-xml-tools]");
+  if(xmlTools&&passportBatchXmlCategoryPaths.has(batchId))void passportLoadBatchXmlCategories(xmlTools);
  }catch(error){
   status.textContent=error instanceof Error?error.message:"Не удалось загрузить результаты партии.";
  }
@@ -1611,6 +1613,7 @@ async function passportLoadBatchXmlCategories(container){
   const categories=Array.isArray(data.categories)?data.categories:[];
   if(!categories.length)throw new Error("Avito не вернул доступные категории.");
   const selectedPath=[];
+  let restoringSavedPath=true;
   function appendLevel(nodes,depth){
    const wrapper=document.createElement("label");
    wrapper.className="hint";
@@ -1654,14 +1657,22 @@ async function passportLoadBatchXmlCategories(container){
     previewButton.disabled=false;
     status.textContent="Категория выбрана: "+selectedPath.join(" / ")+". Можно проверить всю партию.";
    });
-   const savedName=savedPath[depth];
+   const savedName=restoringSavedPath?savedPath[depth]:undefined;
    if(savedName){
     const savedIndex=nodes.findIndex(node=>node.name===savedName);
     if(savedIndex>=0){select.value=String(savedIndex);select.dispatchEvent(new Event("change"));}
    }
   }
   appendLevel(categories,0);
-  status.textContent="Выберите точную категорию Avito для всех квартир партии.";
+  restoringSavedPath=false;
+  if(savedPath.length&&selectedPath.length!==savedPath.length)passportBatchXmlCategoryPaths.delete(batchId);
+  if(container.dataset.categoryPath){
+   status.textContent="Категория выбрана: "+selectedPath.join(" / ")+". Можно проверить всю партию.";
+  }else if(savedPath.length){
+   status.textContent="Сохранённый путь категории недоступен. Выберите категорию заново.";
+  }else{
+   status.textContent="Выберите точную категорию Avito для всех квартир партии.";
+  }
  }catch(error){
   status.textContent=error instanceof Error?error.message:"Не удалось загрузить категории Avito.";
  }
