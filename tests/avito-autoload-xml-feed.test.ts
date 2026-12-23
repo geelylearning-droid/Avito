@@ -77,7 +77,7 @@ test("Avito XML feed rejects XML 1.0 control characters instead of silently omit
     category:"Квартиры",
     values:{
       Title:"Квартира 48 м²",
-      Description:"Текст объявления\\u0001 с недопустимым управляющим символом",
+      Description:"Текст объявления\u0001 с недопустимым управляющим символом",
     },
   }]);
   assert.equal(result.valid,false);
