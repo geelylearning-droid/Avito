@@ -75,8 +75,8 @@ test("builds a complete XML feed from the exact approved passport version and pe
     passport: passport(),
     checkpoints: [{ lotId: "lot-1", status: "GENERATED", contentVersionIds: ["primary-1", "secondary-1"] }],
     contentVersions: [
-      { id: "primary-1", title: "2-комнатная квартира 65,5 м²", description: "Квартира в ЖК Северный. Подробная презентация — в чате." },
-      { id: "secondary-1", title: "Secondary", description: "Not exported" },
+      { id: "primary-1", complianceStatus: "PASSED", newBuildAcceptance: { status: "READY" }, title: "2-комнатная квартира 65,5 м²", description: "Квартира в ЖК Северный. Подробная презентация — в чате." },
+      { id: "secondary-1", complianceStatus: "PASSED", newBuildAcceptance: { status: "READY" }, title: "Secondary", description: "Not exported" },
     ],
     category: "Квартиры",
     fields,
@@ -93,6 +93,46 @@ test("builds a complete XML feed from the exact approved passport version and pe
   assert.doesNotMatch(result.xml ?? "", /Secondary/);
 });
 
+
+test("blocks XML when primary draft compliance is not PASSED", () => {
+  const result = buildAvitoNewBuildBatchXmlFeed({
+    passport: passport(),
+    checkpoints: [{ lotId: "lot-1", status: "GENERATED", contentVersionIds: ["primary-1"] }],
+    contentVersions: [{
+      id: "primary-1", title: "Квартира", description: "Описание",
+      complianceStatus: "REVIEW", newBuildAcceptance: { status: "READY" },
+    }],
+    category: "Квартиры",
+    fields,
+    configuredValues: { OperationType: "Продам" },
+    asOf,
+  });
+  assert.equal(result.complete, false);
+  assert.equal(result.xml, undefined);
+  assert.ok(result.errors.some(issue => issue.code === "CONTENT_COMPLIANCE_NOT_PASSED" && issue.lotId === "lot-1"));
+});
+
+test("blocks XML unless the persisted new-build copy acceptance is READY", () => {
+  for (const acceptance of [undefined, { status: "NOT_READY" }, { status: "NEEDS_DATA" }]) {
+    const result = buildAvitoNewBuildBatchXmlFeed({
+      passport: passport(),
+      checkpoints: [{ lotId: "lot-1", status: "GENERATED", contentVersionIds: ["primary-1"] }],
+      contentVersions: [{
+        id: "primary-1", title: "Квартира", description: "Описание",
+        complianceStatus: "PASSED",
+        ...(acceptance ? { newBuildAcceptance: acceptance } : {}),
+      }],
+      category: "Квартиры",
+      fields,
+      configuredValues: { OperationType: "Продам" },
+      asOf,
+    });
+    assert.equal(result.complete, false);
+    assert.equal(result.xml, undefined);
+    assert.ok(result.errors.some(issue => issue.code === "NEWBUILD_COPY_NOT_READY" && issue.lotId === "lot-1"));
+  }
+});
+
 test("does not silently omit blocked, failed or pending lots from a batch feed", () => {
   const result = buildAvitoNewBuildBatchXmlFeed({
     passport: passport(),
@@ -100,7 +140,7 @@ test("does not silently omit blocked, failed or pending lots from a batch feed",
       { lotId: "lot-1", status: "GENERATED", contentVersionIds: ["primary-1"] },
       { lotId: "lot-2", status: "FAILED", contentVersionIds: [] },
     ],
-    contentVersions: [{ id: "primary-1", title: "Квартира", description: "Описание" }],
+    contentVersions: [{ id: "primary-1", complianceStatus: "PASSED", newBuildAcceptance: { status: "READY" }, title: "Квартира", description: "Описание" }],
     category: "Квартиры",
     fields,
     configuredValues: { OperationType: "Продам" },
@@ -115,7 +155,7 @@ test("requires the exact passport version used for feed generation to be approve
   const result = buildAvitoNewBuildBatchXmlFeed({
     passport: passport("DRAFT"),
     checkpoints: [{ lotId: "lot-1", status: "GENERATED", contentVersionIds: ["primary-1"] }],
-    contentVersions: [{ id: "primary-1", title: "Квартира", description: "Описание" }],
+    contentVersions: [{ id: "primary-1", complianceStatus: "PASSED", newBuildAcceptance: { status: "READY" }, title: "Квартира", description: "Описание" }],
     category: "Квартиры",
     fields,
     configuredValues: { OperationType: "Продам" },
@@ -170,8 +210,8 @@ test("builds two distinct apartment records without cross-lot fact or copy conta
       { lotId: "lot-2", status: "GENERATED", contentVersionIds: ["primary-2"] },
     ],
     contentVersions: [
-      { id: "primary-1", title: "Двухкомнатная квартира 65,5 м²", description: "Лот 101. Цена 12,5 млн ₽." },
-      { id: "primary-2", title: "Однокомнатная квартира 42,25 м²", description: "Лот 204. Цена 8,9 млн ₽." },
+      { id: "primary-1", complianceStatus: "PASSED", newBuildAcceptance: { status: "READY" }, title: "Двухкомнатная квартира 65,5 м²", description: "Лот 101. Цена 12,5 млн ₽." },
+      { id: "primary-2", complianceStatus: "PASSED", newBuildAcceptance: { status: "READY" }, title: "Однокомнатная квартира 42,25 м²", description: "Лот 204. Цена 8,9 млн ₽." },
     ],
     category: "Квартиры",
     fields,
@@ -208,7 +248,7 @@ test("repeated batch preview is deterministic and duplicate lot checkpoints are 
   const input = {
     passport: passport(),
     checkpoints: [{ lotId: "lot-1", status: "GENERATED" as const, contentVersionIds: ["primary-1"] }],
-    contentVersions: [{ id: "primary-1", title: "Квартира 65,5 м²", description: "Подробная презентация — в чате." }],
+    contentVersions: [{ id: "primary-1", complianceStatus: "PASSED", newBuildAcceptance: { status: "READY" }, title: "Квартира 65,5 м²", description: "Подробная презентация — в чате." }],
     category: "Квартиры",
     fields,
     configuredValues: { OperationType: "Продам" },
