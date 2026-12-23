@@ -47,7 +47,7 @@ The effective claim batch is `min(AVITO_WEBHOOK_WORKER_BATCH_SIZE, AVITO_WEBHOOK
 
 The web service also needs `DATABASE_URL`, `AVITO_CONVERSATION_HMAC_KEY`, `AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64`, and the same key version. It separately requires `AVITO_WEBHOOK_SECRET` and may set `AVITO_WEBHOOK_PATH` (default `/avito/webhook`) to expose the guarded ingress route.
 
-`AVITO_WEBHOOK_SECRET` is an application-owned route guard; it is not an Avito-defined cryptographic sender signature. Do not describe it as provider-authenticated webhook signing.
+`AVITO_WEBHOOK_SECRET` is an application-owned route guard; it is not an Avito-defined cryptographic sender signature. Do not describe it as provider-authenticated webhook signing. It must contain at least 32 UTF-8 bytes; use a cryptographically random value (for example, 32 random bytes encoded as hex), keep it private, and expose the endpoint only over HTTPS. Because it is carried in the callback URL path, configure proxy/access logs to redact that path segment.
 
 ## Lifecycle and failure behavior
 
