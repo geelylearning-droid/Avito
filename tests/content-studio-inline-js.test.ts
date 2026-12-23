@@ -70,4 +70,9 @@ test("Avito conversations workspace browser JavaScript is syntactically valid", 
   );
   assert.ok(html.includes('fetch("/api/avito/conversations?limit="'));
   assert.ok(html.includes('fetch("/api/avito/conversations/"+encodeURIComponent(selectedId)'));
+  assert.ok(html.includes("node.textContent=value"), "buyer-controlled text must be rendered as text, not HTML");
+  assert.ok(!html.includes(".innerHTML"), "conversation content must never be injected as HTML");
+  assert.ok(html.includes("[...data.messages].reverse()"), "newest-first API pages must render chronologically");
+  assert.ok(html.includes("messagesNode.prepend(pageFragment)"), "older pages must prepend without reversing the conversation");
+  assert.ok(html.includes("История неполная или требует досинхронизации"));
 });
