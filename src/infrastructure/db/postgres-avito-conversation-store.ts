@@ -175,6 +175,44 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
     });
   }
 
+  async getConversationById(input: { avitoAccountId: number; conversationId: string }): Promise<AvitoConversationRecord | null> {
+    if (!Number.isSafeInteger(input.avitoAccountId) || input.avitoAccountId <= 0 ||
+        !input.conversationId.trim() || input.conversationId.length > 128) {
+      throw new Error("Avito conversation lookup identity is invalid");
+    }
+    const result = await this.pool.query<{
+      id:string; avito_account_id:string; provider_chat_ref_hash:string; provider_chat_id_ciphertext:Buffer;
+      provider_chat_id_nonce:Buffer|null; provider_chat_id_auth_tag:Buffer|null; provider_chat_id_key_version:string|null;
+      history_complete:boolean; listing_id:string|null; listing_external_item_id:string|null; chat_type:string|null;
+      provider_created_at:string|null; provider_updated_at:string|null; last_message_at:string|null;
+    }>(
+      `SELECT id,avito_account_id::text,provider_chat_ref_hash,provider_chat_id_ciphertext,
+        provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version,history_complete,
+        listing_id,listing_external_item_id,chat_type,provider_created_at::text,provider_updated_at::text,last_message_at::text
+       FROM avito_conversations WHERE avito_account_id=$1 AND id=$2`,
+      [input.avitoAccountId,input.conversationId],
+    );
+    const row=result.rows[0];
+    if (!row) return null;
+    if (!row.provider_chat_id_nonce || !row.provider_chat_id_auth_tag || !row.provider_chat_id_key_version) {
+      throw new Error("Stored Avito conversation has no decryptable provider ID envelope; re-sync is required");
+    }
+    return {
+      id:row.id,avitoAccountId:Number(row.avito_account_id),conversationRefHash:row.provider_chat_ref_hash,
+      providerChatId:{
+        ciphertext:row.provider_chat_id_ciphertext,nonce:row.provider_chat_id_nonce,
+        authTag:row.provider_chat_id_auth_tag,keyVersion:row.provider_chat_id_key_version,
+      },
+      ...(row.listing_id?{listingId:row.listing_id}:{}),
+      ...(row.listing_external_item_id?{listingExternalItemId:row.listing_external_item_id}:{}),
+      ...(row.chat_type?{chatType:row.chat_type}:{}),
+      ...(row.provider_created_at?{providerCreatedAt:row.provider_created_at}:{}),
+      ...(row.provider_updated_at?{providerUpdatedAt:row.provider_updated_at}:{}),
+      ...(row.last_message_at?{lastMessageAt:row.last_message_at}:{}),
+      historyComplete:row.history_complete,
+    };
+  }
+
   async listMessages(input: { conversationId: string; limit: number; offset: number }): Promise<AvitoConversationMessageRecord[]> {
     if (!input.conversationId.trim() || !Number.isSafeInteger(input.limit) || input.limit < 1 ||
         input.limit > 100 || !Number.isSafeInteger(input.offset) || input.offset < 0 || input.offset > 100_000) {
