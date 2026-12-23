@@ -2619,20 +2619,24 @@ const server = createServer(async (req, res) => {
           !Number.isSafeInteger(offset) || offset < 0 || offset > 100_000) {
         sendJson(res, 400, { error: "Некорректная пагинация переписок." }); return;
       }
-      const conversations = await avitoConversationStore.listConversations({ avitoAccountId: avitoConversationAccountId, limit, offset });
-      sendJson(res, 200, {
-        conversations: conversations.map(conversation => ({
-          id: conversation.id,
-          ...(conversation.listingId ? { listingId: conversation.listingId } : {}),
-          ...(conversation.listingExternalItemId ? { listingExternalItemId: conversation.listingExternalItemId } : {}),
-          ...(conversation.chatType ? { chatType: conversation.chatType } : {}),
-          ...(conversation.providerCreatedAt ? { createdAt: conversation.providerCreatedAt } : {}),
-          ...(conversation.providerUpdatedAt ? { updatedAt: conversation.providerUpdatedAt } : {}),
-          ...(conversation.lastMessageAt ? { lastMessageAt: conversation.lastMessageAt } : {}),
-          historyComplete: conversation.historyComplete === true,
-        })),
-        limit, offset,
-      });
+      try {
+        const conversations = await avitoConversationStore.listConversations({ avitoAccountId: avitoConversationAccountId, limit, offset });
+        sendJson(res, 200, {
+          conversations: conversations.map(conversation => ({
+            id: conversation.id,
+            ...(conversation.listingId ? { listingId: conversation.listingId } : {}),
+            ...(conversation.listingExternalItemId ? { listingExternalItemId: conversation.listingExternalItemId } : {}),
+            ...(conversation.chatType ? { chatType: conversation.chatType } : {}),
+            ...(conversation.providerCreatedAt ? { createdAt: conversation.providerCreatedAt } : {}),
+            ...(conversation.providerUpdatedAt ? { updatedAt: conversation.providerUpdatedAt } : {}),
+            ...(conversation.lastMessageAt ? { lastMessageAt: conversation.lastMessageAt } : {}),
+            historyComplete: conversation.historyComplete === true,
+          })),
+          limit, offset,
+        });
+      } catch {
+        sendJson(res, 503, { error: "Не удалось безопасно загрузить переписки. Проверьте состояние хранилища." });
+      }
       return;
     }
     const avitoConversationMessagesMatch = req.method === "GET"
@@ -2653,17 +2657,21 @@ const server = createServer(async (req, res) => {
       catch {
         sendJson(res, 503, { error: "Ключи шифрования переписок не настроены." }); return;
       }
-      const page = await readAvitoConversationPage({
-        store: avitoConversationStore,
-        avitoAccountId: avitoConversationAccountId,
-        conversationId: avitoConversationMessagesMatch[1]!,
-        encryptionKey: crypto.encryptionKey,
-        encryptionKeyVersion: crypto.encryptionKeyVersion,
-        encryptionKeys: crypto.encryptionKeys,
-        limit, offset,
-      });
-      if (!page) { sendJson(res, 404, { error: "Переписка не найдена." }); return; }
-      sendJson(res, 200, page);
+      try {
+        const page = await readAvitoConversationPage({
+          store: avitoConversationStore,
+          avitoAccountId: avitoConversationAccountId,
+          conversationId: avitoConversationMessagesMatch[1]!,
+          encryptionKey: crypto.encryptionKey,
+          encryptionKeyVersion: crypto.encryptionKeyVersion,
+          encryptionKeys: crypto.encryptionKeys,
+          limit, offset,
+        });
+        if (!page) { sendJson(res, 404, { error: "Переписка не найдена." }); return; }
+        sendJson(res, 200, page);
+      } catch {
+        sendJson(res, 503, { error: "Не удалось безопасно прочитать переписку. Проверьте ключи и состояние хранилища." });
+      }
       return;
     }
     if (req.method === "GET" && req.url === "/api/agent-profile") {
