@@ -94,35 +94,17 @@ The worker entrypoint and lifecycle are covered by typecheck, unit tests for sch
 
 ## Read-only encryption-key usage inventory
 
-Before retiring any historical encryption key, run this read-only inventory against the target database and retain the output with the rotation record. It counts every persisted envelope class separately; it does not return provider IDs, message content, hashes or other buyer data.
+Run the repository audit with `npm run avito:encryption-key-audit` against the target database before considering historical-key retirement. The command opens a PostgreSQL read-only transaction and reports aggregate counts only. It never selects ciphertext, provider IDs, account IDs, message content or webhook payloads.
 
-```sql
-SELECT 'conversation_provider_chat_id' AS envelope,
-       provider_chat_id_key_version AS key_version,
-       count(*)::bigint AS records
-FROM avito_conversations
-WHERE provider_chat_id_key_version IS NOT NULL
-GROUP BY provider_chat_id_key_version
+The inventory covers **all four persisted encryption-envelope classes**:
 
-UNION ALL
+| Stored data | Table | Version column |
+| --- | --- | --- |
+| Provider chat ID | `avito_conversations` | `provider_chat_id_key_version` |
+| Provider message ID | `avito_conversation_messages` | `provider_message_id_key_version` |
+| Message body | `avito_conversation_messages` | `encryption_key_version` |
+| Webhook inbox payload | `avito_webhook_inbox` | `encryption_key_version` |
 
-SELECT 'message_provider_message_id' AS envelope,
-       provider_message_id_key_version AS key_version,
-       count(*)::bigint AS records
-FROM avito_conversation_messages
-WHERE provider_message_id_key_version IS NOT NULL
-GROUP BY provider_message_id_key_version
+The report also emits a `<missing>` bucket for NULL or empty version values. Treat any row for a version in any envelope class as evidence that the version is still in use. A zero count for message bodies alone is not sufficient: chat IDs, message IDs and webhook inbox payloads have independently versioned envelopes.
 
-UNION ALL
-
-SELECT 'message_body' AS envelope,
-       encryption_key_version AS key_version,
-       count(*)::bigint AS records
-FROM avito_conversation_messages
-WHERE encryption_key_version IS NOT NULL
-GROUP BY encryption_key_version
-
-ORDER BY envelope, key_version;
-```
-
-A key version is still in use if any row appears for that version in any envelope class. Zero message-body rows alone is not sufficient: provider chat IDs and provider message IDs have independently versioned encryption envelopes. This query is an inventory aid only; it does not re-encrypt data, verify ciphertext integrity or authorize key retirement. Identifier-envelope re-encryption remains unimplemented. Do not remove a historical key until a separately reviewed backfill covers all three envelope classes, the inventory is zero for that version, and restore/recovery procedures have been verified.
+This is an inventory aid only. It does not decrypt or re-encrypt data, verify ciphertext integrity, delete records, or authorize key retirement. Do not remove a historical key until a separately reviewed backfill covers all four envelope classes, the inventory has no remaining rows for that version (including no `<missing>` entries requiring investigation), and restore/recovery procedures have been verified.
