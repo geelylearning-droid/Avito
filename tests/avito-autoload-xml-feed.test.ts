@@ -85,3 +85,26 @@ test("Avito XML feed rejects XML 1.0 control characters instead of silently omit
   assert.equal(result.xml,undefined);
   assert.ok(result.errors.some(issue=>issue.code==="XML_VALUE_UNSAFE"&&issue.tag==="Description"));
 });
+
+
+test("Avito XML feed rejects XML 1.0-invalid Unicode code points and lone surrogates",()=> {
+  const fields=[field("Title",[rule({fieldType:"input",dataType:"string",required:true})])];
+  for (const title of ["Invalid BMP character \\uFFFE", "Invalid terminal character \\uFFFF", "Lone high surrogate \\uD800"]) {
+    const result=buildAvitoAutoloadXmlFeed(fields,[{
+      id:"listing-invalid-unicode",category:"Квартиры",values:{Title:title},
+    }]);
+    assert.equal(result.valid,false,JSON.stringify(result.errors));
+    assert.equal(result.xml,undefined);
+    assert.ok(result.errors.some(issue=>issue.code==="XML_VALUE_UNSAFE"&&issue.tag==="Title"));
+  }
+});
+
+test("Avito XML feed preserves valid supplementary-plane Unicode characters",()=> {
+  const fields=[field("Title",[rule({fieldType:"input",dataType:"string",required:true})])];
+  const result=buildAvitoAutoloadXmlFeed(fields,[{
+    id:"listing-valid-unicode",category:"Квартиры",values:{Title:"Квартира 🏡"},
+  }]);
+  assert.equal(result.valid,true,JSON.stringify(result.errors));
+  assert.equal(result.complete,true,JSON.stringify(result.warnings));
+  assert.match(result.xml??"",/Квартира 🏡/);
+});

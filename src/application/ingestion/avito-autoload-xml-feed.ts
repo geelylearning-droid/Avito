@@ -31,7 +31,20 @@ function isEmpty(value: unknown): boolean {
 }
 
 function xmlSafe(value: string): boolean {
-  return !/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(value);
+  // XML 1.0 (Fifth Edition) Char production. Iterate by code point so valid
+  // supplementary-plane characters survive while lone surrogates are rejected.
+  for (const character of value) {
+    const codePoint = character.codePointAt(0)!;
+    if (
+      codePoint !== 0x09 &&
+      codePoint !== 0x0a &&
+      codePoint !== 0x0d &&
+      !(codePoint >= 0x20 && codePoint <= 0xd7ff) &&
+      !(codePoint >= 0xe000 && codePoint <= 0xfffd) &&
+      !(codePoint >= 0x10000 && codePoint <= 0x10ffff)
+    ) return false;
+  }
+  return true;
 }
 
 function escapeXml(value: string): string {
