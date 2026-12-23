@@ -148,6 +148,15 @@ export class PostgresNewBuildBatchStore {
     const result = await this.pool.query(
       `SELECT * FROM newbuild_batch_runs
        WHERE status IN ('QUEUED','RUNNING')
+          OR (
+            status IN ('PARTIAL','FAILED')
+            AND EXISTS (
+              SELECT 1 FROM newbuild_batch_lot_checkpoints item
+              WHERE item.batch_id=newbuild_batch_runs.batch_id
+                AND item.status='FAILED'
+                AND item.attempt_count < 3
+            )
+          )
        ORDER BY created_at ASC
        LIMIT $1`,
       [Math.max(1, Math.min(200, Math.trunc(limit)))],
@@ -253,7 +262,7 @@ export class PostgresNewBuildBatchStore {
   async failPendingLots(batchId: string, error: string): Promise<number> {
     const result = await this.pool.query(
       `UPDATE newbuild_batch_lot_checkpoints
-       SET status='FAILED',error_message=$2,lease_token=NULL,lease_expires_at=NULL,completed_at=now(),updated_at=now()
+       SET status='FAILED',attempt_count=attempt_count+1,error_message=$2,lease_token=NULL,lease_expires_at=NULL,completed_at=now(),updated_at=now()
        WHERE batch_id=$1 AND status='PENDING'`,
       [batchId, error.slice(0, 4000)],
     );
