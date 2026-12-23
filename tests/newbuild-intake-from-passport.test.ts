@@ -123,7 +123,7 @@ test("warns when an applicable building or complex fact has an unsupported norma
       ...base.snapshot,
       facts:[...base.snapshot.facts,buildingFact,complexFact],
       applicability:[
-        ...base.snapshot.applicability,
+        ...(base.snapshot.applicability??[]),
         {id:"app-building-boolean",factId:buildingFact.id,targetScope:"LOT",targetSubjectIds:["lot-1"],evidenceId:"evidence-developer",rationale:"Lift applies to selected lot",reviewedBy:"manager-1",reviewedAt:asOf},
         {id:"app-complex-boolean",factId:complexFact.id,targetScope:"LOT",targetSubjectIds:["lot-1"],evidenceId:"evidence-developer",rationale:"Parking applies to selected lot",reviewedBy:"manager-1",reviewedAt:asOf},
       ],
