@@ -174,6 +174,8 @@ test("batch results provide a read-only XML category picker and download only a 
   assert.ok(source.includes("const passportBatchXmlCategoryPaths=new Map();"), "category selections are scoped and retained by batch ID across result rerenders");
   assert.ok(categoryLoad.includes("passportBatchXmlCategoryPaths.get(batchId)||[]"), "category reload restores the saved path");
   assert.ok(categoryLoad.includes("select.dispatchEvent(new Event(\"change\"))"), "saved category levels are replayed into the cascading selector");
+  assert.ok(categoryLoad.includes("let restoringSavedPath=true;"), "saved levels are replayed only during initial restoration, not after a new manual selection");
+  assert.ok(source.includes("if(xmlTools&&passportBatchXmlCategoryPaths.has(batchId))void passportLoadBatchXmlCategories(xmlTools);"), "the category selector is restored automatically after a batch results rerender");
   assert.ok(categoryLoad.includes("passportBatchXmlCategoryPaths.set(batchId,[...selectedPath])"), "each category selection updates the batch-scoped path");
   assert.ok(categoryLoad.includes("catch(error){"), "category-fetch errors are shown without terminating the page workflow");
   assert.ok(categoryLoad.includes("status.textContent=error instanceof Error?error.message"), "category-fetch failures are visible to the operator");
