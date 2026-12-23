@@ -140,3 +140,88 @@ test("requires a persisted primary draft for every generated lot", () => {
   assert.equal(result.xml, undefined);
   assert.ok(result.errors.some(issue => issue.code === "BATCH_PRIMARY_DRAFT_MISSING"));
 });
+
+
+function twoLotPassport(): PropertyPassportVersion {
+  const base = passport();
+  const secondLotFacts = [
+    fact({ id: "availability-2", key: "lot.availability", scope: "LOT", subjectId: "lot-2", value: "в продаже", sourceId: "inventory", evidenceId: "inventory-evidence", checked: true }),
+    fact({ id: "price-2", key: "lot.price", scope: "LOT", subjectId: "lot-2", value: 8_900_000, sourceId: "inventory", evidenceId: "inventory-evidence", checked: true }),
+    fact({ id: "area-2", key: "lot.total_area", scope: "LOT", subjectId: "lot-2", value: 42.25, sourceId: "inventory", evidenceId: "inventory-evidence" }),
+    fact({ id: "rooms-2", key: "lot.rooms", scope: "LOT", subjectId: "lot-2", value: 1, sourceId: "inventory", evidenceId: "inventory-evidence" }),
+    fact({ id: "floor-2", key: "lot.floor", scope: "LOT", subjectId: "lot-2", value: 4, sourceId: "inventory", evidenceId: "inventory-evidence" }),
+    fact({ id: "floors-2", key: "lot.floors_total", scope: "LOT", subjectId: "lot-2", value: 16, sourceId: "inventory", evidenceId: "inventory-evidence" }),
+  ];
+  return {
+    ...base,
+    snapshot: {
+      ...base.snapshot,
+      lots: [...base.snapshot.lots, { id: "lot-2", buildingId: "building-1", unitReference: "204" }],
+      facts: [...base.snapshot.facts, ...secondLotFacts],
+    },
+  };
+}
+
+test("builds two distinct apartment records without cross-lot fact or copy contamination", () => {
+  const result = buildAvitoNewBuildBatchXmlFeed({
+    passport: twoLotPassport(),
+    checkpoints: [
+      { lotId: "lot-1", status: "GENERATED", contentVersionIds: ["primary-1"] },
+      { lotId: "lot-2", status: "GENERATED", contentVersionIds: ["primary-2"] },
+    ],
+    contentVersions: [
+      { id: "primary-1", title: "Двухкомнатная квартира 65,5 м²", description: "Лот 101. Цена 12,5 млн ₽." },
+      { id: "primary-2", title: "Однокомнатная квартира 42,25 м²", description: "Лот 204. Цена 8,9 млн ₽." },
+    ],
+    category: "Квартиры",
+    fields,
+    configuredValues: { OperationType: "Продам" },
+    asOf,
+  });
+
+  assert.equal(result.valid, true, JSON.stringify({ errors: result.errors, warnings: result.warnings }));
+  assert.equal(result.complete, true, JSON.stringify({ errors: result.errors, warnings: result.warnings }));
+  assert.equal(result.requestedCount, 2);
+  assert.equal(result.generatedCount, 2);
+  assert.equal(result.recordsValidated, 2);
+
+  const ads = (result.xml ?? "").split(/(?=  <Ad>)/).filter(part => part.startsWith("  <Ad>"));
+  assert.equal(ads.length, 2);
+  assert.match(ads[0], /<Id>lot-1<\/Id>/);
+  assert.match(ads[0], /<Title>Двухкомнатная квартира 65,5 м²<\/Title>/);
+  assert.match(ads[0], /<Price>12500000<\/Price>/);
+  assert.match(ads[0], /<Square>65\.5<\/Square>/);
+  assert.match(ads[0], /<Rooms>2<\/Rooms>/);
+  assert.doesNotMatch(ads[0], /8-комнат|8900000|42\.25|<Rooms>1<\/Rooms>/);
+
+  assert.match(ads[1], /<Id>lot-2<\/Id>/);
+  assert.match(ads[1], /<Title>Однокомнатная квартира 42,25 м²<\/Title>/);
+  assert.match(ads[1], /<Price>8900000<\/Price>/);
+  assert.match(ads[1], /<Square>42\.25<\/Square>/);
+  assert.match(ads[1], /<Rooms>1<\/Rooms>/);
+  assert.doesNotMatch(ads[1], /12500000|65\.5|<Rooms>2<\/Rooms>/);
+});
+
+test("repeated batch preview is deterministic and duplicate lot checkpoints are rejected", () => {
+  const input = {
+    passport: passport(),
+    checkpoints: [{ lotId: "lot-1", status: "GENERATED" as const, contentVersionIds: ["primary-1"] }],
+    contentVersions: [{ id: "primary-1", title: "Квартира 65,5 м²", description: "Подробная презентация — в чате." }],
+    category: "Квартиры",
+    fields,
+    configuredValues: { OperationType: "Продам" },
+    asOf,
+  };
+  const first = buildAvitoNewBuildBatchXmlFeed(input);
+  const second = buildAvitoNewBuildBatchXmlFeed(input);
+  assert.equal(first.complete, true, JSON.stringify({ errors: first.errors, warnings: first.warnings }));
+  assert.equal(second.xml, first.xml);
+
+  const duplicated = buildAvitoNewBuildBatchXmlFeed({
+    ...input,
+    checkpoints: [...input.checkpoints, ...input.checkpoints],
+  });
+  assert.equal(duplicated.complete, false);
+  assert.equal(duplicated.xml, undefined);
+  assert.ok(duplicated.errors.some(issue => issue.code === "FEED_ID_DUPLICATE"));
+});
