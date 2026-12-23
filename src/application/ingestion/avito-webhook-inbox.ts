@@ -61,10 +61,10 @@ export interface AvitoWebhookInboxStore {
   claimBatch(input: {
     owner: string; now: string; leaseExpiresAt: string; limit: number;
   }): Promise<AvitoWebhookInboxEvent[]>;
-  renew(input: { id: string; owner: string; now: string; leaseExpiresAt: string }): Promise<boolean>;
-  complete(input: { id: string; owner: string; processedAt: string }): Promise<boolean>;
+  renew(input: { id: string; owner: string; attempt: number; now: string; leaseExpiresAt: string }): Promise<boolean>;
+  complete(input: { id: string; owner: string; attempt: number; processedAt: string }): Promise<boolean>;
   retry(input: {
-    id: string; owner: string; failedAt: string; nextAttemptAt: string;
+    id: string; owner: string; attempt: number; failedAt: string; nextAttemptAt: string;
     errorCode: string; deadLetter: boolean;
   }): Promise<boolean>;
 }
@@ -205,7 +205,7 @@ export class AvitoWebhookInboxWorker {
         if(renewalPromise||eventLeaseLost)return;
         const renewedAt=now().toISOString();
         renewalPromise=this.store.renew({
-          id:event.id,owner:input.owner,now:renewedAt,
+          id:event.id,owner:input.owner,attempt:event.attempts,now:renewedAt,
           leaseExpiresAt:new Date(Date.parse(renewedAt)+leaseMs).toISOString(),
         }).then(renewed=>{
           if(!renewed)eventLeaseLost=true;
@@ -227,7 +227,7 @@ export class AvitoWebhookInboxWorker {
         await stopHeartbeat();
         if(eventLeaseLost){leaseLost++;return;}
         const completed=await this.store.complete({
-          id:event.id,owner:input.owner,processedAt:now().toISOString(),
+          id:event.id,owner:input.owner,attempt:event.attempts,processedAt:now().toISOString(),
         });
         if(completed)processed++;else leaseLost++;
       }catch{
@@ -240,7 +240,7 @@ export class AvitoWebhookInboxWorker {
         });
         try{
           const released=await this.store.retry({
-            id:event.id,owner:input.owner,failedAt,nextAttemptAt:plan.nextAttemptAt,
+            id:event.id,owner:input.owner,attempt:event.attempts,failedAt,nextAttemptAt:plan.nextAttemptAt,
             errorCode:"WEBHOOK_HANDLER_FAILED",deadLetter:plan.status==="DEAD_LETTER",
           });
           if(!released)leaseLost++;
