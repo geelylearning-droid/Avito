@@ -143,6 +143,17 @@ test("blocks a lot when its price check is stale, future-dated or lacks evidence
   });
   assert.equal(futureResult.valid,false);
   assert.ok(futureResult.errors.some(item=>item.code==="lot_price_unconfirmed"));
+
+  const noEvidence:NewBuildIntakeProfile={
+    ...profile,
+    lots:[{...lot,facts:lot.facts.map(item=>item.key==="lot.price"?{...item,checkEvidenceReference:undefined}:item)}],
+  };
+  const noEvidenceResult=mapNewBuildLotToAvitoAutoloadRecord({
+    profile:noEvidence,lotId:"lot-1",category:"Квартиры",title:"Заголовок",description:"Описание",
+    fields:["Title","Description","Price"].map(field),asOf,
+  });
+  assert.equal(noEvidenceResult.valid,false);
+  assert.ok(noEvidenceResult.errors.some(item=>item.code==="lot_price_unconfirmed"));
 });
 
 test("blocks a lot without fresh, confirmed availability",()=>{
