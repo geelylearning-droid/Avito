@@ -29,7 +29,7 @@ test("PostgreSQL sync lease reclaim finalizes abandoned runs and leaves active l
   timeout:240_000,
 },async()=>{
   const parsed=new URL(baseUrl!);
-  const baseDatabase=decodeURIComponent(parsed.pathname.replace(/^\\//,""));
+  const baseDatabase=decodeURIComponent(parsed.pathname.startsWith("/")?parsed.pathname.slice(1):parsed.pathname);
   assert.match(baseDatabase,/test/i,"TEST_DATABASE_URL must point to a test database");
   assert.ok(["localhost","127.0.0.1"].includes(parsed.hostname),
     "conversation sync recovery integration test is restricted to localhost PostgreSQL");
