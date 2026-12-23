@@ -15,7 +15,11 @@ First adoption slice is offline/read-only: prove the gateway with fake MCP fixtu
 
 **Read-only status:** `GET /api/avito/read-sync/status` and a collapsed Content Studio panel show the latest inventory and stats attempts, freshness, pagination completeness, requested/received/saved counts and exact-window metric totals. Missing metric values remain unknown/null, not zero. Failed inventory reads now persist a sanitized `FAILED` run record without saving partial observations. This is operational observability only; it does not feed synthetic or live metrics into content-version analysis and makes no causal claims.
 
-Latest verified code HEAD: `7327e6f1ec86efce1fb7b14d01dc246bc0102655`. CI [#7195](https://github.com/geelylearning-droid/Avito/actions/runs/51331121856) passed on that exact SHA: repository sanity, TypeScript and full tests (1,592 passed, 1 skipped, 0 failed). PR remains Draft/open, mergeable, not merged or deployed.
+Latest verified code HEAD: `785473bf9054f5416f1a4f3b4af08806e4e43abb`. CI [#7209](https://github.com/geelylearning-droid/Avito/actions/runs/51335702559) passed on that exact SHA: repository sanity, TypeScript and full tests (1,595 passed, 1 skipped, 0 failed). PR remains Draft/open, mergeable, not merged or deployed.
+
+
+
+**E/F JTBD scoring correction:** the existing New Build Acceptance diagnostic now accepts the Buyer Brief's own audience context without requiring a duplicated `content.audience` value. When Buyer Brief is absent, it can score JTBD only from a provisional strategy-map hypothesis that references a trusted fact also declared as supporting evidence and expressed in both the first-screen hook and practical-use explanation. An ungrounded hypothesis remains REVIEW/failed; missing production evidence still blocks READY. Regression tests cover both paths. This improves the autonomous copy workflow without adding a generator, score engine, data model or live model call.
 
 **Next gate:** keep performance learning expansion behind source-backed real-LOT/passport-to-listing operator acceptance. Reuse existing metric windows, content assignments and conversion intelligence; do not build a parallel analytics engine or canonical listing store. No live Avito account calls, publication/upload, outbound messages, paid operations, CRM dependency, production migrations or deployment without separate authorization.
 
