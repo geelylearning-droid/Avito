@@ -58,6 +58,13 @@ class MemoryInbox implements AvitoWebhookInboxStore {
 class MemoryConversationStore {
   conversations=new Map<string,AvitoConversationRecord>();
   messages=new Map<string,AvitoConversationMessageRecord>();
+  private locks=new Map<string,Promise<void>>();
+  async withConversationLock<T>(key:string,work:()=>Promise<T>):Promise<T>{
+    const previous=this.locks.get(key);let release!:()=>void;
+    const current=new Promise<void>(resolve=>{release=resolve;});this.locks.set(key,current);
+    if(previous)await previous;
+    try{return await work();}finally{release();if(this.locks.get(key)===current)this.locks.delete(key);}
+  }
   async saveConversation(record:AvitoConversationRecord):Promise<void>{this.conversations.set(record.id,record);}
   async saveMessage(record:AvitoConversationMessageRecord):Promise<"INSERTED"|"ALREADY_EXISTS">{
     const key=record.conversationId+":"+record.messageRefHash;
