@@ -16,6 +16,29 @@ export interface AvitoInventorySnapshotWriteResult {
 export class PostgresAvitoInventorySyncStore {
   constructor(private readonly pool: Pick<Pool, "connect">) {}
 
+  async recordFailure(input: { startedAt: string; completedAt: string }): Promise<{ syncRunId: string }> {
+    if (!Number.isFinite(Date.parse(input.startedAt)) ||
+        !Number.isFinite(Date.parse(input.completedAt)) ||
+        Date.parse(input.completedAt) < Date.parse(input.startedAt)) {
+      throw new Error("Avito inventory failure metadata is invalid");
+    }
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query<{ id: string }>(
+        `INSERT INTO sync_runs(
+          source,capability,started_at,completed_at,status,pages_read,records_seen,snapshot_complete,error_code,sanitized_error
+        ) VALUES('avito-mcp','inventory',$1,$2,'FAILED',0,0,false,'INVENTORY_READ_FAILED','Inventory read failed; detailed error is available only in the worker output.')
+        RETURNING id`,
+        [input.startedAt, input.completedAt],
+      );
+      const syncRunId = result.rows[0]?.id;
+      if (!syncRunId) throw new Error("Avito inventory failure run was not created");
+      return { syncRunId };
+    } finally {
+      (client as PoolClient).release();
+    }
+  }
+
   async recordSnapshot(input: {
     snapshot: InventorySnapshot;
     startedAt: string;
