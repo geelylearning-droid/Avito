@@ -29,6 +29,8 @@ export interface MarketingCharacteristic {
   sourceId: string;
   evidenceId: string;
   sourceTitle: string;
+  /** Original passport review state; candidate facts are not verified claims. */
+  status: PassportFactObservation["status"];
 }
 export interface BuyerAdvantage {
   id: string;
@@ -293,6 +295,7 @@ export function buildComplexMarketingProfile(
       category: categoryFor(fact.factKey), scope: fact.scope, subjectId: fact.subjectId,
       sourceFactId: fact.id, sourceId: fact.sourceId, evidenceId: fact.evidenceId,
       sourceTitle: source?.title ?? "Источник паспорта",
+      status: fact.status,
     };
   });
 
