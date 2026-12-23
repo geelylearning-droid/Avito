@@ -40,6 +40,16 @@ export function validateContent(
     const value = String(fact.value).trim().toLowerCase();
     if (!value) return false;
     if (body.includes(value)) return true;
+    // Treat punctuation and a coordinating "и" as equivalent separators in
+    // natural-language enumerations, while preserving word order and content.
+    const normalizeEvidenceText = (text: string): string => text
+      .replace(/ё/g, "е")
+      .replace(/\bи\b/gu, " ")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .replace(/\s+/gu, " ")
+      .trim();
+    const normalizedValue = normalizeEvidenceText(value);
+    if (normalizedValue && normalizeEvidenceText(body).includes(normalizedValue)) return true;
     const number = normalizedNumber(value);
     return !!number && body.replace(/,/g, ".").includes(number);
   };
