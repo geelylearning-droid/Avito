@@ -65,3 +65,29 @@ test("supports the concise encryption key alias and defaults the initial key ver
   assert.equal(config.encryptionKeyVersion, "v1");
   assert.deepEqual(config.encryptionKey, encryptionKey);
 });
+
+
+test("loads retained historical encryption keys for versioned decryption during rotation", () => {
+  const previousKey = Buffer.from("abcdef0123456789abcdef0123456789", "utf8");
+  const config = loadAvitoConversationCryptoConfig({
+    AVITO_CONVERSATION_HMAC_KEY: "separate-hmac-key-material-at-least-32-bytes",
+    AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64: encryptionKey.toString("base64"),
+    AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION: "v2",
+    AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS: JSON.stringify({ v1: previousKey.toString("base64") }),
+  });
+  assert.deepEqual(config.encryptionKeys.get("v1"), previousKey);
+  assert.deepEqual(config.encryptionKeys.get("v2"), encryptionKey);
+  assert.equal(config.encryptionKeys.size, 2);
+});
+
+test("rejects malformed, duplicate-version, weak or reused historical encryption keys", () => {
+  const base = {
+    AVITO_CONVERSATION_HMAC_KEY: "separate-hmac-key-material-at-least-32-bytes",
+    AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64: encryptionKey.toString("base64"),
+    AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION: "v2",
+  };
+  assert.throws(() => loadAvitoConversationCryptoConfig({ ...base, AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS: "not-json" }), /JSON object/);
+  assert.throws(() => loadAvitoConversationCryptoConfig({ ...base, AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS: JSON.stringify({ v2: encryptionKey.toString("base64") }) }), /duplicates the active version/);
+  assert.throws(() => loadAvitoConversationCryptoConfig({ ...base, AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS: JSON.stringify({ v1: "short" }) }), /32 bytes/);
+  assert.throws(() => loadAvitoConversationCryptoConfig({ ...base, AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS: JSON.stringify({ v1: encryptionKey.toString("base64") }) }), /must be distinct/);
+});
