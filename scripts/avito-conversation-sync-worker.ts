@@ -97,10 +97,10 @@ async function main():Promise<void> {
           messagesAlreadyPresent:result.messagesAlreadyPresent,
           nextDelayMs,
           errorCode:result.errorCode??null,
-        })+"\\n");
+        })+"\n");
       } catch {
         nextDelayMs=Math.min(intervalMs,leaseMs);
-        process.stderr.write(JSON.stringify({event:"avito_conversation_sync_run_failed",errorCode:"CONVERSATION_SYNC_RUN_FAILED",nextDelayMs})+"\\n");
+        process.stderr.write(JSON.stringify({event:"avito_conversation_sync_run_failed",errorCode:"CONVERSATION_SYNC_RUN_FAILED",nextDelayMs})+"\n");
       }
       if(!stopping)await sleep(nextDelayMs);
     }
