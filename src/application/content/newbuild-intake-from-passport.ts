@@ -46,6 +46,8 @@ function factValue(fact:PassportFactObservation):string|number|undefined {
 
 function toNewBuildFact(
   fact:PassportFactObservation,
+  sourceKind:NewBuildFact["sourceKind"]|undefined,
+  sourceReference:string|undefined,
   evidenceReference:string|undefined,
   checkEvidenceReference:string|undefined,
   appliesTo?:NewBuildFact["appliesTo"],
@@ -61,7 +63,8 @@ function toNewBuildFact(
     observedAt:fact.observedAt,
     ...(fact.reviewedAt?{reviewedAt:fact.reviewedAt}:{}),
     confidence:fact.confidence,
-    ...(fact.sourceId?{sourceKind:undefined}:{}),
+    ...(sourceKind?{sourceKind}:{}),
+    ...(sourceReference?{sourceReference}:{}),
     ...(fact.subjectId?{subjectId:fact.subjectId}:{}),
     ...(evidenceReference?{evidenceReference}:{}),
     ...(fact.checkedAt?{checkedAt:fact.checkedAt}:{}),
@@ -143,7 +146,8 @@ export function buildNewBuildIntakeFromApprovedPassport(
     const evidenceReference=evidence.get(fact.evidenceId)?.locator;
     const checkEvidenceReference=fact.checkEvidenceId?evidence.get(fact.checkEvidenceId)?.locator:undefined;
     if(fact.scope==="LOT"&&fact.subjectId===lotId) {
-      const mapped=toNewBuildFact(fact,evidenceReference,checkEvidenceReference);
+      const source=sources.get(fact.sourceId);
+      const mapped=toNewBuildFact(fact,source?.kind,source?.url,evidenceReference,checkEvidenceReference);
       if(mapped)directLotFacts.push(mapped);
       continue;
     }
@@ -151,7 +155,8 @@ export function buildNewBuildIntakeFromApprovedPassport(
       for(const relation of relationsByFact.get(fact.id)??[]) {
         const applies=relationForLot(relation,lotId,asOf,evidence.get(relation.evidenceId)?.locator);
         if(!applies)continue;
-        const mapped=toNewBuildFact(fact,evidenceReference,checkEvidenceReference,applies);
+        const source=sources.get(fact.sourceId);
+        const mapped=toNewBuildFact(fact,source?.kind,source?.url,evidenceReference,checkEvidenceReference,applies);
         if(mapped)buildingFacts.push(mapped);
       }
       continue;
@@ -199,7 +204,7 @@ export function buildNewBuildIntakeFromApprovedPassport(
     }
   }
 
-  const constructionFact=snapshot.facts.find(fact=>fact.scope==="COMPLEX"&&fact.subjectId===snapshot.complex.id&&
+  const constructionFact=snapshot.facts.find(fact=>(fact.status==="VERIFIED"||fact.status==="OPERATOR_CONFIRMED")&&fact.scope==="COMPLEX"&&fact.subjectId===snapshot.complex.id&&
     (fact.factKey==="complex.construction_stage"||fact.factKey==="construction.stage"));
   const constructionValue=String(constructionFact?.normalizedValue??"UNKNOWN").toUpperCase();
   const constructionStage=constructionValue==="PLANNED"||constructionValue==="UNDER_CONSTRUCTION"||constructionValue==="COMMISSIONED"
