@@ -147,7 +147,9 @@ const avitoMcpRuntimeReady = startAvitoMcpReadRuntime()
   .then((runtime) => {
     avitoMcpRuntime = runtime;
     if (runtime) {
-      avitoMcpVasPriceSource = new AvitoMcpVasPriceSource(runtime.client);
+      if (runtime.availableTools.includes("user_get_user_info_self") && runtime.availableTools.includes("items_post_vas_prices")) {
+        avitoMcpVasPriceSource = new AvitoMcpVasPriceSource(runtime.client);
+      }
       if (runtime.availableTools.includes("autoload_user_docs_tree") && runtime.availableTools.includes("autoload_user_docs_node_fields")) {
         avitoMcpAutoloadSchemaSource = new AvitoMcpAutoloadSchemaSource(runtime.client);
       }
