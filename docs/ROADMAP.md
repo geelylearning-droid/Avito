@@ -429,3 +429,10 @@ The previous "add inbox/query HTTP APIs" gate is now partially closed. The integ
 Latest verified head: `a3347be626e3244b093619200f9db3476b0e04ff`. CI: 1,554 passed, 1 skipped, 0 failed; typecheck, offline MCP sidecar health, repository sanity and secret scan passed.
 
 This closes the backend read API slice, **not the operator chat UI**. Next work should add a minimal read-only operator interface over these endpoints, then define owner-approved retention/deletion and operational key rotation before any production activation. Do not invent a retention period. CRM remains deferred; no identity inference, message sending, mark-read operation, live Avito call, OpenAI API request, merge or deployment.
+
+
+### Read-only conversation operator surface — 2026-12-23
+
+The conversation read API now has a minimal operator page at `/conversations`, linked from the main Content Studio header. It lists persisted dialogs, opens messages in chronological order with bounded pagination, and labels history completeness. Rendering uses DOM text nodes rather than inserting message content as HTML. The page is intentionally read-only: no sending, mark-read, deletion, CRM identity matching or promotion actions.
+
+This is a functional first read surface, not a complete Messenger experience. The backend remains independently account-scoped and the UI consumes only its safe read contract. The next gates remain owner-approved retention/deletion policy, a verified key re-encryption process before retiring historical keys, and later explicit CRM identity linking once CRM is ready.
