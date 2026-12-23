@@ -24,6 +24,9 @@ export function loadAvitoConversationCryptoConfig(
   if (!encodedEncryptionKey || !encryptionKeyVersion) {
     throw new Error("Avito conversation encryption key and key version are required");
   }
+  if (!/^[A-Za-z0-9._-]{1,64}$/.test(encryptionKeyVersion)) {
+    throw new Error("AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION must be 1-64 safe version characters");
+  }
   const encryptionKey = Buffer.from(encodedEncryptionKey, "base64");
   if (encryptionKey.length !== 32 || encryptionKey.toString("base64").replace(/=+$/, "") !== encodedEncryptionKey.replace(/=+$/, "")) {
     throw new Error("AVITO_CONVERSATION_ENCRYPTION_KEY must be a canonical base64-encoded 32-byte key");
