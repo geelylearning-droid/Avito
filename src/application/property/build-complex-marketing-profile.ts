@@ -74,6 +74,55 @@ export interface BuildComplexMarketingProfileOptions {
   passportVersion?: number;
 }
 
+const nearbyFactCategories: Readonly<Record<string, NearbyDestinationInput["category"]>> = {
+  "complex.park": "PARK",
+  "complex.square": "SQUARE",
+  "complex.school": "SCHOOL",
+  "complex.kindergarten": "KINDERGARTEN",
+  "complex.hospital": "HEALTHCARE",
+  "complex.clinic": "HEALTHCARE",
+  "complex.healthcare": "HEALTHCARE",
+  "complex.pharmacy": "PHARMACY",
+  "complex.grocery": "GROCERY",
+  "complex.shopping": "SHOPPING",
+  "complex.public_transport": "PUBLIC_TRANSPORT",
+  "complex.transport_stop": "PUBLIC_TRANSPORT",
+};
+
+/**
+ * Converts only explicitly categorized passport facts with an explicit
+ * pedestrian metric into nearby-destination inputs. No straight-line
+ * distance is converted to walking time and no missing metric is inferred.
+ */
+export function deriveNearbyDestinationsFromPassportFacts(
+  passport: PropertyPassportDraft,
+): NearbyDestinationInput[] {
+  const destinations: NearbyDestinationInput[] = [];
+  for (const fact of passport.facts) {
+    const category = nearbyFactCategories[fact.factKey.toLowerCase()];
+    const value = valueOf(fact);
+    if (!category || fact.scope !== "COMPLEX" || fact.subjectId !== passport.complex.id ||
+        typeof value !== "string" || !usableFact(fact)) continue;
+    const text = value.trim();
+    const minuteMatch = /(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:мин(?:ут(?:а|ы|е|ах)?)?\.?)(?:\s+(?:пешком|ходьбы))\s*$/iu.exec(text);
+    const meterMatch = /(?:^|\s)(\d+(?:[.,]\d+)?)\s*м(?:етр(?:а|ов)?)?(?:\s+пешком)\s*$/iu.exec(text);
+    const match = minuteMatch ?? meterMatch;
+    if (!match || match.index === undefined) continue;
+    const name = text.slice(0, match.index).replace(/[\s,;:—–-]+$/u, "").replace(/\s+в$/iu, "").replace(/\s+(?:находится|расположен[аоы]?)$/iu, "").trim();
+    const metric = Number(match[1]!.replace(",", "."));
+    if (!name || !Number.isFinite(metric) || metric <= 0) continue;
+    destinations.push({
+      id: `destination-${fact.id}`,
+      name,
+      category,
+      ...(minuteMatch ? { walkingMinutes: metric } : { walkingDistanceMeters: metric }),
+      routeBasis: "OWNER_SUPPLIED",
+      sourceFactIds: [fact.id],
+    });
+  }
+  return destinations;
+}
+
 const valueOf = (fact: PassportFactObservation): string | number | boolean | undefined =>
   fact.normalizedValue ?? fact.rawValue ?? undefined;
 const usableFact = (fact: PassportFactObservation): boolean =>
