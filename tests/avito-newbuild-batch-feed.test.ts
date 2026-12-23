@@ -252,6 +252,46 @@ test("builds two distinct apartment records without cross-lot fact or copy conta
   assert.doesNotMatch(secondAd, /12500000|65\.5|<Rooms>2<\/Rooms>/);
 });
 
+test("isolates an unsupported applicable complex fact to its lot and withholds the whole feed",()=>{
+  const base=twoLotPassport();
+  const unsupported:PassportFactObservation={
+    id:"complex-boolean-feature",factKey:"complex.has_parking",scope:"COMPLEX",subjectId:"complex-1",
+    rawValue:true,normalizedValue:true,sourceId:"inventory",evidenceId:"inventory-evidence",
+    status:"VERIFIED",extractionMethod:"MANUAL",confidence:1,observedAt:asOf,reviewedBy:"operator-1",reviewedAt:asOf,
+  };
+  const passportWithUnsupportedFact:PropertyPassportVersion={
+    ...base,
+    snapshot:{
+      ...base.snapshot,
+      facts:[...base.snapshot.facts,unsupported],
+      applicability:[
+        ...(base.snapshot.applicability??[]),
+        {id:"complex-boolean-lot-2",factId:unsupported.id,targetScope:"LOT",targetSubjectIds:["lot-2"],evidenceId:"inventory-evidence",rationale:"This complex fact is explicitly linked to lot 2",reviewedBy:"operator-1",reviewedAt:asOf},
+      ],
+    },
+  };
+  const result=buildAvitoNewBuildBatchXmlFeed({
+    passport:passportWithUnsupportedFact,
+    latestApprovedPassportVersion:1,
+    checkpoints:[
+      {lotId:"lot-1",status:"GENERATED",contentVersionIds:["primary-1"]},
+      {lotId:"lot-2",status:"GENERATED",contentVersionIds:["primary-2"]},
+    ],
+    contentVersions:[
+      {id:"primary-1",complianceStatus:"PASSED",newBuildAcceptance:{status:"READY"},title:"Квартира 101",description:"Презентация — в чате."},
+      {id:"primary-2",complianceStatus:"PASSED",newBuildAcceptance:{status:"READY"},title:"Квартира 204",description:"Презентация — в чате."},
+    ],
+    category:"Квартиры",fields,configuredValues:{OperationType:"Продам"},asOf,
+  });
+  assert.equal(result.valid,true,JSON.stringify(result.errors));
+  assert.equal(result.complete,false);
+  assert.equal(result.recordsValidated,2,"both lot records are evaluated; one warning must not corrupt the other lot");
+  assert.equal(result.xml,undefined,"a feed with an unresolved fact warning must not be emitted");
+  assert.ok(result.warnings.some(issue=>issue.code==="PASSPORT_FACT_VALUE_UNSUPPORTED"&&issue.lotId==="lot-2"));
+  assert.equal(result.warnings.some(issue=>issue.code==="PASSPORT_FACT_VALUE_UNSUPPORTED"&&issue.lotId==="lot-1"),false);
+  assert.deepEqual(result.errors,[]);
+});
+
 test("repeated batch preview is deterministic and duplicate lot checkpoints are rejected", () => {
   const input = {
     passport: passport(),
