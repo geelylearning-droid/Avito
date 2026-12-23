@@ -151,3 +151,30 @@ test("concurrent events for one conversation refresh sequentially",async()=>{
   assert.equal(results[1]?.messagesInserted,0);
   assert.equal(store.messages.size,1);
 });
+
+test("separate handler instances share the store-level conversation lock",async()=>{
+  const store=new MemoryConversationStore();
+  const event=normalizeAvitoWebhookEvent(webhookPayload,cryptoConfig,"2026-12-23T10:00:00.000Z")!;
+  const message={id:"synthetic-message-1",direction:"in",type:"text",created:1790000190,
+    content:{text:"Synthetic buyer enquiry"}};
+  let active=0,maxActive=0;
+  const makeHandler=()=>new AvitoWebhookConversationHandler({
+    async chatMessages(){
+      active++;maxActive=Math.max(maxActive,active);
+      await new Promise(resolve=>setTimeout(resolve,20));
+      active--;return [message];
+    },
+  },store,{
+    avitoAccountId:321,
+    referenceHmacKey:cryptoConfig.referenceHmacKey,
+    encryptionKey:cryptoConfig.encryptionKey,
+    encryptionKeyVersion:cryptoConfig.encryptionKeyVersion,
+  });
+  const first=makeHandler(),second=makeHandler();
+  await Promise.all([
+    first.handle({metadata:event,payload:webhookPayload}),
+    second.handle({metadata:event,payload:webhookPayload}),
+  ]);
+  assert.equal(maxActive,1);
+  assert.equal(store.messages.size,1);
+});
