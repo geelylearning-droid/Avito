@@ -1,11 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { readCompleteInventory, type InventorySource } from "./inventory-sync.js";
-import type { AvitoInventorySnapshotWriteResult, PostgresAvitoInventorySyncStore } from "../../infrastructure/db/postgres-avito-inventory-sync-store.js";
+import { readCompleteInventory, type InventorySource, type InventorySnapshot } from "./inventory-sync.js";
 import type { AvitoStatsSource, AvitoStatsStore } from "./sync-avito-stats.js";
 import type { AvitoStatsSyncRunStore } from "./avito-stats-sync-run.js";
 import { runTrackedAvitoStatsSync } from "./avito-stats-sync-run.js";
 
 export type AvitoReadStageStatus = "SUCCEEDED" | "INCOMPLETE" | "FAILED" | "SKIPPED";
+
+export interface AvitoInventorySnapshotWriteResult {
+  syncRunId: string;
+  observationsSaved: number;
+  missingEvidenceCount: number;
+  confirmedMissingCount: number;
+  snapshotComplete: boolean;
+}
 
 export interface AvitoReadSyncResult {
   status: "SUCCEEDED" | "PARTIAL" | "FAILED";
@@ -43,7 +50,7 @@ export async function runAvitoReadSync(input: {
   capturedAt?: string;
   availableTools: readonly string[];
   inventorySource: InventorySource;
-  inventoryStore: Pick<PostgresAvitoInventorySyncStore, "recordSnapshot">;
+  inventoryStore: { recordSnapshot(input: { snapshot: InventorySnapshot; startedAt: string; completedAt: string }): Promise<AvitoInventorySnapshotWriteResult> };
   statsSource: AvitoStatsSource;
   statsStore: AvitoStatsStore;
   statsRunStore: AvitoStatsSyncRunStore;
