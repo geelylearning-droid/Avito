@@ -481,7 +481,7 @@ test("trusted passport finish-material facts ground finished-interior language",
   };
   const finishFact = {
     key: "finishMaterial",
-    value: "Инженерная доска, окрашенные стены, керамогранит в санузле",
+    value: "Инженерная доска, окрашенные стены и керамогранит в санузле",
     provenance,
   };
   const content = {
@@ -2000,7 +2000,7 @@ test("Case D runs finished-interior evidence, layered context and owner-selected
           "Консьерж во входной группе. Благоустроенный внутренний двор.",
           "Парк — 8 минут пешком. Школа — 11 минут пешком.",
           "Напишите в чат Авито «ПЛАНИРОВКА» — отправлю «Планировка с размерами и состав отделки»: планировку с размерами и перечень материалов отделки.",
-        ].join("\\n\\n"),
+        ].join("\n\n"),
         usedFactKeys,
         strategyMap: {
           buyerNeed: buyerBrief.primaryGoal,
@@ -2059,6 +2059,8 @@ test("Case D runs finished-interior evidence, layered context and owner-selected
   assert.equal(reviewed.critique.issues.some((issue) =>
     issue.code.startsWith("ungrounded_semantic_claim:") ||
     issue.code.startsWith("claim_not_mentioned:") ||
+    issue.code.startsWith("unmatched_numeric_claim:") ||
+    issue.code === "variant_strategy_evidence_mismatch" ||
     issue.code === "external_contact_or_url" ||
     issue.code === "multiple_cta",
   ), false, JSON.stringify(reviewed.critique.issues.map((issue) => issue.code)));
