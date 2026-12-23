@@ -814,6 +814,7 @@ async function openPassportForHistory(passportId){
  else document.getElementById("passport-download-original").removeAttribute("href");
  passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+".";
  await passportRefreshVersions();await passportRefreshFactRegistry();
+ await passportRestoreLastBatch(passportId,data.version.version);
  return data.version.version;
 }
 function passportExportStatusText(version){
