@@ -69,6 +69,16 @@ export interface AvitoWebhookInboxStore {
   }): Promise<boolean>;
 }
 
+export class AvitoWebhookPermanentError extends Error {
+  constructor(
+    readonly code:"WEBHOOK_EVENT_UNSUPPORTED"|"WEBHOOK_CHAT_TYPE_UNSUPPORTED",
+    message:string,
+  ) {
+    super(message);
+    this.name="AvitoWebhookPermanentError";
+  }
+}
+
 export interface AvitoWebhookCryptoConfig {
   referenceHmacKey: string;
   encryptionKey: Buffer;
@@ -232,18 +242,21 @@ export class AvitoWebhookInboxWorker {
           id:event.id,owner:input.owner,attempt:event.attempts,processedAt:now().toISOString(),
         });
         if(completed)processed++;else leaseLost++;
-      }catch{
+      }catch(error){
         await stopHeartbeat();
         if(eventLeaseLost){leaseLost++;return;}
         const failedAt=now().toISOString();
-        const plan=webhookRetryPlan({
-          attempts:event.attempts,now:failedAt,
-          ...(this.options.maxAttempts===undefined?{}:{maxAttempts:this.options.maxAttempts}),
-        });
+        const permanent=error instanceof AvitoWebhookPermanentError;
+        const plan=permanent
+          ? {status:"DEAD_LETTER" as const,nextAttemptAt:failedAt}
+          : webhookRetryPlan({
+              attempts:event.attempts,now:failedAt,
+              ...(this.options.maxAttempts===undefined?{}:{maxAttempts:this.options.maxAttempts}),
+            });
         try{
           const released=await this.store.retry({
             id:event.id,owner:input.owner,attempt:event.attempts,failedAt,nextAttemptAt:plan.nextAttemptAt,
-            errorCode:"WEBHOOK_HANDLER_FAILED",deadLetter:plan.status==="DEAD_LETTER",
+            errorCode:permanent?error.code:"WEBHOOK_HANDLER_FAILED",deadLetter:plan.status==="DEAD_LETTER",
           });
           if(!released)leaseLost++;
           else if(plan.status==="DEAD_LETTER")deadLettered++;
