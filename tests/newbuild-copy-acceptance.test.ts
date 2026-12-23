@@ -851,3 +851,39 @@ test("Buyer Brief JTBD does not pass when practical-use explanation switches to 
     "the practical-use explanation should pass when it develops the same buyer-relevant bedroom fact",
   );
 });
+
+
+test("new-build hook does not prioritize a preference over a grounded primary buyer goal", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content(
+        "Кладовая предусмотрена и позволяет хранить сезонные вещи. В квартире также есть отдельная спальня 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ».",
+        "Покупатель ищет квартиру с отдельной спальней",
+      ),
+      title: "Кладовая предусмотрена для хранения сезонных вещей",
+    },
+    facts: [...completeFacts, fact("storage", "Кладовая предусмотрена")],
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Покупатель ищет квартиру с отдельной спальней",
+      primaryGoal: "Найти квартиру с отдельной спальней",
+      hardRequirements: ["Отдельная спальня"],
+      preferences: ["Наличие кладовой"],
+    },
+  });
+  assert.equal(
+    report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed,
+    false,
+    "a storage preference must not validate the headline while the primary bedroom need is available and omitted",
+  );
+  assert.equal(
+    report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed,
+    false,
+    "the first screen must express the highest-priority grounded buyer need",
+  );
+  assert.equal(
+    report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed,
+    false,
+    "practical storage copy must not be treated as fulfilling the separate-bedroom job",
+  );
+});
