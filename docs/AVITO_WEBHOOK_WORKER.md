@@ -90,3 +90,39 @@ The worker entrypoint and lifecycle are covered by typecheck, unit tests for sch
 
 
 **Key lifecycle constraint:** keep `AVITO_CONVERSATION_HMAC_KEY` stable for the lifetime of stored conversation identities. It determines conversation/message reference hashes and inbox deduplication identities; changing it without a designed dual-hash migration would split identities and break joins/deduplication. Encryption keys may rotate independently through the versioned keyring. Key versions are restricted to 1–64 letters, digits, dots, underscores or hyphens.
+
+
+## Read-only encryption-key usage inventory
+
+Before retiring any historical encryption key, run this read-only inventory against the target database and retain the output with the rotation record. It counts every persisted envelope class separately; it does not return provider IDs, message content, hashes or other buyer data.
+
+```sql
+SELECT 'conversation_provider_chat_id' AS envelope,
+       provider_chat_id_key_version AS key_version,
+       count(*)::bigint AS records
+FROM avito_conversations
+WHERE provider_chat_id_key_version IS NOT NULL
+GROUP BY provider_chat_id_key_version
+
+UNION ALL
+
+SELECT 'message_provider_message_id' AS envelope,
+       provider_message_id_key_version AS key_version,
+       count(*)::bigint AS records
+FROM avito_conversation_messages
+WHERE provider_message_id_key_version IS NOT NULL
+GROUP BY provider_message_id_key_version
+
+UNION ALL
+
+SELECT 'message_body' AS envelope,
+       encryption_key_version AS key_version,
+       count(*)::bigint AS records
+FROM avito_conversation_messages
+WHERE encryption_key_version IS NOT NULL
+GROUP BY encryption_key_version
+
+ORDER BY envelope, key_version;
+```
+
+A key version is still in use if any row appears for that version in any envelope class. Zero message-body rows alone is not sufficient: provider chat IDs and provider message IDs have independently versioned encryption envelopes. This query is an inventory aid only; it does not re-encrypt data, verify ciphertext integrity or authorize key retirement. Identifier-envelope re-encryption remains unimplemented. Do not remove a historical key until a separately reviewed backfill covers all three envelope classes, the inventory is zero for that version, and restore/recovery procedures have been verified.
