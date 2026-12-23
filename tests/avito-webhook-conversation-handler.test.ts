@@ -35,7 +35,10 @@ class MemoryConversationStore {
     try{return await work();}finally{release();if(this.locks.get(key)===current)this.locks.delete(key);}
   }
   async saveConversation(record:AvitoConversationRecord):Promise<void>{
-    this.conversations.set(record.id,record);
+    const existing=this.conversations.get(record.id);
+    this.conversations.set(record.id,existing
+      ? {...existing,...record,historyComplete:record.historyComplete===undefined?existing.historyComplete:existing.historyComplete!==false&&record.historyComplete}
+      : {...record,historyComplete:record.historyComplete??false});
   }
   async saveMessage(record:AvitoConversationMessageRecord):Promise<"INSERTED"|"ALREADY_EXISTS">{
     const key=record.conversationId+":"+record.messageRefHash;
@@ -73,6 +76,7 @@ test("webhook handler syncs only the addressed conversation and links its exact 
   assert.equal(result.messagesInserted,1);
   assert.equal(result.messagesReceived,1);
   assert.equal(store.conversations.size,1);
+  assert.equal([...store.conversations.values()][0]?.historyComplete,false);
   assert.equal(store.messages.size,1);
   assert.equal([...store.conversations.values()][0]?.listingId,"listing-777");
   assert.equal(calls.length,1);
@@ -90,6 +94,7 @@ test("repeated webhook delivery is idempotent and only refreshes the same conver
   const second=await handler.handle({metadata:event,payload:webhookPayload});
   assert.equal(first.messagesInserted,1);
   assert.equal(second.messagesInserted,0);
+  assert.equal([...store.conversations.values()][0]?.historyComplete,false);
   assert.equal(store.messages.size,1);
 });
 
