@@ -204,7 +204,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   // property evidence. A lower-priority preference must not displace a
   // grounded primary goal or hard requirement merely because it is easier
   // to express in a headline.
-  const hookNeedPriority = ["PRIMARY_GOAL", "HARD_REQUIREMENT", "CONCERN", "PREFERENCE"] as const;
+  const hookNeedPriority = ["PRIMARY_GOAL", "HARD_REQUIREMENT", "PREFERENCE", "CONCERN"] as const;
   const prioritizedHookItems = hookNeedPriority
     .map((classification) => relevantBriefItems.filter((item) =>
       item.classification === classification &&
