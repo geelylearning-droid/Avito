@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
+import { buildComplexMarketingProfile, deriveNearbyDestinationsFromPassportFacts } from "../src/application/property/build-complex-marketing-profile.js";
 import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
 
 const timestamp = "2026-12-20T09:00:00.000Z";
