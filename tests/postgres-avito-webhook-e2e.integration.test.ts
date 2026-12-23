@@ -98,8 +98,22 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
       } finally {
         await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
       }
+      const otherAccountWebhook={
+        ...rawWebhook,
+        id:"synthetic-webhook-event-other-account",
+        payload:{type:"message",value:{
+          ...rawWebhook.payload.value,
+          chat_id:"synthetic-private-chat-other-account",
+          user_id:accountId+1,
+          id:"synthetic-provider-message-other-account",
+        }},
+      };
+      const otherAccountEvent=normalizeAvitoWebhookEvent(
+        otherAccountWebhook,cryptoConfig,new Date(nowMs).toISOString(),
+      )!;
+      assert.equal(await inboxStore.accept(otherAccountEvent),"ACCEPTED");
       const inboxRows=await pool.query("SELECT id,status,attempts FROM avito_webhook_inbox");
-      assert.equal(inboxRows.rowCount,1,"HTTP ingress must persist one deduplicated inbox event");
+      assert.equal(inboxRows.rowCount,2,"HTTP ingress must persist one deduplicated event plus the isolated second account fixture");
 
       let clientCalls=0;
       const handler=new AvitoWebhookConversationHandler({
@@ -138,6 +152,11 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
       );
       assert.equal(afterCrash.rows[0]?.status,"RETRY");
       assert.equal(afterCrash.rows[0]?.attempts,1);
+      const otherAccountAfterFirst=await pool.query<{status:string;attempts:number}>(
+        "SELECT status,attempts FROM avito_webhook_inbox WHERE id=$1",[otherAccountEvent.id],
+      );
+      assert.equal(otherAccountAfterFirst.rows[0]?.status,"PENDING",
+        "worker for account A must not claim account B's event");
 
       const conversationId=(await conversationStore.listConversations({
         avitoAccountId:accountId,limit:10,offset:0,
@@ -168,6 +187,12 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
       );
       assert.equal(finalInbox.rows[0]?.status,"PROCESSED");
       assert.equal(finalInbox.rows[0]?.attempts,2);
+      const otherAccountFinal=await pool.query<{status:string;attempts:number}>(
+        "SELECT status,attempts FROM avito_webhook_inbox WHERE id=$1",[otherAccountEvent.id],
+      );
+      assert.equal(otherAccountFinal.rows[0]?.status,"PENDING",
+        "retries must remain scoped to the configured Avito account");
+      assert.equal(otherAccountFinal.rows[0]?.attempts,0);
       assert.equal(clientCalls,2);
     } finally {
       await pool.end();
