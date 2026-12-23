@@ -244,7 +244,7 @@ test("batch edit rolls back the new version if its checkpoint reference cannot b
   const store = new PostgresContentStudioStore(db);
   await assert.rejects(
     store.updateVersion("version-original","Новый заголовок","Новое описание","lot-key"),
-    /no longer linked to its generation checkpoint/,
+    /original batch draft is no longer linked to a generation checkpoint/i,
   );
   assert.equal(calls.at(-1),"ROLLBACK");
 });
