@@ -116,7 +116,6 @@ test("excludes unverified facts and does not invent missing Avito values",()=>{
   assert.equal(result.record,undefined);
   assert.ok(result.errors.some(item=>item.code==="lot_price_unconfirmed"));
   assert.ok(result.warnings.some(item=>item.code==="FACT_NOT_VERIFIED"));
-  assert.equal(result.record?.values.OperationType,undefined);
 });
 
 test("blocks a lot when its price check is stale, future-dated or lacks evidence",()=>{
