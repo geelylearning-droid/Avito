@@ -62,8 +62,9 @@ export class PostgresAvitoWebhookInboxStore implements AvitoWebhookInboxStore {
     }>(
       `WITH candidates AS (
         SELECT id FROM avito_webhook_inbox
-        WHERE (status IN ('PENDING','RETRY') AND next_attempt_at <= $1)
-           OR (status='PROCESSING' AND lease_expires_at <= $1)
+        WHERE ((status IN ('PENDING','RETRY') AND next_attempt_at <= $1)
+           OR (status='PROCESSING' AND lease_expires_at <= $1))
+          AND ($5::bigint IS NULL OR avito_account_id=$5)
         ORDER BY next_attempt_at,received_at,id
         FOR UPDATE SKIP LOCKED
         LIMIT $3
