@@ -1,0 +1,83 @@
+# Avito conversations — retention and deletion policy (decision draft)
+
+**Status:** design draft; no retention periods approved; no deletion implementation enabled.
+
+## 1. Purpose and safety boundary
+
+This policy defines how the application may eventually retain and delete Avito conversation data. It is not legal advice and does not determine the agency's statutory, contractual or platform obligations. The owner must approve the business periods and obtain any required legal/privacy review before enforcement is implemented.
+
+Until approval:
+- retain existing records under the current operational behavior;
+- do not run cleanup jobs, TTLs, partition drops, bulk deletes or key destruction;
+- do not infer a retention period from message age, processing status, database defaults or encryption-key rotation;
+- do not treat webhook `PROCESSED` or `DEAD_LETTER` as automatic deletion permission.
+
+## 2. Data classes and independent lifecycle
+
+| Data class | Current storage | Lifecycle concern |
+| --- | --- | --- |
+| Conversation metadata and encrypted provider chat ID | `avito_conversations` | Needed to list and reconnect the conversation; contains independently encrypted identifier |
+| Messages, encrypted provider message ID and encrypted body | `avito_conversation_messages` | Buyer correspondence and evidence; identifier and body have separate key versions |
+| Webhook inbox event and encrypted payload | `avito_webhook_inbox` | Retry, deduplication, crash recovery and investigation; includes pending and dead-letter work |
+| Sync-run and operational state | `avito_conversation_sync_runs` and related lease state | Operational diagnostics; must not be confused with message content retention |
+| Audit events | Existing audit store | Separate retention and integrity policy; conversation deletion must not silently rewrite audit history |
+
+The four encrypted envelope classes are independent: conversation chat ID, message ID, message body and webhook inbox payload. Deleting or re-encrypting one class does not retire a key used by another.
+
+## 3. Owner decisions required before enforcement
+
+No numeric defaults are proposed here. The owner must approve each period and its start event.
+
+| Decision | Required owner choice |
+| --- | --- |
+| Message history | How long to retain message bodies after the last relevant conversation activity, and whether inbound/outbound messages differ |
+| Conversation metadata | Whether metadata remains after message-body deletion, and for how long |
+| Webhook inbox — processed | How long processed events remain available for deduplication and operational investigation |
+| Webhook inbox — retry/pending | Must remain until successfully processed or explicitly resolved; define maximum operational age and escalation |
+| Webhook inbox — dead letter | How long failed events remain available for repair/investigation; deletion requires explicit resolution |
+| Sync runs and diagnostics | Retention period for aggregate operational records, excluding payloads and personal data |
+| Legal/privacy hold | Who can place/release a hold, what scope it covers, and how release is audited |
+| Backup copies | Backup expiry and restore behavior, including how a deletion request is re-applied after restore |
+| Deletion requests | Who can authorize, verify and record a request, and the expected completion/exception workflow |
+
+The clock-start event must be explicit for every approved period (for example, last message activity, processing completion, or manual resolution). Do not use database row `created_at` as a substitute unless the owner explicitly approves it.
+
+## 4. Non-negotiable deletion safeguards
+
+When a policy is approved and implementation is separately reviewed, cleanup must:
+
+1. Start in **dry-run only** and report aggregate candidate counts by data class and reason; never print message bodies, raw provider IDs, ciphertext or account identifiers.
+2. Exclude records under legal/privacy hold, active sync, active webhook lease, pending/retry processing, and unresolved dead-letter investigation.
+3. Preserve referential integrity and use bounded, resumable batches with deterministic selection and idempotent retries.
+4. Record an immutable, privacy-minimized audit event for the authorization, policy version, scope, counts and outcome; never copy deleted message content into the audit record.
+5. Require an explicit authorized approval to execute deletion. A dry-run, scheduler tick, age threshold or model decision is not approval.
+6. Verify post-delete counts and ensure deleted data is not reintroduced as active data by backup restore or replay.
+7. Keep encryption keys until all ciphertext using each key version is gone from every envelope class and backup/restore obligations are satisfied. Key destruction is a separate, irreversible approval.
+
+## 5. Webhook-specific constraints
+
+- Pending and retry events are operational work, not expired history.
+- Processing events with a live lease must not be deleted.
+- Dead-letter events require an explicit resolution decision before deletion.
+- Processed-event retention must remain compatible with the configured provider retry/replay and local deduplication horizon. Those horizons must be established from verified provider behavior and operational requirements before choosing a period.
+- A webhook payload may contain identifiers and message data; it must follow an approved data classification even when its status is terminal.
+
+## 6. Restore and deletion consistency
+
+A database restore can reintroduce records deleted after the backup snapshot. Any future deletion system therefore needs a durable deletion ledger/tombstone or equivalent reconciliation mechanism that is itself protected and retained long enough to re-apply approved deletions after restore. The ledger must contain only the minimum identifiers required for reconciliation, protected with the same account isolation and privacy controls. This mechanism is not implemented.
+
+## 7. Implementation gates
+
+No enforcement code should be enabled until all of the following are true:
+
+- owner-approved periods and start events exist for every data class;
+- legal/privacy review confirms the intended treatment of holds, access/deletion requests and backups;
+- webhook retry/replay and dead-letter operational horizons are documented;
+- dry-run candidate selection is tested against active leases, holds, partial history and cross-account isolation;
+- deletion ledger/restore reconciliation is designed and tested;
+- operator approval, audit trail, rollback/recovery and post-delete verification are tested;
+- separate owner approval is given to enable actual deletion.
+
+## 8. Current implementation status
+
+This document is a decision draft only. There is no retention scheduler, TTL, purge endpoint, deletion worker, deletion ledger, legal-hold store, automated re-encryption/backfill or key-destruction path. Existing read-only encryption-key usage inventory is not a deletion tool and does not authorize key retirement.
