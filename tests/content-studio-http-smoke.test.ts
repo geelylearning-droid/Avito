@@ -53,6 +53,15 @@ test("Content Studio serves the synthetic generation and edit/re-review flow ove
   try {
     await waitForServer(baseUrl, child);
 
+    const conversationsPage = await fetch(baseUrl + "/conversations");
+    assert.equal(conversationsPage.status, 200);
+    const conversationsHtml = await conversationsPage.text();
+    assert.match(conversationsHtml, /Переписки с покупателями/);
+    assert.match(conversationsHtml, /только чтение/);
+    assert.match(conversationsHtml, /История из защищённого хранилища/);
+    const unavailableConversations = await fetch(baseUrl + "/api/avito/conversations");
+    assert.equal(unavailableConversations.status, 503, "conversation API must fail closed without database/account configuration");
+
     const page = await fetch(baseUrl + "/");
     assert.equal(page.status, 200);
     const html = await page.text();
@@ -79,7 +88,7 @@ test("Content Studio serves the synthetic generation and edit/re-review flow ove
     assert.equal(generated.saved, false);
     assert.equal(generated.published, false);
     assert.deepEqual(generated.variants.map((variant) => variant.angle), [
-      "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
+      "FACT_FIRST", "LIFESTYLE",
     ]);
     assert.ok(generated.variants.every((variant) => variant.title && variant.description));
     assert.ok(generated.variants.every((variant) => variant.complianceStatus !== "BLOCKED"));
@@ -154,3 +163,52 @@ test("Content Studio serves the synthetic generation and edit/re-review flow ove
     }
   }
 });
+
+test("Content Studio conversation workspace and API require Basic Auth when configured", { timeout: 30_000 }, async () => {
+  const port = await reservePort();
+  const baseUrl = "http://127.0.0.1:" + port;
+  const password = "test-only-content-studio-password";
+  const env = { ...process.env };
+  delete env.OPENAI_API_KEY;
+  delete env.DATABASE_URL;
+  env.CONTENT_STUDIO_HOST = "127.0.0.1";
+  env.CONTENT_STUDIO_PORT = String(port);
+  env.PORT = String(port);
+  env.CONTENT_STUDIO_ACCESS_USER = "operator";
+  env.CONTENT_STUDIO_ACCESS_PASSWORD = password;
+
+  const child = spawn(process.execPath, ["--import", "tsx", "scripts/content-studio-server.ts"], {
+    cwd: process.cwd(), env, stdio: ["ignore", "pipe", "pipe"],
+  });
+  let stderr = "";
+  child.stderr?.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
+  const authorization = "Basic " + Buffer.from("operator:" + password).toString("base64");
+  try {
+    await waitForServer(baseUrl, child);
+    const pageWithoutAuth = await fetch(baseUrl + "/conversations");
+    assert.equal(pageWithoutAuth.status, 401);
+    assert.ok(pageWithoutAuth.headers.get("www-authenticate")?.startsWith("Basic"));
+    const apiWithoutAuth = await fetch(baseUrl + "/api/avito/conversations");
+    assert.equal(apiWithoutAuth.status, 401);
+
+    const pageWithAuth = await fetch(baseUrl + "/conversations", {
+      headers: { authorization: authorization },
+    });
+    assert.equal(pageWithAuth.status, 200);
+    const apiWithAuth = await fetch(baseUrl + "/api/avito/conversations", {
+      headers: { authorization: authorization },
+    });
+    assert.equal(apiWithAuth.status, 503, "valid auth reaches the fail-closed missing-database guard");
+  } finally {
+    child.kill("SIGTERM");
+    await Promise.race([
+      once(child, "exit"),
+      new Promise((resolve) => setTimeout(resolve, 3_000)),
+    ]);
+    if (child.exitCode === null) child.kill("SIGKILL");
+    if (child.exitCode !== 0 && child.exitCode !== null) {
+      assert.equal(child.exitCode, 0, "Content Studio child process failed: " + stderr);
+    }
+  }
+});
+

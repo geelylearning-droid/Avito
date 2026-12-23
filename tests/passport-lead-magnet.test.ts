@@ -27,33 +27,148 @@ function passport(status: "DRAFT" | "APPROVED" | "SUPERSEDED" = "DRAFT", mediaOv
   } as unknown as PropertyPassportVersion;
 }
 
-test("owner-attached presentation is usable from a DRAFT passport without separate approval or SLA", () => {
+test("legacy attached presentation without explicit owner selection is not auto-selected", () => {
   const assets = readyLeadMagnetsFromPassportVersion(passport(), "lot-1", at);
-  assert.equal(assets.length, 1);
-  assert.equal(assets[0]?.kind, "PRESENTATION");
-  assert.equal(assets[0]?.ready, true);
-  assert.equal(assets[0]?.approved, true);
-  assert.equal(assets[0]?.deliverable, true);
-  assert.equal(assets[0]?.deliverableSummary, "Презентация ЖК с планировками и условиями покупки");
-  assert.equal(assets[0]?.deliverySla, undefined);
-  assert.equal(assets[0]?.operationalEvidence?.passportVersionId, "passport-version-2");
-  assert.equal(assets[0]?.operationalEvidence?.passportArtifactId, "artifact-1");
+  assert.deepEqual(assets, [], "the owner must explicitly select an offer; legacy attachment alone is not consent");
 });
 
-test("does not expose a non-presentation asset or an attachment without buyer benefit", () => {
-  assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("DRAFT", { kind: "VIDEO" }), "lot-1", at), []);
+test("owner-selected video and presentation assets can both be primary lead magnets", () => {
+  const video = readyLeadMagnetsFromPassportVersion(passport("DRAFT", { kind: "VIDEO", leadMagnet: { deliverableSummary: "Видеообзор входной группы", primary: true } }), "lot-1", at);
+  assert.equal(video[0]?.kind, "VIDEO");
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("DRAFT", { leadMagnet: undefined }), "lot-1", at), []);
 });
 
-test("prefers an exact-lot presentation over a complex-level presentation", () => {
+test("an explicitly selected lot offer overrides an unselected complex-level attachment", () => {
   const base = passport();
   const complexMedia = base.snapshot.media[0]!;
-  const lotMedia = { ...complexMedia, id: "media-lot", subjectScope: "LOT" as const, subjectId: "lot-1", artifactId: "artifact-lot", displayLabel: "Презентация для конкретной квартиры" };
+  const lotMedia = { ...complexMedia, id: "media-lot", subjectScope: "LOT" as const, subjectId: "lot-1", artifactId: "artifact-lot", displayLabel: "Презентация для конкретной квартиры", leadMagnet: { ...complexMedia.leadMagnet!, primary: true } };
   const version = { ...base, snapshot: { ...base.snapshot, media: [complexMedia, lotMedia], artifacts: [...base.snapshot.artifacts, { ...base.snapshot.artifacts[0]!, id: "artifact-lot", storageRef: "artifact:artifact-lot" }] } } as unknown as PropertyPassportVersion;
   const assets = readyLeadMagnetsFromPassportVersion(version, "lot-1", at);
   assert.equal(assets[0]?.operationalEvidence?.passportMediaId, "media-lot");
 });
 
+test("an unavailable owner-selected asset never falls back to another attached offer", () => {
+  const base = passport();
+  const fallback = { ...base.snapshot.media[0]!, id: "media-fallback", leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: false } };
+  const selected = {
+    ...base.snapshot.media[0]!,
+    id: "media-selected-unavailable",
+    artifactId: "artifact-selected-unavailable",
+    displayLabel: "Выбранный владельцем видеообзор",
+    kind: "VIDEO" as const,
+    leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: true },
+  };
+  const version = {
+    ...base,
+    snapshot: {
+      ...base.snapshot,
+      media: [fallback, selected],
+      artifacts: [
+        ...base.snapshot.artifacts,
+        { ...base.snapshot.artifacts[0]!, id: "artifact-selected-unavailable", sha256: "invalid-digest" },
+      ],
+    },
+  } as unknown as PropertyPassportVersion;
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(version, "lot-1", at), []);
+});
+
+test("an explicitly selected asset without an owner-provided title is not fabricated into an offer", () => {
+  const assets = readyLeadMagnetsFromPassportVersion(passport("DRAFT", {
+    displayLabel: "   ",
+    leadMagnet: { deliverableSummary: "Подробная презентация с планировками", primary: true },
+  }), "lot-1", at);
+  assert.deepEqual(assets, []);
+});
+
+test("document payment calculations and other-kind neighborhood guides retain their declared lead-magnet types", () => {
+  const payment = readyLeadMagnetsFromPassportVersion(passport("DRAFT", {
+    kind: "DOCUMENT",
+    displayLabel: "Расчёт платежа",
+    leadMagnet: { deliverableSummary: "Персональный расчёт платежа по программе", primary: true },
+  }), "lot-1", at);
+  assert.equal(payment[0]?.kind, "PAYMENT_CALCULATION");
+  const guide = readyLeadMagnetsFromPassportVersion(passport("DRAFT", {
+    kind: "OTHER",
+    displayLabel: "Гид по району",
+    leadMagnet: { deliverableSummary: "Гид по району с проверенными объектами инфраструктуры", primary: true },
+  }), "lot-1", at);
+  assert.equal(guide[0]?.kind, "NEIGHBORHOOD_GUIDE");
+});
+
 test("superseded passport snapshots cannot supply a presentation offer", () => {
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("SUPERSEDED"), "lot-1", at), []);
+});
+
+
+test("ambiguous multiple primary offers at the same scope fail closed", () => {
+  const base = passport();
+  const first = { ...base.snapshot.media[0]!, leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: true } };
+  const second = { ...first, id: "media-second-primary", artifactId: "artifact-second-primary", displayLabel: "Второй выбранный материал" };
+  const version = {
+    ...base,
+    snapshot: {
+      ...base.snapshot,
+      media: [first, second],
+      artifacts: [...base.snapshot.artifacts, { ...base.snapshot.artifacts[0]!, id: "artifact-second-primary", storageRef: "artifact:artifact-second-primary" }],
+    },
+  } as unknown as PropertyPassportVersion;
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(version, "lot-1", at), []);
+});
+
+test("explicit lot-level primary offer overrides an explicit complex-level default", () => {
+  const base = passport();
+  const complexSelected = { ...base.snapshot.media[0]!, leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: true } };
+  const lotSelected = {
+    ...base.snapshot.media[0]!,
+    id: "media-lot-selected",
+    subjectScope: "LOT" as const,
+    subjectId: "lot-1",
+    artifactId: "artifact-lot-selected",
+    displayLabel: "Выбранный материал для квартиры",
+    leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: true },
+  };
+  const version = {
+    ...base,
+    snapshot: {
+      ...base.snapshot,
+      media: [complexSelected, lotSelected],
+      artifacts: [...base.snapshot.artifacts, { ...base.snapshot.artifacts[0]!, id: "artifact-lot-selected", storageRef: "artifact:lot-selected" }],
+    },
+  } as unknown as PropertyPassportVersion;
+  const selected = readyLeadMagnetsFromPassportVersion(version, "lot-1", at);
+  assert.equal(selected.length, 1);
+  assert.equal(selected[0]?.operationalEvidence?.passportMediaId, "media-lot-selected");
+});
+
+test("explicit owner selection overrides legacy and less-specific presentation candidates", () => {
+  const base = passport();
+  const legacyMedia = { ...base.snapshot.media[0]!, leadMagnet: { ...base.snapshot.media[0]!.leadMagnet!, primary: false } };
+  const selectedMedia = {
+    ...base.snapshot.media[0]!,
+    id: "media-owner-selected",
+    artifactId: "artifact-owner-selected",
+    displayLabel: "Выбранная владельцем презентация",
+    leadMagnet: {
+      ...base.snapshot.media[0]!.leadMagnet!,
+      primary: true,
+      deliverableSummary: "Подробная презентация с выбранными владельцем условиями покупки",
+    },
+  };
+  const version = {
+    ...base,
+    snapshot: {
+      ...base.snapshot,
+      media: [legacyMedia, selectedMedia],
+      artifacts: [
+        ...base.snapshot.artifacts,
+        { ...base.snapshot.artifacts[0]!, id: "artifact-owner-selected", storageRef: "artifact:owner-selected" },
+      ],
+    },
+  } as unknown as PropertyPassportVersion;
+
+  const assets = readyLeadMagnetsFromPassportVersion(version, "lot-1", at);
+  assert.equal(assets.length, 1);
+  assert.equal(assets[0]?.operationalEvidence?.passportMediaId, "media-owner-selected");
+  assert.equal(assets[0]?.title, "Выбранная владельцем презентация");
+  assert.equal(assets[0]?.deliverableSummary, "Подробная презентация с выбранными владельцем условиями покупки");
 });

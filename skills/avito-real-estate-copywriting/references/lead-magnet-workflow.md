@@ -17,11 +17,11 @@ Examples:
 - “How does this project compare?” → a fair, like-for-like comparison with dated sources.
 - “What is actually around the building?” → a map with named, verified facilities and clearly defined routes/distances.
 
-A generic brochure or presentation is not automatically a strong magnet. The system should use the attached project context to explain its concrete buyer value for the exact object or project.
+A generic brochure is not automatically a strong magnet. In the NEW_BUILD MVP, the owner explicitly selects one primary deliverable for the exact passport subject. It may be a presentation, video, plan, calculation or another existing asset. Use its configured title and buyer-value summary; never default to a presentation or substitute another asset. Do not invent contents, availability or delivery timing.
 
 ### Current MVP selection rule — owner decision
 
-For every selling NEW_BUILD listing, the primary and mandatory lead magnet is the detailed presentation of the advertised ЖК. The final copy must contain exactly one Avito-chat CTA offering that presentation, regardless of whether a file, approval, owner assignment or delivery SLA is attached. The owner is responsible for preparing and delivering it; the generator must not decide whether it exists, inspect readiness metadata, invent its contents or promise a delivery time. Mortgage calculation/approval and viewing are secondary offers only when their real data, process and availability are supplied; they never replace the presentation CTA. This is a copy requirement, not a generation/export gate.
+For every selling NEW_BUILD listing, use the exact primary deliverable selected by the owner for the selected passport subject. The final copy must contain exactly one clear Avito-chat CTA naming that asset and explaining only its configured buyer value. Do not invent its contents, availability, channel or delivery timing. A presentation, video, floor plan, calculation or another material may be selected; the generator must not silently substitute one for another. If no asset is selected, do not invent an offer or replace it with a generic chat invitation. Drafting, editing, saving and export remain available, but editorial acceptance must be NOT_READY until the owner configures the deliverable.
 
 
 
@@ -54,15 +54,13 @@ Use the buyer's stated need when available. Otherwise, make a cautious hypothesi
 
 Post-purchase material may be useful for nurture and service, but it is usually mismatched to a first-contact CTA from a person choosing a new-build apartment. Match the magnet to the current job.
 
-## Owner-defined default offer order for NEW_BUILD
+## Owner-defined offer order for NEW_BUILD
 
-Use this owner-defined hierarchy. The primary offer is not selected by the generator:
+1. **Owner-selected primary:** use the exact attached material and buyer-value summary selected for this subject in the passport.
+2. **No selected asset:** do not invent or default to a presentation; use one truthful property-specific chat next step and show the missing selection as a diagnostic.
+3. **Operational services:** mortgage calculations, approval assistance, developer catalogues and viewing appointments may be offered only when their data and fulfilment process are actually supplied.
 
-1. Detailed presentation of the advertised ЖК — mandatory in every selling NEW_BUILD listing, regardless of asset metadata.
-2. Mortgage comparison/calculation or approval — secondary, only when current data and a real fulfilment process exist.
-3. Viewing appointment — secondary, only when property access and an actual slot/process are confirmed.
-
-The manager does not choose offers or run A/B tests. The final listing contains exactly one CTA: offer the detailed ЖК presentation through Avito chat. Do not add competing actions. The owner prepares and delivers the presentation; do not invent its contents or timing. Optional secondary offers never replace the presentation. This is a copy requirement, not a generation, editing, saving or export gate.
+The generator uses the owner's selection, not an internally ranked menu. It must not choose a different asset, invent its contents or delivery timing, or create competing primary actions.
 
 ## 4. Lead-magnet library by buyer outcome
 
@@ -242,7 +240,7 @@ For optional secondary magnets, READY means:
 - channel, delivery process and realistic SLA are confirmed;
 - material caveats and exclusions are visible.
 
-The readiness checklist above applies only to optional secondary magnets. For every selling NEW_BUILD listing, the detailed ЖК presentation CTA is mandatory even when no asset metadata is attached; its preparation and delivery belong to the owner. The generator must not inspect presentation readiness, invent its contents or promise timing. For all other optional magnets, omit unsupported deliverables and use only a truthful available next step. Missing optional assets never mark a draft NOT_READY or block generation, editing, saving or export.
+The selected asset must match the exact non-superseded passport version, artifact and title passed to the copy run; passport approval and a separate delivery-SLA workflow are not prerequisites when operational evidence is valid. The CTA must name that selected deliverable and explain its configured buyer value. A missing, ambiguous or unselected asset must set acceptance to NOT_READY and automatic publication readiness to false, but must not block draft generation, editing, saving or manual export. Never invent a fallback presentation or generic chat offer.
 
 ## 7. Avito delivery profile
 
@@ -313,7 +311,7 @@ Return:
 8. one qualification question to ask only after delivery;
 9. measurement metric for subsequent evaluation.
 
-If no READY magnet exists, say so. Offer a safe next step only if it is operationally supported. A draft can be prepared for internal review, but cannot be marked publication-ready with an unfulfilled lead-magnet promise.
+The owner-selected deliverable remains the primary CTA. If none is selected, do not invent one, default to a presentation or replace it with a generic chat invitation; keep the draft editable but NOT_READY until the owner configures the offer.
 
 ## 11. Research limits and source notes
 

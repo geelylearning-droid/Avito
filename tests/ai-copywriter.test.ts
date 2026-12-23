@@ -4,6 +4,7 @@ import { createReviewedVariants, rankReviewedVariants, type ReviewedContent } fr
 import { analyzeDescriptionIntelligence } from "../src/application/content/description-intelligence.js";
 import { critiqueCopy, requiredNewBuildCopyAngles } from "../src/application/content/copy-critic.js";
 import { generateCopyVariants, type CopywriterModel } from "../src/application/content/ai-copywriter.js";
+import type { ComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
 
 const property = {
   id: "p1", propertyType: "apartment", status: "AVAILABLE",
@@ -80,6 +81,39 @@ test("explicit new-build classification and displayed characteristics reach the 
   });
   assert.equal(received?.newBuild, true);
   assert.deepEqual(received?.displayedCharacteristics, displayedCharacteristics);
+});
+
+test("configured broker persona is forwarded exactly and never invented when absent", async () => {
+  const persona = {
+    fullName: "Никита Иванов",
+    role: "брокер по новостройкам",
+    companyName: "Агентство недвижимости",
+    responsibility: "сопровождение покупки квартиры",
+  };
+  let received: Parameters<CopywriterModel["generate"]>[0] | undefined;
+  const model: CopywriterModel = {
+    async generate(input) {
+      received = input;
+      return [];
+    },
+  };
+  await generateCopyVariants(model, {
+    property,
+    facts: [],
+    newBuild: true,
+    brokerPersona: persona,
+    requiredAngles: ["FACT_FIRST"],
+  });
+  assert.deepEqual(received?.brokerPersona, persona);
+
+  received = undefined;
+  await generateCopyVariants(model, {
+    property,
+    facts: [],
+    newBuild: true,
+    requiredAngles: ["FACT_FIRST"],
+  });
+  assert.equal(received && "brokerPersona" in received, false);
 });
 
 test("reviewed content persists the buyer strategy map alongside grounded claims", async () => {
@@ -180,7 +214,7 @@ test("reviewed passport copy preserves owner research source lineage without sto
     truncated: true,
   }]);
   assert.equal(JSON.stringify(reviewed?.content.generator).includes(ownerContext[0].text), false);
-  assert.equal(reviewed?.content.generator?.promptVersion, "copywriter-v8-buyer-hypothesis-lineage");
+  assert.equal(reviewed?.content.generator?.promptVersion, "copywriter-v9-conditional-first-screen-hook");
 });
 
 test("new-build variants without a strategy map are sent to editorial review", async () => {
@@ -773,7 +807,7 @@ test("ready lead-magnet assets reach the copywriter model boundary", async () =>
       return [{
         angle: "FACT_FIRST",
         title: "Квартира 56 м²",
-        description: "Площадь квартиры — 56 м². Напишите в чат, отправим планировку с размерами в течение 10 минут.",
+        description: "Площадь квартиры — 56 м². За сопровождение сделки отвечает Анна Смирнова, персональный брокер. Напишите в чат, отправим планировку с размерами в течение 10 минут.",
         usedFactKeys: ["areaM2"],
       }];
     },
@@ -820,7 +854,7 @@ test("copy critique receives the same Buyer Brief and ready lead-magnet assets a
       return [{
         angle: "FACT_FIRST",
         title: "Квартира 56 м²",
-        description: "Площадь квартиры — 56 м². Напишите в чат, отправим планировку с размерами в течение 10 минут.",
+        description: "Площадь квартиры — 56 м². За сопровождение сделки отвечает Анна Смирнова, персональный брокер. Напишите в чат, отправим планировку с размерами в течение 10 минут.",
         usedFactKeys: ["areaM2"],
       }];
     },
@@ -828,9 +862,11 @@ test("copy critique receives the same Buyer Brief and ready lead-magnet assets a
   const facts = [
     { key: "areaM2", value: 56, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
   ];
-  const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief, leadMagnetAssets: [asset] });
+  const brokerPersona = { fullName: "Анна Смирнова", role: "персональный брокер", responsibility: "сопровождение сделки" };
+  const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief, newBuild: true, leadMagnetAssets: [asset], brokerPersona });
   assert.equal(reviewed?.critique.intelligence.buyerBrief.supplied, true);
   assert.equal(reviewed?.critique.intelligence.quality.leadMagnet.readyAssetCount, 1);
+  assert.equal(reviewed?.newBuildAcceptance?.checks.find((check) => check.id === "C3_PERSONAL_BROKER")?.passed, true, "the configured broker profile must reach acceptance through the content pipeline");
   const goal = reviewed?.critique.intelligence.buyerBrief.items.find((item) => item.classification === "PRIMARY_GOAL");
   assert.equal(goal?.statement, buyerBrief.primaryGoal);
   assert.deepEqual(goal?.evidenceFactKeys, ["areaM2"]);
@@ -965,7 +1001,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
       assert.ok(acceptance.hardBlockers.length > 0, scenario.name + ": editorial diagnostics must remain visible");
       assert.equal(item.critique.intelligence.quality.dimensions.length, 7, scenario.name);
       assert.ok(item.critique.angleConformance, scenario.name + ": missing angle-specific diagnosis");
-      assert.equal(item.critique.angleConformance?.checks.length, item.angle === "INVESTMENT" ? 4 : 2, scenario.name);
+      assert.equal(item.critique.angleConformance?.checks.length, item.angle === "INVESTMENT" ? 4 : item.angle === "FACT_FIRST" ? 1 : 2, scenario.name);
     }
 
     assert.deepEqual(
@@ -1085,7 +1121,7 @@ test("lifestyle conformance requires a functional fact and its practical explana
 });
 
 
-test("FACT_FIRST requires complex, area and floor in the opening; room count cannot substitute", async () => {
+test("FACT_FIRST requires one useful lot fact, not a repeated complex name or forced parameter list", async () => {
   const provenance = {
     source: "operator" as const,
     observedAt: "2026-12-19T00:00:00Z",
@@ -1113,25 +1149,33 @@ test("FACT_FIRST requires complex, area and floor in the opening; room count can
     undefined,
     { angle: "FACT_FIRST" },
   );
-  assert.equal(missingFloor.angleConformance?.status, "REVIEW");
+  assert.equal(missingFloor.angleConformance?.status, "PASS");
   assert.ok(missingFloor.angleConformance?.checks
-    .some((check) => check.id === "CORE_FACTS_IN_OPENING" && !check.passed));
+    .some((check) => check.id === "LOT_ARGUMENT_IN_OPENING" && check.passed));
 
-  const missingComplex = critiqueCopy(
-    { ...base!.content, description: "Двухкомнатная квартира площадью 61,4 м² на 5 этаже. " + "Описание без названия комплекса. ".repeat(8) + "ЖК Северный парк." },
+  const lateComplexName = critiqueCopy(
+    { ...base!.content, description: "Двухкомнатная квартира площадью 61.4 м² на 5 этаже. " + "Описание без названия комплекса. ".repeat(8) + "ЖК Северный парк." },
     facts,
     undefined,
     { angle: "FACT_FIRST" },
   );
-  assert.equal(missingComplex.angleConformance?.status, "REVIEW");
+  assert.equal(lateComplexName.angleConformance?.status, "PASS");
 
   const correctOpening = critiqueCopy(
-    { ...base!.content, description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат." },
+    { ...base!.content, description: "Двухкомнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат." },
     facts,
     undefined,
     { angle: "FACT_FIRST" },
   );
   assert.equal(correctOpening.angleConformance?.status, "PASS");
+
+  const noLotArgument = critiqueCopy(
+    { ...base!.content, description: "ЖК Северный парк. " + "Текст без характеристик конкретной квартиры. ".repeat(5) + "Напишите в чат." },
+    facts,
+    undefined,
+    { angle: "FACT_FIRST" },
+  );
+  assert.equal(noLotArgument.angleConformance?.status, "NOT_ASSESSABLE");
 });
 
 test("INVESTMENT requires financial context beyond merely repeating the entry price", async () => {
@@ -1654,3 +1698,201 @@ test("shared pipeline accepts a context-only Buyer Brief without inventing a buy
   assert.notEqual(reviewed?.content.complianceStatus, "BLOCKED");
 });
 
+
+
+test("Case D Buyer Brief maps installed equipment and furniture concerns to exact passport facts", () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const facts = [
+    { key: "kitchenEquipment", value: "Встроенная техника Miele", provenance },
+    { key: "customFurniture", value: "Шкафы и гардеробные по индивидуальному проекту", provenance },
+  ];
+  const content = {
+    id: "case-d",
+    propertyId: property.id,
+    title: "Готовая квартира с индивидуальной мебелью",
+    description: "Квартира с готовой отделкой. Свяжитесь со мной, чтобы получить подробную презентацию.",
+    audience: "Семья, планирующая переезд в готовую квартиру",
+    createdAt: "2026-12-19T00:00:00Z",
+  } as const;
+  const report = analyzeDescriptionIntelligence({
+    content: content as never,
+    facts,
+    buyerBrief: {
+      audienceContext: "Семья ищет готовую квартиру для переезда без самостоятельного ремонта",
+      primaryGoal: "Переехать в готовую квартиру",
+      hardRequirements: ["Проверить состав отделки"],
+      concerns: ["Что именно установлено и остаётся в квартире"],
+    },
+  });
+
+  // The fixture deliberately supplies no finishMaterial fact: a finished-interior claim must remain ungrounded.
+  assert.deepEqual(report.buyerBrief.items[1]?.evidenceFactKeys, []);
+  assert.ok(report.buyerBrief.items[1]?.evidenceGaps.includes("finishMaterial"));
+  assert.equal(report.buyerBrief.items[1]?.evidenceStatus, "NEEDS_VERIFICATION");
+  assert.deepEqual(report.buyerBrief.items[2]?.evidenceFactKeys, ["kitchenEquipment", "customFurniture"]);
+  assert.equal(report.buyerBrief.items[2]?.evidenceStatus, "GROUNDED");
+  assert.deepEqual(report.buyerFit.relevantFactKeys, ["kitchenEquipment", "customFurniture"]);
+  assert.deepEqual(report.buyerFit.expressedFactKeys, []);
+  assert.deepEqual(report.buyerFit.notExpressedFactKeys, ["kitchenEquipment", "customFurniture"]);
+});
+
+test("Case D forwards finished-interior evidence and the matching Buyer Brief to the existing generator", async () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const facts = [
+    { key: "areaM2", value: 134, provenance },
+    { key: "finishMaterial", value: "Инженерная доска из дуба", provenance },
+    { key: "kitchenEquipment", value: "Встроенная техника Miele", provenance },
+    { key: "customFurniture", value: "Шкафы и гардеробные по индивидуальному проекту", provenance },
+    { key: "masterBathroom", value: "Отдельная ванная при мастер-спальне", provenance },
+    { key: "complex.courtyard", value: "Ландшафтный парк на территории комплекса", provenance },
+    { key: "complex.park", value: "Парк Победы — 7 минут пешком", provenance },
+    { key: "unverifiedEquipment", value: "Не подтверждённая техника", provenance: { ...provenance, source: "ai" as const } },
+  ];
+  const buyerBrief = {
+    audienceContext: "Семья ищет готовую квартиру для переезда без самостоятельного ремонта",
+    primaryGoal: "Переехать в готовую квартиру с отдельными приватными зонами и общей семейной зоной",
+    hardRequirements: ["Готовая отделка", "Отдельные спальни"],
+    concerns: ["Что именно установлено и остаётся в квартире", "Нужно ли докупать встроенную технику"],
+  };
+  let received: Parameters<CopywriterModel["generate"]>[0] | undefined;
+  const model: CopywriterModel = {
+    async generate(input) {
+      received = input;
+      return [];
+    },
+  };
+
+  await generateCopyVariants(model, {
+    property,
+    facts,
+    buyerBrief,
+    audience: buyerBrief.audienceContext,
+    newBuild: true,
+    requiredAngles: ["FACT_FIRST"],
+  });
+
+  assert.deepEqual(received?.buyerBrief, buyerBrief);
+  assert.deepEqual(received?.allowedFacts, {
+    areaM2: 134,
+    finishMaterial: "Инженерная доска из дуба",
+    kitchenEquipment: "Встроенная техника Miele",
+    customFurniture: "Шкафы и гардеробные по индивидуальному проекту",
+    masterBathroom: "Отдельная ванная при мастер-спальне",
+    "complex.courtyard": "Ландшафтный парк на территории комплекса",
+    "complex.park": "Парк Победы — 7 минут пешком",
+  });
+  assert.equal(received?.newBuild, true);
+  assert.deepEqual(received?.requiredAngles, ["FACT_FIRST"]);
+});
+
+test("copy critic flags omitted verified complex and nearby-location narrative layers without blocking the draft", async () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const facts = [
+    { key: "areaM2", value: 42.6, provenance },
+    { key: "complex.courtyard", value: "Двор без машин", provenance },
+    { key: "complex.park", value: "Парк Победы — 8 минут пешком", provenance },
+  ];
+  const marketingProfile: ComplexMarketingProfile = {
+    passportId: "passport-layer-test",
+    passportVersion: 3,
+    complexId: "complex-1",
+    complexName: "ЖК Пример",
+    city: "Воронеж",
+    productSummary: "ЖК Пример · Воронеж",
+    characteristics: [
+      {
+        id: "courtyard-characteristic",
+        factKey: "complex.courtyard",
+        value: "Двор без машин",
+        category: "COURTYARD",
+        scope: "COMPLEX",
+        subjectId: "complex-1",
+        sourceFactId: "fact-courtyard",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        sourceTitle: "Материалы владельца",
+      },
+      {
+        id: "park-characteristic",
+        factKey: "complex.park",
+        value: "Парк Победы — 8 минут пешком",
+        category: "GREEN_SPACE",
+        scope: "COMPLEX",
+        subjectId: "complex-1",
+        sourceFactId: "fact-park",
+        sourceId: "source-1",
+        evidenceId: "evidence-2",
+        sourceTitle: "Материалы владельца",
+      },
+    ],
+    advantages: [],
+    nearbyDestinations: [{
+      id: "park-nearby",
+      name: "Парк Победы",
+      category: "PARK",
+      walkingMinutes: 8,
+      routeBasis: "OWNER_SUPPLIED",
+      sourceFactIds: ["fact-park"],
+    }],
+    positioning: [],
+    uspHypotheses: [],
+    diagnostics: [],
+  };
+
+  const makeModel = (description: string): CopywriterModel => ({
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира 42,6 м²",
+        description,
+        usedFactKeys: ["areaM2"],
+        strategyMap: {
+          buyerNeed: null,
+          primaryArgument: "Подтверждённая характеристика квартиры",
+          supportingFactKeys: ["areaM2"],
+          objectionAddressed: null,
+          narrativeLogic: "Начать с факта о квартире и продолжить только подтверждёнными слоями",
+        },
+      }];
+    },
+  });
+
+  const omitted = await createReviewedVariants(makeModel(
+    "Квартира площадью 42,6 м². В описании раскрыта планировка и основные параметры объекта. Материал можно запросить в чате для дальнейшего сравнения вариантов.",
+  ), {
+    property,
+    facts,
+    marketingProfile,
+    requiredAngles: ["FACT_FIRST"],
+    newBuild: false,
+  });
+  const omittedCodes = omitted[0]!.critique.issues.map((issue) => issue.code);
+  assert.ok(omittedCodes.includes("narrative_complex_layer_missing"));
+  assert.ok(omittedCodes.includes("narrative_location_layer_missing"));
+  assert.equal(omitted[0]!.content.complianceStatus, "REVIEW", "layer omissions are editorial review signals, not generation blockers");
+
+  const covered = await createReviewedVariants(makeModel(
+    "Квартира площадью 42,6 м². Двор без машин. Парк Победы — 8 минут пешком. Эти факты помогают оценить не только планировку, но и окружение проекта.",
+  ), {
+    property,
+    facts,
+    marketingProfile,
+    requiredAngles: ["FACT_FIRST"],
+    newBuild: false,
+  });
+  const coveredCodes = covered[0]!.critique.issues.map((issue) => issue.code);
+  assert.equal(coveredCodes.includes("narrative_complex_layer_missing"), false);
+  assert.equal(coveredCodes.includes("narrative_location_layer_missing"), false);
+});

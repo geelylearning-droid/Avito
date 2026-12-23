@@ -71,6 +71,14 @@ import { normalizeItemStatsV2, type AvitoItemMetric } from "./stats.js";
 import { AvitoIntegrationError } from "./types.js";
 import type { InventoryPage, InventorySource } from "../../application/ingestion/inventory-sync.js";
 
+import {
+  parseAvitoAutoloadCategoryFields,
+  parseAvitoAutoloadCategoryTree,
+  resolveAvitoAutoloadCategorySlug,
+  type AvitoAutoloadCategory,
+  type AvitoAutoloadCategoryFields,
+} from "./autoload-category-schema.js";
+
 type Sleep = (ms: number) => Promise<void>;
 type Now = () => number;
 
@@ -331,6 +339,30 @@ export class AvitoReadOnlyApi implements InventorySource {
       return { itemId:item.itemID, actionTypeId:item.actionTypeID, manualPromotion:parseManual(item.manualPromotion), autoPromotion:parseAuto(item.autoPromotion) };
     });
     return { items, raw: Object.freeze({ ...raw }) };
+  }
+
+
+  async autoloadCategoryTree(): Promise<AvitoAutoloadCategory[]> {
+    const raw = await this.request("/autoload/v1/user-docs/tree", { method: "GET" });
+    return parseAvitoAutoloadCategoryTree(raw);
+  }
+
+  async autoloadCategoryFields(nodeSlug: string): Promise<AvitoAutoloadCategoryFields> {
+    const slug = nodeSlug.trim();
+    if (!slug || slug.length > 200 || !/^[\p{L}\p{N}_-]+$/u.test(slug)) {
+      throw new AvitoIntegrationError("Invalid Avito Autoload category slug", "CONTRACT");
+    }
+    const raw = await this.request(
+      "/autoload/v1/user-docs/node/" + encodeURIComponent(slug) + "/fields",
+      { method: "GET" },
+    );
+    return parseAvitoAutoloadCategoryFields(raw, slug);
+  }
+
+  async autoloadCategoryFieldsByPath(exactPath: readonly string[]): Promise<AvitoAutoloadCategoryFields> {
+    const categories = await this.autoloadCategoryTree();
+    const slug = resolveAvitoAutoloadCategorySlug(categories, exactPath);
+    return this.autoloadCategoryFields(slug);
   }
 
 

@@ -2,7 +2,7 @@ import type { Property } from "../../domain/model.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import type { CopyVariant, CopywriterModel } from "./ai-copywriter.js";
 import { createReviewedVariants } from "./content-pipeline.js";
-import { critiqueCopy } from "./copy-critic.js";
+import { critiqueCopy, requiredNewBuildCopyAngles } from "./copy-critic.js";
 import { evaluateNewBuildCopyAcceptance } from "./newbuild-copy-acceptance.js";
 import { buildSyntheticFirstReply } from "./synthetic-first-reply.js";
 
@@ -14,7 +14,7 @@ const provenance = {
   sourceRecordId: "synthetic-demo-only",
 };
 
-type ScenarioId = "first-home" | "family" | "investor-incomplete";
+type ScenarioId = "first-home" | "family" | "investor-incomplete" | "finished-ready";
 type Scenario = {
   id: ScenarioId;
   name: string;
@@ -127,21 +127,21 @@ const scenarios: Scenario[] = [
     variants: [
       {
         angle: "FACT_FIRST",
-        title: "33,2 м² с отдельной спальней 10,4 м² — ЖК «Северный парк»",
-        description: "Кухня-гостиная 16,8 м² и отдельная спальня 10,4 м² дают два самостоятельных пространства вместо одной общей комнаты. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
+        title: "Отдельная спальня 10,4 м² и кухня-гостиная",
+        description: "Отдельная спальня отделяет место для сна от кухни-гостиной, где можно готовить и проводить время вместе. Площади обеих зон указаны в характеристиках квартиры. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "rooms", "kitchenAreaM2", "bedroomAreaM2"],
         strategyMap: { buyerNeed: null, primaryArgument: "Отдельная спальня отвечает обязательному требованию первой покупки.", supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать разделение зон, затем предложить обсудить планировку." },
       },
       {
         angle: "LIFESTYLE",
-        title: "Кухня-гостиная 16,8 м² и спальня 10,4 м² — ЖК «Северный парк»",
-        description: "Кухня-гостиная 16,8 м² подходит для приготовления еды и отдыха, а отдельная спальня 10,4 м² остаётся самостоятельным местом для сна. Такое разделение особенно важно, когда покупатель переезжает из аренды и выбирает первое собственное жильё. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
+        title: "Кухня-гостиная 16,8 м² и отдельная спальня",
+        description: "Спальня и кухня-гостиная — разные пространства для сна и повседневных дел. Такой формат позволяет отдельно организовать место для отдыха и общую зону для приготовления еды. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
         usedFactKeys: ["kitchenAreaM2", "bedroomAreaM2"],
       },
       {
         angle: "INVESTMENT",
-        title: "Спальня 10,4 м²: планировка для первой покупки — ЖК «Северный парк»",
-        description: "Для оценки покупки можно начать с планировки: отдельная спальня 10,4 м² и кухня-гостиная 16,8 м². До финансового решения отдельно сопоставьте первоначальный взнос, ипотечный платёж и остальные расходы. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
+        title: "Отдельная спальня для первой самостоятельной покупки",
+        description: "Отдельная спальня позволяет отделить место для сна от общей зоны. Для первой самостоятельной покупки это конкретная особенность планировки; условия оплаты стоит оценивать отдельно. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
         usedFactKeys: ["bedroomAreaM2", "kitchenAreaM2"],
       },
     ],
@@ -174,21 +174,64 @@ const scenarios: Scenario[] = [
     variants: [
       {
         angle: "FACT_FIRST",
-        title: "Две спальни 14,2 и 11,8 м² — ЖК «Речной квартал»",
-        description: "Планировка предусматривает две спальни и общую кухню-гостиную. Это позволяет не превращать общую комнату в единственное пространство для всех домашних сценариев. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
+        title: "Две отдельные спальни и кухня-гостиная 19,6 м²",
+        description: "Две отдельные спальни позволяют родителям и ребёнку организовать разные места для сна. Кухня-гостиная остаётся общей зоной для приготовления еды и совместного времени. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "rooms", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
       },
       {
         angle: "LIFESTYLE",
-        title: "Кухня-гостиная 19,6 м² и две спальни — ЖК «Речной квартал»",
-        description: "Кухня-гостиная 19,6 м² может стать общей зоной для еды и отдыха. Спальни 14,2 м² и 11,8 м² остаются отдельными комнатами — у каждого сценария есть своё пространство. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
+        title: "Кухня-гостиная 19,6 м² и две отдельные спальни",
+        description: "Кухня-гостиная объединяет место для приготовления еды и совместного времени, а две отдельные спальни позволяют разделить места для сна. Размеры помещений можно сопоставить с планировкой. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
         usedFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
       },
       {
         angle: "INVESTMENT",
-        title: "Семейная планировка: спальни 14,2 и 11,8 м² — ЖК «Речной квартал»",
-        description: "Перед финансовым решением важно отдельно оценить цену, расходы на сделку и условия финансирования. По самой планировке подтверждены две отдельные спальни и общая кухня-гостиная; данных об инвестиционной доходности нет. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
+        title: "Две спальни для раздельного сна и общая зона",
+        description: "Две отдельные спальни позволяют разделить места для сна. Кухня-гостиная остаётся общей зоной. Маршрут до школы и состав White-box отделки в исходных данных не раскрыты. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
         usedFactKeys: ["bedroomOneAreaM2", "bedroomTwoAreaM2", "kitchenLivingAreaM2"],
+      },
+    ],
+  }),
+  makeScenario({
+    id: "finished-ready",
+    name: "Готовая отделка и отдельные зоны",
+    complex: "ЖК «Лесная линия»",
+    rooms: 2,
+    area: 74.2,
+    floor: 7,
+    floorsTotal: 18,
+    priceRubles: 13800000,
+    buyerBrief: {
+      audienceContext: "Пара с ребёнком ищет квартиру для переезда без самостоятельного ремонта.",
+      primaryGoal: "Переехать в квартиру с подтверждённой чистовой отделкой и сохранить отдельные личные комнаты и общую зону.",
+      hardRequirements: ["Чистовая отделка", "Две отдельные спальни"],
+      preferences: ["Встроенная кухня", "Озеленённый двор"],
+      concerns: ["Какие элементы отделки и комплектации входят в передачу квартиры?"],
+    },
+    presentationTitle: "Подробная презентация ЖК",
+    factValues: [
+      ["complexName", "ЖК Лесная линия"], ["rooms", 2], ["areaM2", 74.2],
+      ["floor", 7], ["floorsTotal", 18], ["priceRubles", 13800000],
+      ["kitchenLivingAreaM2", 25.6], ["bedroomOneAreaM2", 15.4], ["bedroomTwoAreaM2", 13.2],
+      ["finish", "чистовая"], ["floorFinish", "инженерная доска"],
+      ["wallFinish", "окрашенные стены"], ["bathroomFinish", "керамогранит"],
+      ["kitchen", "встроенная кухня"], ["appliances", "бытовая техника не включена"],
+      ["entrance", "входная группа с консьержем"], ["courtyard", "озеленённый внутренний двор"],
+      ["parkWalkTime", "8 минут пешком"], ["schoolWalkTime", "11 минут пешком"],
+    ],
+    displayedCharacteristics: ["2 комнаты", "74,2 м²", "7 этаж", "13 800 000 ₽", "чистовая отделка"],
+    variants: [
+      {
+        angle: "FACT_FIRST",
+        title: "Чистовая отделка и кухня-гостиная 25,6 м²",
+        description: "Чистовая отделка включает инженерную доску, окрашенные стены и керамогранит в санузле. Две спальни остаются отдельными комнатами, а кухня-гостиная — общей зоной для приготовления еды и совместного времени. Встроенная кухня входит в комплектацию; бытовая техника не включена. В доме — входная группа с консьержем, во дворе — озеленение. До парка — 8 минут пешком, до школы — 11 минут пешком. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
+        usedFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "finish", "floorFinish", "wallFinish", "bathroomFinish", "kitchen", "appliances", "entrance", "courtyard", "parkWalkTime", "schoolWalkTime"],
+      },
+      {
+        angle: "LIFESTYLE",
+        title: "Кухня-гостиная 25,6 м² и две отдельные спальни",
+        description: "Встроенная кухня остаётся частью общей зоны для приготовления еды и совместного времени, а две спальни — отдельными комнатами. Чистовая отделка включает инженерную доску, окрашенные стены и керамогранит в санузле. Встроенная кухня предусмотрена, бытовая техника не включена. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.",
+        usedFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "finish", "floorFinish", "wallFinish", "bathroomFinish", "kitchen", "appliances"],
       },
     ],
   }),
@@ -217,20 +260,21 @@ const scenarios: Scenario[] = [
     variants: [
       {
         angle: "FACT_FIRST",
-        title: "Студия 26,8 м²: до университета 900 м — ЖК «Маяк»",
-        description: "Университет указан на расстоянии 900 м от комплекса. Это один из исходных параметров для дальнейшего сравнения локации; время в пути и арендный спрос не подтверждены. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
+        title: "Студия: до университета 900 м",
+        description: "До университета — 900 м. Расстояние само по себе не подтверждает время пешком или удобство маршрута. Арендный спрос и финансовый результат по имеющимся данным не определяются. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
         usedFactKeys: ["complexName", "areaM2", "floor", "universityDistanceM"],
       },
       {
         angle: "LIFESTYLE",
-        title: "До университета 900 м: студия 26,8 м² — ЖК «Маяк»",
-        description: "Расстояние до университета в исходных данных — 900 м. Этого недостаточно, чтобы утверждать конкретное время пешего пути или удобство маршрута, но параметр можно включить в сравнение локаций. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
+        title: "До университета 900 м: студия",
+        description: "Университет находится в 900 м от проекта. Расстояние дано без маршрута, поэтому время пешком и удобство доступа не подтверждены. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
         usedFactKeys: ["universityDistanceM"],
       },
       {
         angle: "INVESTMENT",
-        title: "900 м до университета: цена входа 6,45 млн ₽ — ЖК «Маяк»",
-        description: "Для предварительного анализа известны цена объекта и расстояние до университета — 900 м. Данных об арендной ставке, вакантности, налогах, управлении и расходах пока нет, поэтому вывод об окупаемости делать рано. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
+        title: "900 м до университета: студия",
+        description: "Для оценки окупаемости пока не хватает арендной ставки, данных о вакантности и расходов на владение. Известные параметры объекта не позволяют самостоятельно сделать вывод о доходности. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
+        strategyMap: { buyerNeed: "Сравнить объект с точки зрения инвестиционного решения", primaryArgument: "Отделить известные параметры объекта от отсутствующих данных для расчёта окупаемости", supportingFactKeys: ["priceRubles", "universityDistanceM"], objectionAddressed: null, narrativeLogic: "Сначала обозначить недостающие данные для финансовой оценки, затем отделить их от подтверждённых параметров и не делать вывод о доходности." },
         usedFactKeys: ["priceRubles", "universityDistanceM"],
       },
     ],
@@ -259,15 +303,27 @@ class DeterministicSyntheticCopywriter implements CopywriterModel {
 }
 
 async function reviewScenario(scenario: Scenario) {
+  const requiredAngles = requiredNewBuildCopyAngles(scenario.facts, scenario.buyerBrief);
+  const allAngles = ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as const;
+  const withheldAngles = allAngles
+    .filter((angle) => !requiredAngles.includes(angle))
+    .map((angle) => ({
+      angle,
+      reason: angle === "LIFESTYLE"
+        ? "Нет подтверждённой функциональной особенности, на которой можно построить практический сценарий."
+        : "Buyer Brief не задаёт инвестиционную или финансовую цель; не следует создавать инвестиционную подачу только из-за цены.",
+    }));
   const reviewed = await createReviewedVariants(new DeterministicSyntheticCopywriter(scenario), {
     property: scenario.property,
     facts: scenario.facts,
     newBuild: true,
     buyerBrief: scenario.buyerBrief,
     displayedCharacteristics: scenario.displayedCharacteristics,
+    requiredAngles,
   });
   return {
     id: scenario.id,
+    withheldAngles,
     name: scenario.name,
     fixture: {
       name: scenario.name + " — " + scenario.property.complex,
@@ -275,7 +331,7 @@ async function reviewScenario(scenario: Scenario) {
       buyerBrief: scenario.buyerBrief,
       leadMagnet: {
         title: scenario.presentationTitle,
-        readiness: "OWNER_MANAGED_PRESENTATION_CTA_ONLY",
+        readiness: "SYNTHETIC_OWNER_SELECTED_OFFER_NOT_ATTACHED",
       },
       firstReply: buildSyntheticFirstReply({
         scenarioId: scenario.id,
@@ -310,7 +366,7 @@ async function reviewScenario(scenario: Scenario) {
 }
 
 /**
- * Runs three deterministic, fictional buyer scenarios through the existing pipeline.
+ * Runs four deterministic, fictional buyer scenarios through the existing pipeline.
  * It never calls a network model, persists content, or approves publication.
  */
 export async function runSyntheticContentStudioDemo() {
@@ -340,6 +396,7 @@ export async function reviewSyntheticContentStudioEdit(input: {
     newBuild: true,
     buyerBrief: scenario.buyerBrief,
     displayedCharacteristics: scenario.displayedCharacteristics,
+    requiredAngles: requiredNewBuildCopyAngles(scenario.facts, scenario.buyerBrief),
   });
   const selected = generated.find((item) => item.angle === input.angle);
   if (!selected) throw new Error("Неизвестный угол объявления");

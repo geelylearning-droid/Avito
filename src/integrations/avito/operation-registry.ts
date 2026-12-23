@@ -103,6 +103,16 @@ export const AVITO_OPERATIONS = {
     evidence: "CONFIRMED_EXACT", method: "POST", path: "/autoload/v1/upload",
     mutation: true, financial: false, executable: false,
   },
+  autoloadCategoryTree: {
+    capability: "autoload_category_tree", operationId: "userDocsTree",
+    evidence: "CONFIRMED_SCHEMA_AUDIT", method: "GET", path: "/autoload/v1/user-docs/tree",
+    mutation: false, financial: false, executable: true,
+  },
+  autoloadCategoryFields: {
+    capability: "autoload_category_fields", operationId: "userDocsNodeFields",
+    evidence: "CONFIRMED_SCHEMA_AUDIT", method: "GET", path: "/autoload/v1/user-docs/node/{node_slug}/fields",
+    mutation: false, financial: false, executable: true,
+  },
   autoloadCurrent: {
     capability: "autoload_current", operationId: "getCurrentUpload",
     evidence: "CONFIRMED_EXACT", method: "GET", path: "/autoload/v4/uploads/current",

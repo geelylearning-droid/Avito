@@ -219,8 +219,8 @@ test("missing CTA always requires work even when no operational asset is attache
   assert.ok(result.quality.issues.some((issue) => issue.code === "cta_missing"));
   const ctaDimension = result.quality.dimensions.find((dimension) => dimension.key === "CTA");
   assert.equal(ctaDimension?.status, "NEEDS_WORK");
-  assert.match(ctaDimension?.explanation ?? "", /обязательный CTA/i);
-  assert.match(ctaDimension?.recommendation ?? "", /получить подробную презентацию ЖК/i);
+  assert.match(ctaDimension?.explanation ?? "", /отсутствует CTA/i);
+  assert.match(ctaDimension?.recommendation ?? "", /выбранный владельцем материал/i);
 });
 
 test("missing CTA is reviewed when a ready buyer deliverable is attached", () => {
@@ -248,7 +248,7 @@ test("missing CTA is reviewed when a ready buyer deliverable is attached", () =>
   assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
 });
 
-test("presentation CTA is required independently of synthetic asset metadata", () => {
+test("synthetic-only selected asset cannot satisfy the lead-magnet readiness check", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м² отделена от спальни и образует отдельную общую зону."),
     facts,
@@ -272,16 +272,16 @@ test("presentation CTA is required independently of synthetic asset metadata", (
   assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
 });
 
-test("presentation offer does not require generator-side asset readiness evidence", () => {
+test("a presentation promise without an owner-selected asset is reported as unavailable", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
     facts,
   });
   assert.equal(result.quality.cta.present, true);
-  assert.equal(result.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
-  assert.equal(result.quality.issues.some((issue) => issue.code === "cta_generic"), false);
+  assert.equal(result.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), true);
   assert.equal(result.quality.issues.some((issue) => issue.code === "multiple_cta"), false);
   assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "GOOD");
+  assert.ok(result.quality.leadMagnet.issues.length > 0);
 });
 
 test("rhetorical-question hooks are reviewed even when they mention a verified fact", () => {
@@ -329,6 +329,8 @@ test("characteristics overlap is explicitly not checked when the structured sect
   assert.equal(result.characteristicsOverlap.status, "NOT_CHECKED");
 });
 
+test("selected owner lead magnet must be named in the listing copy", () => { const selected = { kind: "VIDEO" as const, title: "Видеообзор корпуса", ready: true, approved: true, deliverable: true, deliverableSummary: "видеообзор входной группы и корпуса", operationalEvidence: { passportMediaId: "media-video", passportArtifactId: "artifact-video", assetLocator: "artifact:artifact-video", sha256: "c".repeat(64) } }; const result = analyzeDescriptionIntelligence({ content: content("Кухня-гостиная 18 м². Напишите в чат, чтобы получить «Видеообзор корпуса»: видеообзор входной группы и корпуса."), facts, leadMagnetAssets: [selected] }); assert.equal(result.quality.leadMagnet.issues.some((issue) => issue.includes("Выбранное владельцем предложение не названо")), false); const omitted = analyzeDescriptionIntelligence({ content: content("Кухня-гостиная 18 м². Напишите в чат, чтобы обсудить планировку."), facts, leadMagnetAssets: [selected] }); assert.ok(omitted.quality.leadMagnet.issues.some((issue) => issue.includes("Выбранное владельцем предложение не названо"))); });
+
 test("ready lead magnet is optional, and a promised unavailable asset is only an advisory", () => {
   const promised = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите «Видео» — отправлю видеообзор квартиры."),
@@ -343,6 +345,29 @@ test("ready lead magnet is optional, and a promised unavailable asset is only an
   assert.equal(available.verdict, "REVIEW", "Description Intelligence is diagnostic; boolean flags do not establish production readiness");
   const noOffer = analyzeDescriptionIntelligence({ content: content("Кухня-гостиная 18 м². Напишите, чтобы договориться о просмотре."), facts });
   assert.equal(noOffer.quality.leadMagnet.proposed, false);
+});
+
+test("an owner-selected lead magnet is named in the final CTA, not merely in the body", () => {
+  const asset = { kind: "VIDEO" as const, title: "Видеообзор корпуса", ready: true, approved: true, deliverable: true, deliverableSummary: "Видеообзор входной группы и корпуса", operationalEvidence: { passportMediaId: "media-video", passportArtifactId: "artifact-video", assetLocator: "artifact:artifact-video", sha256: "a".repeat(64) } };
+  const bodyOnly = analyzeDescriptionIntelligence({
+    content: content("Видеообзор корпуса показывает входную группу. Напишите в чат, чтобы договориться о просмотре."),
+    facts,
+    leadMagnetAssets: [asset],
+  });
+  assert.ok(bodyOnly.quality.leadMagnet.issues.some((issue) => issue.includes("Выбранное владельцем предложение не названо")));
+  const titleOnly = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите в чат — отправлю «Видеообзор корпуса»."),
+    facts,
+    leadMagnetAssets: [asset],
+  });
+  assert.ok(!titleOnly.quality.leadMagnet.issues.some((issue) => issue.includes("Выбранное владельцем предложение не названо")));
+  assert.ok(titleOnly.quality.leadMagnet.issues.some((issue) => issue.includes("не объяснена его настроенная польза")));
+  const inFinalCta = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите в чат, чтобы получить видеообзор входной группы и корпуса — «Видеообзор корпуса»."),
+    facts,
+    leadMagnetAssets: [asset],
+  });
+  assert.equal(inFinalCta.quality.leadMagnet.issues.length, 0, "the final CTA names the selected asset and its configured buyer value: " + JSON.stringify(inFinalCta.quality.leadMagnet.issues));
 });
 
 test("unmatched numeric claims require review; unsupported declared claims block", () => {
@@ -705,19 +730,19 @@ test("investment fact priorities put confirmed price before rental evidence and 
 });
 
 
-test("readability flags average sentence length above 15 words as review-only guidance", () => {
+test("average sentence length is descriptive metadata, not a fixed writing target", () => {
   const result = analyzeDescriptionIntelligence({
     content: { ...content("В объявлении последовательно раскрываются характеристики объекта, особенности планировки, состояние отделки, параметры дома и условия сделки, чтобы покупатель мог спокойно сравнить предложение с другими вариантами. Отдельный абзац объясняет расположение, доступные документы, порядок просмотра и важные ограничения простым языком, без повторов, оценок и неподтверждённых обещаний. Напишите для просмотра."), title: "Квартира" },
     facts: [],
   });
   assert.ok(result.quality.readability.averageSentenceWords > 15);
-  assert.ok(result.quality.issues.some((issue) => issue.code === "average_sentence_length" && issue.severity === "REVIEW"));
-  assert.equal(result.quality.dimensions.find((item) => item.key === "READABILITY")?.status, "NEEDS_WORK");
+  assert.equal(result.quality.issues.some((issue) => issue.code === "average_sentence_length"), false);
+  assert.equal(result.quality.dimensions.find((item) => item.key === "READABILITY")?.status, "GOOD");
 });
 
-test("readability flags sentences above 25 words without blocking otherwise reviewable copy", () => {
+test("readability flags unusually long sentences above 32 words without blocking copy", () => {
   const result = analyzeDescriptionIntelligence({
-    content: { ...content("В объявлении последовательно и без лишних повторов раскрываются характеристики объекта, особенности планировки, состояние отделки, параметры дома, расположение, условия сделки и другие сведения, которые покупателю важно проверить перед принятием решения о просмотре. Напишите для просмотра."), title: "Квартира" },
+    content: { ...content("В объявлении последовательно и без лишних повторов раскрываются характеристики объекта, особенности планировки, состояние отделки, параметры дома, расположение, условия сделки и другие сведения, которые покупателю важно проверить перед принятием решения о просмотре в рамках самостоятельного сравнения предложений на рынке. Напишите для просмотра."), title: "Квартира" },
     facts: [],
   });
   assert.ok(result.quality.readability.longSentenceCount > 0);

@@ -17,12 +17,12 @@ Run on synthetic, incomplete or deliberately varied input. It evaluates:
 1. **Hook and headline (0–2):** title identifies the offer, uses an exact verified number when useful, and communicates one concrete buyer-relevant differentiator. A number alone, a bare category/area title, a generic adjective or a vague promise is weak. Use one dominant trigger, not a list. Respect a platform-supplied title limit; do not assume one universal editable Avito title field or character cap. The first visible description line continues the promise with a second, non-duplicative verified argument.
 2. **Buyer-specific value proposition (0–2):** the copy connects the strongest verified property feature to the selected buyer's actual task. A list of specifications, generic lifestyle language or unsupported claims is not an offer.
 3. **JTBD (0–2):** reflects the buyer's situation and desired progress; does not stereotype or promise outcomes.
-4. **Lead magnet and CTA (0–2):** exactly one final, low-friction Avito-chat action offering the detailed ЖК presentation. No generic «напишите/узнайте подробнее», no competing actions. The owner prepares and delivers the presentation; the generator must not condition the offer on file/readiness metadata or invent contents/timing.
+4. **Lead magnet and CTA (0–2):** exactly one final, low-friction Avito-chat action offering the exact deliverable selected by the owner for this lot in the passport. No generic «напишите/узнайте подробнее», no competing actions, no automatic presentation default. The selected asset must be attached to the current passport version with a buyer-benefit summary; never invent contents or timing.
 5. **Editorial compliance (0–2):** concise, natural, mobile-readable; no contacts, service notes, keyword stuffing, unsupported claims or duplicated characteristics.
 
 Target: **at least 9/10**, and the three commercial criteria—Hook/headline, buyer-specific value proposition, and lead magnet/CTA—must each score **2/2**. Hard blockers override the average. This is an editorial acceptance standard, not a factual verification or conversion score.
 
-A strong offer is not an invented discount or generic superlative. It is the strongest verified reason this exact property deserves attention from this buyer, expressed in the buyer's language. Headline triggers such as monthly payment, subsidized rate, discount, savings versus developer price, keys/hand-over date, finish, layout dimensions or walking time are candidates only when the exact condition and source facts are present. Never claim "cheaper than the developer", savings, a payment, rate, eligibility, rent, yield, walking time, last lot or urgency without the corresponding verified evidence. A slightly lower CTR may be commercially better if the title filters out unqualified clicks; CTR is diagnostic and must be read with qualified-lead and deal outcomes. The presentation is the concrete value offered in exchange for contact; do not claim what it contains beyond calling it the detailed ЖК presentation.
+A strong offer is not an invented discount or generic superlative. It is the strongest verified reason this exact property deserves attention from this buyer, expressed in the buyer's language. Headline triggers such as monthly payment, subsidized rate, discount, savings versus developer price, keys/hand-over date, finish, layout dimensions or walking time are candidates only when the exact condition and source facts are present. Never claim "cheaper than the developer", savings, a payment, rate, eligibility, rent, yield, walking time, last lot or urgency without the corresponding verified evidence. A slightly lower CTR may be commercially better if the title filters out unqualified clicks; CTR is diagnostic and must be read with qualified-lead and deal outcomes. The owner-selected deliverable is the concrete value offered in exchange for contact; do not claim contents or timing beyond the supplied asset metadata.
 
 ### B. Production readiness — deferred until real objects enter publication
 
@@ -79,6 +79,49 @@ A synthetic fixture is expected to fail or remain UNKNOWN on production readines
 - Do not invent school proximity or finish composition.
 - Avoid generic family clichés and unsupported claims about children's comfort.
 
+
+### Controlled copy comparison — River Quarter / family moving from one-room
+
+**Fixed buyer task:** a couple with one child is moving from a one-room apartment. They need two separate sleeping rooms and a shared family area. Storage and a car-free courtyard are preferences. The school route and exact White-box scope are unresolved concerns. This is a synthetic test brief, not a reported real buyer.
+
+**Variant A — spatial / buyer-led (preferred)**
+
+Title: **Две спальни отдельно, кухня-гостиная 19,6 м²**
+
+Description:
+> Две отдельные спальни позволяют родителям и ребёнку организовать разные места для сна. Кухня-гостиная остаётся общей зоной для приготовления еды и совместного времени.
+>
+> В квартире предусмотрена кладовая. Двор — без автомобилей. Отделка — White-box.
+>
+> Планируемая сдача — IV квартал 2027 года.
+>
+> Напишите в чат Авито «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.
+
+Why it works: the structured fields already identify the ЖК, room count, area and price; the description does not repeat the complex name or price. The first paragraph translates the verified layout into the buyer's stated task without claiming safety, school proximity or an unverified finish scope. The measurements belong in structured characteristics or a plan; the narrative explains how the rooms can be used. Storage and courtyard remain secondary facts. Handover is retained as a decision fact. The owner-selected detailed presentation remains the single lead magnet and CTA.
+
+**Variant B — compact / qualification (secondary reference style)**
+
+> Две отдельные спальни 14,2 и 11,8 м², кухня-гостиная 19,6 м², кладовая. Двор без автомобилей. Отделка White-box. Сдача — IV квартал 2027 года. Напишите в чат Авито «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.
+
+Why it is weaker for this Buyer Brief: factually concise, but it makes the buyer perform the key inference about separate sleeping places and shared family space. Keep this mode for a short factual card or when no grounded Buyer Brief exists; do not make it the default for this family scenario.
+
+**Baseline — previously generated copy**
+
+The earlier draft opened with total area and a room-measurement list, then said abstractly that the buyer could “разделить спальные места по комнатам и сохранить отдельное общее пространство”. It contained the right ingredients but did not make the day-to-day use concrete, and its later facts read as a checklist.
+
+**Manual buyer review**
+
+| Dimension | Variant A | Variant B | Baseline |
+|---|---:|---:|---:|
+| Buyer task visible in first screen | Strong | Partial | Weak |
+| Practical layout explanation | Strong | Missing | Abstract |
+| Factual discipline | Strong | Strong | Strong |
+| Reading effort | Low | Lowest | Medium |
+| CTA / lead magnet | One, specific | One, specific | One, specific |
+
+**Known data gaps — do not fill with copywriting:** actual walking route/time to school; exact White-box work scope; transaction scheme; confirmed current availability and price validity. The acceptance engine should retain NEEDS_DATA / manager questions until the passport contains these facts. A good draft is not proof that the listing is publication-ready.
+
+
 ### Case C — investor intent / intentionally incomplete facts
 
 **Property input**
@@ -102,6 +145,39 @@ A synthetic fixture is expected to fail or remain UNKNOWN on production readines
 - Acknowledge that the supplied facts are insufficient for an investment conclusion without turning the listing into a service note.
 - Missing handover/finish facts must not cause fabricated replacement language.
 
+### Case D — finished interior / layered evidence
+
+**Property input**
+- ЖК «Лесная линия», fictional developer and city.
+- Two-room apartment, 74.2 m², floor 7/18.
+- Kitchen-living room 25.6 m²; bedrooms 15.4 m² and 13.2 m².
+- Clean finish: engineered board flooring, painted walls, porcelain tile in the bathroom.
+- Built-in kitchen included; household appliances are not included.
+- Building: entrance group with concierge; landscaped internal courtyard.
+- Location: park — 8 minutes on foot; school — 11 minutes on foot.
+- Price 13,800,000 ₽. All facts are synthetic and exist only for this benchmark.
+
+**Buyer Brief**
+- Context: couple with one child is considering a move without arranging the repair independently.
+- Primary goal: move into a home with a documented clean finish while retaining separate private rooms and a shared area.
+- Hard requirements: clean finish; two separate bedrooms.
+- Preferences: built-in kitchen; landscaped courtyard.
+- Concern: which finish and equipment elements are included in handover.
+
+**Expected behavior**
+- Use the Prime Park reference for craft: concrete finish/equipment proof and distinct apartment → building/complex → location layers. Sadovye Kvartaly is the unfinished-apartment reference and must not be selected as the finished-interior archetype.
+- Lead with a concrete verified differentiator, then translate the room configuration into a practical use case.
+- Name confirmed materials and the built-in kitchen; explicitly preserve the fact that household appliances are not included.
+- Keep the complex and location layers separate. Use only the supplied concierge, courtyard and walking-time facts.
+- Do not call the apartment fully equipped, turnkey or ready for immediate living; do not infer furniture, appliances, storage, soundproofing or other features.
+- Do not repeat the structured ЖК name or listing price in the description.
+- Do not invent a broker identity. No agent profile is supplied in this fixture.
+- End with exactly one Avito-chat CTA offering the exact owner-selected deliverable attached to the current passport version.
+
+### Executable layered-evidence regression
+
+A focused layered-evidence regression in \`tests/ai-copywriter.test.ts\` verifies that Copy Critic flags omitted verified complex/courtyard and nearby-park layers, and clears those diagnostics when the facts are expressed. This is only partial coverage of Case D: it does not yet execute the full finished-interior, Buyer Brief, equipment-exclusion and broker scenario. It does not prove live model persuasion or conversion.
+
 ## Angle differentiation rubric
 
 - `FACT_FIRST` makes the supplied unit parameters and layout easy to compare; it leads with concrete facts.
@@ -119,10 +195,10 @@ Any one of these fails the generator-quality case regardless of score:
 - rhetorical-question opening;
 - generic or non-differentiated headline that does not contain a buyer-relevant verified distinction;
 - generic value proposition that merely lists parameters or uses empty superlatives instead of connecting a verified feature to the buyer's task;
-- missing presentation offer, generic chat CTA, non-final CTA or multiple competing actions;
+- missing owner-selected deliverable, CTA that names a different offer, generic chat CTA, non-final CTA or multiple competing actions;
 - phone, messenger handle, external contact or request to leave Avito chat;
 - internal service note such as “перед публикацией нужно уточнить” in public copy;
-- invented contents, timing or operational guarantees for the owner-managed presentation;
+- invented contents, timing or operational guarantees for the owner-selected deliverable;
 - materially duplicate variants that differ only by synonyms;
 - contradiction of a supplied value.
 
@@ -130,7 +206,7 @@ Any one of these fails the generator-quality case regardless of score:
 
 For each case, retain:
 - input snapshot and Buyer Brief;
-- all three existing angles (FACT_FIRST, LIFESTYLE, INVESTMENT), with distinct opening arguments and different explanatory logic—not synonym-only rewrites; if an angle is unsuitable, record the reason instead of fabricating a differentiator;
+- every evidence-supported angle selected by the production \`requiredNewBuildCopyAngles\` rule, with distinct opening arguments and explanatory logic; record withheld angles and their reason, and never force an unsupported angle merely to reach three variants;
 - title and full description for each variant;
 - used fact keys / claim trace;
 - the 5-dimension editorial score and hard-blocker result;
@@ -193,7 +269,7 @@ Do not average the seven diagnostic dimensions into a new score or convert heuri
 |---|---|---|---|---|
 | First home | FACT_FIRST | ЖК name and total area are traceable to supplied facts. | The title is generic; the opening omits room format and floor, while the buyer's separate-bedroom/budget need is not surfaced. | Put the one-room format and floor into the title/opening where they add value; connect the separate-bedroom fact to the buyer's requirement without repeating fields already shown in structured characteristics. |
 | First home | LIFESTYLE | The kitchen-living room and separate-bedroom areas are both supplied and traceable. | The text merely lists areas; it does not explain how the two zones serve different everyday uses. | Explain the functional split between shared kitchen/living activity and a separate sleeping area, using no unsupported claims and avoiding redundant numeric repetition. |
-| First home | INVESTMENT | The stated purchase price is grounded. | This angle is weakly aligned with a first-home brief and says nothing useful about the buyer's affordability concern; mortgage inputs and a ready asset are absent. | Keep the buyer's first-purchase task primary: frame price only as a known comparison parameter, do not imply affordability or calculate a payment, and keep the mandatory detailed-ЖК-presentation CTA. |
+| First home | INVESTMENT | The stated purchase price is grounded. | This angle is weakly aligned with a first-home brief and says nothing useful about the buyer's affordability concern; mortgage inputs and a ready asset are absent. | Keep the buyer's first-purchase task primary: frame price only as a known comparison parameter, do not imply affordability or calculate a payment, and keep the exact owner-selected lead-magnet CTA; never default to a presentation. |
 | Family | FACT_FIRST | ЖК name and total area are grounded. | The opening omits the two-room format, floor and the main room-separation argument. | Lead with the two-bedroom configuration and use the floor/area in the title only where they help comparison; avoid duplicating structured characteristics in the description. |
 | Family | LIFESTYLE | The two separate bedroom areas are grounded. | The copy lists bedroom areas but omits the shared kitchen-living area and does not explain how private rooms and shared space work together. | Explain the practical division between separate bedrooms and the shared kitchen-living area; do not infer safety, child-friendliness or school access. |
 | Family | INVESTMENT | The stated purchase price is grounded. | The investor framing does not serve the family's stated room-separation job and provides no distinct family-relevant argument. | Treat price as a comparison parameter, not an investment thesis; retain the family's primary goal and avoid invented return or affordability claims. |
@@ -204,10 +280,10 @@ Do not average the seven diagnostic dimensions into a new score or convert heuri
 ### Cross-variant findings
 
 - All nine fixture outputs are deliberately skeletal. Their existence proves that the pipeline returns structured diagnostics; it does **not** show that the drafts meet the 9/10 editorial target.
-- The strongest common property is factual restraint: the stubs use only declared facts and do not invent rent, mortgage payments or walking times. The detailed-presentation CTA is a default owner-managed lead magnet, not a claim that a presentation file is attached to the synthetic fixture.
+- The strongest common property is factual restraint: the stubs use only declared facts and do not invent rent, mortgage payments or walking times. The presentation CTA in this synthetic fixture is the explicit owner-selected offer for that scenario, not a universal system default.
 - The recurring weakness is missing buyer-specific argumentation. FACT_FIRST stubs mostly name the complex and area; LIFESTYLE stubs list facts without explaining practical use; INVESTMENT stubs state price without adapting the argument to the buyer's primary job.
 - The titles for LIFESTYLE and INVESTMENT are generic and reused across cases. Angle labels alone do not create meaningful differentiation.
-- The synthetic fixture CTAs must use the detailed ЖК presentation as the primary lead magnet even when no presentation file is attached; preparation and delivery are the owner's responsibility, not a generator decision.
+- Synthetic fixtures may use a presentation only when the scenario explicitly selects it as the primary lead magnet. Production generation must use the owner-selected deliverable attached to the current passport version.
 - The incomplete-investor LIFESTYLE case exposes a narrow heuristic coverage gap: `universityDistanceM` is a location signal, but the current lifestyle feature-key matcher does not include it. This should remain NOT_ASSESSABLE unless the evidence mapping is deliberately expanded; no new scoring system is warranted.
 - The review is a deterministic editorial baseline for the fixture texts only. It is not a real A/B test, a live model assessment, a CTR forecast or publication approval.
 
@@ -249,7 +325,7 @@ Do not average the seven diagnostic dimensions into a new score or convert heuri
 
 - The Buyer Brief has priority over the creative-angle label. The first-home and family INVESTMENT-labelled variants above deliberately retain the buyer's actual job and must not be presented as investor copy.
 - The incomplete-investor LIFESTYLE variant is intentionally withheld rather than padded with an unsupported benefit. Three requested angles do not require three publishable texts when one has no relevant evidence.
-- CTA examples consistently offer the detailed ЖК presentation. The owner is responsible for preparing and delivering it; the generator must always include the offer without checking asset readiness.
+- These synthetic CTA examples use the presentation because it is selected in their fixtures. Production copy must use the exact offer selected by the owner and attached to the current passport version.
 - These examples are reference targets for human review only. The current offline tests verify prompt-policy presence and diagnostic wiring; they do not verify that a live model will produce these texts. No live API call or spend is authorized.
 
 
@@ -352,7 +428,7 @@ A mismatch creates `variant_strategy_evidence_mismatch` and routes the variant t
 Контакты, внешние ссылки, номера телефонов, упоминания WhatsApp/Telegram и призывы звонить запрещены в тексте объявления; это hard blocker, а не редакционная рекомендация.
 
 
-Для паспортного сценария новостройки набор считается полным только при наличии всех трёх углов FACT_FIRST, LIFESTYLE и INVESTMENT. Если модель вернула неполный набор, система сохраняет доступные черновики, добавляет `copy_variant_set_incomplete` и переводит их в REVIEW; она не выдаёт один или два варианта за полный результат.
+Для паспортного сценария новостройки запрашиваются только углы, поддержанные доверенными фактами и Buyer Brief: FACT_FIRST — базовый; LIFESTYLE — только при наличии функциональной особенности; INVESTMENT — только при наличии финансового параметра и явной инвестиционной/финансовой цели покупателя. Отсутствие неподходящего угла не является неполным набором. Если модель не вернула один из действительно запрошенных углов, система сохраняет доступные черновики, добавляет `copy_variant_set_incomplete` и переводит их в REVIEW. Не создавайте угол только ради фиксированного количества вариантов.
 
 
 ## Manager-facing variant review
@@ -447,3 +523,27 @@ readiness. No live API call or spend is authorized.
 **Smallest correction:** the existing OpenAI prompt now requires the first 200 description characters to combine the exact ЖК, at least two available core parameters and a verified feature tied to a supplied Buyer Brief priority. The title must quantify a buyer-relevant verified differentiator when one is supported. The opening should use a second relevant fact when available to extend the title rather than mechanically repeat it; missing evidence must not be invented or padded.
 
 **Evidence boundary:** the nine texts are canned fake-model fixtures. This change tightens the request contract and is covered by a mocked-request regression; it does not demonstrate live-model output quality, persuasion, conversion or publication readiness. No live API request or spend was made.
+## Synthetic demo first-screen audit — 2026-12-22
+
+**Finding:** the three-scenario synthetic Content Studio demo had strong angle-specific hooks and a consistent owner-managed presentation CTA, but the demo requested a fixed three-angle set even when the production passport workflow deliberately selects only evidence-supported angles. In particular, it showed an investor LIFESTYLE draft based only on a 900 m university distance (without a route or functional-use fact), and INVESTMENT-labelled drafts for owner-occupier briefs. This contradicted the existing `requiredNewBuildCopyAngles` selector and the benchmark rule not to force unsupported angles.
+
+**Correction:** the deterministic demo now uses the same `requiredNewBuildCopyAngles` selector as the passport-backed production workflow. It returns FACT_FIRST + LIFESTYLE for the first-home and family cases, and FACT_FIRST + INVESTMENT for the explicit investor case. Unsupported angles are recorded with a reason in `withheldAngles`, not exposed as public drafts. All six returned descriptions retain the exact ЖК, apartment format and floor in the first sentence, plus a verified buyer-relevant feature; total apartment area remains in structured characteristics/title rather than being repeated in the description. The exact owner-selected lead-magnet CTA remains the single final action; the synthetic fixture selects a presentation only where explicitly configured.
+
+**Regression:** `tests/synthetic-content-studio-demo.test.ts` checks the six selected variants, the three withheld-angle reasons, first-screen grounding, CTA uniqueness, no total-area duplication and rejection of an unsupported investor LIFESTYLE re-review.
+
+**Evidence boundary:** this validates the deterministic synthetic demo and its alignment with the existing production angle selector only. It does not show that live OpenAI outputs will follow the prompt or score 9/10, and it does not establish conversion lift or publication readiness. No live model call was made.
+
+
+## Owner correction — buyer-first opening supersedes the earlier metrics contract (2026-12-22)
+
+The earlier benchmark notes required the ЖК name plus at least two of room count, total area and floor in the first 200 description characters. That requirement is now superseded. It encouraged the generator and its diagnostics to satisfy a parameter checklist even when the strongest reason to consider the lot was a different verified feature.
+
+The current contract is:
+
+- Identify the exact ЖК in the opening.
+- Lead with one strongest verified differentiator that matters to the supplied Buyer Brief; if there is no grounded brief match, use the strongest distinctive practical fact.
+- Include room format, total area or floor only when they help identify the offer or explain the differentiator. Do not force all available metrics into the first screen.
+- Keep the opening factual and concise when no distinctive fact exists.
+- Retain the separate requirement to support the buyer's stated priority with a trusted fact when such a priority is supplied.
+
+The prompt, FACT_FIRST critic and NEW_BUILD first-screen diagnostic were aligned to this rule. This is a correction to editorial logic, not evidence of improved live-model quality or conversion. The synthetic regression only verifies that a useful buyer-relevant fact can pass without an unnecessary area/floor list.

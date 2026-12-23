@@ -2,23 +2,23 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { reviewSyntheticContentStudioEdit, runSyntheticContentStudioDemo } from "../src/application/content/synthetic-content-studio-demo.js";
 
-test("Content Studio synthetic demo runs three buyer scenarios through the existing reviewed pipeline", async () => {
+test("Content Studio synthetic demo runs four buyer scenarios through the existing reviewed pipeline", async () => {
   const result = await runSyntheticContentStudioDemo();
 
   assert.equal(result.model, "deterministic-synthetic-demo");
   assert.equal(result.saved, false);
   assert.equal(result.published, false);
-  assert.equal(result.scenarios.length, 3);
+  assert.equal(result.scenarios.length, 4);
   assert.deepEqual(result.scenarios.map((scenario) => scenario.id), [
-    "first-home", "family", "investor-incomplete",
+    "first-home", "family", "finished-ready", "investor-incomplete",
   ]);
 
   const totalVariants = result.scenarios.flatMap((scenario) => scenario.variants);
-  assert.equal(totalVariants.length, 9);
+  assert.equal(totalVariants.length, 8);
   for (const scenario of result.scenarios) {
     assert.match(scenario.fixture.label, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/);
     assert.ok(scenario.fixture.buyerBrief.primaryGoal.length > 20);
-    assert.equal(scenario.fixture.leadMagnet.readiness, "OWNER_MANAGED_PRESENTATION_CTA_ONLY");
+    assert.equal(scenario.fixture.leadMagnet.readiness, "SYNTHETIC_OWNER_SELECTED_OFFER_NOT_ATTACHED");
     assert.equal(scenario.fixture.leadMagnet.title, "Подробная презентация ЖК");
     assert.deepEqual(Object.keys(scenario.fixture.leadMagnet).sort(), ["readiness", "title"]);
     const firstReply = scenario.fixture.firstReply;
@@ -28,13 +28,18 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     assert.ok(firstReply.message.includes(firstReply.deliverable.title));
     assert.ok(firstReply.qualificationQuestionAfterDelivery.endsWith("?"));
     assert.doesNotMatch(firstReply.message, /телефон|WhatsApp|Telegram/i);
-    assert.deepEqual(scenario.variants.map((variant) => variant.angle), [
-      "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
-    ]);
+    const expectedAngles = scenario.id === "investor-incomplete"
+      ? ["FACT_FIRST", "INVESTMENT"]
+      : ["FACT_FIRST", "LIFESTYLE"];
+    assert.deepEqual(scenario.variants.map((variant) => variant.angle), expectedAngles);
+    assert.equal(scenario.withheldAngles.length, 1);
+    assert.equal(scenario.withheldAngles[0]?.angle, scenario.id === "investor-incomplete" ? "LIFESTYLE" : "INVESTMENT");
+    assert.ok(scenario.withheldAngles[0]?.reason.length > 30);
     const titleProofPatterns: Record<string, RegExp> = {
       "first-home": /10,4 м²|16,8 м²/u,
       "family": /14,2 м²|11,8 м²|19,6 м²/u,
       "investor-incomplete": /900 м/u,
+      "finished-ready": /25,6 м²|15,4 м²/u,
     };
     assert.ok(
       scenario.variants.every((variant) => titleProofPatterns[scenario.id]!.test(variant.title)),
@@ -45,6 +50,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.equal(variant.strategyMap.buyerNeed, scenario.fixture.buyerBrief.primaryGoal);
       const displayedArea = String(scenario.fixture.property.areaM2).replace(".", ",") + " м²";
       assert.ok(!variant.description.includes(displayedArea), "description must add value instead of repeating structured total area");
+      assert.doesNotMatch(variant.description, /ЖК\s*[«"“][^»"”]{2,40}/iu, "do not repeat the structured complex name in the description");
+      assert.doesNotMatch(variant.description, /\d[\d\s,\.]*\s*(?:₽|руб\.?)/iu, "do not repeat the structured listing price in the description");
       assert.ok(variant.strategyMap!.primaryArgument.length > 20);
       assert.ok(variant.strategyMap!.narrativeLogic.length > 20);
       const usedFactKeys = variant.usedFacts.map((fact) => fact.claim.split("=")[0]);
@@ -60,7 +67,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.doesNotMatch(variant.description, /в течение \d+ минут|планировку с размерами|распределением комнат|таблицу исходных параметров/iu,
         "the generator must not invent presentation contents or delivery timing");
       assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "cta_generic"), false);
-      assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
+      assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), true);
       assert.ok(variant.usedFacts.every((fact) =>
         fact.source === "operator" && fact.sourceRecordId === "synthetic-demo-only"));
       assert.equal(variant.newBuildAcceptance?.status, "NEEDS_DATA");
@@ -72,26 +79,35 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   const firstHome = result.scenarios.find((scenario) => scenario.id === "first-home")!;
   const family = result.scenarios.find((scenario) => scenario.id === "family")!;
   const investor = result.scenarios.find((scenario) => scenario.id === "investor-incomplete")!;
-  assert.match(firstHome.variants[1]!.description, /10,4 м²/);
-  assert.match(firstHome.variants[1]!.description, /16,8 м²/);
-  assert.match(family.variants[1]!.description, /14,2 м²/);
-  assert.match(family.variants[1]!.description, /11,8 м²/);
-  assert.match(investor.variants[2]!.description, /900 м/);
-  assert.match(investor.variants[2]!.description, /Данных об арендной ставке/);
-  assert.doesNotMatch(investor.variants[2]!.description, /окупаемость составит|доходность гарантирована/i);
+  const finished = result.scenarios.find((scenario) => scenario.id === "finished-ready")!;
+  assert.match(firstHome.variants[1]!.description, /разделение общей зоны и места для сна|разные пространства для сна/iu);
+  assert.match(family.variants[1]!.description, /родителям и ребёнку организовать разные места для сна|разделить места для сна/iu);
+  assert.match(investor.variants[1]!.title, /900 м/);
+  assert.match(finished.variants[0]!.description, /инженерную доску.*окрашенные стены.*керамогранит/iu);
+  assert.match(finished.variants[0]!.description, /входная группа с консьержем.*озеленение/iu);
+  assert.match(finished.variants[0]!.description, /8 минут пешком.*11 минут пешком/iu);
+  assert.match(finished.variants[1]!.description, /общей зоны.*две спальни/iu);
+  assert.match(finished.fixture.firstReply.message, /Бытовая техника — бытовая техника не включена/iu);
+  assert.match(investor.variants[1]!.description, /не хватает арендной ставки/);
+  assert.doesNotMatch(investor.variants[1]!.description, /окупаемость составит|доходность гарантирована/i);
   assert.ok(investor.fixture.firstReply.deliverable.contents.some((item) => item.label === "Не хватает данных"));
   assert.match(investor.fixture.firstReply.message, /Доходность, окупаемость и инвестиционный результат не рассчитываются/);
   assert.match(investor.fixture.firstReply.qualificationQuestionAfterDelivery, /арендная ставка/);
 
   for (const scenario of result.scenarios) {
-    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.primaryArgument)).size, 3,
-      scenario.id + ": each angle needs its own buyer-facing argument");
-    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.narrativeLogic)).size, 3,
-      scenario.id + ": each angle needs its own narrative logic");
-    const investment = scenario.variants.find((variant) => variant.angle === "INVESTMENT")!;
-    const goalCheck = investment.critique.angleConformance?.checks
-      .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
-    assert.equal(goalCheck?.passed, scenario.id === "investor-incomplete", scenario.id);
+    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.primaryArgument)).size, scenario.variants.length,
+      scenario.id + ": each generated angle needs its own buyer-facing argument");
+    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap!.narrativeLogic)).size, scenario.variants.length,
+      scenario.id + ": each generated angle needs its own narrative logic");
+    const investment = scenario.variants.find((variant) => variant.angle === "INVESTMENT");
+    if (scenario.id === "investor-incomplete") {
+      assert.ok(investment);
+      const goalCheck = investment.critique.angleConformance?.checks
+        .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
+      assert.equal(goalCheck?.passed, true, scenario.id);
+    } else {
+      assert.equal(investment, undefined, scenario.id + ": do not manufacture an investment angle for an owner-occupier brief");
+    }
   }
 });
 
@@ -111,9 +127,21 @@ test("synthetic demo re-reviews an edit against the selected buyer scenario with
   assert.notEqual(result.complianceStatus, "BLOCKED");
   assert.equal(result.newBuildAcceptance.status, "NEEDS_DATA");
   assert.ok(result.critique.issues.length > 0);
-  assert.equal(result.critique.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
+  assert.equal(result.critique.issues.some((issue) => issue.code === "lead_magnet_unavailable"), true);
   assert.equal(result.critique.issues.some((issue) =>
     issue.code === "angle_buyer_goal_supports_investment_angle"), false);
+});
+
+test("synthetic demo refuses to re-review an angle unsupported by the selected buyer scenario", async () => {
+  await assert.rejects(
+    () => reviewSyntheticContentStudioEdit({
+      scenarioId: "investor-incomplete",
+      angle: "LIFESTYLE",
+      title: "До университета 900 м",
+      description: "В ЖК «Маяк» университет находится в 900 м. Напишите в чат «СРАВНЕНИЕ», чтобы получить подробную презентацию ЖК.",
+    }),
+    /Неизвестный угол объявления/,
+  );
 });
 
 test("synthetic demo rejects an unknown scenario during re-review", async () => {

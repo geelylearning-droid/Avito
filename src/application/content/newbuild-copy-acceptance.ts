@@ -1,5 +1,6 @@
 import type { ContentVersion } from "../../domain/model.js";
 import type { PropertyPassportVersion } from "../../domain/property-passport.js";
+import type { BrokerPersona } from "./ai-copywriter.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import {
   analyzeDescriptionIntelligence,
@@ -98,11 +99,40 @@ function factExpressed(fact: VerifiedPropertyFact | undefined, text: string): bo
   const normalizedText = text.replace(/[\s\u00a0]/g, "").replace(/,/g, ".");
   return normalizedText.includes(normalizedValue);
 }
-function assetMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
-  const text = description.toLocaleLowerCase("ru");
-  if (asset.kind === "PRESENTATION") return /презентац/i.test(text);
-  if (asset.kind === "PAYMENT_CALCULATION") return /расч[её]т[^.!?\n]{0,40}(?:платеж|платёж)|расч[её]т платеж/i.test(text);
-  return false;
+function complexNameRepeatedInDescription(fact: VerifiedPropertyFact | undefined, description: string): boolean {
+  if (!fact) return false;
+  const name = String(fact.value).trim().replace(/^жк\s*/iu, "").replace(/[«»"“”]/gu, "").trim();
+  if (name.length < 3) return false;
+  const escaped = name.replace(/[.*+?^\${}()|[\]\\]/gu, "\\$&");
+  return new RegExp("(?<![\\p{L}\\p{N}])" + escaped + "(?![\\p{L}\\p{N}])", "iu").test(description);
+}
+function priceFactRepeatedInDescription(fact: VerifiedPropertyFact | undefined, description: string): boolean {
+  if (!fact) return false;
+  const amount = Number(String(fact.value).replace(/[\s\u00a0]/g, "").replace(",", "."));
+  if (!Number.isFinite(amount) || amount <= 0) return false;
+  const whole = Math.round(amount).toString();
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/gu, "[\\s\\u00a0]");
+  const exactCurrency = new RegExp("(?<!\\d)" + grouped + "(?:[,.]\\d{1,2})?\\s*(?:₽|руб(?:\\.|лей|ля)?)(?![\\p{L}])", "iu");
+  if (exactCurrency.test(description)) return true;
+  if (amount < 1_000_000) return false;
+  const millions = (amount / 1_000_000).toFixed(2).replace(/\.?0+$/u, "").replace(".", "[,.]");
+  return new RegExp("(?<![\\d])" + millions + "\\s*(?:млн\\.?|миллион[а-яё]*)(?![\\p{L}])", "iu").test(description);
+}
+
+function normalizeLeadMagnetCopy(value: string): string {
+  return value.toLocaleLowerCase("ru").replace(/[«»„“"'.,:;!?()—–-]/gu, " ").replace(/\s+/gu, " ").trim();
+}
+
+function assetTitleMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
+  const copy = normalizeLeadMagnetCopy(description);
+  const title = normalizeLeadMagnetCopy(asset.title);
+  return title.length >= 3 && copy.includes(title);
+}
+
+function assetValueMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
+  const copy = normalizeLeadMagnetCopy(description);
+  const buyerValue = normalizeLeadMagnetCopy(asset.deliverableSummary ?? "");
+  return buyerValue.length >= 8 && copy.includes(buyerValue);
 }
 
 export function evaluateNewBuildCopyAcceptance(input: {
@@ -112,6 +142,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   buyerBrief?: BuyerBriefInput;
   leadMagnetAssets?: readonly ReadyLeadMagnet[];
   passportVersion?: PropertyPassportVersion;
+  brokerPersona?: BrokerPersona;
 }): NewBuildCopyAcceptanceReport {
   const { content, facts } = input;
   const asOf = input.asOf ?? new Date().toISOString();
@@ -141,15 +172,22 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const delivery = required.get("delivery");
   const firstScreenFacts = facts.filter((fact) => trusted(fact) && factExpressed(fact, opening));
   const roomCount = factByAliases(facts, ["rooms", "roomCount"]);
-  const coreParametersInOpening = [roomCount, area, floor]
-    .filter((fact) => factExpressed(fact, opening)).length;
-  const openingHasCoreFacts = factExpressed(complex, opening) &&
-    coreParametersInOpening >= 2 && !/[?？]/u.test(opening);
+  const hasBasicUnitIdentifier = [roomCount, area, floor]
+    .some((fact) => factExpressed(fact, opening));
+  const baselineOpeningKeys = new Set([
+    "developerName", "city", "district", "complex", "complexName", "rooms", "roomCount",
+    "areaM2", "floor", "floorsTotal", "price", "priceRubles", "availability", "delivery", "dealScheme",
+  ]);
+  const distinctiveLotFactInOpening = firstScreenFacts.some((fact) => !baselineOpeningKeys.has(fact.key));
+  const openingHasCoreFacts = (hasBasicUnitIdentifier || distinctiveLotFactInOpening) && !/[?？]/u.test(opening);
   const readyAssets = (input.leadMagnetAssets ?? []).filter((asset) =>
     isOperationallyReadyLeadMagnet(asset, asOf) &&
     isLeadMagnetBoundToPassportVersion(asset, input.passportVersion) &&
-    ["PRESENTATION", "PAYMENT_CALCULATION"].includes(asset.kind));
-  const selectedAsset = readyAssets.find((asset) => assetMatchesCopy(asset, description));
+    ["PRESENTATION", "PAYMENT_CALCULATION", "VIDEO", "FLOOR_PLAN", "NEIGHBORHOOD_GUIDE", "OTHER"].includes(asset.kind));
+  // Exactly one valid owner-selected offer must reach the gate. Array order is
+  // not an owner decision and must never resolve an ambiguous selection.
+  const selectedAsset = input.leadMagnetAssets?.length === 1 && readyAssets.length === 1 ? readyAssets[0] : undefined;
+  const multipleSelectedAssets = (input.leadMagnetAssets?.length ?? 0) > 1;
   // If the owner supplied an optional delivery timeframe, exclude it from
   // property-fact numeric matching so it is not mistaken for a walking-time claim.
   const integrityContent = selectedAsset?.deliverySla
@@ -174,11 +212,10 @@ export function evaluateNewBuildCopyAcceptance(input: {
     (relevantBriefItems.length === 0 || relevantBriefItems.some((item) =>
       item.evidenceStatus === "GROUNDED" && item.evidenceFactKeys.includes(key))),
   );
-  // The number must quantify the same buyer-relevant differentiator. A generic
-  // area or price elsewhere in the title cannot validate an unquantified feature.
+  // A buyer-relevant differentiator may be numeric or qualitative. It must
+  // match the exact trusted fact; unrelated area/price figures cannot validate it.
   const titleHasDistinctiveProof = titleFacts.some((fact) =>
-    buyerRelevantTitleFactKeys.includes(fact.key) &&
-    /^\d+(?:[.,]\d+)?$/.test(String(fact.value).trim()),
+    buyerRelevantTitleFactKeys.includes(fact.key),
   );
   const painFactInOpening = relevantBriefItems.some((item) =>
     item.evidenceStatus === "GROUNDED" &&
@@ -189,14 +226,22 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const ctaText = extractCtaSentences(description).join(" ");
   const ctaActionCount = countPrimaryCtaActions(ctaText);
   const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
-  // The detailed ЖК presentation is the owner-defined primary lead magnet.
-  // Its preparation/delivery is the owner's responsibility, not generator readiness.
-  // Do not infer presentation contents, file attachment or delivery timing.
-  const presentationOfferPresent =
-    /(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)[^.!?\n]{0,80}подробн[а-яё]*\s+презентац[а-яё]*\s+(?:жк|жилого\s+комплекса)|подробн[а-яё]*\s+презентац[а-яё]*\s+(?:жк|жилого\s+комплекса)[^.!?\n]{0,80}(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)/i.test(ctaText);
-  const ctaSpecific = presentationOfferPresent &&
+  // The passport adapter must pass exactly one valid owner-selected asset.
+  // Array order is not a selection mechanism; ambiguity is rejected below.
+  const selectedOfferNamed = !!selectedAsset && assetTitleMatchesCopy(selectedAsset, ctaText);
+  const selectedOfferValueDescribed = !!selectedAsset && assetValueMatchesCopy(selectedAsset, ctaText);
+  const ctaSpecific = selectedOfferNamed &&
     !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
-  const ctaDescribesValue = presentationOfferPresent;
+  const ctaDescribesValue = selectedOfferValueDescribed;
+  const ctaStartIndex = ctaText ? description.toLocaleLowerCase("ru").lastIndexOf(ctaText.toLocaleLowerCase("ru")) : -1;
+  const brokerParagraphsBeforeCta = ctaStartIndex >= 0
+    ? description.slice(0, ctaStartIndex).split(/\n\s*\n/u)
+    : [];
+  const brokerProfileExpressed = !!input.brokerPersona &&
+    brokerParagraphsBeforeCta.some((paragraph) =>
+      [input.brokerPersona!.fullName, input.brokerPersona!.role, input.brokerPersona!.responsibility]
+        .every((value) => paragraph.toLocaleLowerCase("ru").includes(value.trim().toLocaleLowerCase("ru"))),
+    );
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
   const genericHeading = GENERIC_HEADINGS.test(description);
@@ -205,6 +250,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const dealExpressed = factExpressed(required.get("deal"), description);
   const finishExpressed = factExpressed(required.get("finish"), description);
   const priceExpressed = factExpressed(required.get("price"), description);
+  const complexRepeatedInDescription = complexNameRepeatedInDescription(complex, description);
+  const priceRepeatedInDescription = priceFactRepeatedInDescription(required.get("price"), description);
   const locationExpressed = ["school", "kindergarten", "stop"]
     .some((key) => factExpressed(required.get(key), description));
   const availableLocationFact = ["school", "kindergarten", "stop"].some((key) => !!required.get(key));
@@ -212,7 +259,6 @@ export function evaluateNewBuildCopyAcceptance(input: {
     (!required.get("delivery") || deliveryExpressed) &&
     (!required.get("deal") || dealExpressed) &&
     (!required.get("finish") || finishExpressed) &&
-    (!required.get("price") || priceExpressed) &&
     (!availableLocationFact || locationExpressed);
   const monthlyPaymentFact = factByAliases(facts, ["monthlyPaymentRubles", "monthlyPayment", "paymentAmount", "mortgagePayment"]);
   const paymentClaimed = selectedAsset?.kind === "PAYMENT_CALCULATION" || /(?:плат[её]ж|ежемесячн[а-яё]*\s+плат[её]ж)[^.!?\n]{0,80}\d[^.!?\n]{0,40}(?:₽|руб)/i.test(description);
@@ -225,17 +271,18 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const buyerQuestionCount = [
     deliveryExpressed, dealExpressed, moneyCovered, finishExpressed, locationExpressed,
   ].filter(Boolean).length;
-  const fitSentence = description.split(/[.!?]+/u).find((sentence) =>
-    /(?:подойд[её]т|для\s+(?:пары|тех|семьи|покупателя))/iu.test(sentence),
+  const descriptionSentences = description.split(/[.!?]+/u).map((sentence) => sentence.trim()).filter(Boolean);
+  const practicalUseIndex = descriptionSentences.findIndex((sentence) =>
+    /(?:могут\s+(?:спать|готовить|работать|учиться|отдыхать|хранить|проводить)|(?:можно|позволяет|помогает)\s+(?:разделить|организовать|разместить|хранить|готовить|работать|учиться|отдыхать|проводить)|оста[её]тся\s+(?:общей|семейной|рабочей|личной|отдельной)\s+(?:зоной|комнатой|пространством)|для\s+(?:приготовления|работы|уч[её]бы|отдыха|хранения|совместного времени)|(?:спать|готовить|работать|учиться|отдыхать)\s+(?:в|по|на))/iu.test(sentence),
   );
-  // A buyer-fit sentence must explain a practical relationship between the
-  // verified feature and the buyer's task; merely attaching a fact to "подойдёт"
-  // is not a value proposition.
-  const fitSentenceHasPracticalBridge = !!fitSentence &&
-    /(?:котор(?:ому|ой|ым)|важно|нужн[аоы]?|позволя|помога|чтобы|для\s+(?:оцен|сравн|раздел|хран|организ|переезд|план))/iu.test(fitSentence) &&
-    /(?:раздел|отдел|объедин|организ|размест|хран|сравн|оцен|планир|сопостав|провер|рассчит|переезд|использ|готов|отдых|работ|учеб)/iu.test(fitSentence);
-  const fitSentenceGrounded = !!fitSentence && fitSentenceHasPracticalBridge &&
-    facts.some((fact) => trusted(fact) && factExpressed(fact, fitSentence));
+  // The practical-use sentence may naturally follow the fact it explains.
+  // Evaluate it together with the immediately preceding sentence; do not
+  // require a boilerplate "подойдёт такой-то аудитории" construction.
+  const practicalUseContext = practicalUseIndex >= 0
+    ? descriptionSentences.slice(Math.max(0, practicalUseIndex - 1), practicalUseIndex + 1).join(". ")
+    : "";
+  const fitSentenceGrounded = !!practicalUseContext &&
+    facts.some((fact) => trusted(fact) && factExpressed(fact, practicalUseContext));
   const factIntegrityPass = intelligence.factIntegrity.status === "PASS";
 
   const checks: NewBuildCopyCheck[] = [
@@ -249,7 +296,21 @@ export function evaluateNewBuildCopyAcceptance(input: {
         ...firstScreenFacts.map((fact) => "fact:" + fact.key),
         ...(opening.includes("?") ? ["opening_question"] : []),
       ],
-      failure: "В заголовке нужны точная цифра из подтверждённых фактов и одно конкретное отличие, важное выбранному покупателю; без Buyer Brief — отличие сверх базовых параметров. Первый экран должен быстро объяснять главное преимущество. Не используйте пустые эпитеты, фальшивую срочность и кликбейт.",
+      failure: "В заголовке нужно одно конкретное подтверждённое отличие, важное выбранному покупателю. Первый экран должен дать хотя бы один полезный факт о лоте или его отличии; не повторяйте название ЖК, цену и характеристики, которые уже показаны в структурированных полях объявления. Не используйте пустые эпитеты, фальшивую срочность и кликбейт.",
+    },
+    {
+      id: "M1_NO_COMPLEX_DUPLICATION",
+      criterion: "COMPLIANCE",
+      passed: !complexRepeatedInDescription,
+      evidence: complexRepeatedInDescription ? ["complex name is already present in the structured complex field"] : [],
+      failure: "Уберите повтор названия ЖК: оно уже отображается в отдельном поле объявления.",
+    },
+    {
+      id: "M2_NO_PRICE_DUPLICATION",
+      criterion: "COMPLIANCE",
+      passed: !priceRepeatedInDescription,
+      evidence: priceRepeatedInDescription ? ["listing price is already present in the structured price field"] : [],
+      failure: "Уберите цену из описания: она уже отображается в отдельном поле объявления.",
     },
     {
       id: "H2_SEGMENT_HOOK",
@@ -289,16 +350,16 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "L1_READY_LEAD_MAGNET",
       criterion: "LEAD_MAGNET",
-      passed: presentationOfferPresent,
-      evidence: presentationOfferPresent ? ["owner_managed_detailed_complex_presentation"] : ["mandatory_presentation_offer_missing"],
-      failure: "В каждом продающем объявлении обязательно предложите подробную презентацию ЖК; наличие файла и SLA не являются условием для CTA.",
+      passed: selectedOfferNamed,
+      evidence: selectedOfferNamed ? ["owner_selected_offer_named_in_final_cta:" + selectedAsset?.kind] : ["owner_selected_offer_not_named_in_final_cta"],
+      failure: "Если владелец выбрал материал, назовите его точное название и конкретную пользу из настроек в одном финальном CTA. Не подменяйте выбранное предложение презентацией.",
     },
     {
       id: "L2_VALUE_AND_SLA",
       criterion: "LEAD_MAGNET",
       passed: ctaExactlyOne && ctaSpecific && ctaDescribesValue,
-      evidence: [...(presentationOfferPresent ? ["detailed_complex_presentation_offer"] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
-      failure: "Обязателен один финальный CTA с конкретным предложением получить подробную презентацию ЖК; generic chat CTA, несколько действий или отсутствие CTA не принимаются.",
+      evidence: [...(selectedOfferNamed ? ["owner_selected_offer:" + selectedAsset?.title] : []), ...(selectedOfferValueDescribed ? ["configured_buyer_deliverable_in_final_cta"] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
+      failure: "Оставьте один финальный CTA в чате Авито: назовите выбранный материал и передайте его настроенную пользу без добавления неподтверждённых обещаний.",
     },
     {
       id: "C1_CLAIMS_AND_LANGUAGE",
@@ -316,41 +377,57 @@ export function evaluateNewBuildCopyAcceptance(input: {
       failure: "Удалите неподтверждённые claims, телефонные призывы, служебные фразы, шаблонные заголовки и расстояния без времени пешком.",
     },
     {
+      id: "C3_PERSONAL_BROKER",
+      criterion: "COMPLIANCE",
+      passed: !input.brokerPersona || brokerProfileExpressed,
+      evidence: input.brokerPersona
+        ? (brokerProfileExpressed ? ["configured_broker_identity_role_and_responsibility_present"] : ["configured_broker_profile_not_fully_expressed"])
+        : ["no_broker_profile_supplied; identity must not be invented"],
+      failure: "Добавьте настроенного персонального брокера: точное имя, роль и указанную владельцем ответственность. Не заменяйте его безличной командой.",
+    },
+    {
       id: "C2_AVAILABLE_FIELDS_AND_CTA",
       criterion: "COMPLIANCE",
-      passed: availableRequiredFieldsExpressed && ctaExactlyOne && ctaSpecific,
+      passed: availableRequiredFieldsExpressed && ctaExactlyOne,
       evidence: [
         ...[...required.entries()].filter(([, fact]) => !!fact).map(([key]) => "available_required:" + key),
         ...(deliveryExpressed ? ["delivery-in-copy"] : []),
         ...(dealExpressed ? ["deal-in-copy"] : []),
         ...(finishExpressed ? ["finish-in-copy"] : []),
-        ...(priceExpressed ? ["price-in-copy"] : []),
         ...(locationExpressed ? ["location-in-copy"] : []),
         ...(ctaExactlyOne ? ["exactly-one-final-cta"] : []),
-        ...(ctaSpecific ? ["cta-specific"] : []),
+        ...(ctaExactlyOne ? ["one-final-cta"] : []),
       ],
-      failure: "Укажите в тексте подтверждённые обязательные сведения, которые уже доступны в паспорте, и оставьте один конкретный финальный CTA.",
+      failure: "Укажите подтверждённые условия сделки, сроки, отделку и доступные маршруты. Не дублируйте цену и название ЖК, если они уже показаны в структурированных полях объявления; оставьте один конкретный финальный CTA.",
     },
   ];
 
+  if (complexRepeatedInDescription) blockers.push("complex_repeated_in_description");
+  if (priceRepeatedInDescription) blockers.push("price_repeated_in_description");
   if (required.get("delivery") && !deliveryExpressed) blockers.push("delivery_missing_from_copy");
   if (required.get("deal") && !dealExpressed) blockers.push("deal_missing_from_copy");
   if (required.get("finish") && !finishExpressed) blockers.push("finish_missing_from_copy");
-  if (required.get("price") && !priceExpressed) blockers.push("price_missing_from_copy");
   if (availableLocationFact && !locationExpressed) blockers.push("walking_location_fact_missing_from_copy");
   if (missingPaymentInputs.length) blockers.push("monthly_payment_missing_required_inputs");
   if (/[?？]/u.test(opening)) blockers.push("rhetorical_question_in_hook");
-  if (coreParametersInOpening < 2) blockers.push("fewer_than_two_core_parameters_in_first_200_chars");
-  if (!complex || !factExpressed(complex, opening)) blockers.push("complex_missing_from_first_screen");
+  if (!hasBasicUnitIdentifier && !distinctiveLotFactInOpening) blockers.push("lot_argument_missing_from_first_screen");
   if (phoneSolicitation) blockers.push("phone_solicitation");
   if (servicePhrases) blockers.push("service_text_in_description");
   if (genericHeading) blockers.push("generic_section_heading");
   if (!titleHasDistinctiveProof) blockers.push("title_missing_buyer_relevant_distinction");
   if (!ctaExactlyOne) blockers.push("cta_count_must_equal_one");
-  if (!presentationOfferPresent) blockers.push("primary_lead_magnet_missing");
-  if (!ctaSpecific) blockers.push("cta_not_specific");
-  // An attached offer can improve the copy, but its operational readiness is not
-  // a generation/export permission gate.
+  if (multipleSelectedAssets) {
+    blockers.push("multiple_owner_selected_lead_magnets");
+  } else if (!selectedAsset) {
+    blockers.push("owner_selected_lead_magnet_missing");
+  } else if (!selectedOfferNamed) {
+    blockers.push("owner_selected_lead_magnet_missing_or_not_named");
+  } else if (!selectedOfferValueDescribed) {
+    blockers.push("owner_selected_lead_magnet_value_missing");
+  }
+  if (selectedAsset && !ctaSpecific) blockers.push("cta_not_specific");
+  if (input.brokerPersona && !brokerProfileExpressed) blockers.push("configured_broker_profile_missing_from_copy");
+  // Only the single owner-selected asset may satisfy the CTA contract.
   if (distanceOnlyClaims.length) blockers.push("distance_without_walking_time");
   if (!factIntegrityPass) blockers.push("fact_integrity_not_pass");
 
@@ -358,10 +435,10 @@ export function evaluateNewBuildCopyAcceptance(input: {
     "HOOK", "BUYER_PAIN", "JTBD", "LEAD_MAGNET", "COMPLIANCE",
   ] as const).map((key) => ({
     key,
-    score: checks.filter((check) => check.criterion === key && check.passed).length,
+    score: Math.min(2, checks.filter((check) => check.criterion === key && check.passed).length),
     maximumScore: 2,
   }));
-  const score = checks.filter((check) => check.passed).length;
+  const score = criteria.reduce((total, criterion) => total + criterion.score, 0);
   const noZeroCriterion = criteria.every((criterion) => criterion.score > 0);
   const status = score >= 9 && noZeroCriterion && blockers.length === 0 ? "READY" :
     questions.length > 0 ? "NEEDS_DATA" : "NOT_READY";

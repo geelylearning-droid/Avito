@@ -35,7 +35,7 @@ Do not use empty hype, false urgency, unsupported superlatives, clickbait, or ge
 
 ### 2. Lead magnet
 
-For NEW_BUILD, the owner-defined detailed ЖК presentation is the mandatory primary lead magnet and must be offered in the single final Avito-chat CTA, regardless of whether a file or readiness metadata is attached. Presentation preparation and delivery belong to the owner, not the generator. Do not invent its contents, delivery timing or guarantees. This is a copywriting requirement, not a publication/export gate. Other asset-based lead magnets remain optional and require real evidence.
+For NEW_BUILD, the owner explicitly selects one primary lead magnet for the exact lot in the passport. The final Avito-chat CTA must name that exact deliverable. A presentation is one possible choice, not a universal default. The selected asset must be attached to the current immutable passport version with a buyer-benefit summary. If no offer is selected or the asset does not match, editorial acceptance is NOT_READY; draft generation, editing, saving and export remain available. Do not invent contents, delivery timing or guarantees.
 
 Possible assets:
 - property PDF/presentation;
@@ -44,13 +44,13 @@ Possible assets:
 - neighborhood/infrastructure guide;
 - other genuinely useful property-specific material.
 
-The copy must name exactly what the buyer will receive and why it helps. The exact asset must be attached to the current passport version with a buyer-benefit summary. No separate passport approval or delivery SLA is required; the owner is responsible for choosing the asset. Never invent the contents or delivery timing of the owner-managed presentation. For other assets, never promise a video, plan or gift that has not been attached. Never hide material listing facts behind a message request. Do not use a lead magnet merely to inflate message volume; later evaluation must distinguish total messages from qualified interest, viewings and deals.
+The copy must name exactly the owner-selected deliverable and explain its supplied buyer value. The exact asset must be attached to the current passport version with a buyer-benefit summary; the generator must not select or substitute another offer. No separate passport approval or delivery SLA is required. Never invent contents or delivery timing. Never hide material listing facts behind a message request. Do not use a lead magnet merely to inflate message volume; later evaluation must distinguish total messages from qualified interest, viewings and deals.
 
 ### 3. CTA
 
 Every standard description must include one clear, low-friction call to action. It should specify a natural next step, such as asking a question, requesting an existing presentation/video, or arranging a viewing.
 
-Choose one primary CTA that matches the property, available asset and buyer journey. Avoid stacking "write, call, book, request, hurry" in the same ending. No false scarcity or pressure. Do not promise an instant response or availability unless operationally guaranteed.
+Choose one primary CTA that offers the exact owner-selected asset and matches the buyer journey. Avoid stacking "write, call, book, request, hurry" in the same ending. No false scarcity or pressure. Do not promise an instant response or availability unless operationally guaranteed.
 
 ### 4. Buyer value and proof
 
@@ -220,7 +220,7 @@ The first implementation slice is present in the Content Engine:
 Important limits of this first slice:
 - Buyer-segment matching is an explainable heuristic over supplied audience text and verified fact keys; it is not a psychological buyer model or a conversion predictor.
 - Semantic text matching is conservative and may require human review for inflection, synonyms or unusual property terminology.
-- The current generator input has no asset registry. Therefore it must not promise a presentation/video/plan; the analyzer can validate an asset only when an approved, ready, deliverable asset is explicitly supplied.
+- The passport-backed generator now passes the exact owner-selected lead magnet from the current passport version. The analyzer and acceptance gate verify the named CTA against that attached asset and its passport lineage.
 - Competitor observations can show only wording and sample frequency. No competitor performance is inferred.
 - No Avito or CRM accounts/data are connected; no live SEO, ranking, CTR or conversion claims are made.
 - The diagnostic score is a copy-quality lint score, not a business KPI.

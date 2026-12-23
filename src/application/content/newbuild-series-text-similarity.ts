@@ -151,3 +151,76 @@ export function reviewNewBuildSeriesTextSimilarity(
     humanReviewRequired: true,
   };
 }
+
+
+/**
+ * Reviews the primary draft for each focused lot against the primary drafts
+ * from the full batch. Unlike the interactive session helper above, this
+ * path is not capped at 53 drafts. It keeps only flagged pairs in the result,
+ * so a 500-lot batch does not return or retain every possible pair.
+ */
+export function reviewNewBuildBatchTextSimilarity(
+  drafts: readonly NewBuildSeriesDraftText[],
+  focusLotIds: readonly string[],
+): NewBuildSeriesTextReview {
+  const primaryByLot = new Map<string, NewBuildSeriesDraftText>();
+  for (const draft of drafts) {
+    if (!draft.lotId.trim() || !draft.title.trim() || !draft.description.trim()) continue;
+    if (!primaryByLot.has(draft.lotId)) primaryByLot.set(draft.lotId, draft);
+  }
+  const validDrafts = [...primaryByLot.values()];
+  const focused = new Set(focusLotIds.filter((lotId) => primaryByLot.has(lotId)));
+  const lotIds = validDrafts.map((draft) => draft.lotId);
+  const empty = (status: NewBuildSeriesTextStatus, explanation: string): NewBuildSeriesTextReview => ({
+    status,
+    comparedDraftCount: validDrafts.length,
+    comparedLotCount: lotIds.length,
+    possibleDuplicatePairs: [],
+    pairs: [],
+    explanation,
+    limitation: LIMITATION,
+    humanReviewRequired: true,
+  });
+  if (lotIds.length < 2 || focused.size === 0) {
+    return empty("NOT_ENOUGH_LOTS", "Для сравнения нужны тексты минимум двух разных лотов и хотя бы один лот текущей страницы.");
+  }
+
+  const possibleDuplicatePairs: NewBuildSeriesTextPairReview[] = [];
+  let comparablePairCount = 0;
+  let insufficientPairCount = 0;
+  for (const first of validDrafts) {
+    if (!focused.has(first.lotId)) continue;
+    for (const second of validDrafts) {
+      if (first.lotId === second.lotId) continue;
+      // Compare each unordered pair once, while ensuring every focused lot
+      // is compared with all other lots in the batch.
+      if (focused.has(second.lotId) && first.lotId > second.lotId) continue;
+      const pair = comparePair(first, second);
+      if (pair.status === "INSUFFICIENT_TEXT") insufficientPairCount += 1;
+      else comparablePairCount += 1;
+      if (pair.status === "POSSIBLE_TEXT_DUPLICATE") possibleDuplicatePairs.push(pair);
+    }
+  }
+  const status: NewBuildSeriesTextStatus = possibleDuplicatePairs.length
+    ? "POSSIBLE_TEXT_DUPLICATE"
+    : comparablePairCount
+      ? "NO_HIGH_TEXT_OVERLAP_DETECTED"
+      : "INSUFFICIENT_TEXT";
+  return {
+    status,
+    comparedDraftCount: validDrafts.length,
+    comparedLotCount: lotIds.length,
+    possibleDuplicatePairs,
+    // Keep the response bounded: this batch read model exposes flagged pairs only.
+    pairs: possibleDuplicatePairs,
+    explanation: possibleDuplicatePairs.length
+      ? "Для лотов текущей страницы найдены сильные буквальные совпадения с другими объявлениями партии. Это сигнал на редакторскую проверку, не автоматический блок."
+      : status === "NO_HIGH_TEXT_OVERLAP_DETECTED"
+        ? "Для лотов текущей страницы сильное буквальное совпадение с другими объявлениями партии не обнаружено."
+        : insufficientPairCount
+          ? "Для части пар недостаточно текста для сравнения."
+          : "Нет пар, которые можно сравнить.",
+    limitation: LIMITATION,
+    humanReviewRequired: true,
+  };
+}

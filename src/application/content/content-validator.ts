@@ -29,7 +29,8 @@ export function validateContent(
 
   const trustedFacts = facts.filter((f) => f.provenance.source !== "ai" && (f.provenance.source !== "derived" || !!f.provenance.verifiedAt));
   const trustedKeys = new Set(trustedFacts.map((f) => f.key));
-  const claimedKeys = new Set(content.claims.map((claim) => claim.claim.split("=")[0] ?? ""));
+  const claims = content.claims ?? [];
+  const claimedKeys = new Set(claims.map((claim) => claim.claim.split("=")[0] ?? ""));
   const body = `${content.title}\n${content.description}`.toLowerCase();
   const normalizedNumber = (value: string): string | null => {
     const match = value.replace(",", ".").match(/\d+(?:\.\d+)?/);
@@ -60,7 +61,7 @@ export function validateContent(
   }
 
   const allowed = new Set(trustedFacts.map((f) => `${f.key}=${String(f.value).trim()}`));
-  for (const claim of content.claims) {
+  for (const claim of claims) {
     if (!allowed.has(claim.claim)) issues.push(`unsupported_claim:${claim.claim}`);
     if (claim.provenance.source === "ai") issues.push(`ai_as_fact_source:${claim.claim}`);
     const claimKey = claim.claim.split("=")[0] ?? "";

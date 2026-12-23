@@ -23,15 +23,15 @@ Offline implementation must continue without Avito credentials. Until authorized
 
 - Durable batch generation is consolidated in [PR #369](https://github.com/geelylearning-droid/Avito/pull/369); its current head and CI status are tracked in [ROADMAP.md](ROADMAP.md). It is not merged or deployed.
 - Earlier batch PRs #364 and #368 and roadmap PR #366 were closed unmerged after their changes were consolidated or superseded.
-- Inventory CSV/XLSX intake is not yet established as implemented; DOCX/RTF passport intake is not a substitute for apartment inventory import.
-- XML generation and category-specific validation are not implemented; the official applicable Avito contract still needs verification.
+- CSV/XLSX apartment inventory intake is implemented as a draft candidate in [PR #371](https://github.com/geelylearning-droid/Avito/pull/371): up to 500 apartments per file, stable external lot identity, original artifact SHA-256, source/cell evidence, row-level errors, repeat-import identity resolution and idempotent identical-file handling. XLSX is parsed in an isolated worker with ZIP/XML limits; formulas are never executed, cached values are separately evidenced and missing caches are skipped with warnings. First visible sheet only; other sheets are reported. CI [51104914916](https://github.com/geelylearning-droid/Avito/actions/runs/51104914916) and Security [51104914993](https://github.com/geelylearning-droid/Avito/actions/runs/51104914993) passed on verified head `7db7d7a1d294b149f8b90705f00b689be9e1dd70` (1,368 passed, 1 skipped, 0 failed). PR remains unmerged and undeployed. DOCX/RTF passport intake is not a substitute for XLSX apartment inventory import.
+- XML generation and category-specific validation are not implemented; the official applicable Avito contract still needs verification. The official real-estate template/validator URLs were found but could not be retrieved in the current research pass; secondary evidence is not sufficient to code against. See [AVITO_REALTY_XML_FEED_CONTRACT.md](audits/AVITO_REALTY_XML_FEED_CONTRACT.md) for the exact acceptance package and fail-closed gate.
 - Feed hosting and authorized publication are not implemented. No Avito agency-account/API authorization has been verified.
 
 ### Acceptance gates
 
 - Synthetic 1-, 3- and 500-lot runs complete through the existing copywriter without cross-lot fact leakage.
 - Batch restart and retries do not duplicate completed content versions; every lot has a visible terminal or in-progress state.
-- Inventory import preserves stable IDs and source provenance and reports row-specific errors.
+- CSV/XLSX inventory import preserves stable IDs and source provenance and reports row-specific errors; XLSX formulas are not executed and cached values remain candidates requiring freshness review.
 - XML output is deterministic, escaped, schema/business-rule validated, uses stable publication IDs and reachable photo URLs.
 - Each feed snapshot is immutable and served through a stable, access-controlled HTTPS URL.
 - Item-level platform outcomes are persisted separately from local feed preparation; no batch-level success is presented as proof every listing was published.
@@ -52,7 +52,7 @@ The first release is a working owner-operated workflow for new-build listings:
 3. Passport Builder produces a separate Complex Marketing Profile: product understanding, characteristic-to-benefit mappings, nearby infrastructure/accessibility, positioning and evidence-linked USP hypotheses.
 4. Owner selects the exact apartment/lot and construction stage.
 5. Listing Studio combines the versioned passport/profile, exact lot facts, owner context, buyer/JTBD reasoning and the editorial knowledge library.
-6. The system generates one strong, ready-to-use Avito listing with a concrete value proposition and exactly one final CTA inviting the buyer to request the detailed ЖК presentation in Avito chat.
+6. The system generates one strong, ready-to-use Avito listing with a concrete value proposition and exactly one final CTA inviting the buyer to request the exact owner-selected deliverable attached to the current passport version in Avito chat.
 7. Owner can edit, save an immutable successor, reopen history and export title, description and structured characteristics for manual Avito placement.
 
 "Ready" means the content package is ready for owner review and manual placement. It does not mean automatic publication or proven commercial conversion.
@@ -67,7 +67,7 @@ The first release is a working owner-operated workflow for new-build listings:
 - Exact lot and explicit construction-stage selection.
 - Automatic best-available buyer/JTBD synthesis; Buyer Brief remains optional enrichment, not a mandatory questionnaire.
 - One primary generated listing, using the existing copywriter and editorial reference library.
-- Strong grounded value proposition and mandatory detailed-presentation CTA; no presentation-file/approval/SLA gate.
+- Strong grounded value proposition and owner-selected lead-magnet CTA bound to the current passport version; missing selection keeps the draft NOT_READY but does not block editing/export.
 - Editing, immutable version history and direct export.
 - Security, source lineage, no cross-lot leakage and protection against data loss.
 
@@ -96,7 +96,7 @@ Status meanings:
 | C. Complex Marketing Profile | Convert supplied facts into product understanding, advantages, positioning and USP hypotheses | Version-bound deterministic profile is visible in Passport workspace and passed to the existing single-call copywriter; apartment-level interpretations retain source references | Implemented (repository; semantic breadth intentionally bounded) | Existing preview/handoff plus tested layout, room-area, storage and balcony/loggia/terrace mappings; every interpretation links to source facts and excludes absent/non-positive values. Further expansion only for a demonstrated gap; route enrichment remains optional |
 | D. Location/accessibility | Include relevant nearby parks, schools, kindergartens, healthcare, shops and transport with real pedestrian metrics | Builder accepts nearby destinations and route basis; no route lookup/persistence/UI integration demonstrated | Partial | Owner-provided walking data is structured as supplied; any calculated metric comes from a pedestrian route; no straight-line-to-walk-time conversion |
 | E. Buyer/JTBD synthesis | Infer a small, evidence-labelled set of buyer tasks, pains, objections and relevant arguments | Buyer Brief/JTBD types and copywriter context exist; canonical skills and market context exist | Partial | Useful buyer reasoning is generated without mandatory long form; hypotheses separated from observed statements; linked only to admissible property facts |
-| F. Listing generation | One commercially persuasive, fact-grounded new-build listing | Passport adapter, AI Copywriter, content pipeline, context-aware angle selection, editorial references | Implemented (repository); live model quality unverified | Representative fixtures produce a specific title/opening, one coherent buyer argument, no invented facts and one mandatory presentation CTA |
+| F. Listing generation | One commercially persuasive, fact-grounded new-build listing | Passport adapter, AI Copywriter, content pipeline, context-aware angle selection, editorial references | Implemented (repository); live model quality unverified | Representative fixtures produce a specific title/opening, one coherent buyer argument, no invented facts and one CTA for the exact owner-selected lead magnet |
 | G. Editorial quality | Catch weak, generic, repetitive, contradictory or unsupported copy without blocking owner use | Copy Critic, New Build Acceptance, editorial skill/reference library | Implemented as diagnostics | Quality rubric catches material defects; diagnostics remain advisory and never gate editing/export |
 | H. Edit and version | Owner edits and saves without losing exact source/lot/stage context | Content Studio store, immutable content versions, edit-save/history | Implemented (repository) | Edited successor retains passport/lot/stage and structured characteristics; historical versions remain available |
 | I. Export | Transfer title, description and structured characteristics to Avito; download an editable DOCX package | Version-bound copy actions plus server-generated DOCX from the visible editor fields | Implemented (repository); browser download behavior unverified | Owner can copy fields or download DOCX from current and historical versions, including visible unsaved edits; no approval/readiness permit |
@@ -139,7 +139,7 @@ Research is commissioned only after the requirement and acceptance criterion are
 
 | Workstream | Research question | Existing code to reuse first | Candidate research direction | Decision rule |
 |---|---|---|---|---|
-| A. Document intake | Are any unsupported owner formats materially required for first use? | DOCX/RTF extractors, artifact store, mapping suggestions | PDF/XLSX/PPT/image extraction only if a real MVP input case is missing; prior audits already exist | Do not add another parser if DOCX/RTF + manual input cover the MVP |
+| A. Document intake | Are any unsupported owner formats materially required for first use? | DOCX/RTF extractors, artifact store, mapping suggestions | PDF/PPT/image extraction only if a real MVP input case is missing; XLSX inventory intake is now implemented | Do not add another parser if DOCX/RTF + manual input cover the MVP |
 | B. Passport | Is the current schema sufficient for owner project data and immutable versioning? | Passport domain/schema, PostgreSQL store, migration chain | JSON Schema validation/versioning patterns only if a demonstrated schema gap exists | Do not introduce a second passport model or store |
 | C. Marketing profile | How to enrich deterministic rules into a high-quality semantic product profile without fragmenting the model workflow? | Existing builder, passport facts, editorial skills, source traceability | Structured-output validation, prompt/evaluation patterns; compare minimal schema-first approaches | Adopt only if it improves profile quality/reliability materially and preserves one coherent pipeline |
 | D. Location | What pedestrian routing component is suitable if owner-supplied metrics are absent? | Nearby-destination input contract | OSRM/Valhalla/openrouteservice or hosted alternatives; check pedestrian profile, licensing, hosting and operational cost | No route engine unless actual MVP needs route enrichment; never approximate walking time |
@@ -164,7 +164,7 @@ Previously identified open-source candidates (Docling, MarkItDown, Instructor, D
 
 Priority is based on user-visible output quality and dependencies:
 
-1. **E/F — Audit the existing generator against the synthetic quality benchmark.** Check headline/hook specificity, buyer-specific value, JTBD, fact integrity, editorial clarity and the mandatory presentation CTA. Fix only the highest-impact demonstrated weakness using the existing pipeline.
+1. **E/F — Audit the existing generator against the synthetic quality benchmark.** Check headline/hook specificity, buyer-specific value, JTBD, fact integrity, editorial clarity and the owner-selected lead-magnet CTA. Fix only the highest-impact demonstrated weakness using the existing pipeline.
 2. **C/D — Advance Passport Builder product intelligence** only where a demonstrated buyer-relevant gap exists; keep nearby walking metrics source-backed and avoid unnecessary routing infrastructure.
 3. **J — Browser/operator acceptance is deferred, not a blocker** for repository-first development. Do not require owner setup, paid hosting or a new browser framework.
 4. **K/H/I — Close only material security, persistence, version and export defects demonstrated by repository evidence.**

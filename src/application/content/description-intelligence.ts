@@ -57,9 +57,9 @@ export function isOperationallyReadyLeadMagnet(asset: ReadyLeadMagnet, _asOf = n
     /^(?:https?:\/\/[^\s]+|artifact:[A-Za-z0-9_-]{1,128})$/i.test(evidence.assetLocator);
 }
 /**
- * Confirms that the selected presentation and its artifact belong to the exact
- * immutable passport version used for this copy run. No separate approval/SLA
- * attestation is required.
+ * Confirms that the selected lead-magnet asset and its artifact belong to the
+ * exact immutable passport version used for this copy run. The owner-attached
+ * asset itself is the offer declaration; no separate approval/SLA workflow is required.
  */
 export function isLeadMagnetBoundToPassportVersion(
   asset: ReadyLeadMagnet,
@@ -74,8 +74,14 @@ export function isLeadMagnetBoundToPassportVersion(
   const media = version.snapshot.media.find((item) => item.id === evidence.passportMediaId);
   const artifact = version.snapshot.artifacts.find((item) => item.id === evidence.passportArtifactId);
   const source = artifact && version.snapshot.sources.find((item) => item.id === artifact.sourceId);
-  if (!media || !artifact || !source || media.kind !== "PRESENTATION" ||
-      asset.kind !== "PRESENTATION" || media.artifactId !== artifact.id ||
+  const mediaLabelAndSummary = ((media?.displayLabel ?? "") + " " + (media?.leadMagnet?.deliverableSummary ?? "")).toLocaleLowerCase("ru");
+  const mediaLeadMagnetKind = media?.kind === "PRESENTATION" ? "PRESENTATION"
+    : media?.kind === "VIDEO" ? "VIDEO"
+      : media?.kind === "UNIT_PLAN" || media?.kind === "MASTER_PLAN" ? "FLOOR_PLAN"
+        : media?.kind === "DOCUMENT" && /расч[её]т[^.!?\n]{0,40}платеж/.test(mediaLabelAndSummary) ? "PAYMENT_CALCULATION"
+          : media?.kind === "OTHER" && /гид[^.!?\n]{0,30}район|инфраструктурн[^.!?\n]{0,20}гайд/.test(mediaLabelAndSummary) ? "NEIGHBORHOOD_GUIDE"
+            : "OTHER";
+  if (!media || !artifact || !source || mediaLeadMagnetKind !== asset.kind || media.artifactId !== artifact.id ||
       media.leadMagnet?.deliverableSummary !== asset.deliverableSummary ||
       media.sourceId !== artifact.sourceId ||
       artifact.sha256.toLowerCase() !== evidence.sha256.toLowerCase()) return false;
@@ -251,7 +257,7 @@ const CTA_SENTENCE_PATTERNS = [
   /(?:^|[^а-яё])запиш[а-яё]*\s+на\s+просмотр/i,
   /(?:^|[^а-яё])договор[а-яё]*\s+(?:о|на)\s+просмотр/i,
   /(?:^|[^а-яё])приходите\s+на\s+просмотр/i,
-  /(?:^|[^а-яё])получ[а-яё]*[^.!?\n]{0,60}(?:презентац|видеообзор|планировк)/i,
+  /(?:^|[^а-яё])получ[а-яё]*[^.!?\n]{0,100}(?:презентац|видеообзор|планировк|материал|документ|подборк|каталог|гид|расч[её]т|прайс)/i,
   /(?:^|[^а-яё])уточн[а-яё]*/i,
   /(?:^|[^а-яё])спроси[а-яё]*/i,
 ];
@@ -430,7 +436,8 @@ const BUYER_BRIEF_FACT_HINTS: readonly { pattern: RegExp; keys: readonly string[
   { pattern: /цен.{0,30}(?:за\s*(?:кв(?:адратн[а-яё]*)?\.?\s*)?м(?:етр)?|м²)|(?:за\s*(?:кв(?:адратн[а-яё]*)?\.?\s*)?м(?:етр)?|м²).{0,30}цен/i, keys: ["pricePerM2"], practicalQuestion: "Какова подтверждённая цена за квадратный метр и на какую общую стоимость она опирается?" },
   { pattern: /площад|метраж|квадрат/i, keys: ["areaM2", "kitchenAreaM2"], practicalQuestion: "Соответствует ли подтверждённая площадь запросу покупателя?" },
   { pattern: /цен|стоим|бюджет|платеж/i, keys: ["priceRubles", "price"], practicalQuestion: "Какова актуальная подтверждённая стоимость объекта?" },
-  { pattern: /ремонт|отделк|состояни|готовност/i, keys: ["renovation", "finish", "condition"], practicalQuestion: "Какое состояние объекта подтверждено осмотром или документами?" },
+  { pattern: /ремонт|отделк|состояни|готовност/i, keys: ["renovation", "finish", "condition", "finishMaterial", "finishType", "flooringMaterial", "wallFinish", "bathroomFinish"], practicalQuestion: "Какое состояние объекта подтверждено осмотром или документами?" },
+  { pattern: /техник|оборудован|комплект|оста[её]тся|мебел|встроенн/i, keys: ["equipment", "kitchenEquipment", "appliances", "furniture", "customFurniture", "builtInFurniture"], practicalQuestion: "Какая техника и мебель действительно установлены и остаются в квартире? Укажите только подтверждённые позиции." },
   { pattern: /транспорт|метро|дорог|маршрут|времени в пути/i, keys: ["transport", "metro", "distance"], practicalQuestion: "Какой маршрут и время в пути подтверждены и каким способом измерены?" },
   { pattern: /аренд|доход|инвест|окупаем/i, keys: ["rent", "rental", "rentalIncome", "priceRubles"], practicalQuestion: "Какие фактические данные подтверждают этот сценарий? Цена и аренда должны оцениваться раздельно." },
   { pattern: /этаж|лифт/i, keys: ["floor", "floorsTotal", "elevator"], practicalQuestion: "Какие характеристики этажа и дома подтверждены?" },
@@ -845,8 +852,9 @@ const MATERIAL_DESCRIPTOR_PATTERNS = [
 function analyzeFactIntegrity(content: ContentVersion, facts: readonly VerifiedPropertyFact[]): FactIntegrityReport {
   const trusted = facts.filter(isTrusted);
   const trustedByKey = new Map(trusted.map((fact) => [fact.key, fact]));
-  const declaredFactKeys = [...new Set(content.claims.map((claim) => claim.claim.split("=")[0] ?? ""))];
-  const unsupportedDeclaredClaims = content.claims.filter((claim) => {
+  const claims = content.claims ?? [];
+  const declaredFactKeys = [...new Set(claims.map((claim) => claim.claim.split("=")[0] ?? ""))];
+  const unsupportedDeclaredClaims = claims.filter((claim) => {
     const key = claim.claim.split("=")[0] ?? "";
     const fact = trustedByKey.get(key);
     return !fact || claim.claim !== key + "=" + String(fact.value).trim() || claim.provenance.source === "ai";
@@ -929,21 +937,41 @@ function analyzeQuality(
   // a component of that presentation, not a second independently promised asset.
   const presentationContainsFloorPlan = detectedLeadMagnetKinds.includes("PRESENTATION") &&
     /презентац[а-яё]*[^.!?\n]{0,100}(?:планировк[а-яё]*|схем[а-яё]* квартиры)/i.test(description);
-  const proposedLeadMagnetKinds = detectedLeadMagnetKinds.filter((kind) =>
-    !(kind === "FLOOR_PLAN" && presentationContainsFloorPlan));
+  const ctaText = ctaSentences.join(" ");
+  const normalizeOfferText = (value: string): string =>
+    value.toLocaleLowerCase("ru").replace(/[«»„“"'.,:;!?()—–-]/gu, " ").replace(/\s+/gu, " ").trim();
+  const ctaNormalized = normalizeOfferText(ctaText);
+  const selectedOfferTitlePresent = assets.some((asset) =>
+    normalizeOfferText(asset.title).length >= 3 && ctaNormalized.includes(normalizeOfferText(asset.title)));
+  const selectedOfferValuePresent = assets.some((asset) =>
+    normalizeOfferText(asset.title).length >= 3 &&
+    ctaNormalized.includes(normalizeOfferText(asset.title)) &&
+    normalizeOfferText(asset.deliverableSummary ?? "").length >= 8 &&
+    ctaNormalized.includes(normalizeOfferText(asset.deliverableSummary ?? "")));
+  const ownerSelectedOfferKinds = assets
+    .filter((asset) => normalizeOfferText(asset.title).length >= 3 && ctaNormalized.includes(normalizeOfferText(asset.title)))
+    .map((asset) => asset.kind);
+  const proposedLeadMagnetKinds = ownerSelectedOfferKinds.length
+    ? [...new Set(ownerSelectedOfferKinds)]
+    : [...new Set(detectedLeadMagnetKinds.filter((kind) => !(kind === "FLOOR_PLAN" && presentationContainsFloorPlan)))];
   const readyAssets = assets.filter((asset) => isOperationallyReadyLeadMagnet(asset));
-  // The ЖК presentation is the owner's default lead magnet; its preparation and delivery
-  // are outside the generator's responsibility. Operational checks remain for other assets.
-  const operationallyCheckedLeadMagnetKinds = proposedLeadMagnetKinds
-    .filter((kind) => kind !== "PRESENTATION");
-  const leadMagnetIssues = operationallyCheckedLeadMagnetKinds
-    .filter((kind) => !readyAssets.some((asset) => asset.kind === kind))
-    .map((kind) => "В тексте обещан материал типа " + kind + ", но нет подтверждённого готового и доступного файла.");
+  // The passport adapter supplies at most one owner-selected offer. Its exact
+  // title must appear in the copy; a different material of the same kind is
+  // not an acceptable substitute.
+  const selectedOfferNotNamed = assets.length > 0 && !selectedOfferTitlePresent;
+  const selectedOfferValueNotDescribed = selectedOfferTitlePresent && !selectedOfferValuePresent;
+  const leadMagnetIssues = [
+    ...proposedLeadMagnetKinds
+      .filter((kind) => !readyAssets.some((asset) => asset.kind === kind))
+      .map((kind) => "В тексте обещан материал типа " + kind + ", но нет подтверждённого готового и доступного файла из текущего паспорта."),
+    ...(selectedOfferNotNamed ? ["Выбранное владельцем предложение не названо в тексте объявления. Используйте точное название выбранного материала, не подменяя его другим типом предложения."] : []),
+    ...(selectedOfferValueNotDescribed ? ["В CTA назван выбранный материал, но не объяснена его настроенная польза для покупателя."] : []),
+  ];
 
   const words = description.match(/[\p{L}\p{N}]+/gu) ?? [];
   const sentenceWordCounts = sentences.map((sentence) => sentence.match(/[\p{L}\p{N}]+/gu)?.length ?? 0);
   const paragraphs = description.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
-  const longSentenceCount = sentenceWordCounts.filter((count) => count > 25).length;
+  const longSentenceCount = sentenceWordCounts.filter((count) => count > 32).length;
   const longParagraphCount = paragraphs.filter((paragraph) => (paragraph.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) > 85).length;
   const averageSentenceWords = sentenceWordCounts.length
     ? Math.round(sentenceWordCounts.reduce((sum, count) => sum + count, 0) / sentenceWordCounts.length * 10) / 10
@@ -958,7 +986,7 @@ function analyzeQuality(
     issues.push({ code: "hook_rhetorical_question", severity: "REVIEW", message: "Первое предложение построено как риторический вопрос. Замените вопрос прямым утверждением о подтверждённом факте и его значении для покупателя." });
   }
   if (!ctaPresent) {
-    issues.push({ code: "cta_missing", severity: "REVIEW", message: "В продающем объявлении обязателен один конкретный CTA с предложением получить подробную презентацию ЖК." });
+    issues.push({ code: "cta_missing", severity: "REVIEW", message: "В продающем объявлении обязателен один конкретный CTA с предложением владельца, выбранным для этого объекта." });
   } else {
     if (ctaSentences.length > 1 || ctaActionCount > 1) {
       issues.push({ code: "multiple_cta", severity: "REVIEW", message: "Оставьте один основной призыв к действию вместо нескольких конкурирующих просьб." });
@@ -995,11 +1023,11 @@ function analyzeQuality(
   if (adjectives.length >= 3) {
     issues.push({ code: "empty_adjective_density", severity: "REVIEW", message: "Много оценочных прилагательных без доказательств. Покажите преимущества через факты." });
   }
-  if (averageSentenceWords > 15) {
-    issues.push({ code: "average_sentence_length", severity: "REVIEW", message: "Средняя длина предложения выше редакционного ориентира в 15 слов; упростите фразы, если это не удаляет важные факты." });
-  }
+  // Average sentence length is descriptive metadata, not a writing target.
+  // Flag only unusually long sentences for a clarity check; never reward
+  // shortening that removes a buyer-relevant layer or material fact.
   if (longSentenceCount > 0) {
-    issues.push({ code: "long_sentences", severity: "REVIEW", message: "Есть предложения длиннее 25 слов; проверьте, можно ли разбить их без потери смысла." });
+    issues.push({ code: "long_sentences", severity: "REVIEW", message: "Есть очень длинные предложения; проверьте ясность, но не удаляйте важные факты и сценарии покупателя ради сокращения." });
   }
   if (longParagraphCount > 0) {
     issues.push({ code: "long_paragraphs", severity: "REVIEW", message: "Есть длинные абзацы, которые тяжело читать с телефона." });
@@ -1048,7 +1076,7 @@ function buildQualityDimensions(
     groundedTerms.length > 0 ? "GOOD" : "NOT_ENOUGH_DATA";
   const readabilityStatus: DescriptionQualityDimensionStatus =
     quality.readability.sentenceCount === 0 ? "NOT_ENOUGH_DATA" :
-    quality.readability.averageSentenceWords > 15 || quality.readability.longSentenceCount > 0 || quality.readability.longParagraphCount > 0 ? "NEEDS_WORK" : "GOOD";
+    quality.readability.longSentenceCount > 0 || quality.readability.longParagraphCount > 0 ? "NEEDS_WORK" : "GOOD";
   const ctaGeneric = quality.issues.some((issue) => issue.code === "cta_generic");
   const ctaStatus: DescriptionQualityDimensionStatus =
     !quality.cta.present || !quality.cta.isFinal || quality.cta.count > 1 || ctaGeneric ? "NEEDS_WORK" : "GOOD";
@@ -1141,12 +1169,12 @@ function buildQualityDimensions(
     },
     {
       key: "CTA", label: "Призыв к действию", status: ctaStatus,
-      explanation: !quality.cta.present ? "В продающем объявлении отсутствует обязательный CTA с предложением получить подробную презентацию ЖК." :
+      explanation: !quality.cta.present ? "В продающем объявлении отсутствует CTA с предложением владельца, выбранным для этого объекта." :
         !quality.cta.isFinal ? "Призыв найден, но не завершает описание." :
         quality.cta.count > 1 ? "Обнаружено несколько конкурирующих призывов." :
         ctaGeneric ? "Призыв есть, но сформулирован слишком общо и не предлагает полезного следующего шага." :
         "Найден один конкретный призыв в конце описания.",
-      recommendation: !quality.cta.present ? "Добавьте в конец объявления один конкретный призыв написать в чат Avito и получить подробную презентацию ЖК. Подготовка презентации находится вне ответственности генератора." :
+      recommendation: !quality.cta.present ? "Добавьте в конец объявления один конкретный призыв написать в чат Avito и получить выбранный владельцем материал из паспорта. Не подменяйте его презентацией или другой услугой." :
         ctaStatus === "GOOD" ? "Оставьте один конкретный и выполнимый следующий шаг." :
         "Замените общий призыв конкретным действием или вопросом, связанным с целью либо подтверждённым опасением покупателя.",
       evidence: quality.cta.examples,

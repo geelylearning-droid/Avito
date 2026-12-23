@@ -11,7 +11,7 @@ import { readyLeadMagnetsFromPassportVersion } from "../property/passport-lead-m
 import type { ListingConversionObservation } from "./listing-conversion-intelligence.js";
 import { buildCopywriterPerformanceContext } from "./copywriter-performance-context.js";
 import { requiredNewBuildCopyAngles } from "./copy-critic.js";
-import { buildComplexMarketingProfile } from "../property/build-complex-marketing-profile.js";
+import { buildComplexMarketingProfile, type NearbyDestinationInput } from "../property/build-complex-marketing-profile.js";
 
 export interface PassportCopywriterPreparation {
   status: "READY_TO_GENERATE" | "BLOCKED";
@@ -29,6 +29,7 @@ export interface GeneratePassportNewBuildCopyInput {
   constructionStage: NewBuildConstructionStage;
   audience?: string;
   buyerBrief?: BuyerBriefInput;
+  brokerPersona?: CopywriterInput["brokerPersona"];
   maxTitleLength?: number;
   editorialGuidance?: CopywriterInput["editorialGuidance"];
 }
@@ -65,6 +66,9 @@ const COPYWRITER_FACT_KEYS = new Set([
   "transportStop", "stop", "transport", "address", "view", "layout", "renovation",
   // Canonical passport keys used by editorial angle selection must remain model-visible.
   "complex.courtyard", "building.elevator", "building.elevators",
+  "complex.park", "complex.square", "complex.school", "complex.kindergarten",
+  "complex.hospital", "complex.clinic", "complex.healthcare", "complex.pharmacy",
+  "complex.grocery", "complex.shopping", "complex.public_transport", "complex.transport_stop",
   "lot.bedroom_area", "lot.layout", "lot.storage", "lot.pantry", "lot.balcony", "lot.loggia",
   "lot.terrace", "lot.ceiling_height", "lot.window_view",
   "lot.price_per_m2", "lot.purchase_cost", "lot.down_payment", "lot.equity_contribution",
@@ -157,6 +161,52 @@ function stringFact(facts: readonly VerifiedPropertyFact[], key: string): string
   return typeof fact?.value === "string" && fact.value.trim() ? fact.value.trim() : undefined;
 }
 
+const NEARBY_FACT_CATEGORIES: Readonly<Record<string, NearbyDestinationInput["category"]>> = {
+  "complex.park": "PARK",
+  "complex.square": "SQUARE",
+  "complex.school": "SCHOOL",
+  "complex.kindergarten": "KINDERGARTEN",
+  "complex.hospital": "HEALTHCARE",
+  "complex.clinic": "HEALTHCARE",
+  "complex.healthcare": "HEALTHCARE",
+  "complex.pharmacy": "PHARMACY",
+  "complex.grocery": "GROCERY",
+  "complex.shopping": "SHOPPING",
+  "complex.public_transport": "PUBLIC_TRANSPORT",
+  "complex.transport_stop": "PUBLIC_TRANSPORT",
+};
+
+function nearbyDestinationsFromFacts(facts: readonly VerifiedPropertyFact[]): NearbyDestinationInput[] {
+  return facts.flatMap((fact) => {
+    const category = NEARBY_FACT_CATEGORIES[fact.key.toLocaleLowerCase("en")];
+    if (!category || typeof fact.value !== "string" || !fact.provenance.sourceRecordId) return [];
+    const raw = fact.value.trim();
+    const minuteMatch = raw.match(/(\d+(?:[.,]\d+)?)\s*мин(?:ут(?:а|ы|ах)?|\.)?\s*(?:пешком|ходьбы)/iu);
+    const distanceMatch = raw.match(/(\d+(?:[.,]\d+)?)\s*(?:м|метр(?:а|ов)?)\s+пешком/iu);
+    const walkingMinutes = minuteMatch ? Number(minuteMatch[1]!.replace(",", ".")) : undefined;
+    const walkingDistanceMeters = distanceMatch ? Number(distanceMatch[1]!.replace(",", ".")) : undefined;
+    let name = raw
+      .replace(/^\s*\d+(?:[.,]\d+)?\s*мин(?:ут(?:а|ы|ах)?|\.)?\s*(?:пешком|ходьбы)\s+до\s+/iu, "")
+      .replace(/\s*(?:—|–|-|,|в)?\s*\d+(?:[.,]\d+)?\s*мин(?:ут(?:а|ы|ах)?|\.)?\s*(?:пешком|ходьбы)\s*$/iu, "")
+      .replace(/\s*(?:—|–|-|,)?\s*\d+(?:[.,]\d+)?\s*(?:м|метр(?:а|ов)?)\s+пешком\s*$/iu, "")
+      .replace(/[\s,;—–-]+$/u, "").trim();
+    if (!name) name = category === "PARK" ? "Парк" : category === "SQUARE" ? "Сквер"
+      : category === "SCHOOL" ? "Школа" : category === "KINDERGARTEN" ? "Детский сад"
+      : category === "PHARMACY" ? "Аптека" : category === "GROCERY" ? "Продуктовый магазин"
+      : category === "SHOPPING" ? "Торговый объект" : category === "PUBLIC_TRANSPORT" ? "Остановка общественного транспорта"
+      : "Медицинское учреждение";
+    return [{
+      id: "passport-destination-" + fact.provenance.sourceRecordId,
+      name,
+      category,
+      ...(walkingMinutes !== undefined && Number.isFinite(walkingMinutes) && walkingMinutes > 0 ? { walkingMinutes } : {}),
+      ...(walkingDistanceMeters !== undefined && Number.isFinite(walkingDistanceMeters) && walkingDistanceMeters > 0 ? { walkingDistanceMeters } : {}),
+      routeBasis: "OWNER_SUPPLIED",
+      sourceFactIds: [fact.provenance.sourceRecordId],
+    }];
+  });
+}
+
 function formatDisplayedCharacteristicValue(value: string | number): string {
   const raw = String(value).trim();
   const numeric = Number(raw.replace(/[\s\u00a0]/g, "").replace(",", "."));
@@ -205,6 +255,11 @@ export function preparePassportNewBuildCopywriterInput(
     selectedLotIds: [input.selectedLotId],
   });
   const issues: PassportCopywriterPreparation["issues"] = adapter.adapterIssues.map((issue) => ({ ...issue }));
+  if (!input.brokerPersona) issues.push({
+    code: "agent_profile_missing",
+    severity: "REVIEW",
+    message: "Не настроен публичный профиль ответственного агента. Черновик можно создать, но персональный блок и готовность к публикации требуют заполнения профиля.",
+  });
   if (adapter.passportValidation.status === "BLOCKED") {
     issues.push({ code: "passport_validation_advisory", severity: "REVIEW", message: "В паспорте есть замечания. Их можно учесть при редактировании, но они не останавливают создание черновика." });
   }
@@ -228,15 +283,20 @@ export function preparePassportNewBuildCopywriterInput(
     });
   }
   const facts = copywriterFacts(version, lot?.facts ?? [], issues);
-  const selectedLot = version.snapshot.lots.find((item) => item.id === input.selectedLotId);
+  // Keep the marketing profile inside the exact evidence boundary already
+  // admitted to this lot's copywriter input. This excludes CANDIDATE/STALE/
+  // conflicted facts and parent-scope facts without an explicit current
+  // applicability relation; otherwise profile prose could reintroduce claims
+  // that the verified-facts allowlist intentionally withheld.
+  const copywriterFactIds = new Set(facts
+    .map((fact) => fact.provenance.sourceRecordId)
+    .filter((id): id is string => typeof id === "string" && id.length > 0));
   const scopedMarketingPassport = {
     ...version.snapshot,
-    facts: version.snapshot.facts.filter((fact) =>
-      fact.scope === "COMPLEX" ||
-      (fact.scope === "BUILDING" && fact.subjectId === selectedLot?.buildingId) ||
-      (fact.scope === "LOT" && fact.subjectId === input.selectedLotId)),
+    facts: version.snapshot.facts.filter((fact) => copywriterFactIds.has(fact.id)),
   };
-  const marketingProfile = buildComplexMarketingProfile(scopedMarketingPassport, { passportVersion: version.version });
+  const nearbyDestinations = nearbyDestinationsFromFacts(facts);
+  const marketingProfile = buildComplexMarketingProfile(scopedMarketingPassport, { passportVersion: version.version, nearbyDestinations });
   if (facts.length === 0) {
     issues.push({ code: "no_verified_facts_for_copywriter", severity: "REVIEW", message: "В паспорте пока нет подтверждённых фактов для контекста. Черновик можно создать и дополнить вручную.", recordId: input.selectedLotId });
   }
@@ -274,7 +334,7 @@ export function preparePassportNewBuildCopywriterInput(
     updatedAt: version.createdAt,
   };
   // Select one offer before generation; do not make the model or manager choose from a menu.
-  const leadMagnetAssets = readyLeadMagnetsFromPassportVersion(version, input.selectedLotId).slice(0, 1);
+  const leadMagnetAssets = readyLeadMagnetsFromPassportVersion(version, input.selectedLotId);
   const copywriterInput: CopywriterInput = {
     property,
     facts,
@@ -283,6 +343,7 @@ export function preparePassportNewBuildCopywriterInput(
     ...(leadMagnetAssets.length ? { leadMagnetAssets } : {}),
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
+    ...(input.brokerPersona ? { brokerPersona: input.brokerPersona } : {}),
     displayedCharacteristics: buildDisplayedCharacteristics(facts),
     requiredAngles: requiredNewBuildCopyAngles(facts, input.buyerBrief),
     ...(input.maxTitleLength !== undefined ? { maxTitleLength: input.maxTitleLength } : {}),

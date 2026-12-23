@@ -1,10 +1,10 @@
 # Passport Research Engine — implementation status
 
-**Updated:** 2026-12-21  
-**Branch:** `feat/passport-research-engine-v2`  
-**Status:** isolated URL-intake acceptance passed on three public project pages; PR remains Draft and is not production-deployed. Latest tested head `69fdc3fb48e66ca4331205843086d609927ca68a`: TypeScript passed; 1,347 tests passed, 1 skipped, 0 failed; Security scan and live-site smoke passed. The direct HTTP-route COMMIT-acknowledgement fault injection also passed.
+**Updated:** 2026-12-22  
+**Main merge:** PR [#348](https://github.com/geelylearning-droid/Avito/pull/348) merged to `main` at `71c8fa482b2f11d26ae790804b29b145150795e1` on 2026-12-21.  
+**Status:** the URL-only intake and durable research-run implementation are in main. Main CI [50798753037](https://github.com/geelylearning-droid/Avito/actions/runs/50798753037) passed on the merge baseline (1,347 passed, 1 skipped, 0 failed); Security [50798752983](https://github.com/geelylearning-droid/Avito/actions/runs/50798752983) passed. The pre-merge feature head `69fdc3fb48e66ca4331205843086d609927ca68a` also passed the isolated live-site smoke and direct HTTP-route COMMIT-acknowledgement fault injection. This is code merged to main, not proof of production migration/deployment.
 
-## Implemented in this branch
+## Implemented in main
 
 ### One-link URL intake
 - UI provides one input accepting a ЖК name or public project URL; legacy manual passport creation is collapsed into a fallback. A URL starts intake. Name-only input receives the explicit `NEEDS_SOURCE_URL` response until a free, commercially permitted discovery source is verified; the system never guesses a source URL.
@@ -75,7 +75,7 @@ The isolated live collector smoke completed successfully against three public pr
 
 ## Verified CI and release status
 
-- Latest tested commit: `69fdc3fb48e66ca4331205843086d609927ca68a`.
+- Main merge baseline: `71c8fa482b2f11d26ae790804b29b145150795e1`. Pre-merge feature test head: `69fdc3fb48e66ca4331205843086d609927ca68a`.
 - TypeScript: passed.
 - Full test suite: **1,347 passed, 1 skipped, 0 failed**.
 - Security scan: passed.
@@ -92,6 +92,8 @@ The isolated live collector smoke completed successfully against three public pr
 
 ## Next implementation order
 
-1. Keep the Draft PR isolated; review the final diff and current-main compatibility.
-2. Continue no-cost name-discovery research only if a compliant source becomes available; otherwise preserve the explicit `NEEDS_SOURCE_URL` behavior.
-3. Continue to the next roadmap slice only after this intake slice is reviewed; do not start parallel generator, publishing or analytics work in this PR.
+1. Keep the existing URL-only intake in main; do not rebuild or duplicate its safe-fetch, immutable-version or recovery path.
+2. Name-only discovery remains blocked. Continue research only if a free, current and commercially permitted source is verified. Do not use the paid ЕИСЖС business API, scrape search engines or undocumented internal catalog endpoints, guess developer domains or bypass access controls.
+3. Automatic BUILDING/LOT subject creation is a separate future slice. Require stable structured entity identifiers and explicit parent relationships from representative sources; otherwise retain the current quarantine behavior.
+4. Keep source authority SECONDARY until independently established, and all extracted observations CANDIDATE until the existing evidence policy permits promotion.
+5. Migration 0060 and any production/Render deployment remain separately access-gated. No production migration or deployment is implied by the merge to main.

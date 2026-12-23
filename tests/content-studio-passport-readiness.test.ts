@@ -10,7 +10,8 @@ test("passport generation never reports publication approval from automated chec
   const route = source.slice(routeStart, routeEnd);
   assert.ok(route.includes("automatedChecksPassed:"), "automated review status must be reported separately");
   assert.ok(route.includes('managerDecision: "NOT_REVIEWED"'), "a generated draft has no manager decision yet");
-  assert.ok(route.includes("publicationReady: true"), "export availability must not be coupled to automated acceptance");
+  assert.ok(route.includes("exportAvailable: true"), "export availability must remain independent of publication readiness");
+  assert.ok(route.includes("publicationReady: !!brokerPersona"), "publication readiness must require the configured agent profile");
   assert.ok(route.includes("variant.content.complianceStatus === \"PASSED\""), "editorial quality remains separately reported");
   assert.ok(source.includes("Система выбрала основной вариант по полноте аргументации и редакторскому качеству"), "the operator sees the system-selected primary draft rather than an approval workflow");
   assert.ok(!source.includes("решение менеджера: не принято"), "the operator UI must not ask for a manager decision");
@@ -239,11 +240,13 @@ test("audience and buyer profile are optional enrichment, not a required step in
   assert.ok(generation.includes("профиль покупателя не обязателен"), "the manager must not be assigned buyer research as a required task");
   assert.ok(!generation.includes("Например: семья с одним ребёнком"), "the UI must not prompt unsupported demographic stereotypes");
 });
-test("presentation attachment requires no separate rights, SLA or approval confirmation", () => {
+test("owner-selected lead magnet attachment supports multiple material types without extra approval or SLA", () => {
   const panelStart = source.indexOf('id="passport-lead-magnet-panel"');
   const panelEnd = source.indexOf("</details>", panelStart);
   const panel = source.slice(panelStart, panelEnd);
   assert.ok(panel.includes('id="passport-lead-magnet-summary"'), "the owner supplies the concrete buyer benefit");
+  assert.ok(panel.includes('id="passport-lead-magnet-kind"'), "the owner chooses the actual deliverable type");
+  assert.ok(panel.includes('<option value="VIDEO">Видео</option>') && panel.includes('<option value="DOCUMENT">Документ / расчёт</option>'), "the owner can select a non-presentation offer");
   assert.ok(!panel.includes("passport-lead-magnet-owner"), "no separate delivery owner field is required");
   assert.ok(!panel.includes("passport-lead-magnet-valid-until"), "no validity date is required");
   assert.ok(!panel.includes("passport-lead-magnet-sla"), "no delivery SLA is required");
@@ -278,6 +281,9 @@ test("Avito export has no approval state and exposes separate characteristics co
   assert.ok(!variantRenderer.includes('class="verdict'), "no BLOCKED badge is shown on the draft");
   assert.ok(variantRenderer.includes('data-copy-passport="all"'));
   assert.ok(variantRenderer.includes("Скопировать всё для Avito"));
+  assert.ok(variantRenderer.includes("Найдено редакторских замечаний:"), "critic issues are summarized visibly beside the draft");
+  assert.ok(variantRenderer.includes("Редакторские замечания и способы исправления"), "the issue panel explains the repair path");
+  assert.ok(variantRenderer.includes("issues.length?"), "critic findings are expanded when present");
 
   const structuredStart = source.indexOf("const structuredCard=");
   const structuredEnd = source.indexOf("const primaryVariant=", structuredStart);
@@ -288,7 +294,8 @@ test("Avito export has no approval state and exposes separate characteristics co
   const acceptanceStart = source.indexOf("function passportRenderNewBuildAcceptance");
   const acceptanceEnd = source.indexOf("function passportRenderCopyVariant", acceptanceStart);
   const acceptanceRenderer = source.slice(acceptanceStart, acceptanceEnd);
-  assert.ok(acceptanceRenderer.includes("Редакторские подсказки (по желанию)"));
+  assert.ok(acceptanceRenderer.includes("Редакторская оценка и что улучшить"));
+  assert.ok(acceptanceRenderer.includes("hasGuidance?"), "non-passing editorial guidance is expanded automatically");
   assert.ok(!acceptanceRenderer.includes("Блокирующие пробелы"));
   assert.ok(!acceptanceRenderer.includes("report.status"));
 });

@@ -35,5 +35,17 @@ test("the owner workflow does not expose a manager passport-approval step", () =
   const leadMagnetStart = source.indexOf('id="passport-lead-magnet-panel"');
   const leadMagnetEnd = source.indexOf("</details>", leadMagnetStart);
   const leadMagnet = source.slice(leadMagnetStart, leadMagnetEnd);
-  assert.ok(leadMagnet.includes("Это необязательно"), "an optional buyer offer must not imply a separate passport approval requirement");
+  assert.ok(leadMagnet.includes("Без выбранного материала черновик можно создавать, редактировать и экспортировать, но он не будет READY"), "an absent presentation file must not block drafting or export");
+});
+
+
+test("passport intake UI does not promise name-only search before a compliant source exists", () => {
+  const intakeStart = source.indexOf('<section class="result" id="passport-autointake"');
+  const intakeEnd = source.indexOf("</section>", intakeStart);
+  const intake = source.slice(intakeStart, intakeEnd);
+  assert.ok(intakeStart >= 0 && intakeEnd > intakeStart, "the one-input passport intake must remain visible");
+  assert.ok(intake.includes("Поиск только по названию ЖК не подключён"), "the current name-search limitation must be explicit");
+  assert.ok(intake.includes("Публичная ссылка на страницу ЖК или проекта"), "the supported input must be described as a public project URL");
+  assert.ok(!intake.includes("Название ЖК или ссылка на страницу проекта"), "the UI must not imply that name-only search works");
+  assert.ok(!intake.includes("ЖК Речной парк или https://"), "the placeholder must not suggest an unsupported name-only path");
 });

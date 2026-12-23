@@ -59,6 +59,7 @@ test("DOCX intake explains automatic exact suggestions and limits manual mapping
   assert.ok(source.includes("Система автоматически предлагает поля для однозначных подписей"), "the intake explains the automatic mapping already performed");
   assert.ok(source.includes("Однозначные пары «подпись — значение» уже сопоставлены"), "the mapping instructions do not ask users to repeat automatic work");
   assert.ok(source.includes("matchingSubjects.length===1"), "a suggestion is preselected only when exactly one subject exists at that scope");
+  assert.ok(source.includes("suggestionCounts.get(suggestion.scope+\"|\"+suggestion.fieldKey)===1"), "duplicate values for the same field stay unmapped rather than being auto-selected");
   assert.ok(source.includes("Выберите точный корпус или квартиру — система не угадывает объект."), "ambiguous multi-subject mapping remains explicit rather than guessed");
   assert.ok(source.includes("Однозначные поля предложены автоматически; проверьте их и вручную сопоставьте только оставшиеся фрагменты."), "the upload result describes the actual next action");
   assert.ok(source.includes('document.getElementById("passport-docx-target-subject").addEventListener("change"'), "choosing an exact subject automatically applies matching suggestions");
@@ -66,8 +67,15 @@ test("DOCX intake explains automatic exact suggestions and limits manual mapping
   const handlerStart = source.indexOf('document.getElementById("passport-docx-target-subject").addEventListener("change"');
   const handlerEnd = source.indexOf("function passportRenderSubjectOptions", handlerStart);
   const handler = source.slice(handlerStart, handlerEnd);
-  assert.ok(handler.includes("buildDocxPassportSuggestedMappings(passportDocumentBlocks,{scope,subjectId})"), "only suggestions for the selected exact subject are applied");
-  assert.ok(handler.includes("Проверьте значения и сохраните кандидатов"), "automatic mapping still leaves fact review to the operator");
+  assert.ok(handler.includes("passportApplyDocxTarget(scope,subjectId)"), "changing the exact target applies only that target's suggestions");
+  const applyStart = source.indexOf("function passportApplyDocxTarget(scope,subjectId)");
+  const applyEnd = source.indexOf("function passportRenderDocxTargetOptions", applyStart);
+  const apply = source.slice(applyStart, applyEnd);
+  assert.ok(apply.includes('scope==="COMPLEX"'), "complex-level exact fields use the single known complex subject automatically");
+  assert.ok(apply.includes("buildDocxPassportComplexAutoMappings(passportDocumentBlocks,subjectId)"), "only unique exact complex labels are auto-mapped");
+  assert.ok(apply.includes("buildDocxPassportSuggestedMappings(passportDocumentBlocks,{scope,subjectId})"), "building and lot mappings still require an explicit exact target");
+  assert.ok(source.includes('passportApplyDocxTarget("COMPLEX",complexId)'), "complex-level suggestions are prefilled when document extraction loads");
+  assert.ok(apply.includes("Проверьте значения и сохраните кандидатов"), "automatic mapping still leaves fact review to the operator");
 });
 
 test("passport DOCX intake supports sequential multi-file upload with per-version concurrency and partial progress", () => {

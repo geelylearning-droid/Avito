@@ -1,7 +1,7 @@
 # Prior-art audit — PDF and XLSX passport ingestion
 
-**Review date:** 2026-12-18  
-**Decision:** prior-art review completed; no parser dependency selected or installed. PDF text extraction and XLSX workbook extraction remain unimplemented. OCR is a separate later slice.
+**Review date:** 2026-12-22  
+**Decision:** PDF text extraction remains deferred. XLSX parser selection and the first bounded inventory-ingestion slice are implemented as a draft candidate in PR #371; they are CI/Security verified on verified PR head `d4e19dc53307063051c85398f964a73c2b49b721`, but not merged or deployed. OCR remains a separate later slice.
 
 ## Existing project boundary to reuse
 
@@ -34,7 +34,7 @@
 - Do not assume the security status of `unzipper-esm` from the similarly named `unzipper` package, or vice versa. Inspect the exact fork source and resolved version. Do not use any archive extractor that writes untrusted entries to disk.
 - If the resolved graph contains `@xmldom/xmldom`, require at least 0.9.12: the 0.9.0–0.9.11 line had multiple XML parser/serializer validation and denial-of-service advisories. Example: https://github.com/advisories/GHSA-6h8r-xr42-gp59
 
-**Decision:** best functional candidate for a focused XLSX reader, but **not approved for installation yet**. First verify the exact published package graph, archive parser implementation and security advisories. Apply our own archive preflight and hard resource limits regardless of library safeguards.
+**Decision:** not selected. Its Node dependency graph uses `unzipper-esm`; a custom bounded ZIP reader and the existing Node zlib implementation proved sufficient for the required workbook subset without adopting a second archive dependency.
 
 ### Candidate B: ExcelJS
 
@@ -60,18 +60,26 @@
 1. Accept only `.xlsx` initially; reject legacy `.xls`, macro-enabled `.xlsm`, encrypted and unsupported containers.
 2. Preflight ZIP central directory before decompression: input bytes, entry count, per-entry and total uncompressed bytes, compression ratio, duplicate names, path safety, encryption, ZIP64 policy, local-header bounds and required OOXML parts.
 3. Never extract archive entries to a filesystem path. Read only the allowlisted workbook parts required for shared strings, workbook/sheet relationships, styles and selected worksheets.
-4. Bound sheet count, rows, columns, total cells, shared-string count/length, XML depth and parsing time/memory. Reject external relationships and embedded objects.
+4. Bound sheet count, rows, columns, total cells, shared-string count/length, XML depth (64 levels / 100,000 elements per XML part) and parsing time/memory. Reject external relationships and embedded objects.
 5. Preserve workbook/sheet name, sheet order, row and cell coordinates, raw cell type, formula text, cached/displayed value, number format and source artifact hash. Never execute formulas or calculate values.
 6. Keep formulas and cached/displayed values separate; flag stale/missing cached results for review rather than silently computing them.
 7. Emit ordered sheet/row/cell blocks with stable locators such as `sheet[1]/row[14]/cell[C]`. Explicit operator mapping remains required before creating CANDIDATE passport facts.
 8. Add positive fixtures for price lists, merged headers, shared strings, numeric/date cells, formulas with cached values and multiple sheets; negative fixtures for ZIP bombs, duplicate/path-traversal entries, malformed XML, external links, macros, unsupported encryption and oversized sparse sheets.
 
-## Implementation order and gate
+## Implemented XLSX slice — PR #371
 
-1. Complete dependency-source and lockfile review for the chosen XLSX candidate.
-2. Add PDF.js text-only adapter and fixtures as a separate commit; no OCR in that commit.
-3. Add XLSX adapter behind the same document extractor interface, only after the dependency decision above.
-4. Validate locators and candidate mappings against representative manager-supplied PDF price lists and XLSX inventory files.
-5. Consider OCR only after measuring the proportion of scanned pages and the extraction failure rate on rights-cleared sample documents.
+- **Parser dependency:** exact pin `saxen@12.1.0`, MIT, zero runtime dependencies, Node >=20.12. Its strict SAX interface is used only inside an isolated worker. The package source and API were inspected; the npm metadata reports the zero-dependency package and current release. No `read-excel-file`, `unzipper-esm`, ExcelJS or SheetJS dependency was added.
+- **ZIP handling:** application-owned central-directory preflight plus Node `zlib.inflateRawSync`; no archive entries are written to disk. The worker verifies local/central headers, CRC and size; rejects ZIP64, encryption, data-descriptor ZIP entries, unsupported flags/methods, duplicate/path-unsafe entries, overlapping entries, external relationships, macros, unsupported OOXML parts and decompression bombs.
+- **Resource limits:** 5 MiB input, 400 ZIP entries, 8 MiB per entry, 25 MiB total decompressed bytes, 100:1 maximum compression ratio, 10 sheets, 1,000 physical rows, 40 columns, 20,000 cells per sheet, 20,000 shared strings (4,000 characters each), 8 MiB per XML part, 64 XML nesting levels / 100,000 elements per part, 10-second worker timeout and bounded worker memory.
+- **OOXML projection:** reads workbook relationships, visible worksheet order/names, shared strings, styles and cell values. The first visible worksheet is imported; additional visible/hidden sheets are explicitly reported as not imported. Legacy `.xls`, `.xlsm`, external links, embedded objects, formulas without cached values and unsupported parts are rejected or skipped with an actionable warning.
+- **Formula policy:** formulas are never executed. When a cached value exists, the formula is retained as the fact's `rawValue`, the cached value is normalized as the candidate value, and a freshness warning is emitted. A formula without a cached value creates no fact. Number format and exact worksheet/row/cell coordinate are retained in the evidence locator.
+- **Passport integration:** XLSX and CSV use the same lot identity, validation, versioning and immutable raw-artifact persistence path. XLSX original bytes, SHA-256, uploader and media type are stored. All imported facts remain CANDIDATE. Migration `0066_property_passport_xlsx_inventory_artifacts.sql` widens the existing upload-artifact media-type constraint without replacing the prior migration.
+- **Verification:** CI [51100945799](https://github.com/geelylearning-droid/Avito/actions/runs/51100945799) passed TypeScript, repository sanity and 1,368 tests (1 skipped, 0 failed); Security [51100945784](https://github.com/geelylearning-droid/Avito/actions/runs/51100945784) passed on exact verified PR head `d4e19dc53307063051c85398f964a73c2b49b721`. Coverage includes data-descriptor rejection, encrypted and duplicate archive entries, path traversal, compression-ratio limits, malformed XML and excessive XML nesting. This is repository/fixture evidence, not live database or representative operator-workbook acceptance.
 
-**Current status:** audit only. No package was installed, no parser code was added, no PDF/XLSX file was ingested, and no production acceptance is claimed.
+## Remaining implementation order
+
+1. Validate against representative developer XLSX files when supplied; until then the parser's supported OOXML subset and first-visible-sheet rule remain explicit.
+2. Keep PDF.js text extraction separate; do not introduce PDF or OCR as a prerequisite for the 300–500 apartment workflow.
+3. Consider OCR only after measuring scanned-page prevalence and extraction failure rate on rights-cleared sample documents.
+
+**Current status:** XLSX parser and CSV/XLSX inventory integration are implemented in draft PR #371 and CI/Security verified on the exact PR head above. PR #371 is not merged or deployed; no production migration was applied. PDF and OCR remain unimplemented.

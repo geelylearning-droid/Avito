@@ -149,7 +149,9 @@ export async function createReviewedVariants(
       ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
       ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
       ...(input.passportVersion ? { passportVersion: input.passportVersion } : {}),
+      ...(input.brokerPersona ? { brokerPersona: input.brokerPersona } : {}),
       ...(input.displayedCharacteristics ? { displayedCharacteristics: input.displayedCharacteristics } : {}),
+      ...(input.marketingProfile ? { marketingProfile: input.marketingProfile } : {}),
       angle: variant.angle,
     });
     content.complianceStatus =
@@ -162,6 +164,7 @@ export async function createReviewedVariants(
           ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
           ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
           ...(input.passportVersion ? { passportVersion: input.passportVersion } : {}),
+          ...(input.brokerPersona ? { brokerPersona: input.brokerPersona } : {}),
         })
       : undefined;
     // New Build Acceptance is an editorial diagnostic, not a permission gate.

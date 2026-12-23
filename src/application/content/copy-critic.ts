@@ -1,10 +1,12 @@
 import type { ContentVersion } from "../../domain/model.js";
+import type { BrokerPersona } from "./ai-copywriter.js";
 import type { PropertyPassportVersion } from "../../domain/property-passport.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import { validateContent } from "./content-validator.js";
 import { analyzeDescriptionIntelligence, type BuyerBriefInput, type DescriptionIntelligenceReport, type ReadyLeadMagnet } from "./description-intelligence.js";
 import { evaluateNewBuildCopyAcceptance, type NewBuildCopyAcceptanceReport } from "./newbuild-copy-acceptance.js";
 import { isVerifiedFactExpressedInText } from "./semantic-intelligence.js";
+import type { ComplexMarketingProfile } from "../property/build-complex-marketing-profile.js";
 
 export type CritiqueRoute = "FACT" | "BUYER_STRATEGY" | "STRUCTURE" | "EXPRESSION" | "COMPLIANCE";
 
@@ -41,7 +43,7 @@ function routeForIssue(code: string): CritiqueRoute {
   if (/unsupported_declared_fact|unmatched_numeric_claim|contradictory_verified_fact|unverified_descriptor_claim|unsupported_semantic_terms|ungrounded_semantic_claim/.test(code)) return "FACT";
   if (/angle_(?:known_entry_parameter|no_unsupported_return_promise|grounded_feature)/.test(code)) return "FACT";
   if (/buyer_goal_supports_investment|angle_buyer_goal/.test(code)) return "BUYER_STRATEGY";
-  if (/angle_/.test(code)) return "STRUCTURE";
+  if (/angle_|narrative_(?:complex|location)_layer_missing/.test(code)) return "STRUCTURE";
   if (/lead_magnet|compliance|contact|prohibited/.test(code)) return "COMPLIANCE";
   if (/hook_|cta_|multiple_cta|characteristics_description_overlap|semantic_stuffing|description_thin|long_paragraphs/.test(code)) return "STRUCTURE";
   return "EXPRESSION";
@@ -164,18 +166,21 @@ function evaluateAngleConformance(
   let checks: AngleConformanceReport["checks"];
   let hasAngleEvidence = false;
   if (angle === "FACT_FIRST") {
-    const complex = findFact(["complex", "complexName"]);
     const rooms = findFact(["rooms", "roomCount"]);
     const area = findFact(["areaM2"]);
     const floor = findFact(["floor"]);
-    const complexInOpening = expressed(complex, opening);
     const areaInOpening = expressed(area, opening);
     const floorInOpening = expressed(floor, opening);
     const roomsInOpening = expressed(rooms, opening);
-    hasAngleEvidence = complexInOpening || areaInOpening || floorInOpening || roomsInOpening;
+    const basicLotFactInOpening = roomsInOpening || areaInOpening || floorInOpening;
+    const baselineKeys = new Set(["complex", "complexName", "rooms", "roomCount", "areaM2", "floor", "floorsTotal", "price", "priceRubles"]);
+    const distinctiveFactKeys = facts
+      .filter((fact) => isTrustedAngleFact(fact) && !baselineKeys.has(fact.key) && expressed(fact, opening))
+      .map((fact) => fact.key);
+    const hasUsefulLotArgument = basicLotFactInOpening || distinctiveFactKeys.length > 0;
+    hasAngleEvidence = hasUsefulLotArgument;
     checks = [
-      { id: "COMPLEX_IN_OPENING", passed: complexInOpening, evidence: complexInOpening ? ["complex fact appears in first 200 characters"] : [], failure: "Вариант FACT_FIRST должен назвать ЖК в первом экране." },
-      { id: "CORE_FACTS_IN_OPENING", passed: areaInOpening && floorInOpening, evidence: [areaInOpening ? "fact:areaM2" : "", floorInOpening ? "fact:floor" : "", roomsInOpening ? "fact:rooms" : ""].filter(Boolean), failure: "В первом экране обязательно должны быть площадь и этаж квартиры. Комнатность усиливает подачу, но не заменяет эти параметры." },
+      { id: "LOT_ARGUMENT_IN_OPENING", passed: hasUsefulLotArgument, evidence: [...(basicLotFactInOpening ? ["a basic lot identifier appears in the opening"] : []), ...distinctiveFactKeys.map((key) => "fact:" + key)], failure: "В первом экране должен быть хотя бы один полезный факт о конкретном лоте или его отличии. Название ЖК и цена уже выводятся в отдельных полях; не повторяйте их в описании." },
     ];
   } else if (angle === "LIFESTYLE") {
     // Total apartment area alone is not a lifestyle feature. Require a
@@ -253,7 +258,7 @@ export function critiqueCopy(
   content: ContentVersion,
   facts: readonly VerifiedPropertyFact[],
   searchIntent?: string,
-  options: { newBuild?: boolean; buyerBrief?: BuyerBriefInput; leadMagnetAssets?: readonly ReadyLeadMagnet[]; passportVersion?: PropertyPassportVersion; angle?: CopyAngle; displayedCharacteristics?: readonly string[] } = {},
+  options: { newBuild?: boolean; buyerBrief?: BuyerBriefInput; leadMagnetAssets?: readonly ReadyLeadMagnet[]; passportVersion?: PropertyPassportVersion; brokerPersona?: BrokerPersona; angle?: CopyAngle; displayedCharacteristics?: readonly string[]; marketingProfile?: ComplexMarketingProfile } = {},
 ): CritiqueResult {
   const validation = validateContent(content, facts);
   const intelligence = analyzeDescriptionIntelligence({
@@ -266,7 +271,7 @@ export function critiqueCopy(
   });
   const angleConformance = options.angle ? evaluateAngleConformance(options.angle, content, facts, options.buyerBrief) : undefined;
   const newBuildAcceptance = options.newBuild
-    ? evaluateNewBuildCopyAcceptance({ content, facts, ...(options.buyerBrief ? { buyerBrief: options.buyerBrief } : {}), ...(options.leadMagnetAssets ? { leadMagnetAssets: options.leadMagnetAssets } : {}), ...(options.passportVersion ? { passportVersion: options.passportVersion } : {}) })
+    ? evaluateNewBuildCopyAcceptance({ content, facts, ...(options.buyerBrief ? { buyerBrief: options.buyerBrief } : {}), ...(options.leadMagnetAssets ? { leadMagnetAssets: options.leadMagnetAssets } : {}), ...(options.passportVersion ? { passportVersion: options.passportVersion } : {}), ...(options.brokerPersona ? { brokerPersona: options.brokerPersona } : {}) })
     : undefined;
   const issues: RawCritiqueIssue[] = validation.issues.map((code) => ({
     code,
@@ -283,6 +288,49 @@ export function critiqueCopy(
       issues.push({ code: issue.code, severity: issue.severity, message: issue.message });
     }
   }
+  if (options.marketingProfile) {
+    const profile = options.marketingProfile;
+    const factForCharacteristic = (item: { factKey: string; value: string | number | boolean }) =>
+      facts.find((fact) => fact.key === item.factKey && String(fact.value) === String(item.value));
+    const projectCharacteristics = profile.characteristics.filter((item) =>
+      (item.scope === "COMPLEX" || item.scope === "BUILDING") &&
+      ["ARCHITECTURE", "COURTYARD", "ON_SITE_INFRASTRUCTURE", "PRODUCT_CONCEPT", "PARKING", "RESIDENTIAL_PRODUCT"].includes(item.category),
+    );
+    const projectLayerUsed = projectCharacteristics.some((item) => {
+      const fact = factForCharacteristic(item);
+      return !!fact && isVerifiedFactExpressedInText(fact, content.description);
+    });
+    if (projectCharacteristics.length > 0 && !projectLayerUsed) {
+      issues.push({
+        code: "narrative_complex_layer_missing",
+        severity: "REVIEW",
+        message: "В паспорте есть подтверждённая особенность дома или территории ЖК, но она не раскрыта в тексте. Добавьте один конкретный факт о проектной среде, если он поддерживает аргумент для покупателя.",
+      });
+    }
+
+    const destinations = profile.nearbyDestinations.filter((item) =>
+      ((typeof item.walkingMinutes === "number" && item.walkingMinutes > 0) ||
+        (typeof item.walkingDistanceMeters === "number" && item.walkingDistanceMeters > 0)) &&
+      (item.sourceFactIds?.length ?? 0) > 0,
+    );
+    const locationLayerUsed = destinations.some((destination) => {
+      const sourceCharacteristics = profile.characteristics.filter((item) =>
+        destination.sourceFactIds?.includes(item.sourceFactId),
+      );
+      return sourceCharacteristics.some((item) => {
+        const fact = factForCharacteristic(item);
+        return !!fact && isVerifiedFactExpressedInText(fact, content.description);
+      });
+    });
+    if (destinations.length > 0 && !locationLayerUsed) {
+      issues.push({
+        code: "narrative_location_layer_missing",
+        severity: "REVIEW",
+        message: "В паспорте есть названный объект поблизости с подтверждённым временем или расстоянием пешком, но он не отражён в тексте. Добавьте одну релевантную точку локации, не превращая описание в перечень адресов.",
+      });
+    }
+  }
+
   // Publication acceptance is reported separately and must not distort the
   // generation critique: synthetic/incomplete inputs are valid for copy QA.
   // The content pipeline still applies this report as a hard publication gate.

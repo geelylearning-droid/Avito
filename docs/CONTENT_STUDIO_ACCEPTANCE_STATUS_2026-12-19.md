@@ -2,9 +2,15 @@
 
 > **Historical/evidence document, not the live project brief or task queue.** It contains chronological implementation notes and CI references. Do not read it end-to-end at the start of each cycle. Current product state and priorities are in [Project context](PROJECT_CONTEXT.md) and [Roadmap](ROADMAP.md). Some early entries may describe intermediate UI states later superseded; use current code and authoritative product decisions when they conflict.
 
-Updated: 2026-12-20
+Updated: 2026-12-22
 
 This document separates implemented functionality from a completed manager acceptance run. It does not claim that Content Studio is production-ready.
+
+## Current lead-magnet rule — 2026-12-22
+
+For every NEW_BUILD lot, the owner selects one primary lead magnet in the current passport version. The final selling copy must contain exactly one clear Avito-chat CTA naming that exact deliverable and explaining only its configured buyer value. A detailed ЖК presentation is the preferred option, but the generator must not default to it or substitute it for another owner-selected asset. The selected asset must match the current passport version. If no asset is selected or the asset does not match, do not fabricate an offer or use a generic chat invitation; the draft remains editable/exportable but acceptance is NOT_READY. Do not invent contents, availability, delivery timing or fulfilment promises. Mortgage calculations, approval, developer catalogues and viewing require their real data and fulfilment process.
+
+This current rule supersedes earlier notes below that permit a generic property-specific CTA when no owner-selected deliverable exists. Historical alternatives remain only as a decision log, not current runtime policy.
 
 ## Implemented
 

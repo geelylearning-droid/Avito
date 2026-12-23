@@ -10,6 +10,10 @@ import { isMigrationFile } from "../src/infrastructure/db/migration-file-filter.
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
 import { PostgresPropertyResearchStore } from "../src/infrastructure/db/postgres-property-research-store.js";
+import { PostgresAgentProfileStore } from "../src/infrastructure/db/postgres-agent-profile-store.js";
+import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
+import { readAvitoConversationMessages } from "../src/application/ingestion/avito-conversation-reader.js";
+import { decryptAvitoValue, encryptAvitoValue, fingerprintAvitoBody } from "../src/application/ingestion/avito-conversation-storage.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import type { ContentVersion, Property } from "../src/domain/model.js";
@@ -92,6 +96,16 @@ test("full migration chain installs cleanly and passport registry is immutable/i
     assert.ok(expectedFiles.includes("0057_property_passport_fact_registry.sql"));
     assert.ok(expectedFiles.includes("0058_content_critic_feedback.sql"));
     assert.ok(expectedFiles.includes("0059_content_operator_reviews.sql"));
+    assert.ok(expectedFiles.includes("0061_newbuild_batch_checkpoints.sql"));
+    assert.ok(expectedFiles.includes("0062_newbuild_batch_context_recovery.sql"));
+    assert.ok(expectedFiles.includes("0063_newbuild_batch_lease_fencing.sql"));
+    assert.ok(expectedFiles.includes("0064_newbuild_batch_lease_expiry.sql"));
+    assert.ok(expectedFiles.includes("0067_content_studio_agent_profile.sql"));
+    assert.ok(expectedFiles.includes("0068_avito_conversations.sql"));
+    assert.ok(expectedFiles.includes("0069_avito_conversation_identifier_envelopes.sql"));
+    assert.ok(expectedFiles.includes("0070_avito_conversation_identifier_envelope_constraints.sql"));
+    assert.ok(expectedFiles.includes("0071_avito_webhook_inbox.sql"));
+    assert.ok(expectedFiles.includes("0072_avito_conversation_history_completeness.sql"));
 
     const first = await runMigrations(url);
     assert.equal(first.code, 0, "fresh-database migration run failed:\n" + first.output);
@@ -122,6 +136,13 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "property_passport_media",
         "content_critic_feedback",
         "content_operator_reviews",
+        "newbuild_batch_runs",
+        "newbuild_batch_lot_checkpoints",
+        "content_studio_agent_profile",
+        "avito_conversations",
+        "avito_conversation_messages",
+        "avito_conversation_sync_state",
+        "avito_conversation_sync_runs",
       ];
       const tables = await pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
@@ -130,6 +151,176 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       for (const table of requiredTables) {
         assert.ok(tableNames.has(table), "missing migrated passport table " + table);
       }
+
+      const conversationStore = new PostgresAvitoConversationStore(pool);
+      const encryptionKey = Buffer.from("0123456789abcdef0123456789abcdef", "utf8");
+      const chatId = randomUUID();
+      const conversationId = randomUUID();
+      const chatRefHash = "a".repeat(64);
+      await conversationStore.saveConversation({
+        id: conversationId, avitoAccountId: 123456, conversationRefHash: chatRefHash,
+        providerChatId: encryptAvitoValue(chatId, encryptionKey, "test-k1", `avito-chat:123456:${chatRefHash}`),
+        listingId: randomUUID(), listingExternalItemId: "SYNTHETIC-ITEM-1",
+        chatType: "u2i", providerCreatedAt: "2026-12-23T10:00:00.000Z",
+        providerUpdatedAt: "2026-12-23T10:01:00.000Z",
+      });
+      const messageId = randomUUID();
+      const messageBody = JSON.stringify({ text: "Synthetic private message body" });
+      const message = {
+        id: messageId, conversationId, messageRefHash: "b".repeat(64),
+        providerMessageId: encryptAvitoValue("synthetic-provider-message-id", encryptionKey, "test-k1",
+          `avito-message-id:${conversationId}:${"b".repeat(64)}`),
+        direction: "in" as const, contentType: "text",
+        occurredAt: "2026-12-23T10:01:00.000Z",
+        body: encryptAvitoValue(messageBody, encryptionKey, "test-k1",
+          `avito-message-body:${conversationId}:${"b".repeat(64)}`),
+        bodyFingerprint: fingerprintAvitoBody(messageBody, encryptionKey),
+        safeMetadata: { source: "synthetic-fixture", language: "ru" },
+      };
+      assert.equal(await conversationStore.saveMessage(message), "INSERTED");
+      assert.equal(await conversationStore.saveMessage({
+        ...message,
+        body: encryptAvitoValue(messageBody, encryptionKey, "test-k1",
+          `avito-message-body:${conversationId}:${"b".repeat(64)}`),
+      }), "ALREADY_EXISTS", "same message retry must be idempotent despite fresh AES-GCM nonce");
+
+      const conversationPage = await conversationStore.listConversations({
+        avitoAccountId: 123456, limit: 20, offset: 0,
+      });
+      assert.equal(conversationPage.length, 1);
+      assert.equal(conversationPage[0]?.id, conversationId);
+      const messagePage = await conversationStore.listMessages({
+        conversationId, limit: 20, offset: 0,
+      });
+      assert.equal(messagePage.length, 1);
+      assert.equal(messagePage[0]?.id, messageId);
+      const readableMessages = await readAvitoConversationMessages(conversationStore, {
+        conversation: conversationPage[0]!, encryptionKey, encryptionKeyVersion: "test-k1", limit: 20, offset: 0,
+      });
+      assert.deepEqual(readableMessages[0]?.content, { text: "Synthetic private message body" });
+
+      const chatEnvelope = await pool.query<{ provider_chat_id_ciphertext: Buffer; provider_chat_id_nonce: Buffer; provider_chat_id_auth_tag: Buffer; provider_chat_id_key_version: string }>(
+        "SELECT provider_chat_id_ciphertext,provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version FROM avito_conversations WHERE id=$1",
+        [conversationId],
+      );
+      assert.equal(chatEnvelope.rows[0]?.provider_chat_id_nonce.length, 12);
+      assert.equal(chatEnvelope.rows[0]?.provider_chat_id_auth_tag.length, 16);
+      assert.equal(chatEnvelope.rows[0]?.provider_chat_id_key_version, "test-k1");
+      assert.equal(decryptAvitoValue({
+        ciphertext: chatEnvelope.rows[0]!.provider_chat_id_ciphertext,
+        nonce: chatEnvelope.rows[0]!.provider_chat_id_nonce,
+        authTag: chatEnvelope.rows[0]!.provider_chat_id_auth_tag,
+        keyVersion: chatEnvelope.rows[0]!.provider_chat_id_key_version,
+      }, encryptionKey, `avito-chat:123456:${chatRefHash}`), chatId);
+      await assert.rejects(
+        () => pool.query("UPDATE avito_conversations SET provider_chat_id_nonce=NULL WHERE id=$1", [conversationId]),
+        /check constraint/i,
+        "identifier encryption envelope must reject partially missing nonce/tag/version",
+      );
+      const messageEnvelope = await pool.query<{ provider_message_id_ciphertext: Buffer; provider_message_id_nonce: Buffer; provider_message_id_auth_tag: Buffer; provider_message_id_key_version: string }>(
+        "SELECT provider_message_id_ciphertext,provider_message_id_nonce,provider_message_id_auth_tag,provider_message_id_key_version FROM avito_conversation_messages WHERE id=$1",
+        [messageId],
+      );
+      assert.equal(messageEnvelope.rows[0]?.provider_message_id_nonce.length, 12);
+      assert.equal(messageEnvelope.rows[0]?.provider_message_id_auth_tag.length, 16);
+      assert.equal(messageEnvelope.rows[0]?.provider_message_id_key_version, "test-k1");
+      assert.equal(decryptAvitoValue({
+        ciphertext: messageEnvelope.rows[0]!.provider_message_id_ciphertext,
+        nonce: messageEnvelope.rows[0]!.provider_message_id_nonce,
+        authTag: messageEnvelope.rows[0]!.provider_message_id_auth_tag,
+        keyVersion: messageEnvelope.rows[0]!.provider_message_id_key_version,
+      }, encryptionKey, `avito-message-id:${conversationId}:b${"b".repeat(63)}`), "synthetic-provider-message-id");
+      await assert.rejects(
+        () => pool.query("UPDATE avito_conversation_messages SET provider_message_id_auth_tag=NULL WHERE id=$1", [messageId]),
+        /check constraint/i,
+        "message identifier envelope must reject partial encryption metadata",
+      );
+
+      const leaseNow = "2026-12-23T10:00:00.000Z";
+      await conversationStore.startSyncRun({
+        id: "00000000-0000-4000-8000-000000000068", avitoAccountId: 123456, startedAt: leaseNow,
+      });
+      assert.equal(await conversationStore.claimSyncLease({
+        avitoAccountId: 123456, owner: "00000000-0000-4000-8000-000000000068", now: leaseNow, expiresAt: "2026-12-23T10:05:00.000Z",
+      }), true);
+      assert.equal(await conversationStore.claimSyncLease({
+        avitoAccountId: 123456, owner: "00000000-0000-4000-8000-000000000069", now: leaseNow, expiresAt: "2026-12-23T10:05:00.000Z",
+      }), false, "a concurrent sync owner must not steal an active lease");
+      assert.equal(await conversationStore.completeSync({
+        avitoAccountId: 123456, owner: "00000000-0000-4000-8000-000000000068", completedAt: "2026-12-23T10:02:00.000Z",
+        lastObservedMessageAt: "2026-12-23T10:01:00.000Z",
+      }), true);
+      await conversationStore.finishSyncRun({
+        id: "00000000-0000-4000-8000-000000000068", status: "SUCCEEDED",
+        completedAt: "2026-12-23T10:02:00.000Z", chatsRequested: 100, chatsReceived: 1,
+        messagesReceived: 1, messagesSaved: 1,
+      });
+      await conversationStore.startSyncRun({
+        id: "00000000-0000-4000-8000-000000000069", avitoAccountId: 123456,
+        startedAt: "2026-12-23T10:03:00.000Z",
+      });
+      assert.equal(await conversationStore.claimSyncLease({
+        avitoAccountId: 123456, owner: "00000000-0000-4000-8000-000000000069", now: "2026-12-23T10:03:00.000Z", expiresAt: "2026-12-23T10:08:00.000Z",
+      }), true, "a completed sync releases its lease");
+
+      // Simulate process death: run B remains RUNNING and its account lease expires.
+      await conversationStore.startSyncRun({
+        id: "00000000-0000-4000-8000-000000000070", avitoAccountId: 123456,
+        startedAt: "2026-12-23T10:09:00.000Z",
+      });
+      assert.equal(await conversationStore.claimSyncLease({
+        avitoAccountId: 123456, owner: "00000000-0000-4000-8000-000000000070",
+        now: "2026-12-23T10:09:00.000Z", expiresAt: "2026-12-23T10:14:00.000Z",
+      }), true, "a new process can reclaim an expired account lease");
+      const recoveredRun = await pool.query<{ status: string; error_code: string | null }>(
+        "SELECT status,error_code FROM avito_conversation_sync_runs WHERE id=$1",
+        ["00000000-0000-4000-8000-000000000069"],
+      );
+      assert.equal(recoveredRun.rows[0]?.status, "FAILED");
+      assert.equal(recoveredRun.rows[0]?.error_code, "WORKER_RESTART_RECOVERY");
+      assert.equal(await conversationStore.completeSync({
+        avitoAccountId: 123456, owner: "00000000-0000-4000-8000-000000000070",
+        completedAt: "2026-12-23T10:10:00.000Z",
+      }), true);
+      await conversationStore.finishSyncRun({
+        id: "00000000-0000-4000-8000-000000000070", status: "SUCCEEDED",
+        completedAt: "2026-12-23T10:10:00.000Z", chatsRequested: 0, chatsReceived: 0,
+        messagesReceived: 0, messagesSaved: 0,
+      });
+      await assert.rejects(() => conversationStore.saveMessage({
+        ...message, direction: "out",
+      }), /conflicts with an existing stored message/);
+      const persistedConversation = await pool.query<{ provider_chat_id_ciphertext: Buffer }>(
+        "SELECT provider_chat_id_ciphertext FROM avito_conversations WHERE id=$1", [conversationId],
+      );
+      assert.notEqual(persistedConversation.rows[0]?.provider_chat_id_ciphertext.toString("utf8"), chatId,
+        "provider chat ID must not be stored in plaintext");
+      const persistedMessage = await pool.query<{ body_ciphertext: Buffer }>(
+        "SELECT body_ciphertext FROM avito_conversation_messages WHERE id=$1", [messageId],
+      );
+      assert.notEqual(persistedMessage.rows[0]?.body_ciphertext.toString("utf8"), messageBody,
+        "message body must not be stored in plaintext");
+
+      const agentProfileStore = new PostgresAgentProfileStore(pool);
+      const savedAgentProfile = await agentProfileStore.save({
+        fullName: "Синтетический Агент",
+        role: "Специалист по новостройкам",
+        companyName: "Тестовое агентство",
+        responsibility: "Подбор квартиры и сопровождение покупки",
+      });
+      assert.equal(savedAgentProfile.fullName, "Синтетический Агент");
+      assert.equal((await agentProfileStore.get())?.responsibility, "Подбор квартиры и сопровождение покупки",
+        "the single-operator profile must round-trip through the migrated PostgreSQL table");
+
+      const batchContextColumn = await pool.query<{ column_name: string }>(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='newbuild_batch_runs' AND column_name='generation_context'",
+      );
+      assert.equal(batchContextColumn.rowCount, 1, "batch runs must persist generation context for process recovery");
+
+      const batchLeaseExpiryColumn = await pool.query<{ column_name: string }>(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='newbuild_batch_lot_checkpoints' AND column_name='lease_expires_at'",
+      );
+      assert.equal(batchLeaseExpiryColumn.rowCount, 1, "batch leases must persist explicit expiry independently of attempt start time");
 
       const views = await pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.views WHERE table_schema='public' AND table_name='property_passport_latest_facts'",
@@ -322,7 +513,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       const buildingOneId = "building-one-" + randomUUID();
       const buildingTwoId = "building-two-" + randomUUID();
       const lotOneId = randomUUID();
-      const lotTwoId = "lot-two-" + randomUUID();
+      const lotTwoId = randomUUID();
       const sourceId = "source-" + randomUUID();
       const facts = [
         {
@@ -1540,6 +1731,203 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(offerSuccessorVersion?.generator?.editedFromVersionId, offerPrimaryId);
         assert.equal(offerSuccessorVersion?.generator?.newBuildAcceptance, undefined,
           "editing must not carry stale automated diagnostics onto the successor");
+
+        // Exercise the durable batch HTTP path against the same persisted passport.
+        // Duplicate input is reported but must not generate a second draft; every lot
+        // must use only its own facts plus explicitly applicable parent-scope facts.
+        const passportBeforeBatch = await passportStore.getLatestVersion(multiPhasePassportId);
+        assert.equal(passportBeforeBatch?.version, 8);
+        const lotTwoAreaEvidence = {
+          id: "evidence-area-lot-two",
+          sourceId,
+          locatorKind: "MANUAL_CONFIRMATION" as const,
+          locator: "lot/2-202/area",
+          excerpt: "Квартира 2-202 — площадь 43,1 м².",
+        };
+        const lotTwoAreaFact = {
+          id: "fact-area-lot-two",
+          factKey: "lot.total_area",
+          scope: "LOT" as const,
+          subjectId: lotTwoId,
+          rawValue: "43,1 м²",
+          normalizedValue: 43.1,
+          unit: "m²",
+          sourceId,
+          evidenceId: lotTwoAreaEvidence.id,
+          status: "VERIFIED" as const,
+          extractionMethod: "MANUAL" as const,
+          confidence: 1,
+          observedAt: reviewedAt,
+          reviewedBy: "manager-acceptance",
+          reviewedAt,
+        };
+        const batchPassportVersion: PropertyPassportVersion = {
+          id: "multi-phase-version-9-" + randomUUID(),
+          passportId: multiPhasePassportId,
+          version: 9,
+          status: "DRAFT",
+          snapshot: {
+            ...passportBeforeBatch!.snapshot,
+            evidence: [...passportBeforeBatch!.snapshot.evidence, lotTwoAreaEvidence],
+            facts: [...passportBeforeBatch!.snapshot.facts, lotTwoAreaFact],
+          },
+          createdAt: new Date().toISOString(),
+          createdBy: "manager-acceptance",
+        };
+        const savedBatchPassport = await passportStore.saveVersion({
+          version: batchPassportVersion,
+          rawArtifacts: [],
+        });
+        assert.equal(savedBatchPassport.validation.status, "VALID",
+          "the second lot's own area fact must be persisted as a valid immutable passport version");
+        const draftBatchResponse = await fetch(studioUrl + "/api/property-passport/batch-draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: multiPhasePassportId,
+            expectedPassportVersion: 9,
+            selectedLotIds: [lotOneId, lotTwoId],
+            constructionStage: "UNDER_CONSTRUCTION",
+          }),
+        });
+        assert.equal(draftBatchResponse.status, 409,
+          "the durable HTTP batch route must reject a valid but unapproved DRAFT passport");
+        const draftBatchError = await draftBatchResponse.json() as { status?: string };
+        assert.equal(draftBatchError.status, "PASSPORT_NOT_APPROVED");
+
+        const approvedBatchPassport = approvePropertyPassportVersion({
+          current: batchPassportVersion,
+          reviewerId: "manager-acceptance",
+          approvedAt: new Date().toISOString(),
+          createId: () => "multi-phase-batch-approved-" + randomUUID(),
+        });
+        const persistedApprovedBatchPassport = await passportStore.saveVersion({
+          version: approvedBatchPassport.version,
+          rawArtifacts: [],
+        });
+        assert.equal(persistedApprovedBatchPassport.validation.status, "VALID");
+
+        const batchStartResponse = await fetch(studioUrl + "/api/property-passport/batch-draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: multiPhasePassportId,
+            expectedPassportVersion: 10,
+            selectedLotIds: [lotOneId, lotTwoId, lotOneId],
+            constructionStage: "UNDER_CONSTRUCTION",
+            buyerBrief: { primaryGoal: "Сопоставить подтверждённые характеристики каждой квартиры." },
+          }),
+        });
+        assert.equal(batchStartResponse.status, 202,
+          "the authenticated batch route must accept a valid passport snapshot and selected lot IDs");
+        const batchStart = await batchStartResponse.json() as {
+          batchId: string; status: string; requestedCount: number; uniqueCount: number;
+        };
+        assert.ok(batchStart.batchId);
+        assert.equal(batchStart.status, "RUNNING");
+        assert.equal(batchStart.requestedCount, 3);
+        assert.equal(batchStart.uniqueCount, 2,
+          "duplicate inventory IDs remain visible in requested count but are generated only once");
+
+        let batchStatusBody: {
+          status: string;
+          passportVersion: number;
+          requestedCount: number;
+          uniqueCount: number;
+          counts: { PENDING: number; RUNNING: number; GENERATED: number; BLOCKED: number; FAILED: number };
+        } | undefined;
+        for (let attempt = 0; attempt < 120; attempt++) {
+          const statusResponse = await fetch(studioUrl + "/api/property-passport/batch-draft/" + batchStart.batchId, {
+            cache: "no-store",
+          });
+          assert.equal(statusResponse.status, 200);
+          batchStatusBody = await statusResponse.json() as NonNullable<typeof batchStatusBody>;
+          if (batchStatusBody.counts.PENDING === 0 && batchStatusBody.counts.RUNNING === 0) break;
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        assert.ok(batchStatusBody, "the batch worker must produce a persisted status");
+        assert.equal(batchStatusBody.passportVersion, 10,
+          "the batch must remain pinned to the exact immutable passport version");
+        assert.equal(batchStatusBody.requestedCount, 3);
+        assert.equal(batchStatusBody.uniqueCount, 2);
+        assert.equal(batchStatusBody.counts.GENERATED, 2, JSON.stringify(batchStatusBody));
+        assert.equal(batchStatusBody.counts.BLOCKED, 0);
+        assert.equal(batchStatusBody.counts.FAILED, 0);
+        assert.equal(batchStatusBody.counts.PENDING, 0);
+        assert.equal(batchStatusBody.counts.RUNNING, 0);
+
+        const batchResultsResponse = await fetch(
+          studioUrl + "/api/property-passport/batch-draft/" + batchStart.batchId + "/results?offset=0&limit=20",
+          { cache: "no-store" },
+        );
+        assert.equal(batchResultsResponse.status, 200);
+        const batchResultsBody = await batchResultsResponse.json() as {
+          passportId: string;
+          passportVersion: number;
+          constructionStage: string;
+          totalCount: number;
+          results: Array<{
+            lotId: string;
+            status: string;
+            variants: Array<{ id: string; title: string; description: string; displayedCharacteristics: string[]; claims: Array<{ claim: string; provenance: Record<string, unknown> }> }>;
+          }>;
+        };
+        assert.equal(batchResultsBody.passportId, multiPhasePassportId);
+        assert.equal(batchResultsBody.passportVersion, 10);
+        assert.equal(batchResultsBody.constructionStage, "UNDER_CONSTRUCTION");
+        assert.equal(batchResultsBody.totalCount, 2);
+        assert.deepEqual(batchResultsBody.results.map(item => item.lotId).sort(), [lotOneId, lotTwoId].sort());
+        for (const item of batchResultsBody.results) {
+          assert.equal(item.status, "GENERATED");
+          assert.ok(item.variants.length > 0, "each generated lot must expose its persisted draft versions");
+          const primary = item.variants[0]!;
+          assert.ok(primary.id);
+          assert.ok(primary.title.trim());
+          assert.ok(primary.description.trim());
+          if (item.lotId === lotOneId) {
+            assert.ok(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area"),
+              "lot 1 must retain its own verified 42.6 m² area claim");
+            assert.ok(primary.displayedCharacteristics.some(value => /42,6/.test(value)),
+              "lot 1 must expose its own 42.6 m² structured characteristic");
+          } else {
+            assert.ok(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area-lot-two"),
+              "lot 2 must use its own verified 43.1 m² area claim");
+            assert.ok(primary.displayedCharacteristics.some(value => /43,1/.test(value)),
+              "lot 2 must expose its own 43.1 m² structured characteristic");
+            assert.equal(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area"), false,
+              "lot 2 must never inherit lot 1's area fact");
+            assert.equal(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-elevators"), false,
+              "lot 2 must never inherit building 1's elevator fact");
+          }
+
+          const lotHistoryResponse = await fetch(studioUrl + "/api/objects/" + item.lotId + "/versions", {
+            cache: "no-store",
+          });
+          assert.equal(lotHistoryResponse.status, 200);
+          const lotHistory = await lotHistoryResponse.json() as {
+            versions: Array<{ id: string; generator?: Record<string, unknown> }>;
+          };
+          const persistedBatchDraft = lotHistory.versions.find(version => version.id === primary.id);
+          assert.ok(persistedBatchDraft, "the batch result must be present in the selected lot's durable version history");
+          assert.equal(persistedBatchDraft?.generator?.passportId, multiPhasePassportId);
+          assert.equal(persistedBatchDraft?.generator?.passportVersion, 10);
+          assert.equal(persistedBatchDraft?.generator?.selectedLotId, item.lotId);
+          assert.equal(persistedBatchDraft?.generator?.constructionStage, "UNDER_CONSTRUCTION");
+          assert.equal(persistedBatchDraft?.generator?.provider, "test",
+            "the HTTP batch integration must use the deterministic local model fixture, never a paid model call");
+          const batchOffer = persistedBatchDraft?.generator?.leadMagnetAttestations as Array<{
+            title?: string;
+            deliverableSummary?: string;
+            operationalEvidence?: { passportVersionId?: string; passportVersion?: number; passportArtifactId?: string };
+          }> | undefined;
+          assert.equal(batchOffer?.length, 1,
+            "the owner-selected complex presentation must flow to every explicitly applicable lot");
+          assert.equal(batchOffer?.[0]?.title, "Подробная презентация ЖК");
+          assert.equal(batchOffer?.[0]?.deliverableSummary, "Планировки, инфраструктура и условия покупки");
+          assert.equal(batchOffer?.[0]?.operationalEvidence?.passportVersionId, approvedBatchPassport.version.id);
+          assert.equal(batchOffer?.[0]?.operationalEvidence?.passportVersion, 10);
+          assert.equal(batchOffer?.[0]?.operationalEvidence?.passportArtifactId, offerArtifact.id);
+        }
 
         // Restart the actual Content Studio process against the same disposable
         // PostgreSQL database. A fresh process must recover the edited version,

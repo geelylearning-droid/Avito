@@ -1,18 +1,22 @@
 import { buildProfitabilityRanking } from "../src/application/analytics/profitability-ranking.js";
 import { createServer } from "node:http";
 import pg from "pg";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { analyzeDescriptionIntelligence, type BuyerBriefInput } from "../src/application/content/description-intelligence.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
 import { runSyntheticContentStudioDemo, reviewSyntheticContentStudioEdit } from "../src/application/content/synthetic-content-studio-demo.js";
 import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
+import { generateNewBuildBatch, newBuildBatchIdempotencyKey } from "../src/application/content/newbuild-batch-generation.js";
+import { buildNewBuildBatchCsvExportFromPersisted } from "../src/application/content/newbuild-batch-csv-export.js";
+import { PostgresNewBuildBatchStore } from "../src/infrastructure/db/postgres-newbuild-batch-store.js";
 import type { CopyVariant, CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { exactPhotoHash, findExactDuplicates } from "../src/application/media/photo-intelligence.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
+import { PostgresAgentProfileStore } from "../src/infrastructure/db/postgres-agent-profile-store.js";
 import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/postgres-listing-content-assignment-store.js";
 import { buildCompetitorSnapshot } from "../src/application/competitive-intelligence/competitor-url.js";
 import { PostgresCompetitorObservationStore } from "../src/infrastructure/db/postgres-competitor-observation-store.js";
@@ -48,17 +52,18 @@ import { isValidBasicAuth, requiresContentStudioAuth } from "../src/integrations
 import { buildNewBuildStudioReview } from "../src/application/content/newbuild-content-studio.js";
 import { checkNewBuildClaimMedia } from "../src/application/content/newbuild-claim-media-check.js";
 import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/newbuild-series-differentiation.js";
-import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
+import { reviewNewBuildBatchTextSimilarity, reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
 import { resolveComplexSeedIdentity, isClearlyComplexScopedPage, isWithinComplexSeedPath } from "../src/application/property/resolve-complex-seed.js";
 import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
 import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
 import { addPassportFact } from "../src/application/property/add-passport-fact.js";
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
+import { importApartmentInventoryCsv, importApartmentInventoryXlsx } from "../src/application/property/import-apartment-inventory-csv.js";
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
 import { extractRtfDocument } from "../src/integrations/property-collector/rtf-document-extractor.js";
-import { buildDocxPassportMappingItems, buildDocxPassportSuggestedMappings } from "../src/integrations/property-collector/docx-passport-mapping.js";
+import { buildDocxPassportMappingItems, buildDocxPassportSuggestedMappings, buildDocxPassportComplexAutoMappings } from "../src/integrations/property-collector/docx-passport-mapping.js";
 import { reviewPassportFact, type PassportFactDecision } from "../src/application/property/review-passport-fact.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import { updatePassportFactApplicability, type ApplicabilityDecision } from "../src/application/property/update-passport-fact-applicability.js";
@@ -71,6 +76,11 @@ import { HostRateLimiter } from "../src/integrations/property-collector/host-rat
 import { fetchPublicHtml } from "../src/integrations/property-collector/safe-http-fetcher.js";
 import { extractStructuredPropertyPage } from "../src/integrations/property-collector/structured-page-extractor.js";
 import { buildListingDocx } from "../src/integrations/content-export/docx-listing-export.js";
+import { PostgresAvitoWebhookInboxStore } from "../src/infrastructure/db/postgres-avito-webhook-inbox-store.js";
+import { loadAvitoConversationCryptoConfig } from "../src/application/ingestion/avito-conversation-crypto-config.js";
+import { readAvitoConversationPage } from "../src/application/ingestion/avito-conversation-query.js";
+import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
+import { handleAvitoWebhookIngress, type AvitoWebhookIngressConfig } from "../src/integrations/avito/webhook-ingress.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
 const isLoopbackHost = host === "127.0.0.1" || host === "::1" || host === "localhost";
@@ -85,7 +95,33 @@ const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
 const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
+const avitoWebhookSecret = process.env.AVITO_WEBHOOK_SECRET?.trim();
+const avitoWebhookPath = process.env.AVITO_WEBHOOK_PATH?.trim() || "/avito/webhook";
+let avitoWebhookIngressConfig: AvitoWebhookIngressConfig | undefined;
+const avitoWebhookInboxStore = pool ? new PostgresAvitoWebhookInboxStore(pool) : undefined;
+const avitoConversationStore = pool ? new PostgresAvitoConversationStore(pool) : undefined;
+if (avitoWebhookSecret) {
+  const crypto = loadAvitoConversationCryptoConfig(process.env);
+  if (!pool || !avitoWebhookInboxStore) {
+    throw new Error("AVITO_WEBHOOK_SECRET requires DATABASE_URL; webhook deliveries must be durable before acknowledgement");
+  }
+  if (!/^\/[A-Za-z0-9/_-]+$/.test(avitoWebhookPath) || avitoWebhookPath.endsWith("/")) {
+    throw new Error("AVITO_WEBHOOK_PATH must be an absolute path without a trailing slash");
+  }
+  avitoWebhookIngressConfig = {
+    secret: avitoWebhookSecret,
+    path: avitoWebhookPath,
+    crypto: {
+      referenceHmacKey: crypto.hmacKey,
+      encryptionKey: crypto.encryptionKey,
+      encryptionKeyVersion: crypto.encryptionKeyVersion,
+    },
+  };
+}
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
+const agentProfileStore = pool ? new PostgresAgentProfileStore(pool) : undefined;
+const newBuildBatchStore = pool ? new PostgresNewBuildBatchStore(pool) : undefined;
+const activeNewBuildBatches = new Set<string>();
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
 const titleExperimentStore = pool ? new PostgresTitleExperimentStore(pool) : undefined;
 const descriptionExperimentStore = pool ? new PostgresDescriptionExperimentStore(pool) : undefined;
@@ -118,7 +154,15 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 .result input,.result textarea{width:100%;border:1px solid #e5e8e1;border-radius:9px;padding:11px 12px;font:inherit;font-size:14px;margin-bottom:9px}.result input{font-weight:750;font-size:16px}.result textarea{min-height:155px;line-height:1.55;resize:vertical}.issues{font-size:12px;color:#866326;margin:2px 0 12px;padding-left:17px}.result-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}.copy{background:#edf1e9;color:#344a35}.facts{font-size:11px;color:#899087;margin-top:12px}.notice{display:none;padding:12px 14px;background:#fff1dc;border-radius:10px;color:#805b1b;font-size:13px;margin-bottom:14px}.photo-panel{margin-top:18px;background:#fff;border:1px solid #e7e9e3;border-radius:18px;padding:20px}.advanced-tools{margin:0 0 20px}.advanced-tools>summary{cursor:pointer;font-size:15px;font-weight:750;color:#354634;list-style:none}.advanced-tools>summary::-webkit-details-marker{display:none}.advanced-tools>summary:after{content:"＋";float:right;color:#71816b}.advanced-tools[open]>summary:after{content:"−"}.advanced-tools-content>.photo-panel{margin:0 0 16px}.advanced-tools-content>.photo-panel:last-child{margin-bottom:0}.manual-fallback{margin:18px 0}.manual-fallback>summary{cursor:pointer;font-size:15px;font-weight:750;color:#354634;list-style:none}.manual-fallback>summary::-webkit-details-marker{display:none}.manual-fallback>summary:after{content:"＋";float:right;color:#71816b}.manual-fallback[open]>summary:after{content:"−"}.photo-panel h2{font-size:17px;margin:0 0 8px}.photo-panel p{font-size:12px;color:#737b70;line-height:1.5}.photo-upload{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}.photo-upload input{max-width:100%;font-size:13px}.photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}.photo-card{border:1px solid #e5e8e1;border-radius:12px;padding:12px;min-width:0}.photo-card img{width:100%;height:150px;object-fit:cover;border-radius:8px;background:#f1f2ef}.photo-card strong{display:block;font-size:13px;margin:10px 0 6px;overflow-wrap:anywhere}.photo-score{font-size:12px;color:#52694e;font-weight:700}.photo-feedback{font-size:12px;line-height:1.5;color:#5f665d}.analytics-panel{margin:22px 0;background:#fff;border:1px solid #e7e9e3;border-radius:18px;padding:20px}.analytics-panel>summary{cursor:pointer;font-weight:800;font-size:17px;color:#354634;list-style:none}.analytics-panel>summary::-webkit-details-marker{display:none}.analytics-panel>summary:after{content:"＋";float:right;color:#71816b}.analytics-panel[open]>summary:after{content:"−"}.analytics-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}.analytics-kpi{border:1px solid #e7e9e3;border-radius:12px;padding:13px}.analytics-kpi strong{display:block;font-size:22px;letter-spacing:-.03em}.analytics-kpi span{font-size:11px;color:#737b70}.analytics-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.analytics-filters .field{margin:0}.analytics-actions{display:flex;gap:8px;align-items:center;margin-top:14px}.analytics-result{margin-top:16px;border-top:1px solid #edf0e9;padding-top:14px}.analytics-signal{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #edf0e9}.analytics-signal:last-child{border-bottom:0}.analytics-signal small{display:block;color:#737b70;font-size:11px;margin-top:4px}.analytics-delta{font-weight:800;font-variant-numeric:tabular-nums}.analytics-note{font-size:12px;color:#737b70;line-height:1.55;background:#f7f8f5;border-radius:10px;padding:12px;margin-top:14px}.analytics-error{color:#a33d35;font-size:13px;margin-top:12px}.analytics-listing{border:1px solid #e7e9e3;border-radius:12px;padding:13px;margin:10px 0}.analytics-listing-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.analytics-listing-head span{font-size:12px;font-weight:700;color:#66785f}.analytics-listing-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0;font-size:12px;color:#687066}.analytics-listing p{font-size:13px;margin:8px 0}.analytics-listing small{font-size:12px;color:#687066;line-height:1.5}@media(max-width:850px){.analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.analytics-grid,.analytics-filters{grid-template-columns:1fr}}
 @media(max-width:850px){.layout{grid-template-columns:1fr}.panel{position:static}.shell{padding:22px 14px 50px}h1{font-size:28px}header{margin-bottom:24px}}
 </style></head><body><main class="shell">
-<header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header>
+<header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div style="display:flex;gap:14px;align-items:center"><a href="/conversations" style="color:#405a43;text-decoration:none;font-size:13px;font-weight:700">Переписки</a><div class="status">Черновики · без публикации</div></div></header>
+<section id="agent-profile-panel" class="photo-panel" style="margin:0 0 16px">
+  <h2>Профиль ответственного агента</h2>
+  <p>Заполните один раз. Имя и ответственность будут автоматически использоваться в объявлениях. Не указывайте телефон и личные контакты.</p>
+  <div class="twocol"><div class="field"><label for="agent-profile-name">Имя и фамилия</label><input id="agent-profile-name" maxlength="120" autocomplete="name" placeholder="Например, Никита Иванов"></div><div class="field"><label for="agent-profile-role">Роль</label><input id="agent-profile-role" maxlength="120" placeholder="Например, специалист по новостройкам"></div></div>
+  <div class="field"><label for="agent-profile-company">Агентство / компания (необязательно)</label><input id="agent-profile-company" maxlength="160" placeholder="Название агентства"></div>
+  <div class="field"><label for="agent-profile-responsibility">За что отвечает агент в сделке</label><textarea id="agent-profile-responsibility" maxlength="240" placeholder="Например, подбор квартиры и сопровождение покупки"></textarea></div>
+  <div class="result-actions"><button class="copy" id="agent-profile-save" type="button">Сохранить профиль</button><span class="muted" id="agent-profile-status" aria-live="polite">Загружаем профиль…</span></div>
+</section>
 <section id="newbuild-workflow-intro" class="photo-panel" style="margin:0 0 16px">
   <h1 style="margin:0 0 8px">Подготовка объявления о новостройке</h1>
   <p class="sub" style="margin:0 0 8px">Основной рабочий процесс: паспорт объекта → работа с фактами → генерация и редактура объявления. Используйте подтверждённые сведения; неподтверждённые факты не попадут в текст.</p>
@@ -147,8 +191,8 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     </div>
     <section class="result" id="passport-autointake" style="margin:0 0 16px;padding:16px">
       <div class="result-top"><strong>Автоматический сбор паспорта</strong><span class="verdict">Один ввод</span></div>
-      <p class="hint" style="margin:0 0 12px">Вставьте публичную ссылку на страницу ЖК. Система попробует определить название и город по структурированным данным, создаст паспорт и соберёт безопасно доступные страницы. Если идентичность не подтверждается однозначно, паспорт не будет создан.</p>
-      <div class="field"><label for="passport-auto-seed-url">Название ЖК или ссылка на страницу проекта</label><input id="passport-auto-seed-url" type="text" maxlength="2000" placeholder="ЖК Речной парк или https://застройщик.рф/project/..." autocomplete="url"></div>
+      <p class="hint" style="margin:0 0 12px">Пока работает сбор по публичной ссылке. Поиск только по названию ЖК не подключён: мы не нашли бесплатный источник с подтверждённым правом коммерческого использования. Вставьте страницу проекта или ЖК; система сама определит идентичность, создаст паспорт и соберёт безопасно доступные страницы.</p>
+      <div class="field"><label for="passport-auto-seed-url">Публичная ссылка на страницу ЖК или проекта</label><input id="passport-auto-seed-url" type="text" maxlength="2000" placeholder="https://застройщик.рф/project/..." autocomplete="url"></div>
       <button class="primary" id="passport-auto-intake-button" type="button">Найти данные и создать паспорт</button>
       <p class="hint" id="passport-auto-intake-status" aria-live="polite"></p>
     </section>
@@ -175,8 +219,15 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <div id="passport-upload-fields" hidden style="margin-top:20px">
       <div class="field"><label>Материалы паспорта объекта (DOCX и RTF)</label><input id="passport-docx-file" type="file" multiple accept=".docx,.rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf"><p class="hint">Можно выбрать до 10 документов за раз. Каждый файл — до 5 МБ; оригиналы сохраняются в паспорте, а сопоставление доступно отдельно для каждого документа. Система автоматически предлагает поля для однозначных подписей; остальные фрагменты можно сопоставить вручную.</p></div>
       <button class="primary" id="passport-upload" type="button">Загрузить документы</button>
+      <div class="field" style="margin-top:16px"><label for="passport-inventory-csv-file">Квартирный реестр застройщика (CSV/XLSX)</label><input id="passport-inventory-csv-file" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><p class="hint">Один CSV или XLSX-файл до 5 МБ и 500 квартир. Для XLSX используется первый видимый лист. Нужны колонки «Корпус» и «Квартира»; цена, площадь, комнаты, этаж и другие поля распознаются по заголовкам. Импортированные значения подтверждаются владельцем загрузки; автор, дата и исходные ячейки сохраняются. Для цены и наличия фиксируется дата загрузки как дата проверки. Это не подтверждает право агентства на продажу.</p></div>
+      <button class="copy" id="passport-inventory-csv-import" type="button">Импортировать квартиры</button>
+      <div class="hint" id="passport-inventory-csv-report" aria-live="polite"></div>
     </div>
     <p class="hint" id="passport-workspace-status" aria-live="polite">Сначала создайте паспорт ЖК.</p>
+    <div class="result-actions" id="passport-approval-actions" hidden>
+      <button class="copy" id="passport-approve" type="button">Утвердить текущую версию паспорта</button>
+      <span class="hint" id="passport-approval-status" aria-live="polite">Утверждение создаёт отдельную неизменяемую версию.</span>
+    </div>
     <details class="result" id="passport-developer-collection-panel" style="margin-top:14px;padding:14px 18px" hidden>
       <summary style="cursor:pointer;font-weight:700">Собрать сведения с сайта застройщика — необязательно</summary>
       <p class="hint">Указанная страница ЖК будет отнесена к паспорту этого ЖК. Найденные внутренние страницы сохранятся как доказательства, но останутся без привязки к корпусу или квартире до отдельного сопоставления. Все найденные факты — кандидаты, не подтверждённые сведения.</p>
@@ -204,11 +255,12 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
       <details class="result" style="margin-top:18px;padding:18px" id="passport-lead-magnet-panel">
         <summary style="cursor:pointer;font-weight:700">Основное предложение покупателю</summary>
-        <p class="hint">Если у вас есть готовая подробная презентация ЖК, привяжите её здесь: система сможет выбрать её как основное предложение покупателю. Это необязательно — отсутствие презентации не мешает создать, сохранить или экспортировать объявление. Ипотечное сравнение и запись на просмотр подключим отдельно, когда появятся актуальные программы и реальное расписание.</p>
+        <p class="hint">Выберите основное предложение, которое вы действительно готовы предоставить покупателю. Это может быть презентация, видео, планировка, документ или другой подготовленный материал. Выбранное предложение попадёт в CTA объявления; генератор не заменяет его презентацией по умолчанию и не придумывает дополнительные услуги. Для квартиры более точный выбор перекрывает общий: предложение квартиры важнее предложения корпуса, а корпуса — предложения ЖК. Если на одном уровне выбрано несколько материалов, система не угадывает, какой использовать. Без выбранного материала черновик можно создавать, редактировать и экспортировать, но он не будет READY.</p>
+        <div class="field"><label for="passport-lead-magnet-kind">Тип материала</label><select id="passport-lead-magnet-kind"><option value="PRESENTATION">Презентация</option><option value="VIDEO">Видео</option><option value="UNIT_PLAN">Планировка квартиры</option><option value="MASTER_PLAN">Генплан</option><option value="DOCUMENT">Документ / расчёт</option><option value="OTHER">Другой материал</option></select></div>
         <div class="field"><label for="passport-lead-magnet-artifact">Существующий артефакт</label><select id="passport-lead-magnet-artifact"><option value="">Откройте паспорт</option></select></div>
         <div class="field"><label for="passport-lead-magnet-subject">К какому объекту относится</label><select id="passport-lead-magnet-subject"><option value="">Откройте паспорт</option></select></div>
-        <div class="field"><label for="passport-lead-magnet-title">Название предложения</label><input id="passport-lead-magnet-title" maxlength="200" placeholder="Подробная презентация ЖК"></div>
-        <div class="field"><label for="passport-lead-magnet-summary">Что именно получит покупатель</label><textarea id="passport-lead-magnet-summary" maxlength="1000" placeholder="Например: презентация ЖК с планировками, инфраструктурой и условиями покупки"></textarea></div>
+        <div class="field"><label for="passport-lead-magnet-title">Название предложения</label><input id="passport-lead-magnet-title" maxlength="200" placeholder="Например: Расчёт платежа по выбранной программе"></div>
+        <div class="field"><label for="passport-lead-magnet-summary">Что именно получит покупатель</label><textarea id="passport-lead-magnet-summary" maxlength="1000" placeholder="Что конкретно получит покупатель и какую задачу это поможет решить"></textarea></div>
         <button class="copy" id="passport-lead-magnet-save" type="button" disabled>Привязать материал к паспорту</button>
         <p class="hint" id="passport-lead-magnet-status" aria-live="polite">Откройте паспорт, чтобы выбрать артефакт.</p>
       </details>
@@ -283,6 +335,8 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
           </details>
         </details>
         <button class="copy" id="passport-copy-generate" type="button" disabled>Создать основной черновик</button>
+        <button class="copy" id="passport-copy-generate-batch" type="button" disabled style="width:100%;margin-top:8px">Сгенерировать объявления для всех квартир</button>
+        <p class="hint">Выбранная стадия строительства применяется ко всем квартирам партии. Перед запуском убедитесь, что она верна для каждого корпуса.</p>
         <p class="hint" id="passport-copy-status" aria-live="polite">Система подготовит основной черновик и сохранит дополнительные редакционные варианты для внутренней оценки. Сравнивать их или выбирать победителя не нужно.</p>
         <div id="passport-copy-results" class="facts"></div>
       </div>
@@ -470,6 +524,11 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </main>
 <script>
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
+const agentProfileFields={fullName:document.getElementById("agent-profile-name"),role:document.getElementById("agent-profile-role"),companyName:document.getElementById("agent-profile-company"),responsibility:document.getElementById("agent-profile-responsibility")};
+const agentProfileStatus=document.getElementById("agent-profile-status"),agentProfileSave=document.getElementById("agent-profile-save");
+async function loadAgentProfile(){try{const r=await fetch("/api/agent-profile",{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось загрузить профиль");const p=d.profile;if(p){agentProfileFields.fullName.value=p.fullName||"";agentProfileFields.role.value=p.role||"";agentProfileFields.companyName.value=p.companyName||"";agentProfileFields.responsibility.value=p.responsibility||"";agentProfileStatus.textContent="Профиль сохранён · обновлён "+new Date(p.updatedAt).toLocaleString("ru-RU");}else{agentProfileStatus.textContent="Профиль не заполнен. Черновики можно создавать, но они не будут готовы к публикации.";}}catch(e){agentProfileStatus.textContent=e.message||"Профиль недоступен";}}
+agentProfileSave.addEventListener("click",async()=>{agentProfileSave.disabled=true;agentProfileStatus.textContent="Сохраняем…";try{const r=await fetch("/api/agent-profile",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({fullName:agentProfileFields.fullName.value,role:agentProfileFields.role.value,companyName:agentProfileFields.companyName.value,responsibility:agentProfileFields.responsibility.value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось сохранить профиль");agentProfileStatus.textContent="Профиль сохранён · "+new Date(d.profile.updatedAt).toLocaleString("ru-RU");}catch(e){agentProfileStatus.textContent=e.message||"Ошибка сохранения";}finally{agentProfileSave.disabled=false;}});
+void loadAgentProfile();
 let seriesDraftHistoryKey="",seriesDraftHistory=[];
 const photoFiles=document.getElementById("photo-files"),photoButton=document.getElementById("analyze-photos"),photoResults=document.getElementById("photo-results"),photoNotice=document.getElementById("photo-notice");
 const marketTypeSelect=document.getElementById("market-type"),newBuildFields=document.getElementById("newbuild-fields"),newBuildMediaPanel=document.getElementById("newbuild-media-panel"),newBuildReview=document.getElementById("newbuild-review");
@@ -517,7 +576,7 @@ syntheticDemoButton.addEventListener("click",async()=>{
     const result=await response.json();
     if(!response.ok)throw new Error(result.error||"Демонстрация не выполнена");
     const cases=result.scenarios||[result];
-    syntheticDemoStatus.textContent="Проверено сценариев: "+cases.length+" · по три редакционных угла на каждый. Все данные вымышлены; черновики не сохраняются, публикации нет.";
+    syntheticDemoStatus.textContent="Проверено сценариев: "+cases.length+" · показаны только углы, поддержанные фактами и задачей покупателя. Неподходящие углы не создаются. Все данные вымышлены; черновики не сохраняются, публикации нет.";
     syntheticDemoResults.innerHTML=cases.map(scenario=>{
       const renderVariant=v=>{
         const blockers=v.newBuildAcceptance?.hardBlockers||[];
@@ -526,7 +585,8 @@ syntheticDemoButton.addEventListener("click",async()=>{
       };
       const primaryVariant=(scenario.variants||[]).slice(0,1).map(renderVariant).join("");
       const additionalVariants=(scenario.variants||[]).slice(1).map(renderVariant).join("");
-      return '<section><h2 style="font-size:18px;margin:22px 0 6px">'+esc(scenario.name)+'</h2><p class="hint">Buyer Brief: '+esc(scenario.fixture.buyerBrief.primaryGoal)+'</p><p class="hint">Синтетический лид-магнит для проверки CTA: '+esc(scenario.fixture.leadMagnet.title)+' — '+esc(scenario.fixture.leadMagnet.deliverableSummary)+'; SLA в тестовом сценарии: '+esc(scenario.fixture.leadMagnet.deliverySla)+'. Не является подтверждением реальной готовности материала.</p><p class="hint" style="white-space:pre-line"><strong>Первый ответ менеджера (синтетический, до квалификации):</strong> '+esc(scenario.fixture.firstReply.message)+'</p><p class="hint"><strong>Вопрос после передачи материала:</strong> '+esc(scenario.fixture.firstReply.qualificationQuestionAfterDelivery)+'</p><section><h3>Черновик для проверки</h3><p class="hint">Проверьте основной черновик. Дополнительные варианты не нужно сравнивать, чтобы продолжить работу.</p><div class="cards">'+primaryVariant+'</div></section>'+(additionalVariants?'<details class="result" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Дополнительные редакционные варианты — необязательно ('+(scenario.variants.length-1)+')</summary><div class="cards">'+additionalVariants+'</div></details>':"")+'</section>';
+      const withheldAngles=(scenario.withheldAngles||[]).map(item=>(labels[item.angle]||item.angle)+": "+item.reason).join(" · ");
+      return '<section><h2 style="font-size:18px;margin:22px 0 6px">'+esc(scenario.name)+'</h2><p class="hint">Buyer Brief: '+esc(scenario.fixture.buyerBrief.primaryGoal)+'</p>'+(withheldAngles?'<p class="hint"><strong>Не создавались — нет достаточной доказательной основы:</strong> '+esc(withheldAngles)+'</p>':"")+'<p class="hint">Синтетический лид-магнит для проверки CTA: '+esc(scenario.fixture.leadMagnet.title)+' — '+esc(scenario.fixture.leadMagnet.deliverableSummary)+'; SLA в тестовом сценарии: '+esc(scenario.fixture.leadMagnet.deliverySla)+'. Не является подтверждением реальной готовности материала.</p><p class="hint" style="white-space:pre-line"><strong>Первый ответ менеджера (синтетический, до квалификации):</strong> '+esc(scenario.fixture.firstReply.message)+'</p><p class="hint"><strong>Вопрос после передачи материала:</strong> '+esc(scenario.fixture.firstReply.qualificationQuestionAfterDelivery)+'</p><section><h3>Черновик для проверки</h3><p class="hint">Проверьте основной черновик. Дополнительные варианты не нужно сравнивать, чтобы продолжить работу.</p><div class="cards">'+primaryVariant+'</div></section>'+(additionalVariants?'<details class="result" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Дополнительные редакционные варианты — необязательно ('+(scenario.variants.length-1)+')</summary><div class="cards">'+additionalVariants+'</div></details>':"")+'</section>';
     }).join("");
   }catch(error){syntheticDemoStatus.textContent=error instanceof Error?error.message:"Ошибка демонстрации";}
   finally{syntheticDemoButton.disabled=false;}
@@ -902,7 +962,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
 const passportCreateButton=document.getElementById("passport-create"),passportUploadButton=document.getElementById("passport-upload"),passportMapButton=document.getElementById("passport-map");
 const passportStatus=document.getElementById("passport-workspace-status"),passportUploadFields=document.getElementById("passport-upload-fields"),passportReviewFields=document.getElementById("passport-review-fields");
 const passportMappingRows=document.getElementById("passport-mapping-rows"),passportCandidateResults=document.getElementById("passport-candidate-results"),passportVersionHistory=document.getElementById("passport-version-history");
-let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0,passportGenerationRequestSequence=0,passportMarketingProfileRequestSequence=0;
+let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0,passportGenerationRequestSequence=0,passportMarketingProfileRequestSequence=0,passportPendingChangedLotIds=[],passportPendingChangedLotIdsVersion=0,passportPendingChangedLotIdsPassportId="";
 const passportFactChoices=[
  {value:"COMPLEX|property.name",label:"Название ЖК",scope:"COMPLEX"},
  {value:"COMPLEX|property.description",label:"Описание ЖК",scope:"COMPLEX"},
@@ -1010,15 +1070,42 @@ function passportRenderMappingRows(blocks){
  passportDocumentBlocks=items;
  passportRenderDocxTargetOptions();
  const choices=passportFactChoices.flatMap(choice=>passportSubjectsForScope(choice.scope).map(subject=>({value:choice.value+"|"+subject.id,label:choice.label+" — "+subject.label})));
+ const suggestionCounts=new Map();
+ items.forEach(item=>{if(item.suggestion){const key=item.suggestion.scope+"|"+item.suggestion.fieldKey;suggestionCounts.set(key,(suggestionCounts.get(key)||0)+1);}});
  passportMappingRows.innerHTML=items.map((item,index)=>{
   const suggestion=item.suggestion;
   const matchingSubjects=suggestion?passportSubjectsForScope(suggestion.scope):[];
-  const suggestedChoice=suggestion&&matchingSubjects.length===1?choices.find(choice=>choice.value===suggestion.scope+"|"+suggestion.fieldKey+"|"+matchingSubjects[0].id):undefined;
+  const suggestionIsUnique=suggestion&&suggestionCounts.get(suggestion.scope+"|"+suggestion.fieldKey)===1;
+  const suggestedChoice=suggestionIsUnique&&matchingSubjects.length===1?choices.find(choice=>choice.value===suggestion.scope+"|"+suggestion.fieldKey+"|"+matchingSubjects[0].id):undefined;
   const suggestionNote=suggestion?'<p class="hint">Предложение системы по подписи «'+esc(item.context)+'»: '+esc(suggestion.label)+'. '+(item.statusContext?'Статус источника: '+esc(item.statusContext)+'. ':"")+(suggestedChoice?"Проверьте выбранное сопоставление перед сохранением.":"Выберите точный корпус или квартиру — система не угадывает объект.")+'</p>':(item.context?'<p class="hint">Подпись строки: '+esc(item.context)+'</p>':"");
   const mappingControl=(item.isLabelCell||item.isUnitCell||item.isStatusCell)?'<p class="hint">'+(item.isUnitCell?'Единица измерения — контекст значения.':item.isStatusCell?'Статус источника — контекст, не факт.':'Подпись поля — только контекст, сопоставлять нужно значение.')+'</p>':'<select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'" data-unit="'+esc(item.unit||"")+'" data-unit-field-key="'+esc(item.suggestion?.fieldKey||"")+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'" '+(suggestedChoice?.value===choice.value?"selected":"")+'>'+esc(choice.label)+'</option>').join("")+'</select>';
   return '<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div>'+suggestionNote+'<p style="white-space:pre-wrap">'+esc(item.text)+'</p>'+mappingControl+'</article>';
  }).join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
  passportMapButton.disabled=items.length===0||choices.length===0;
+ const complexId=passportWorkspaceState?.passport?.complex?.id;
+ const complexAutoMappings=complexId?buildDocxPassportComplexAutoMappings(items,complexId):[];
+ if(complexId&&complexAutoMappings.length>0){
+  const target=document.getElementById("passport-docx-target-subject");
+  target.value="COMPLEX|"+complexId;
+  passportApplyDocxTarget("COMPLEX",complexId);
+ }
+}
+function passportApplyDocxTarget(scope,subjectId){
+ if(!["COMPLEX","BUILDING","LOT"].includes(scope)||!subjectId)return;
+ const mappings=scope==="COMPLEX"
+  ?buildDocxPassportComplexAutoMappings(passportDocumentBlocks,subjectId)
+  :buildDocxPassportSuggestedMappings(passportDocumentBlocks,{scope,subjectId});
+ const byLocator=new Map(mappings.map(item=>[item.locator,item]));
+ let applied=0;
+ passportMappingRows.querySelectorAll("[data-passport-mapping]").forEach(select=>{
+  const mapping=byLocator.get(select.dataset.locator);
+  if(!mapping)return;
+  const value=mapping.scope+"|"+mapping.fieldKey+"|"+mapping.subjectId;
+  if([...select.options].some(option=>option.value===value)){select.value=value;applied++;}
+ });
+ passportStatus.textContent=scope==="COMPLEX"
+  ?"Автоматически подготовлено сопоставлений полей ЖК: "+applied+". Проверьте значения и сохраните кандидатов."
+  :"Автоматически заполнено сопоставлений: "+applied+". Проверьте значения и сохраните кандидатов.";
 }
 function passportRenderDocxTargetOptions(){
  const select=document.getElementById("passport-docx-target-subject");
@@ -1030,17 +1117,7 @@ function passportRenderDocxTargetOptions(){
 document.getElementById("passport-docx-target-subject").addEventListener("change",()=>{
  const target=document.getElementById("passport-docx-target-subject").value;
  const [scope,subjectId]=target.split("|");
- if(!["COMPLEX","BUILDING","LOT"].includes(scope)||!subjectId)return;
- const mappings=buildDocxPassportSuggestedMappings(passportDocumentBlocks,{scope,subjectId});
- const byLocator=new Map(mappings.map(item=>[item.locator,item]));
- let applied=0;
- passportMappingRows.querySelectorAll("[data-passport-mapping]").forEach(select=>{
-  const mapping=byLocator.get(select.dataset.locator);
-  if(!mapping)return;
-  const value=mapping.scope+"|"+mapping.fieldKey+"|"+mapping.subjectId;
-  if([...select.options].some(option=>option.value===value)){select.value=value;applied++;}
- });
- passportStatus.textContent="Автоматически заполнено сопоставлений: "+applied+". Проверьте значения и сохраните кандидатов.";
+ passportApplyDocxTarget(scope,subjectId);
 });
 function passportRenderSubjectOptions(preferredBuildingId){
  if(!passportWorkspaceState)return;
@@ -1117,6 +1194,8 @@ function passportRenderCopyLotOptions(resetSelection=false){
  else if(lots.length===1)select.value=lots[0].id;
  else select.value="";
  passportUpdateGenerateAvailability();
+ const batchButton=document.getElementById("passport-copy-generate-batch");
+ if(batchButton)batchButton.disabled=!lots.length||lots.length>500;
 }
 function passportRenderNewBuildAcceptance(report,angleReport){
  if(!report&&!angleReport)return "";
@@ -1128,7 +1207,8 @@ function passportRenderNewBuildAcceptance(report,angleReport){
  }).join("");
  const blockers=(report?.hardBlockers||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
  const questions=(report?.managerQuestions||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
- return '<details data-new-build-acceptance style="margin-top:10px"><summary>'+(report?'Редакторские подсказки (по желанию): '+esc(String(report.score))+'/10':'Подсказки по углу продажи')+'</summary>'+
+ const hasGuidance=!!(report&&(report.hardBlockers?.length||report.managerQuestions?.length||report.checks?.some(check=>!check.passed))||angleReport?.checks?.some(check=>!check.passed));
+ return '<details data-new-build-acceptance style="margin-top:10px"'+(hasGuidance?' open':"")+'><summary>'+(report?'Редакторская оценка и что улучшить: '+esc(String(report.score))+'/10':'Подсказки по углу продажи')+'</summary>'+
   (criteria?'<p><strong>Критерии</strong></p><ul>'+criteria+'</ul>':'')+
   (blockers?'<p><strong>Что можно улучшить</strong></p><ul>'+blockers+'</ul>':'')+
   (questions?'<p><strong>Что уточнить</strong></p><ul>'+questions+'</ul>':'')+
@@ -1146,8 +1226,8 @@ function passportRenderCopyVariant(variant,saved,context={}){
  const issues=variant.critique?.issues||[];
 
  const issueSummary=issues.length
-  ?'<p class="hint">Редакторские заметки можно открыть по желанию.</p>'
-  :"";
+  ?'<p class="hint" data-editorial-issue-summary><strong>Найдено редакторских замечаний: '+issues.length+'.</strong> Ниже раскрыты причина и конкретное предлагаемое исправление. Это подсказки, не запрет на сохранение или экспорт.</p>'
+  :'<p class="hint" data-editorial-issue-summary>Редактор не нашёл замечаний в этой проверке. Это не гарантия фактической точности или готовности к публикации.</p>';
  return '<article class="result" data-export-saved-title="'+esc(variant.title)+'" data-export-saved-description="'+esc(variant.description)+'" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'" data-passport-id="'+esc(context.passportId||"")+'" data-passport-version="'+esc(context.passportVersion||"")+'" data-selected-lot-id="'+esc(context.selectedLotId||"")+'" data-construction-stage="'+esc(context.constructionStage||"")+'">'+
   '<div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div>'+
   '<div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div>'+
@@ -1164,7 +1244,7 @@ function passportRenderCopyVariant(variant,saved,context={}){
   '<div data-passport-edit-issue-summary>'+issueSummary+'</div>'+
   '<details><summary>Все использованные факты и источники ('+facts.length+')</summary>'+
   facts.map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance?.source||"источник не указан")+' · '+esc(item.provenance?.sourceRecordId||item.provenance?.evidenceReference||"ссылка на источник не указана")+'</p>').join("")+'</details>'+
-  '<details><summary>Редакторские заметки ('+issues.length+')</summary><ul class="issues">'+renderCriticIssues(variant.critique,saved)+'</ul></details>'+
+  '<details'+(issues.length?' open':"")+'><summary>Редакторские замечания и способы исправления ('+issues.length+')</summary><ul class="issues">'+renderCriticIssues(variant.critique,saved)+'</ul></details>'+
   passportRenderNewBuildAcceptance(variant.newBuildAcceptance,variant.critique?.angleConformance)+
 
   '</article>';
@@ -1224,6 +1304,136 @@ async function passportGenerateFromSelectedLot(){
  wireCriticFeedback(results);
  }catch(error){if(requestSequence===passportGenerationRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId)status.textContent=error.message||"Не удалось создать объявление.";}
  finally{if(requestSequence===passportGenerationRequestSequence)passportUpdateGenerateAvailability();}
+}
+
+async function passportLoadBatchResults(batchId,offset=0){
+ const status=document.getElementById("passport-copy-status"),results=document.getElementById("passport-copy-results");
+ try{
+  const response=await fetch("/api/property-passport/batch-draft/"+encodeURIComponent(batchId)+"/results?offset="+offset+"&limit=20",{cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить готовые объявления.");
+  const lots=passportWorkspaceState?.passport?.lots||[];
+  const buildings=new Map((passportWorkspaceState?.passport?.buildings||[]).map(item=>[item.id,item]));
+  const pages=Math.max(1,Math.ceil(data.totalCount/data.limit));
+  const currentPage=Math.floor(data.offset/data.limit);
+  const similarityReview=data.seriesTextReview;
+  const similarityPairs=similarityReview?.possibleDuplicatePairs||[];
+  const similaritySummary=similarityReview
+   ?'<article class="result"><strong>Проверка сходства объявлений партии · '+esc(similarityReview.status)+'</strong><p class="hint">Сравнено основных объявлений: '+esc(similarityReview.comparedDraftCount)+' · лотов: '+esc(similarityReview.comparedLotCount)+'. Проверка охватывает всю партию, а не только открытую страницу.</p>'
+    +(similarityPairs.length?similarityPairs.map(pair=>'<p class="hint"><strong>'+esc(pair.firstLotId)+' ↔ '+esc(pair.secondLotId)+'</strong> · совпадение фрагментов: '+esc(Math.round(pair.overlapRatio*100))+'% · общих фраз: '+esc(pair.sharedPhraseCount)+'<br>'+esc(pair.sharedPhrases.join(' · '))+'</p>').join(''):'')
+    +'<p class="hint">'+esc(similarityReview.explanation)+' '+esc(similarityReview.limitation)+'</p></article>'
+   :"";
+  const cards=(data.results||[]).map(item=>{
+   const lot=lots.find(value=>value.id===item.lotId);
+   const building=lot?buildings.get(lot.buildingId):null;
+   const label=[building?.name,lot?.unitReference||item.lotId].filter(Boolean).join(" · ");
+   const variants=item.variants||[];
+   const context={passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:item.lotId,constructionStage:data.constructionStage,displayedCharacteristics:variants[0]?.displayedCharacteristics||[]};
+   const mapVariant=variant=>({
+    id:variant.id,title:variant.title,description:variant.description,angle:variant.angle,
+    strategyMap:variant.strategyMap,usedFacts:variant.claims||[],
+    newBuildAcceptance:variant.newBuildAcceptance
+   });
+   const structured=context.displayedCharacteristics;
+   const structuredCard=structured.length
+    ?'<article class="result" data-structured-characteristics data-selected-lot-id="'+esc(item.lotId)+'"><h3>Характеристики для Avito</h3><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>'
+    :"";
+   const primary=variants.slice(0,1).map(variant=>passportRenderCopyVariant(mapVariant(variant),true,context)).join("");
+   const additional=variants.slice(1).map(variant=>passportRenderCopyVariant(mapVariant(variant),true,context)).join("");
+   const issue=item.error?'<p class="hint">'+esc(item.error)+'</p>':"";
+   const similarityIssue=(item.similarityWarnings||[]).length
+    ?'<p class="hint">Возможное текстовое совпадение с другим лотом: '+item.similarityWarnings.map(pair=>esc(pair.firstLotId===item.lotId?pair.secondLotId:pair.firstLotId)).join(", ")+'. Требуется редакторская проверка; автоматической блокировки нет.</p>'
+    :"";
+   const resultContent=variants.length
+    ?structuredCard+'<h4>Основной черновик</h4>'+primary+(additional?'<details class="result"><summary>Дополнительные редакционные варианты ('+(variants.length-1)+')</summary>'+additional+'</details>':"")
+    :'<p class="hint">'+esc(item.status==="BLOCKED"?"Генерация остановлена: требуется устранить замечания к исходным данным.":item.status==="FAILED"?"Не удалось подготовить объявление.":"Результат пока не сохранён.")+'</p>';
+   return '<section class="result" style="margin:14px 0"><div class="result-top"><strong>'+esc(label)+'</strong><span class="verdict">'+esc(item.status)+'</span></div>'+issue+similarityIssue+resultContent+'</section>';
+  }).join("");
+  const pager='<div class="result-actions" style="display:flex;align-items:center;justify-content:space-between;margin:16px 0"><button class="copy" type="button" data-batch-page="'+Math.max(0,data.offset-data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage===0?"disabled":"")+'>Назад</button><span class="hint">Страница '+(currentPage+1)+' из '+pages+' · квартир: '+data.totalCount+'</span><button class="copy" type="button" data-batch-page="'+(data.offset+data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage+1>=pages?"disabled":"")+'>Далее</button></div>';
+  const exportAction='<div class="result-actions" style="align-items:center;margin:14px 0"><button class="copy" type="button" data-batch-export data-batch-id="'+esc(batchId)+'">Скачать CSV черновиков</button><span class="hint" data-batch-export-status>Выгружаются все сохранённые основные черновики. Редакторские замечания сохраняются в отдельной колонке и не блокируют экспорт.</span></div>';
+  results.innerHTML=similaritySummary+exportAction+(cards||'<p class="hint">На этой странице пока нет результатов.</p>');
+  if(data.totalCount>data.limit)results.insertAdjacentHTML("beforeend",pager);
+  wireCriticFeedback(results);
+ }catch(error){
+  status.textContent=error instanceof Error?error.message:"Не удалось загрузить результаты партии.";
+ }
+}
+async function passportGenerateBatch(lotIdsOverride){
+ const status=document.getElementById("passport-copy-status"),results=document.getElementById("passport-copy-results");
+ if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
+ const lots=passportWorkspaceState.passport?.lots||[];
+ const availableLotIds=new Set(lots.map(lot=>lot.id).filter(Boolean));
+ const selectedLotIds=Array.isArray(lotIdsOverride)
+  ?[...new Set(lotIdsOverride.filter(id=>typeof id==="string"&&availableLotIds.has(id)))]
+  :lots.map(lot=>lot.id).filter(Boolean);
+ if(Array.isArray(lotIdsOverride)&&(passportWorkspaceState.version!==passportPendingChangedLotIdsVersion||passportWorkspaceState.passportId!==passportPendingChangedLotIdsPassportId)){status.textContent="Паспорт изменился после импорта. Повторно загрузите реестр перед выборочной регенерацией.";return;}
+ if(Array.isArray(lotIdsOverride)&&selectedLotIds.length!==lotIdsOverride.length){status.textContent="Список изменившихся квартир устарел. Повторно загрузите реестр.";return;}
+ if(!selectedLotIds.length||selectedLotIds.length>500){status.textContent="Для генерации выберите от 1 до 500 квартир.";return;}
+ const constructionStage=document.getElementById("passport-copy-stage").value;
+ if(!constructionStage){status.textContent="Выберите стадию строительства для всей партии.";return;}
+ const selectionLabel=Array.isArray(lotIdsOverride)?"изменившихся квартир":"квартир";
+ if(!window.confirm("Запустить генерацию для "+selectedLotIds.length+" "+selectionLabel+"? Каждая квартира будет обработана отдельно, с использованием её фактов и выбранной версии паспорта."))return;
+ const requestedPassportId=passportWorkspaceState.passportId,expectedPassportVersion=passportWorkspaceState.version;
+ const requestSequence=++passportGenerationRequestSequence;
+ const button=document.getElementById("passport-copy-generate-batch");
+ button.disabled=true;document.getElementById("passport-copy-generate").disabled=true;
+ results.innerHTML="";status.textContent="Создаём партию массовой генерации…";
+ const payload={
+  passportId:requestedPassportId,expectedPassportVersion,selectedLotIds,constructionStage,
+  audience:document.getElementById("passport-copy-audience").value.trim(),
+  buyerAudienceContext:document.getElementById("passport-copy-buyer-context").value.trim(),
+  buyerPrimaryGoal:document.getElementById("passport-copy-buyer-goal").value.trim(),
+  buyerHardRequirements:document.getElementById("passport-copy-buyer-hard").value,
+  buyerPreferences:document.getElementById("passport-copy-buyer-preferences").value,
+  buyerConcerns:document.getElementById("passport-copy-buyer-concerns").value,
+  buyerSituation:document.getElementById("passport-copy-buyer-situation").value,
+  buyerTrigger:document.getElementById("passport-copy-buyer-trigger").value,
+  buyerFinancialContext:document.getElementById("passport-copy-buyer-financial").value,
+  buyerDecisionProgress:document.getElementById("passport-copy-buyer-progress").value,
+  buyerDecisionCriteria:document.getElementById("passport-copy-buyer-criteria").value,
+  buyerAlternativesConsidered:document.getElementById("passport-copy-buyer-alternatives").value,
+  buyerReportedStatements:document.getElementById("passport-copy-buyer-reported").value,
+  buyerObservedActions:document.getElementById("passport-copy-buyer-observed").value,
+  buyerInferences:document.getElementById("passport-copy-buyer-inferences").value,
+  buyerHypotheses:document.getElementById("passport-copy-buyer-hypotheses").value,
+  buyerEvidenceSource:document.getElementById("passport-copy-buyer-evidence-source").value,
+  buyerEvidenceCapturedAt:document.getElementById("passport-copy-buyer-evidence-date").value
+ };
+ try{
+  const start=await fetch("/api/property-passport/batch-draft",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+  const started=await start.json();
+  if(!start.ok)throw new Error(started.error||"Не удалось запустить массовую генерацию.");
+  const batchId=started.batchId;
+  status.textContent="Партия запущена · "+selectedLotIds.length+" квартир · паспорт v"+expectedPassportVersion;
+  let terminal=null,pollCycles=0;
+  while(requestSequence===passportGenerationRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedPassportVersion){
+   const response=await fetch("/api/property-passport/batch-draft/"+encodeURIComponent(batchId),{cache:"no-store"});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось получить состояние партии.");
+   const counts=data.counts||{};
+   const done=(counts.GENERATED||0)+(counts.BLOCKED||0)+(counts.FAILED||0);
+   status.textContent="Массовая генерация · "+done+" из "+data.uniqueCount+" обработано · готово "+(counts.GENERATED||0)+" · заблокировано "+(counts.BLOCKED||0)+" · ошибки "+(counts.FAILED||0)+" · в работе "+(counts.RUNNING||0);
+   pollCycles++;
+   if(data.status==="RUNNING"&&pollCycles%15===0){
+    // Re-submit the same idempotent intent periodically. This restarts work after
+    // an application restart once any abandoned worker lease has expired.
+    await fetch("/api/property-passport/batch-draft",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+   }
+   if(["COMPLETED","PARTIAL","FAILED"].includes(data.status)){terminal=data;break;}
+   await new Promise(resolve=>setTimeout(resolve,2000));
+  }
+  if(terminal&&requestSequence===passportGenerationRequestSequence){
+   const counts=terminal.counts||{};
+   status.textContent="Партия завершена: готово "+(counts.GENERATED||0)+", заблокировано "+(counts.BLOCKED||0)+", ошибок "+(counts.FAILED||0)+". Статус: "+terminal.status+".";
+   await passportLoadBatchResults(terminal.batchId,0);
+  }
+ }catch(error){
+  if(requestSequence===passportGenerationRequestSequence)status.textContent=error instanceof Error?error.message:"Ошибка массовой генерации.";
+ }finally{
+  if(requestSequence===passportGenerationRequestSequence){
+   passportUpdateGenerateAvailability();
+   const batchButton=document.getElementById("passport-copy-generate-batch");
+   batchButton.disabled=!passportWorkspaceState||!(passportWorkspaceState.passport?.lots||[]).length||(passportWorkspaceState.passport?.lots||[]).length>500;
+  }
+ }
 }
 function passportFormatValue(value){
  if(value===null||value===undefined)return "—";
@@ -1355,6 +1565,33 @@ async function passportWriteClipboardText(value){
 const passportCopyResults=document.getElementById("passport-copy-results");
 passportCopyResults.addEventListener("click",async(event)=>{
  const target=event.target instanceof Element?event.target:null;
+ const exportButton=target?.closest("button[data-batch-export]");
+ if(exportButton){
+  const batchId=exportButton.getAttribute("data-batch-id");
+  const status=exportButton.parentElement?.querySelector("[data-batch-export-status]");
+  if(!batchId||exportButton.disabled)return;
+  exportButton.disabled=true;
+  if(status)status.textContent="Формируем CSV сохранённых основных черновиков…";
+  try{
+   const response=await fetch("/api/property-passport/batch-draft/"+encodeURIComponent(batchId)+"/export.csv",{cache:"no-store"});
+   if(!response.ok){let detail="Не удалось сформировать экспорт.";try{const body=await response.json();detail=body.error||detail;}catch{}throw new Error(detail);}
+   const blob=await response.blob();
+   const url=URL.createObjectURL(blob);
+   const link=document.createElement("a");link.href=url;link.download="content-studio-batch-"+batchId+".csv";
+   document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   const exported=response.headers.get("X-Content-Studio-Exported-Count")||"0";
+   const excluded=response.headers.get("X-Content-Studio-Excluded-Count")||"0";
+   if(status)status.textContent="Экспортировано черновиков: "+exported+". Не выгружено (нет сохранённого текста): "+excluded+".";
+  }catch(error){if(status)status.textContent=error instanceof Error?error.message:"Не удалось скачать CSV.";}
+  finally{exportButton.disabled=false;}
+  return;
+ }
+ const button=target?.closest("button[data-batch-page]");
+ if(!button||button.disabled)return;
+ void passportLoadBatchResults(button.getAttribute("data-batch-id"),Number(button.getAttribute("data-batch-page")));
+});
+passportCopyResults.addEventListener("click",async(event)=>{
+ const target=event.target instanceof Element?event.target:null;
  const exportDocxButton=target?.closest("button[data-export-docx]");
  if(exportDocxButton){
   const card=exportDocxButton.closest("article");
@@ -1445,6 +1682,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
 });
  
 document.getElementById("passport-copy-generate").addEventListener("click",passportGenerateFromSelectedLot);
+document.getElementById("passport-copy-generate-batch").addEventListener("click",passportGenerateBatch);
 document.getElementById("passport-copy-lot").addEventListener("change",passportInvalidateGeneratedDraftForSelectionChange);
 document.getElementById("passport-copy-stage").addEventListener("change",passportInvalidateGeneratedDraftForSelectionChange);
 document.getElementById("passport-facts-version").addEventListener("change",passportRefreshFactRegistry);
@@ -1607,6 +1845,10 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
   passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-copy-stage").value="";document.getElementById("passport-copy-results").innerHTML="";document.getElementById("passport-copy-status").textContent="";passportRenderDeveloperPageMappings([]);document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
+  document.getElementById("passport-approval-actions").hidden=false;
+  passportApproveButton.disabled=passportWorkspaceState.status==="APPROVED";
+  passportApproveButton.textContent=passportWorkspaceState.status==="APPROVED"?"Версия паспорта утверждена":"Утвердить текущую версию паспорта";
+  document.getElementById("passport-approval-status").textContent=passportWorkspaceState.status==="APPROVED"?"Текущая версия утверждена.":"Утверждение создаст отдельную неизменяемую версию.";
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
   passportRenderManualFactOptions();
@@ -1619,10 +1861,33 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
  }catch(error){passportStatus.textContent=error.message;}
  finally{button.disabled=false;}
 });
+const passportApproveButton=document.getElementById("passport-approve");
+passportApproveButton.addEventListener("click",async()=>{
+ if(!passportWorkspaceState){passportStatus.textContent="Сначала откройте паспорт.";return;}
+ if(passportWorkspaceState.status==="APPROVED"){passportStatus.textContent="Текущая версия паспорта уже утверждена.";return;}
+ const passportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
+ if(!window.confirm("Утвердить текущую версию паспорта ЖК? Будет создана новая неизменяемая версия. Продолжайте только после проверки фактов, источников и квартирного реестра."))return;
+ passportApproveButton.disabled=true;
+ const approvalStatus=document.getElementById("passport-approval-status");
+ approvalStatus.textContent="Проверяем паспорт и утверждаем версию…";
+ try{
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId)+"/approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmApproval:true,expectedVersion})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось утвердить паспорт.");
+  if(passportWorkspaceState?.passportId!==passportId||passportWorkspaceState?.version!==expectedVersion)throw new Error("Паспорт изменился во время утверждения. Обновите рабочее пространство.");
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status;
+  if(passportPendingChangedLotIdsPassportId===passportId&&passportPendingChangedLotIdsVersion===expectedVersion)passportPendingChangedLotIdsVersion=data.version.version;
+  passportRenderSubjectOptions();passportRenderApplicability();passportRenderManualFactOptions();passportRenderCopyLotOptions();passportRenderLeadMagnetChoices();
+  await passportRefreshFactRegistry();await passportRefreshVersions();
+  approvalStatus.textContent="Утверждена версия v"+data.version.version+".";
+  passportStatus.textContent="Паспорт утверждён. Теперь можно запускать выборочную генерацию по изменившимся квартирам.";
+  passportApproveButton.textContent="Версия паспорта утверждена";
+  passportApproveButton.disabled=true;
+ }catch(error){approvalStatus.textContent=error instanceof Error?error.message:"Ошибка утверждения паспорта.";passportApproveButton.disabled=false;}
+});
 document.getElementById("passport-auto-intake-button").addEventListener("click",async()=>{
  const input=document.getElementById("passport-auto-seed-url"),button=document.getElementById("passport-auto-intake-button"),status=document.getElementById("passport-auto-intake-status");
  const seedUrl=input.value.trim();
- if(!seedUrl){status.textContent="Введите название ЖК или публичную ссылку на страницу проекта.";input.focus();return;}
+ if(!seedUrl){status.textContent="Введите публичную ссылку на страницу ЖК или проекта.";input.focus();return;}
  button.disabled=true;status.textContent="Проверяем страницу, определяем идентичность и собираем доступные сведения…";
  try{
   const response=await fetch("/api/property-passport/intake",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({seedUrl})});
@@ -1758,6 +2023,49 @@ passportUploadButton.addEventListener("click",async()=>{
   }
  }finally{passportUploadButton.disabled=false;}
 });
+const passportInventoryImportButton=document.getElementById("passport-inventory-csv-import"),passportInventoryFileInput=document.getElementById("passport-inventory-csv-file"),passportInventoryReport=document.getElementById("passport-inventory-csv-report");
+passportInventoryReport.addEventListener("click",async(event)=>{
+ if(!(event.target instanceof Element))return;
+ const action=event.target.closest("button[data-generate-changed-lots]");
+ if(!action)return;
+ const changedIds=[...passportPendingChangedLotIds];
+ if(!changedIds.length){passportInventoryReport.textContent="Нет актуального списка изменившихся квартир.";return;}
+ if(passportWorkspaceState?.status!=="APPROVED"){passportInventoryReport.textContent="Сначала утвердите текущую версию паспорта. После утверждения этот список изменившихся квартир сохранится.";return;}
+ action.disabled=true;
+ try{await passportGenerateBatch(changedIds);}finally{action.disabled=false;}
+});
+passportInventoryImportButton.addEventListener("click",async()=>{
+ if(!passportWorkspaceState){passportInventoryReport.textContent="Сначала откройте паспорт ЖК.";return;}
+ const file=passportInventoryFileInput.files?.[0];if(!file){passportInventoryReport.textContent="Выберите CSV- или XLSX-файл.";return;}
+ const lowerName=file.name.toLowerCase();if((!lowerName.endsWith(".csv")&&!lowerName.endsWith(".xlsx"))||file.size<1||file.size>5*1024*1024){passportInventoryReport.textContent="Нужен CSV или XLSX размером от 1 байта до 5 МБ.";return;}
+ const passportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
+ passportInventoryImportButton.disabled=true;passportInventoryReport.textContent="Проверяем строки и импортируем квартиры…";
+ try{
+  const bytes=new Uint8Array(await file.arrayBuffer());let binary="";
+  for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId)+"/inventory-file",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:file.name,contentBase64:btoa(binary),expectedVersion})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось импортировать квартирный реестр.");
+  if(data.duplicateFile){passportInventoryReport.textContent="Этот файл уже импортирован в паспорт. Новая версия не создавалась.";return;}
+  if(passportWorkspaceState?.passportId!==passportId||passportWorkspaceState?.version!==expectedVersion)throw new Error("Паспорт изменился во время импорта. Обновите рабочее пространство.");
+  passportApproveButton.disabled=false;passportApproveButton.textContent="Утвердить текущую версию паспорта";document.getElementById("passport-approval-status").textContent="Импорт создал новую DRAFT-версию. Проверьте и утвердите её перед массовой генерацией.";
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";
+  passportRenderSubjectOptions();passportRenderApplicability();passportRenderManualFactOptions();passportRenderCopyLotOptions();
+  await passportRefreshFactRegistry();await passportRefreshVersions();
+  passportInventoryFileInput.value="";
+  const errorHtml=(data.errors||[]).map(item=>"<li>Строка "+esc(item.row)+": "+esc(item.message)+"</li>").join("");
+  const warningHtml=(data.warnings||[]).map(item=>"<li>"+esc(item)+"</li>").join("");
+  const changedIds=(data.changedLotIds||[]).map(id=>String(id));
+  passportPendingChangedLotIds=changedIds;passportPendingChangedLotIdsVersion=data.version.version;passportPendingChangedLotIdsPassportId=passportId;
+  const changedSummary=changedIds.length
+   ?"<p><strong>Квартиры с изменениями:</strong> "+esc(changedIds.join(", "))+"</p><button class='copy' type='button' data-generate-changed-lots>Сгенерировать объявления только для изменившихся квартир ("+esc(changedIds.length)+")</button>"
+   :"<p>Изменений в характеристиках существующих квартир нет. Повторная генерация не требуется.</p>";
+  passportInventoryReport.innerHTML="<strong>Импорт завершён.</strong> Строк обработано: "+esc(data.importedRows)+"; новых корпусов: "+esc(data.createdBuildings)+"; новых квартир: "+esc(data.createdLots)+"; изменившихся существующих квартир: "+esc(data.updatedLots)+"; без изменений: "+esc(data.unchangedLots)+"; пропущено строк: "+esc(data.skippedRows)+
+   changedSummary+(errorHtml?"<ul class='issues'>"+errorHtml+"</ul>":"")+(warningHtml?"<ul class='issues'>"+warningHtml+"</ul>":"")+
+   "<p>Импортированные значения подтверждены владельцем загрузки и доступны генератору. Автор, дата и исходные ячейки сохранены; для цены и наличия дата загрузки фиксируется как дата проверки. Файл не подтверждает право агентства на продажу.</p>";
+  passportStatus.textContent="Квартирный реестр сохранён в новой версии паспорта v"+data.version.version+".";
+ }catch(error){passportInventoryReport.textContent=error instanceof Error?error.message:"Ошибка импорта квартир.";}
+ finally{passportInventoryImportButton.disabled=false;}
+});
 passportMapButton.addEventListener("click",async()=>{
  if(!passportWorkspaceState||!passportArtifactId)return;
  const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version,requestedArtifactId=passportArtifactId;
@@ -1803,21 +2111,21 @@ document.getElementById("passport-lead-magnet-save").addEventListener("click",as
  const [subjectScope,subjectId]=document.getElementById("passport-lead-magnet-subject").value.split("|");
  const payload={
   expectedVersion:passportWorkspaceState.version,artifactId,subjectScope,subjectId,
-  kind:"PRESENTATION",
+  kind:document.getElementById("passport-lead-magnet-kind").value,
   title:document.getElementById("passport-lead-magnet-title").value.trim(),
   deliverableSummary:document.getElementById("passport-lead-magnet-summary").value.trim(),
  };
- if(!artifactId||!subjectScope||!subjectId||!payload.title||!payload.deliverableSummary){document.getElementById("passport-lead-magnet-status").textContent="Выберите существующую презентацию, объект и укажите конкретную пользу для покупателя.";return;}
+ if(!artifactId||!subjectScope||!subjectId||!payload.title||!payload.deliverableSummary){document.getElementById("passport-lead-magnet-status").textContent="Выберите существующий материал, объект и укажите конкретную пользу для покупателя.";return;}
  const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version,button=document.getElementById("passport-lead-magnet-save"),status=document.getElementById("passport-lead-magnet-status");
- button.disabled=true;status.textContent="Привязываем презентацию к паспорту…";
+ button.disabled=true;status.textContent="Сохраняем выбранное предложение в паспорте…";
  try{
   const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/lead-magnet",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось привязать презентацию.");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
   passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status;passportWorkspaceState.passport=data.passport;
-  status.textContent=data.note;passportStatus.textContent="Создана версия v"+data.version.version+". Презентация доступна для использования в черновике без отдельного утверждения.";
+  status.textContent=data.note;passportStatus.textContent="Создана версия v"+data.version.version+". Выбранное предложение доступно генератору объявлений.";
   passportRenderLeadMagnetChoices();await passportRefreshVersions();await passportRefreshFactRegistry();
- }catch(error){if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)status.textContent=error instanceof Error?error.message:"Не удалось привязать презентацию.";}
+ }catch(error){if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)status.textContent=error instanceof Error?error.message:"Не удалось привязать выбранный материал.";}
  finally{if(passportWorkspaceState?.passportId===requestedPassportId)passportRenderLeadMagnetChoices();}
 });
 document.getElementById("passport-candidate-results").addEventListener("click",async event=>{
@@ -1909,6 +2217,89 @@ if(analyticsForm){
  analyticsForm.addEventListener("submit",event=>{event.preventDefault();runListingAnalytics().catch(error=>{analyticsOutput.hidden=true;analyticsStatus.textContent="Анализ не выполнен.";analyticsError.textContent=error instanceof Error?error.message:"Неизвестная ошибка аналитики.";});});
  document.getElementById("analytics-reset").addEventListener("click",()=>{analyticsForm.reset();analyticsError.textContent="";analyticsOutput.hidden=true;analyticsStatus.textContent="Фильтры сброшены. Запустите анализ, чтобы увидеть общую выборку.";});
 }
+</script></body></html>`;
+
+const avitoConversationsHtml = String.raw`<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Переписки Авито · Content Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#20231f;font:14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:20px 28px;background:#fff;border-bottom:1px solid #e5e8e1}
+a{color:#405a43;text-decoration:none;font-weight:650}.wrap{max-width:1180px;margin:26px auto;padding:0 20px}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.03em}.muted{color:#788075;font-size:12px}
+.layout{display:grid;grid-template-columns:360px 1fr;gap:16px;margin-top:20px;align-items:start}
+.panel{background:#fff;border:1px solid #e5e8e1;border-radius:14px;overflow:hidden}.panel h2{font-size:14px;margin:0;padding:16px;border-bottom:1px solid #edf0e9}
+#list{max-height:72vh;overflow:auto}.chat{display:block;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #edf0e9;border-radius:0;padding:14px 16px;cursor:pointer;color:inherit}.chat:hover,.chat.active{background:#f1f5ee}.chat strong{display:block;margin-bottom:6px}.chat small{display:block;color:#788075;margin-top:5px}
+#messages{padding:16px;min-height:320px;max-height:72vh;overflow:auto}.message{border:1px solid #e6e9e2;border-radius:12px;padding:12px;margin:0 0 10px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere;background:#fafbf9}.message.out{margin-left:auto;background:#edf3e9}.message small{display:block;color:#788075;margin-bottom:7px}.empty{padding:28px;color:#788075;text-align:center}.toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid #edf0e9}.toolbar button{border:1px solid #dfe4da;background:#f7f8f5;border-radius:8px;padding:8px 12px;cursor:pointer}.toolbar button:disabled{opacity:.4;cursor:default}
+.status{padding:10px 14px;background:#edf2e9;border-radius:9px;color:#4b6047;font-size:12px;margin-top:12px}.error{background:#fff0ed;color:#9a4037}
+@media(max-width:760px){header{padding:16px}.wrap{padding:0 12px}.layout{grid-template-columns:1fr}.panel #list{max-height:36vh}#messages{max-height:55vh}.message{max-width:96%}}
+</style></head><body>
+<header><a href="/">← Content Studio</a><strong>Переписки Авито · только чтение</strong></header>
+<main class="wrap"><h1>Переписки с покупателями</h1><div class="muted">История из защищённого хранилища. Сообщения не отправляются, статус прочтения не меняется.</div>
+<div id="status" class="status">Загружаю переписки…</div>
+<div class="layout"><section class="panel"><h2>Диалоги</h2><div id="list"></div><div class="toolbar"><button id="prev">Назад</button><span id="list-page" class="muted">Страница 1</span><button id="next">Далее</button></div></section>
+<section class="panel"><h2 id="conversation-title">Выберите диалог</h2><div id="messages"><div class="empty">Выберите диалог слева, чтобы открыть историю сообщений.</div></div><div class="toolbar"><span id="history-status" class="muted">—</span><button id="more" disabled>Загрузить ещё</button></div></section></div></main>
+<script>
+const statusNode=document.getElementById("status"),listNode=document.getElementById("list"),messagesNode=document.getElementById("messages");
+let listOffset=0,selectedId=null,messageOffset=0,selectedHistoryComplete=false;
+const limit=50;
+function status(text,error=false){statusNode.textContent=text;statusNode.className=error?"status error":"status";}
+function formatDate(value){if(!value)return "Дата неизвестна";const date=new Date(value);return Number.isNaN(date.getTime())?"Дата неизвестна":date.toLocaleString("ru-RU");}
+function addText(parent,tag,className,value){const node=document.createElement(tag);if(className)node.className=className;node.textContent=value;parent.append(node);return node;}
+async function loadList(){
+ status("Загружаю переписки…");
+ try{
+  const response=await fetch("/api/avito/conversations?limit="+limit+"&offset="+listOffset,{credentials:"same-origin"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить переписки");
+  listNode.replaceChildren();
+  for(const chat of data.conversations){
+   const button=document.createElement("button");button.className="chat"+(chat.id===selectedId?" active":"");button.type="button";
+   const title=chat.listingExternalItemId?"Объявление №"+chat.listingExternalItemId:"Диалог Авито";
+   addText(button,"strong","",title);
+   addText(button,"span","muted",formatDate(chat.lastMessageAt||chat.updatedAt||chat.createdAt));
+   addText(button,"small","",chat.historyComplete?"История синхронизирована полностью":"История может быть неполной");
+   button.addEventListener("click",()=>openConversation(chat));listNode.append(button);
+  }
+  if(!data.conversations.length)addText(listNode,"div","empty","Переписок пока нет.");
+  document.getElementById("list-page").textContent="Страница "+(Math.floor(listOffset/limit)+1);
+  document.getElementById("prev").disabled=listOffset===0;
+  document.getElementById("next").disabled=data.conversations.length<limit;
+  status("Загружено диалогов: "+data.conversations.length);
+ }catch(error){status(error instanceof Error?error.message:"Ошибка загрузки",true);}
+}
+async function loadMessages(append=false){
+ if(!selectedId)return;
+ const offset=append?messageOffset:0;
+ try{
+  const response=await fetch("/api/avito/conversations/"+encodeURIComponent(selectedId)+"/messages?limit="+limit+"&offset="+offset,{credentials:"same-origin"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить сообщения");
+  if(!append)messagesNode.replaceChildren();
+  const cards=[];
+  for(const message of data.messages.slice().reverse()){
+   const card=document.createElement("article");card.className="message "+message.direction;
+   addText(card,"small","",formatDate(message.occurredAt)+" · "+(message.direction==="in"?"Покупатель":"Исходящее"));
+   const content=message.content===undefined?"[Содержимое сообщения не сохранено]":typeof message.content==="string"?message.content:JSON.stringify(message.content,null,2);
+   addText(card,"div","",content);cards.push(card);
+  }
+  if(append)messagesNode.prepend(...cards);else messagesNode.append(...cards);
+  messageOffset=offset+data.messages.length;
+  selectedHistoryComplete=data.conversation.historyComplete;
+  document.getElementById("history-status").textContent=selectedHistoryComplete?"Полная история":"История неполная или требует досинхронизации";
+  document.getElementById("more").disabled=data.messages.length<limit;
+  if(!data.messages.length&&!append)addText(messagesNode,"div","empty","В этой переписке пока нет сохранённых сообщений.");
+  status("Сообщения загружены из локального хранилища.");
+ }catch(error){status(error instanceof Error?error.message:"Ошибка чтения сообщений",true);}
+}
+function openConversation(chat){
+ selectedId=chat.id;messageOffset=0;
+ document.getElementById("conversation-title").textContent=chat.listingExternalItemId?"Объявление №"+chat.listingExternalItemId:"Диалог Авито";
+ document.getElementById("history-status").textContent=chat.historyComplete?"Полная история":"История неполная или требует досинхронизации";
+ loadList();loadMessages(false);
+}
+document.getElementById("prev").addEventListener("click",()=>{listOffset=Math.max(0,listOffset-limit);loadList();});
+document.getElementById("next").addEventListener("click",()=>{listOffset+=limit;loadList();});
+document.getElementById("more").addEventListener("click",()=>loadMessages(true));
+loadList();
 </script></body></html>`;
 
 function sendJson(res: import("node:http").ServerResponse, status: number, value: unknown): void {
@@ -2081,6 +2472,169 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
   return { property, facts, audience: String(raw.audience ?? ""), ...(buyerBrief ? { buyerBrief } : {}), city, ...(district ? { district } : {}), ...(searchIntent ? { searchIntent } : {}), ...(maxTitleLength !== undefined ? { maxTitleLength } : {}) };
 }
 
+
+async function executeNewBuildBatch(batchId: string): Promise<void> {
+  if (!pool || !contentStore || !newBuildBatchStore) throw new Error("Batch generation storage is unavailable.");
+  const batchStore = newBuildBatchStore;
+  const run = await batchStore.getRun(batchId);
+  if (!run) throw new Error("Batch run not found.");
+  const passportStore = new PostgresPropertyPassportStore(pool);
+  // A durable batch is bound to the immutable snapshot captured at creation.
+  // Resume must load that exact historical version even if a newer passport exists.
+  const pinnedPassport = await passportStore.getVersion(run.passportId, run.passportVersion);
+  if (!pinnedPassport) {
+    throw new Error("Зафиксированная версия паспорта для партии не найдена.");
+  }
+  if (pinnedPassport.status !== "APPROVED") {
+    throw new Error("Массовая генерация разрешена только из утверждённой версии паспорта.");
+  }
+  const fixtureMode = process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production";
+  if (!apiKey && !fixtureMode) throw new Error("На сервере не задан OPENAI_API_KEY");
+  const model: CopywriterModel = fixtureMode ? {
+    async generate(input) {
+      const usedFactKeys = Object.keys(input.allowedFacts).slice(0, 3);
+      return input.requiredAngles.map((angle) => ({
+        angle,
+        title: "Квартира в выбранном корпусе",
+        description: "Объявление сформировано из подтверждённых фактов выбранной квартиры.",
+        usedFactKeys,
+      }));
+    },
+  } : new OpenAICopywriterModel(apiKey!, modelName);
+  const generationContext = run.generationContext;
+  const buyerBrief = isObject(generationContext.buyerBrief)
+    ? generationContext.buyerBrief as BuyerBriefInput : undefined;
+  const brokerPersona = isObject(generationContext.brokerPersona)
+    ? generationContext.brokerPersona as unknown as import("../src/application/content/ai-copywriter.js").BrokerPersona : undefined;
+  let performanceObservations: Awaited<ReturnType<PostgresListingConversionIntelligenceStore["loadRecent"]>> = [];
+  try {
+    performanceObservations = listingConversionIntelligenceStore
+      ? [...await listingConversionIntelligenceStore.loadRecent(5000)]
+      : [];
+  } catch {
+    // The existing single-lot route also treats conversion context as optional.
+  }
+  // Pin every lot to the exact passport snapshot captured for this batch.
+  const leaseHeartbeats = new Map<string, ReturnType<typeof setInterval>>();
+  const pinnedPassportStore = {
+    getLatestVersion: async (passportId: string) => passportId === run.passportId ? pinnedPassport : undefined,
+    ...(passportStore.getUploadArtifact
+      ? { getUploadArtifact: passportStore.getUploadArtifact.bind(passportStore) }
+      : {}),
+  };
+  try {
+    await generateNewBuildBatch({
+      passportId: run.passportId,
+      passportVersion: run.passportVersion,
+      selectedLotIds: run.selectedLotIds,
+      constructionStage: run.constructionStage,
+      generationContextHash: run.generationContextHash,
+      concurrency: 4,
+      previousResults: await batchStore.loadResumeCheckpoints(batchId),
+      claimLot: ({ lotId }) => batchStore.claimLot(batchId, lotId),
+      generateLot: async (lotId, leaseToken) => {
+        const batchLotIdempotencyKey = newBuildBatchIdempotencyKey(
+          run.passportId, run.passportVersion, lotId, run.constructionStage, run.generationContextHash,
+        );
+        if (!leaseToken) throw new Error("Batch worker lease token is missing.");
+        const heartbeat = setInterval(() => {
+          void batchStore.heartbeatLot(batchId, lotId, leaseToken).catch((error) => {
+            console.error("New-build batch lease refresh failed:", error);
+          });
+        }, 60_000);
+        leaseHeartbeats.set(leaseToken, heartbeat);
+        const result = await generateNewBuildVariantsFromLatestPassport(pinnedPassportStore, model, {
+          passportId: run.passportId,
+          selectedLotId: lotId,
+          constructionStage: run.constructionStage,
+          ...(typeof generationContext.audience === "string" && generationContext.audience.trim() ? { audience: generationContext.audience.trim() } : {}),
+          ...(buyerBrief ? { buyerBrief } : {}),
+          ...(brokerPersona ? { brokerPersona } : {}),
+        }, performanceObservations);
+        if (!brokerPersona) result.issues.push({ code: "agent_profile_missing", severity: "REVIEW", message: "Профиль ответственного агента не настроен. Объявление сохранено как черновик, но не готово к публикации." });
+        if (result.status === "BLOCKED") return { result, contentVersionIds: [] as string[], property: undefined, versions: undefined };
+        if (!brokerPersona) {
+          result.issues.push({ code: "agent_profile_missing", severity: "REVIEW", message: "Профиль ответственного агента не настроен. Черновики партии сохранены, но не готовы к публикации." });
+          for (const variant of result.variants) variant.content.complianceStatus = "REVIEW";
+        }
+        const versions = result.variants.map(({ angle, content, newBuildAcceptance }, batchVariantRank) => ({
+          ...content,
+          generator: {
+            ...content.generator,
+            agentProfileConfigured: !!brokerPersona,
+            ...(brokerPersona ? { brokerPersona } : {}),
+            provider: fixtureMode ? "test" : "openai",
+            model: fixtureMode ? "fixture" : modelName,
+            angle,
+            batchVariantRank,
+            batchLotIdempotencyKey,
+            passportId: result.passportId,
+            passportVersion: result.passportVersion,
+            selectedLotId: result.selectedLotId,
+            constructionStage: run.constructionStage,
+            displayedCharacteristics: [...(result.input?.displayedCharacteristics ?? [])],
+            leadMagnetAttestations: [...(result.input?.leadMagnetAssets ?? [])],
+            ...(typeof generationContext.audience === "string" && generationContext.audience.trim() ? { audience: generationContext.audience.trim() } : {}),
+            ...(buyerBrief ? { buyerBrief } : {}),
+            ...(newBuildAcceptance ? { newBuildAcceptance } : {}),
+          },
+        }));
+        return { result, contentVersionIds: [] as string[], property: result.input!.property, versions };
+      },
+      isBlocked: (value) => value.result.status === "BLOCKED",
+      persistLot: async ({ lotId, idempotencyKey, leaseToken, status, result }) => {
+        if (!leaseToken) throw new Error("Batch worker lease token is missing.");
+        if (status === "GENERATED") {
+          if (!result.property || !result.versions?.length) throw new Error("Generated batch draft is missing its persistence payload.");
+          result.contentVersionIds = await contentStore.saveBatchDraftWithLease({
+            property: result.property,
+            versions: result.versions,
+            batchId,
+            lotId,
+            idempotencyKey,
+            leaseToken,
+          });
+          return;
+        }
+        await batchStore.persistLotResult({
+          batchId, lotId, idempotencyKey, leaseToken, status,
+          contentVersionIds: [],
+          errorMessage: result.result.issues.map((issue) => issue.code + ": " + issue.message).join("; "),
+        });
+      },
+      recordFailure: ({ lotId, leaseToken, error }) => {
+        if (!leaseToken) throw new Error("Batch worker lease token is missing.");
+        return batchStore.recordLotFailure(batchId, lotId, leaseToken, error);
+      },
+      releaseLot: ({ leaseToken }) => {
+        if (!leaseToken) return;
+        const heartbeat = leaseHeartbeats.get(leaseToken);
+        if (heartbeat) clearInterval(heartbeat);
+        leaseHeartbeats.delete(leaseToken);
+      },
+    });
+  } finally {
+    await batchStore.finalizeRun(batchId);
+  }
+}
+
+
+function startNewBuildBatchWorker(batchId: string): void {
+  if (!newBuildBatchStore || activeNewBuildBatches.has(batchId)) return;
+  activeNewBuildBatches.add(batchId);
+  void executeNewBuildBatch(batchId).catch(async (error) => {
+    const message = error instanceof Error ? error.message : String(error);
+    try {
+      // Do not mark arbitrary RUNNING lots failed here: this process may no
+      // longer own their leases. Expired leases are reclaimed by recovery.
+      await newBuildBatchStore!.finalizeRun(batchId);
+    } catch (checkpointError) {
+      console.error("New-build batch checkpoint failure:", checkpointError);
+    }
+    console.error("New-build batch failed:", error);
+  }).finally(() => activeNewBuildBatches.delete(batchId));
+}
+
 const server = createServer(async (req, res) => {
   res.setHeader("x-content-type-options", "nosniff");
   res.setHeader("x-frame-options", "DENY");
@@ -2091,6 +2645,10 @@ const server = createServer(async (req, res) => {
       sendJson(res, 200, { status: "ok" });
       return;
     }
+    // Avito webhook ingress is the only public callback and uses its own secret-path authentication.
+    // It must be handled before the operator's Basic Auth gate; the route is inert unless configured.
+    if (avitoWebhookIngressConfig && avitoWebhookInboxStore &&
+        await handleAvitoWebhookIngress(req, res, avitoWebhookIngressConfig, avitoWebhookInboxStore)) return;
     if (authConfigured && !isValidBasicAuth(req.headers.authorization, accessUsername, accessPassword!)) {
       res.writeHead(401, {
         "content-type": "text/plain; charset=utf-8",
@@ -2098,6 +2656,90 @@ const server = createServer(async (req, res) => {
         "cache-control": "no-store",
       });
       res.end("Требуется авторизация");
+      return;
+    }
+    if (req.method === "GET" && req.url === "/conversations") {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.end(avitoConversationsHtml);
+      return;
+    }
+    const avitoConversationUrl = new URL(req.url ?? "/", "http://content-studio.local");
+    const avitoConversationAccountId = Number(process.env.AVITO_USER_ID);
+    if (req.method === "GET" && avitoConversationUrl.pathname === "/api/avito/conversations") {
+      if (!avitoConversationStore || !Number.isSafeInteger(avitoConversationAccountId) || avitoConversationAccountId <= 0) {
+        sendJson(res, 503, { error: "Хранилище переписок или AVITO_USER_ID не настроены." }); return;
+      }
+      const limit = Number(avitoConversationUrl.searchParams.get("limit") ?? 50);
+      const offset = Number(avitoConversationUrl.searchParams.get("offset") ?? 0);
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+          !Number.isSafeInteger(offset) || offset < 0 || offset > 100_000) {
+        sendJson(res, 400, { error: "Некорректная пагинация переписок." }); return;
+      }
+      try {
+        const conversations = await avitoConversationStore.listConversations({ avitoAccountId: avitoConversationAccountId, limit, offset });
+        sendJson(res, 200, {
+          conversations: conversations.map(conversation => ({
+            id: conversation.id,
+            ...(conversation.listingId ? { listingId: conversation.listingId } : {}),
+            ...(conversation.listingExternalItemId ? { listingExternalItemId: conversation.listingExternalItemId } : {}),
+            ...(conversation.chatType ? { chatType: conversation.chatType } : {}),
+            ...(conversation.providerCreatedAt ? { createdAt: conversation.providerCreatedAt } : {}),
+            ...(conversation.providerUpdatedAt ? { updatedAt: conversation.providerUpdatedAt } : {}),
+            ...(conversation.lastMessageAt ? { lastMessageAt: conversation.lastMessageAt } : {}),
+            historyComplete: conversation.historyComplete === true,
+          })),
+          limit, offset,
+        });
+      } catch {
+        sendJson(res, 503, { error: "Не удалось безопасно загрузить переписки. Проверьте состояние хранилища." });
+      }
+      return;
+    }
+    const avitoConversationMessagesMatch = req.method === "GET"
+      ? /^\/api\/avito\/conversations\/([A-Za-z0-9_-]+)\/messages$/.exec(avitoConversationUrl.pathname)
+      : null;
+    if (avitoConversationMessagesMatch) {
+      if (!avitoConversationStore || !Number.isSafeInteger(avitoConversationAccountId) || avitoConversationAccountId <= 0) {
+        sendJson(res, 503, { error: "Хранилище переписок или AVITO_USER_ID не настроены." }); return;
+      }
+      const limit = Number(avitoConversationUrl.searchParams.get("limit") ?? 50);
+      const offset = Number(avitoConversationUrl.searchParams.get("offset") ?? 0);
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+          !Number.isSafeInteger(offset) || offset < 0 || offset > 100_000) {
+        sendJson(res, 400, { error: "Некорректная пагинация сообщений." }); return;
+      }
+      let crypto;
+      try { crypto = loadAvitoConversationCryptoConfig(process.env); }
+      catch {
+        sendJson(res, 503, { error: "Ключи шифрования переписок не настроены." }); return;
+      }
+      try {
+        const page = await readAvitoConversationPage({
+          store: avitoConversationStore,
+          avitoAccountId: avitoConversationAccountId,
+          conversationId: avitoConversationMessagesMatch[1]!,
+          encryptionKey: crypto.encryptionKey,
+          encryptionKeyVersion: crypto.encryptionKeyVersion,
+          encryptionKeys: crypto.encryptionKeys,
+          limit, offset,
+        });
+        if (!page) { sendJson(res, 404, { error: "Переписка не найдена." }); return; }
+        sendJson(res, 200, page);
+      } catch {
+        sendJson(res, 503, { error: "Не удалось безопасно прочитать переписку. Проверьте ключи и состояние хранилища." });
+      }
+      return;
+    }
+    if (req.method === "GET" && req.url === "/api/agent-profile") {
+      if (!agentProfileStore) { sendJson(res, 503, { error: "Для хранения профиля настройте DATABASE_URL и примените миграцию 0067." }); return; }
+      sendJson(res, 200, { profile: await agentProfileStore.get() ?? null });
+      return;
+    }
+    if (req.method === "PUT" && req.url === "/api/agent-profile") {
+      if (!agentProfileStore) { sendJson(res, 503, { error: "Для хранения профиля настройте DATABASE_URL и примените миграцию 0067." }); return; }
+      const raw = await readBody(req, 10_000);
+      try { sendJson(res, 200, { profile: await agentProfileStore.save(raw) }); }
+      catch (error) { sendJson(res, 400, { error: error instanceof Error ? error.message : "Не удалось сохранить профиль." }); }
       return;
     }
     if (req.method === "GET" && req.url === "/") {
@@ -3161,10 +3803,10 @@ const server = createServer(async (req, res) => {
           typeof raw.artifactId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.artifactId) ||
           !["COMPLEX", "BUILDING", "LOT"].includes(String(raw.subjectScope)) ||
           typeof raw.subjectId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.subjectId) ||
-          raw.kind !== "PRESENTATION" ||
+          !["UNIT_PLAN", "MASTER_PLAN", "REAL_PHOTO", "VISUALIZATION", "CONSTRUCTION_PROGRESS", "VIDEO", "PRESENTATION", "DOCUMENT", "OTHER"].includes(String(raw.kind)) ||
           typeof raw.title !== "string" || !raw.title.trim() || raw.title.length > 200 ||
           typeof raw.deliverableSummary !== "string" || !raw.deliverableSummary.trim() || raw.deliverableSummary.length > 1000) {
-        sendJson(res, 400, { error: "Выберите существующую презентацию и объект, укажите название и конкретную пользу для покупателя." }); return;
+        sendJson(res, 400, { error: "Выберите существующий материал и объект, укажите название и конкретную пользу для покупателя." }); return;
       }
       const store = new PostgresPropertyPassportStore(pool);
       const latest = await store.getLatestVersion(passportLeadMagnetMatch[1]!);
@@ -3188,7 +3830,7 @@ const server = createServer(async (req, res) => {
         id: randomUUID(),
         subjectScope: raw.subjectScope as PassportScope,
         subjectId: raw.subjectId,
-        kind: "PRESENTATION",
+        kind: raw.kind as PassportMediaAsset["kind"],
         sourceId: artifact.sourceId,
         artifactId: artifact.id,
         rightsStatus: "CONFIRMED",
@@ -3198,6 +3840,7 @@ const server = createServer(async (req, res) => {
         displayLabel: raw.title.trim(),
         leadMagnet: {
           deliverableSummary: raw.deliverableSummary.trim(),
+          primary: true,
           ownerId: accessUsername,
           approvalStatus: "APPROVED",
           approvedBy: accessUsername,
@@ -3205,12 +3848,19 @@ const server = createServer(async (req, res) => {
           deliveryChannels: ["AVITO_CHAT"],
         },
       };
+      const mediaWithOwnerSelection = latest.snapshot.media.map((existing) =>
+        existing.leadMagnet &&
+        existing.subjectScope === media.subjectScope &&
+        existing.subjectId === media.subjectId
+          ? { ...existing, leadMagnet: { ...existing.leadMagnet, primary: false } }
+          : existing,
+      );
       const version = {
         id: randomUUID(),
         passportId: latest.passportId,
         version: latest.version + 1,
         status: "DRAFT" as const,
-        snapshot: { ...latest.snapshot, media: [...latest.snapshot.media, media] },
+        snapshot: { ...latest.snapshot, media: [...mediaWithOwnerSelection, media] },
         createdAt: now,
         createdBy: accessUsername,
       };
@@ -3220,7 +3870,7 @@ const server = createServer(async (req, res) => {
           version: { id: version.id, passportId: version.passportId, version: version.version, status: version.status },
           passport: version.snapshot,
           validation: persistence.validation,
-          note: "Презентация привязана к новой версии паспорта и доступна для использования в черновике. Отдельное утверждение не требуется.",
+          note: "Выбранный материал привязан к новой версии паспорта и доступен генератору объявлений. Отдельное утверждение не требуется.",
         });
       } catch (error) {
         const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : "";
@@ -3641,7 +4291,8 @@ const server = createServer(async (req, res) => {
       if (!isObject(raw) || typeof raw.fileName !== "string" || typeof raw.contentBase64 !== "string" ||
           !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
           raw.contentBase64.length > 7_000_000 ||
-          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64)) {
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64) ||
+          (!raw.fileName.toLowerCase().endsWith(".csv") && !raw.fileName.toLowerCase().endsWith(".xlsx"))) {
         sendJson(res, 400, { error: "Передайте имя файла и корректный Base64 документа." }); return;
       }
       const bytes = Buffer.from(raw.contentBase64, "base64");
@@ -3684,6 +4335,78 @@ const server = createServer(async (req, res) => {
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось обработать документ." });
+      }
+      return;
+    }
+
+    const passportInventoryCsvMatch = req.method === "POST"
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/inventory-(?:csv|file)$/.exec(req.url ?? "")
+      : null;
+    if (passportInventoryCsvMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Для импорта квартир настройте DATABASE_URL и примените миграции." }); return; }
+      const raw = await readBody(req, 7_100_000);
+      if (!isObject(raw) || typeof raw.fileName !== "string" || typeof raw.contentBase64 !== "string" ||
+          !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
+          raw.contentBase64.length > 7_000_000 ||
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64) ||
+          (!raw.fileName.toLowerCase().endsWith(".csv") && !raw.fileName.toLowerCase().endsWith(".xlsx"))) {
+        sendJson(res, 400, { error: "Передайте CSV/XLSX-файл и корректный expectedVersion." }); return;
+      }
+      const bytes = Buffer.from(raw.contentBase64, "base64");
+      if (bytes.length < 1 || bytes.length > 5 * 1024 * 1024 || bytes.toString("base64") !== raw.contentBase64) {
+        sendJson(res, 400, { error: "CSV/XLSX должен занимать от 1 байта до 5 МБ." }); return;
+      }
+      const store = new PostgresPropertyPassportStore(pool);
+      const latest = await store.getLatestVersion(passportInventoryCsvMatch[1]!);
+      if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      if (latest.version !== Number(raw.expectedVersion)) {
+        sendJson(res, 409, { error: "Паспорт изменился после выбора файла. Обновите рабочее пространство и повторите импорт." }); return;
+      }
+      try {
+        const importInput = {
+          passport: latest.snapshot,
+          versionNumber: latest.version + 1,
+          fileName: raw.fileName,
+          uploadedBy: accessUsername,
+          bytes,
+          capturedAt: new Date().toISOString(),
+          createId: () => randomUUID(),
+        };
+        const result = raw.fileName.toLowerCase().endsWith(".xlsx")
+          ? await importApartmentInventoryXlsx(importInput)
+          : importApartmentInventoryCsv(importInput);
+        if (result.duplicateFile) {
+          sendJson(res, 200, {
+            duplicateFile: true, passportId: latest.passportId, version: latest.version,
+            artifactId: result.artifactId, sha256: result.sha256, warnings: result.warnings,
+          });
+          return;
+        }
+        const persistence = await store.saveVersion({
+          version: result.version,
+          rawArtifacts: [{ artifactId: result.artifactId, content: bytes, fileName: raw.fileName, uploadedBy: accessUsername }],
+        });
+        sendJson(res, 201, {
+          passportId: result.passport.passportId,
+          passport: result.passport,
+          version: { id: result.version.id, version: result.version.version, status: result.version.status },
+          artifactId: result.artifactId,
+          sha256: result.sha256,
+          importedRows: result.importedRows,
+          createdBuildings: result.createdBuildings,
+          createdLots: result.createdLots,
+          updatedLots: result.updatedLots,
+          unchangedLots: result.unchangedLots,
+          changedLotIds: result.changedLotIds,
+          unchangedLotIds: result.unchangedLotIds,
+          skippedRows: result.skippedRows,
+          warnings: result.warnings,
+          errors: result.errors,
+          persistence,
+          validation: validatePropertyPassportDraft(result.passport),
+        });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось импортировать квартиры из CSV/XLSX." });
       }
       return;
     }
@@ -3944,6 +4667,162 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    const requestUrl = new URL(req.url ?? "/", "http://localhost");
+    const batchExportMatch = requestUrl.pathname.match(/^\/api\/property-passport\/batch-draft\/([0-9a-f-]{36})\/export\.csv$/i);
+    if (req.method === "GET" && batchExportMatch) {
+      if (!newBuildBatchStore || !contentStore || !pool) { sendJson(res, 503, { error: "Хранилище массовой генерации недоступно." }); return; }
+      const batchId = batchExportMatch[1]!;
+      const run = await newBuildBatchStore.getRun(batchId);
+      if (!run) { sendJson(res, 404, { error: "Партия генерации не найдена." }); return; }
+      const checkpoints = await newBuildBatchStore.loadCheckpoints(batchId);
+      const contentVersionIds = checkpoints.flatMap((item) => item.contentVersionIds);
+      const versions = await contentStore.listBatchLotContentVersions(contentVersionIds);
+      const passportVersion = await new PostgresPropertyPassportStore(pool).getVersion(run.passportId, run.passportVersion);
+      if (!passportVersion) { sendJson(res, 404, { error: "Зафиксированная версия паспорта партии не найдена." }); return; }
+      const exported = buildNewBuildBatchCsvExportFromPersisted({
+        passport: passportVersion.snapshot,
+        passportVersion: run.passportVersion,
+        checkpoints,
+        contentVersions: versions,
+      });
+      if (exported.exportedCount === 0) {
+        sendJson(res, 409, {
+          error: "В партии пока нет сохранённых основных черновиков для экспорта.",
+          exportedCount: 0,
+          excludedCount: exported.excludedCount,
+        });
+        return;
+      }
+      res.writeHead(200, {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": "attachment; filename=\"content-studio-batch-" + batchId + ".csv\"",
+        "Cache-Control": "no-store",
+        "X-Content-Studio-Exported-Count": String(exported.exportedCount),
+        "X-Content-Studio-Excluded-Count": String(exported.excludedCount),
+      });
+      res.end(exported.csv);
+      return;
+    }
+
+    const batchResultsMatch = requestUrl.pathname.match(/^\/api\/property-passport\/batch-draft\/([0-9a-f-]{36})\/results$/i);
+    if (req.method === "GET" && batchResultsMatch) {
+      if (!newBuildBatchStore || !contentStore) { sendJson(res, 503, { error: "Хранилище результатов массовой генерации недоступно." }); return; }
+      const batchId = batchResultsMatch[1]!;
+      const run = await newBuildBatchStore.getRun(batchId);
+      if (!run) { sendJson(res, 404, { error: "Партия генерации не найдена." }); return; }
+      const requestedOffset = Number(requestUrl.searchParams.get("offset") ?? 0);
+      const requestedLimit = Number(requestUrl.searchParams.get("limit") ?? 20);
+      if (!Number.isSafeInteger(requestedOffset) || requestedOffset < 0 ||
+          !Number.isSafeInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 20) {
+        sendJson(res, 400, { error: "Допустимы offset от 0 и limit от 1 до 20." }); return;
+      }
+      const checkpoints = await newBuildBatchStore.loadCheckpoints(batchId);
+      const page = checkpoints.slice(requestedOffset, requestedOffset + requestedLimit);
+      // Load all persisted primary drafts for the batch so each visible page can
+      // be compared with the entire batch, not only the current browser session.
+      const allContentVersionIds = checkpoints.flatMap((item) => item.contentVersionIds);
+      const contentVersions = await contentStore.listBatchLotContentVersions(allContentVersionIds);
+      const versionsById = new Map(contentVersions.map((item) => [item.id, item]));
+      const primaryDrafts: NewBuildSeriesDraftText[] = checkpoints.flatMap((item) => {
+        const primaryId = item.contentVersionIds[0];
+        const primary = primaryId ? versionsById.get(primaryId) : undefined;
+        return primary && primary.title.trim() && primary.description.trim()
+          ? [{ lotId: item.lotId, title: primary.title, description: primary.description }]
+          : [];
+      });
+      const seriesTextReview = reviewNewBuildBatchTextSimilarity(
+        primaryDrafts,
+        page.map((item) => item.lotId),
+      );
+      const results = page.map((item) => {
+        const similarityWarnings = seriesTextReview.possibleDuplicatePairs.filter((pair) =>
+          pair.firstLotId === item.lotId || pair.secondLotId === item.lotId,
+        );
+        return {
+          lotId: item.lotId,
+          status: item.status,
+          ...(item.error ? { error: item.error } : {}),
+          attemptCount: item.attemptCount,
+          variants: item.contentVersionIds
+            .map((id) => versionsById.get(id))
+            .filter((version): version is NonNullable<typeof version> => Boolean(version)),
+          ...(similarityWarnings.length ? { similarityWarnings } : {}),
+        };
+      });
+      sendJson(res, 200, {
+        batchId, passportId: run.passportId, passportVersion: run.passportVersion,
+        constructionStage: run.constructionStage,
+        offset: requestedOffset, limit: requestedLimit, totalCount: checkpoints.length,
+        seriesTextReview, results,
+      });
+      return;
+    }
+
+    const batchStatusMatch = requestUrl.pathname.match(/^\/api\/property-passport\/batch-draft\/([0-9a-f-]{36})$/i);
+    if (req.method === "GET" && batchStatusMatch) {
+      if (!newBuildBatchStore) { sendJson(res, 503, { error: "Хранилище массовой генерации недоступно." }); return; }
+      const batchId = batchStatusMatch[1]!;
+      const run = await newBuildBatchStore.getRun(batchId);
+      if (!run) { sendJson(res, 404, { error: "Партия генерации не найдена." }); return; }
+      const checkpoints = await newBuildBatchStore.loadCheckpoints(batchId);
+      const counts = { PENDING: 0, RUNNING: 0, GENERATED: 0, BLOCKED: 0, FAILED: 0 };
+      for (const item of checkpoints) counts[item.status] += 1;
+      sendJson(res, 200, {
+        batchId, status: run.status, passportId: run.passportId, passportVersion: run.passportVersion,
+        requestedCount: run.requestedCount, uniqueCount: run.uniqueCount, counts, checkpoints,
+      });
+      return;
+    }
+
+    if (req.method === "POST" && requestUrl.pathname === "/api/property-passport/batch-draft") {
+      if (!newBuildBatchStore || !pool) { sendJson(res, 503, { error: "Хранилище массовой генерации недоступно." }); return; }
+      const fixtureMode = process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production";
+      if (!apiKey && !fixtureMode) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
+      const raw = await readBody(req, 100_000);
+      if (!isObject(raw) ||
+          typeof raw.passportId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.passportId) ||
+          !Number.isSafeInteger(raw.expectedPassportVersion) || Number(raw.expectedPassportVersion) < 1 ||
+          !Array.isArray(raw.selectedLotIds) || raw.selectedLotIds.length < 1 || raw.selectedLotIds.length > 500 ||
+          raw.selectedLotIds.some((id) => typeof id !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(id)) ||
+          !["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(String(raw.constructionStage)) ||
+          (raw.audience !== undefined && (typeof raw.audience !== "string" || raw.audience.length > 500))) {
+        sendJson(res, 400, { error: "Передайте паспорт, его версию, 1–500 корректных ID квартир и стадию строительства." }); return;
+      }
+      try {
+        const buyerBrief = parseBuyerBriefInput(raw);
+        const brokerPersona = agentProfileStore ? await agentProfileStore.get() : undefined;
+        const generationContext = {
+          audience: typeof raw.audience === "string" ? raw.audience.trim() : "",
+          buyerBrief: buyerBrief ?? null,
+          brokerPersona: brokerPersona ?? null,
+        };
+        const generationContextHash = createHash("sha256").update(JSON.stringify(generationContext), "utf8").digest("hex");
+        const passportStore = new PostgresPropertyPassportStore(pool);
+        const latestPassport = await passportStore.getLatestVersion(raw.passportId);
+        if (!latestPassport || latestPassport.version !== Number(raw.expectedPassportVersion)) {
+          sendJson(res, 409, { error: "Паспорт изменился. Обновите рабочее пространство перед массовой генерацией.", status: "PASSPORT_VERSION_STALE" });
+          return;
+        }
+        if (latestPassport.status !== "APPROVED") {
+          sendJson(res, 409, { error: "Сначала утвердите текущую версию паспорта. Генерация из DRAFT запрещена.", status: "PASSPORT_NOT_APPROVED" });
+          return;
+        }
+        const run = await newBuildBatchStore.createOrResumeRun({
+          passportId: raw.passportId,
+          passportVersion: Number(raw.expectedPassportVersion),
+          constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
+          generationContextHash,
+          generationContext,
+          selectedLotIds: raw.selectedLotIds as string[],
+        });
+        startNewBuildBatchWorker(run.batchId);
+        sendJson(res, 202, { batchId: run.batchId, status: "RUNNING", resumed: run.status !== "QUEUED", requestedCount: run.requestedCount, uniqueCount: run.uniqueCount });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось запустить массовую генерацию." });
+      }
+      return;
+    }
+
     if (req.method === "POST" && req.url === "/api/property-passport/draft") {
       const fixtureMode = process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production";
       if (!apiKey && !fixtureMode) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
@@ -3959,6 +4838,7 @@ const server = createServer(async (req, res) => {
       }
       try {
         const buyerBrief = parseBuyerBriefInput(raw);
+        const brokerPersona = agentProfileStore ? await agentProfileStore.get() : undefined;
         const store = new PostgresPropertyPassportStore(pool);
         const latestPassport = await store.getLatestVersion(raw.passportId);
         if (!latestPassport || latestPassport.version!==Number(raw.expectedPassportVersion)) { sendJson(res,409,{error:"Паспорт изменился. Обновите рабочее пространство перед генерацией.",status:"PASSPORT_VERSION_STALE"});return; }
@@ -3988,7 +4868,12 @@ const server = createServer(async (req, res) => {
           constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
           ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
           ...(buyerBrief ? { buyerBrief } : {}),
+          ...(brokerPersona ? { brokerPersona } : {}),
         }, performanceObservations);
+        if (!brokerPersona) {
+          result.issues.push({ code: "agent_profile_missing", severity: "REVIEW", message: "Профиль ответственного агента не настроен. Черновик сохранён, но не готов к публикации." });
+          for (const variant of result.variants) variant.content.complianceStatus = "REVIEW";
+        }
         if (performanceContextUnavailable) result.issues.push({
           code: "copywriter_performance_context_unavailable",
           severity: "REVIEW",
@@ -4008,7 +4893,7 @@ const server = createServer(async (req, res) => {
         const saved = contentStore
           ? await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content, newBuildAcceptance }) => ({
               ...content,
-              generator: { ...content.generator, provider: fixtureMode ? "test" : "openai", model: fixtureMode ? "fixture" : modelName, angle,
+              generator: { ...content.generator, agentProfileConfigured: !!brokerPersona, ...(brokerPersona ? { brokerPersona } : {}), provider: fixtureMode ? "test" : "openai", model: fixtureMode ? "fixture" : modelName, angle,
                 passportId: result.passportId, passportVersion: result.passportVersion,
                 selectedLotId: result.selectedLotId,
                 constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
@@ -4037,6 +4922,7 @@ const server = createServer(async (req, res) => {
             title: content.title,
             description: content.description,
             complianceStatus: content.complianceStatus,
+            publicationReady: !!brokerPersona && newBuildAcceptance?.status === "READY",
             strategyMap: content.generator?.strategyMap,
             critique,
             newBuildAcceptance,
@@ -4047,8 +4933,12 @@ const server = createServer(async (req, res) => {
           })),
           automatedChecksPassed: result.variants.some((variant) => variant.content.complianceStatus === "PASSED"),
           managerDecision: "NOT_REVIEWED",
-          publicationReady: true,
-          note: "Черновики сохранены. Экспорт доступен; решение о размещении на Avito принимает пользователь вручную.",
+          agentProfileConfigured: !!brokerPersona,
+          exportAvailable: true,
+          publicationReady: !!brokerPersona && result.variants.some(variant => variant.newBuildAcceptance?.status === "READY"),
+          note: brokerPersona
+            ? "Черновики сохранены. Проверьте редакторские замечания и данные перед ручной публикацией."
+            : "Черновики сохранены для редактирования и экспорта, но не готовы к публикации: сначала заполните профиль ответственного агента.",
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать объявление из паспорта." });
@@ -4255,9 +5145,13 @@ const server = createServer(async (req, res) => {
             return { ...input, property, facts };
           })()
         : input;
+      const brokerPersona = agentProfileStore ? await agentProfileStore.get() : undefined;
       const variants = await createReviewedVariants(model, {
-        ...generationInput, ...(competitorGuidance.items.length ? { editorialGuidance: competitorGuidance.items } : {}),
+        ...generationInput,
+        ...(brokerPersona ? { brokerPersona } : {}),
+        ...(competitorGuidance.items.length ? { editorialGuidance: competitorGuidance.items } : {}),
       });
+      if (!brokerPersona) for (const variant of variants) variant.content.complianceStatus = "REVIEW";
       const newBuildClaimMediaReviews = newBuildReview
         ? variants.map(({ angle, content }) => ({
             angle,
@@ -4339,8 +5233,12 @@ const server = createServer(async (req, res) => {
         })),
         copyChecksPassed: variants.some(v => v.content.complianceStatus === "PASSED"),
         managerDecision: "NOT_REVIEWED",
-        publicationReady: true,
-        note: "Экспорт текста доступен. Решение о размещении на Avito принимает пользователь вручную.",
+        agentProfileConfigured: !!brokerPersona,
+        exportAvailable: true,
+        publicationReady: !!brokerPersona && variants.every(variant => variant.content.complianceStatus === "PASSED"),
+        note: brokerPersona
+          ? "Экспорт текста доступен после проверки фактов и редакторских замечаний. Размещение на Avito выполняется вручную."
+          : "Текст можно редактировать и экспортировать, но он не готов к публикации: сначала заполните профиль ответственного агента.",
       });
       return;
     }
@@ -4413,6 +5311,20 @@ const server = createServer(async (req, res) => {
 });
 server.listen(port, host, () => {
   process.stdout.write("Content Studio: http://" + host + ":" + port + "\n");
+  const batchGenerationAvailable = !!apiKey ||
+    (process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production");
+  if (newBuildBatchStore && batchGenerationAvailable) {
+    const recover = () => {
+      void newBuildBatchStore.listRecoverableRuns(200)
+        .then((runs) => runs.forEach((run) => startNewBuildBatchWorker(run.batchId)))
+        .catch((error) => console.error("New-build batch recovery scan failed:", error));
+    };
+    recover();
+    const recoveryTimer = setInterval(recover, 60_000);
+    recoveryTimer.unref();
+  } else if (newBuildBatchStore) {
+    process.stdout.write("New-build batch recovery paused until OPENAI_API_KEY is configured.\n");
+  }
   if (authConfigured) process.stdout.write("Content Studio access authentication: enabled\n");
   if (!apiKey) process.stdout.write("Set OPENAI_API_KEY to enable generation.\n");
 });

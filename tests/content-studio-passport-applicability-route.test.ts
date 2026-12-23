@@ -72,11 +72,13 @@ test("passport-backed draft endpoint is authenticated and uses only the latest s
   assert.ok(body.includes("contentStore.saveDraft"), "generated variants must enter the existing draft store");
   assert.ok(body.includes("provenance: claim.provenance"), "response must preserve claim evidence lineage");
   assert.ok(body.includes("managerDecision: \"NOT_REVIEWED\""), "generation must leave manager decision unreviewed");
-  assert.ok(body.includes("publicationReady: true"), "generation must expose export without a publication-readiness gate");
+  assert.ok(body.includes("exportAvailable: true"), "draft export remains available independently of publication readiness");
+  assert.ok(body.includes("publicationReady: !!brokerPersona"), "publication readiness must require the configured responsible agent");
 });
 
 test("Content Studio keeps export owner-controlled and removes employee publication approval", () => {
-  assert.ok(source.includes("publicationReady: true"), "saved drafts remain exportable independently of editorial diagnostics");
+  assert.ok(source.includes("exportAvailable: true"), "saved drafts remain exportable independently of publication readiness");
+  assert.ok(source.includes("publicationReady: !!brokerPersona"), "publication readiness must require a configured responsible agent");
   assert.ok(!source.includes("решение менеджера: не принято"), "the operator UI must not ask for a manager decision");
   assert.ok(!source.includes("data-open-manager-review"), "manager approval is not an operator action");
 });

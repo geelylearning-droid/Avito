@@ -3,16 +3,18 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { validatePropertyPassportVersion, type PropertyPassportVersion } from "../src/domain/property-passport.js";
 import { readyLeadMagnetsFromPassportVersion } from "../src/application/property/passport-lead-magnet.js";
+import { isLeadMagnetBoundToPassportVersion, isOperationallyReadyLeadMagnet, type ReadyLeadMagnet } from "../src/application/content/description-intelligence.js";
 
 const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
 
-test("passport variant cards keep editorial notes optional and collapsed", () => {
+test("passport variant cards surface repair guidance when critic findings exist", () => {
   const rendererStart = source.indexOf("function passportRenderCopyVariant");
   const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
   const renderer = source.slice(rendererStart, rendererEnd);
   assert.ok(!renderer.includes("data-passport-edit-readiness"), "the card must not expose a readiness state");
   assert.ok(renderer.includes("data-passport-edit-issue-summary"), "editorial notes retain a stable update target");
-  assert.ok(renderer.includes("'<details><summary>Редакторские заметки"), "critic notes are collapsed by default");
+  assert.ok(renderer.includes("issues.length?"), "critic notes expand automatically when findings exist");
+  assert.ok(renderer.includes("Редакторские замечания и способы исправления"), "the panel includes the repair path");
   assert.ok(renderer.includes('<details style="margin-top:10px"><summary>Логика подачи и аргументы</summary>'), "strategy reasoning remains available but collapsed by default");
 });
 
@@ -314,7 +316,7 @@ test("passport approval is not exposed as an operator step; legacy endpoint rema
 });
 
 
-test("passport lead-magnet handoff uses the exact bound artifact without separate approval", () => {
+test("passport lead-magnet handoff uses the exact bound artifact when explicitly selected", () => {
   const now = "2026-12-19T12:00:00.000Z";
   const version: PropertyPassportVersion = {
     id: "passport-v2-approved", passportId: "passport-1", version: 2, status: "APPROVED",
@@ -334,11 +336,24 @@ test("passport lead-magnet handoff uses the exact bound artifact without separat
         leadMagnet: {
           ownerId: "sales-team", approvalStatus: "APPROVED", approvedBy: "manager-1", approvedAt: now, validUntil: "2099-12-31T23:59:59.000Z",
           deliveryChannels: ["AVITO_CHAT"], deliverableSummary: "Презентация проекта с планировками и условиями покупки.",
+          primary: true,
           sla: { duration: "30 минут", confirmedBy: "manager-1", confirmedAt: now, processRef: "SOP-AVITO-CHAT-01" },
         },
       }],
     },
   };
+  const directAsset: ReadyLeadMagnet = {
+    kind: "PRESENTATION", title: "Презентация ЖК", ready: true, approved: true, deliverable: true,
+    deliverableSummary: "Презентация проекта с планировками и условиями покупки.",
+    deliverySla: "В течение 30 минут",
+    operationalEvidence: {
+      passportMediaId: "media-1", passportArtifactId: "artifact-1",
+      passportVersionId: version.id, passportVersion: version.version,
+      assetLocator: "https://cdn.example/presentation.pdf", sha256: "a".repeat(64),
+    },
+  };
+  assert.equal(isOperationallyReadyLeadMagnet(directAsset, now), true, "the owner-attached artifact has operational evidence");
+  assert.equal(isLeadMagnetBoundToPassportVersion(directAsset, version), true, "the selected artifact is bound to this immutable passport version");
   const assets = readyLeadMagnetsFromPassportVersion(version, "lot-1", now);
   assert.equal(assets.length, 1);
   assert.equal(assets[0]?.operationalEvidence?.passportVersionId, version.id);
@@ -363,7 +378,7 @@ test("passport lead-magnet handoff uses the exact bound artifact without separat
   assert.ok(!validation.issues.some(issue => issue.code === "snapshot_lead_magnet_operational_attestation_invalid"));
 });
 
-test("lead-magnet attachment endpoint binds the selected presentation without a separate approval or SLA workflow", () => {
+test("lead-magnet attachment endpoint binds the owner-selected material without a separate approval or SLA workflow", () => {
   const routeStart = source.indexOf("const passportLeadMagnetMatch");
   const routeEnd = source.indexOf("const passportApprovalMatch", routeStart);
   const route = source.slice(routeStart, routeEnd);
@@ -371,13 +386,14 @@ test("lead-magnet attachment endpoint binds the selected presentation without a 
   assert.ok(route.includes('rightsStatus: "CONFIRMED"'));
   assert.ok(route.includes("rightsConfirmedBy: accessUsername"));
   assert.ok(route.includes('deliveryChannels: ["AVITO_CHAT"]'));
+  assert.ok(route.includes('raw.kind as PassportMediaAsset["kind"]'), "the API persists the owner-selected media kind");
   assert.ok(!route.includes("slaProcessRef"));
   assert.ok(!route.includes("raw.ownerId") && !route.includes("raw.validUntil") && !route.includes("raw.slaDuration"));
   assert.ok(route.includes('status: "DRAFT" as const'));
   assert.ok(source.includes('id="passport-lead-magnet-save"'));
   assert.ok(!source.includes('confirmRights:true,confirmApproval:true'));
   const copywriter = readFileSync(new URL("../src/application/content/passport-newbuild-copywriter.ts", import.meta.url), "utf8");
-  assert.ok(copywriter.includes("readyLeadMagnetsFromPassportVersion"), "owner-attached presentation assets must enter the existing copywriter pipeline");
+  assert.ok(copywriter.includes("readyLeadMagnetsFromPassportVersion"), "owner-attached lead-magnet assets must enter the existing copywriter pipeline");
   const aiCopywriter = readFileSync(new URL("../src/application/content/ai-copywriter.ts", import.meta.url), "utf8");
   assert.ok(aiCopywriter.includes("leadMagnetAttestations"), "the generated content version must retain the exact operational asset evidence for re-review");
 });
@@ -465,7 +481,7 @@ test("DOCX mapping renderer delegates semantic suggestions and keeps exact objec
   const rendererStart = source.indexOf("function passportRenderMappingRows");
   const rendererEnd = source.indexOf("function passportRenderSubjectOptions", rendererStart);
   const renderer = source.slice(rendererStart, rendererEnd);
-  assert.ok(source.includes('import { buildDocxPassportMappingItems, buildDocxPassportSuggestedMappings }'), "the server must delegate DOCX row interpretation and explicit bulk mapping to the isolated module");
+  assert.ok(/import \{ buildDocxPassportMappingItems, buildDocxPassportSuggestedMappings(?:, buildDocxPassportComplexAutoMappings)? \}/.test(source), "the server must delegate DOCX row interpretation and explicit bulk mapping to the isolated module");
   assert.ok(renderer.includes("buildDocxPassportMappingItems(blocks||[])"), "the renderer must consume normalized mapping items from the tested module");
   assert.ok(source.includes('buildDocxPassportSuggestedMappings(passportDocumentBlocks,{scope,subjectId})'), "bulk suggestions must use only the explicitly selected scope and subject");
   assert.ok(renderer.includes("matchingSubjects.length===1"), "a suggested selection may be prefilled only when the target scope has one subject");

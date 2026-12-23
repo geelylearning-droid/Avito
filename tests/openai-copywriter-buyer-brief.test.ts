@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
+import type { ComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
 
 test("passport Buyer Brief reaches the actual OpenAI request as distinct operator priorities", async () => {
   const originalFetch = globalThis.fetch;
@@ -29,6 +30,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     allowedFacts: { complex: "ЖК Пример", areaM2: 42.6, availability: "AVAILABLE" },
     maxTitleLength: 50,
     requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as ("FACT_FIRST" | "LIFESTYLE" | "INVESTMENT")[],
+    newBuild: true,
   };
   const firstBrief = {
     audienceContext: "Покупатель работает из дома",
@@ -94,6 +96,22 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
   for (const request of requests) {
     assert.match(request.instructions, /Use the full Buyer Brief as context, not merely as a label/i);
     assert.match(request.instructions, /Return the response as valid JSON/i);
+    assert.match(request.instructions, /COPYWRITING ORCHESTRATOR — MASTER SPEC 1\.0/i);
+    assert.match(request.instructions, /FACT GOVERNANCE:/i);
+    assert.match(request.instructions, /REFERENCE CRAFT:/i);
+    assert.match(request.instructions, /Prime Park-specific editorial structure/i);
+    assert.match(request.instructions, /Do not target a fixed reduction, sentence length or word count/i);
+    assert.match(request.instructions, /preserve every distinct buyer-relevant layer and material fact/i);
+    assert.match(request.instructions, /never compress the apartment, building\/complex and location argument into fragments/i);
+    assert.doesNotMatch(request.instructions, /Aim for roughly 15 words per sentence/i);
+    assert.match(request.instructions, /building\/complex environment; wider location/i);
+    assert.match(request.instructions, /named responsible broker and personal next step/i);
+    assert.doesNotMatch(request.instructions, /REFERENCE: SADOVYE_KVARTALY — FINISHED PREMIUM APARTMENT/i);
+
+    assert.match(request.instructions, /BUYER \/ JTBD:/i);
+    assert.match(request.instructions, /EDITORIAL FINISH:/i);
+    assert.doesNotMatch(request.instructions, /COPYWRITER ORCHESTRATION — ONE EDITORIAL SYSTEM/i);
+
     assert.match(request.input, /JSON/i);
     assert.match(request.instructions, /reported statements and observed actions more weight than unsupported inference or segment hypotheses/i);
     assert.match(request.instructions, /same real buyer context but explore materially different evidence-backed ways/i);
@@ -103,16 +121,23 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /do not imply it is resolved and do not invent a feature/i);
     assert.match(request.instructions, /REFERENCE-DRIVEN EDITORIAL LOGIC/i);
     assert.match(request.instructions, /ACTIVE CONTENT STUDIO MVP PRECEDENCE/i);
-    assert.match(request.instructions, /acceptance reports, completeness checks and publication-readiness criteria are advisory diagnostics, not permission gates/i);
-    assert.match(request.instructions, /mandatory presentation CTA never blocks generation, editing, saving or export/i);
-    assert.match(request.instructions, /CTA POLICY \(Avito-first\).*MANDATORY FOR NEW_BUILD SELLING LISTINGS/s);
-    assert.equal((request.instructions.match(/CTA POLICY \(Avito-first\)/g) ?? []).length, 1);
+    assert.match(request.instructions, /acceptance reports and completeness checks are editorial diagnostics, not generation permissions/i);
+    assert.match(request.instructions, /They do not prevent draft creation, saving, editing or individual manual export/i);
+    assert.match(request.instructions, /they do not determine whether the batch worker records a lot as GENERATED or BLOCKED/i);
+    assert.doesNotMatch(request.instructions, /batch orchestrator marks a lot BLOCKED unless every returned variant is READY/i);
+    assert.match(request.instructions, /no owner-selected deliverable is attached to this copy run/i);
+    assert.match(request.instructions, /CTA POLICY — NEW_BUILD: no owner-selected deliverable is attached/i);
+    assert.equal((request.instructions.match(/CTA POLICY/g) ?? []).length, 1);
+    assert.equal((request.instructions.match(/FIELD SEPARATION:/g) ?? []).length, 1);
+    assert.equal((request.instructions.match(/Never repeat the listing price in the description/g) ?? []).length, 1);
     assert.doesNotMatch(request.instructions, /MANDATORY FOR EVERY SELLING LISTING/i);
     assert.doesNotMatch(request.instructions, /Do not treat a bare CTA as a lead magnet/i);
     assert.doesNotMatch(request.instructions, /apply them together with the existing property-evidence, new-build, premium-reference, compliance and editorial gates/i);
 
     assert.match(request.instructions, /EDITORIAL REFERENCE LIBRARY — COMPILED FROM OWNER-SUPPLIED SOURCE EXAMPLES/i);
-    assert.match(request.instructions, /SADOVYE_KVARTALY — FINISHED PREMIUM APARTMENT/i);
+    assert.match(request.instructions, /PRIME_PARK — LAYERED FINISHED PREMIUM APARTMENT/i);
+    assert.match(request.instructions, /Sadovye Kvartaly is the unfinished-apartment reference/i);
+    assert.match(request.instructions, /SADOVYE_KVARTALY — UNFINISHED APARTMENT WITH FAMILY PARKING/i);
     assert.match(request.instructions, /SHAGAL — MULTI-LEVEL TOWNHOUSE WITH PRIVATE OUTDOOR SPACE/i);
     assert.match(request.instructions, /PRIME_PARK — FINISHED PREMIUM APARTMENT WITH ENGINEERING AND EQUIPMENT/i);
     assert.match(request.instructions, /select narrative depth from evidence density/i);
@@ -127,24 +152,31 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /The complex layer describes the environment belonging to the project; the location layer describes the wider district/i);
     assert.match(request.instructions, /EDITORIAL_REFERENCES, not performance winners/i);
     assert.match(request.instructions, /sequence of buyer decisions, not a pile of property facts/i);
-    assert.match(request.instructions, /named person accepts responsibility for this exact lot/i);
-    assert.match(request.instructions, /tangible intermediate information product/i);
-    assert.match(request.instructions, /Do not condition this CTA on an attached asset, passport version, approval flag or delivery SLA/i);
+    assert.match(request.instructions, /only when a real configured agent profile for this listing is supplied/i);
+    assert.match(request.instructions, /Keep the broker paragraph subordinate to the property argument and place it before the single final CTA/i);
+    assert.match(request.instructions, /no owner-selected deliverable is attached to this copy run/i);
+    assert.match(request.instructions, /draft the property copy without a fabricated offer/i);
     assert.match(request.instructions, /When input.newBuild is false, do not apply new-build-only CTA rules/i);
-    assert.match(request.instructions, /The canonical NEW_BUILD CTA policy above is the only source of presentation-offer rules/i);
-    assert.match(request.instructions, /exact lot → practical use → honest limitations → building\/complex → location/i);
+    assert.match(request.instructions, /single final CTA/i);
+    assert.match(request.instructions, /Then move through distinct layers: apartment and its room-use logic; building\/complex environment; wider location/i);
     assert.match(request.instructions, /ANGLE STRATEGY/i);
     assert.match(request.instructions, /must differ in the buyer argument and information order/i);
     assert.match(request.instructions, /different opening argument/i);
     assert.match(request.instructions, /FIELD SEPARATION/i);
+    assert.match(request.instructions, /Never repeat the listing price in the description/i);
+    assert.match(request.instructions, /Never repeat the exact complex name in the description/i);
+    assert.match(request.instructions, /do not restate them unless interpreting a fact adds a genuinely new practical explanation/i);
     assert.match(request.instructions, /Buyer Brief outranks the requested creative angle/i);
     assert.match(request.instructions, /must not turn the offer into an investment thesis/i);
-    assert.match(request.instructions, /avoid empty CTAs such as/i);
+    assert.match(request.instructions, /Do not replace the required lead-magnet CTA with a generic chat invitation/i);
     assert.match(request.instructions, /first description sentence must add a distinct supported reason/i);
-    assert.match(request.instructions, /the first 200 characters do the first-screen work together: identify the exact residential complex; include at least two available core unit parameters/i);
-    assert.match(request.instructions, /the first 200 characters do the first-screen work together/i);
-    assert.match(request.instructions, /express a verified feature that directly supports one supplied Buyer Brief priority/i);
-    assert.match(request.instructions, /title must quantify one such buyer-relevant differentiator with its exact supplied value/i);
+    assert.match(request.instructions, /first 200 characters answer one buyer question: what is the strongest verified reason to consider this particular lot/i);
+    assert.match(request.instructions, /Do not force all available parameters into the opening/i);
+    assert.match(request.instructions, /lead with one concrete differentiator that supports the supplied Buyer Brief/i);
+    assert.doesNotMatch(request.instructions, /include at least two available core unit parameters/i);
+    assert.match(request.instructions, /otherwise lead with the strongest distinctive practical feature in allowedFacts/i);
+    assert.doesNotMatch(request.instructions, /the first 200 characters do the first-screen work together/i);
+    assert.match(request.instructions, /title must state one such buyer-relevant differentiator using its exact supplied fact\/value; the value may be numeric or qualitative/i);
     assert.match(request.instructions, /Prefer a second buyer-relevant supporting fact in the opening when available/i);
     assert.match(request.instructions, /not a rhetorical question/i);
     assert.match(request.instructions, /not permission to repeat every structured characteristic/i);
@@ -156,13 +188,13 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   const originalFetch = globalThis.fetch;
   let request: { instructions: string; input: string } | undefined;
   const asset = {
-    kind: "FLOOR_PLAN" as const,
-    title: "Планировка с размерами",
+    kind: "VIDEO" as const,
+    title: "Видеообзор корпуса",
     ready: true,
     approved: true,
     deliverable: true,
     deliverySla: "в течение 10 минут",
-    deliverableSummary: "планировку с размерами",
+    deliverableSummary: "видеообзор входной группы и корпуса",
   };
   globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
     request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
@@ -190,24 +222,25 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
     globalThis.fetch = originalFetch;
   }
   assert.ok(request);
-  const payload = JSON.parse(request!.input) as { leadMagnetAssets: typeof asset[]; newBuild: boolean; displayedCharacteristics: string[] };
+  const payload = JSON.parse(request!.input) as { leadMagnetAssets: typeof asset[]; newBuild: boolean; displayedCharacteristics: string[]; buyerBrief?: unknown };
   assert.deepEqual(payload.leadMagnetAssets, [asset]);
   assert.equal(payload.newBuild, true);
+  assert.equal("buyerBrief" in payload, false, "the no-brief first-screen rule must not invent or require buyer priorities");
+  assert.match(request!.instructions, /otherwise lead with the strongest distinctive practical feature in allowedFacts/i);
   assert.deepEqual(payload.displayedCharacteristics, ["56 м²", "5 этаж"]);
-  assert.match(request!.instructions, /Do not require a leadMagnetAssets entry for the presentation CTA/i);
-  assert.match(request!.instructions, /Use attached asset metadata only to describe optional secondary services/i);
-  assert.match(request!.instructions, /CTA POLICY \(Avito-first\)/i);
-  assert.match(request!.instructions, /The detailed ЖК presentation is always the primary lead magnet/i);
-  assert.match(request!.instructions, /owner is responsible for preparing and delivering/i);
-  assert.match(request!.instructions, /Do not claim specific presentation contents or delivery timing unless supplied/i);
+  assert.match(request!.instructions, /owner-selected primary lead magnet/i);
+  assert.match(request!.instructions, /Use only the supplied title and buyer-value summary/i);
+  assert.match(request!.instructions, /CTA POLICY/i);
+  assert.match(request!.instructions, /owner-selected lead magnet/i);
+  assert.match(request!.instructions, /do not replace it with a presentation or another asset/i);
+  assert.match(request!.instructions, /invent contents/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
-  assert.match(request!.instructions, /Missing presentation file setup never blocks drafting, editing, saving or export/i);
-  assert.match(request!.instructions, /never guarantee bank approval/i);
+  assert.match(request!.instructions, /owner-selected primary lead magnet is/i);
+  assert.match(request!.instructions, /Видеообзор корпуса/i);
+  assert.match(request!.instructions, /видеообзор входной группы и корпуса/i);
+  assert.doesNotMatch(request!.instructions, /the detailed presentation of the advertised ЖК is the mandatory primary lead magnet/i);
+  assert.match(request!.instructions, /never promise bank approval/i);
   assert.match(request!.instructions, /built-in Avito chat/i);
-  assert.match(request!.instructions, /WhatsApp\/Telegram\/another messenger/i);
-  assert.match(request!.instructions, /short code word/i);
-  assert.match(request!.instructions, /Do not make a viewing appointment the default CTA/i);
-  assert.match(request!.instructions, /never request a phone number/i);
   assert.match(request!.instructions, /internal strategyMap/i);
   assert.match(request!.instructions, /supportingFactKeys/i);
   assert.match(request!.instructions, /primaryArgument and narrativeLogic must be materially different/i);
@@ -470,6 +503,7 @@ test("missing buyer offer does not stop or mark a new-build copy not ready", asy
     const variants = await model.generate({
       allowedFacts: { areaM2: 56 },
       requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
+      newBuild: true,
     });
     assert.equal(variants.length, 3, "the copywriter must still return a complete draft set without an offer");
   } finally {
@@ -478,10 +512,10 @@ test("missing buyer offer does not stop or mark a new-build copy not ready", asy
   assert.ok(request);
   const payload = JSON.parse(request!.input) as Record<string, unknown>;
   assert.equal("leadMagnetAssets" in payload, false, "the no-offer case must reach the model without a fabricated asset");
-  assert.match(request!.instructions, /mandatory presentation CTA never blocks generation, editing, saving or export/i);
-  assert.match(request!.instructions, /Missing presentation file setup never blocks drafting, editing, saving or export/i);
-  assert.match(request!.instructions, /exactly one clear, natural, specific CTA/i);
-  assert.equal((request!.instructions.match(/CTA POLICY \(Avito-first\)/g) ?? []).length, 1);
+  assert.match(request!.instructions, /no owner-selected deliverable is attached to this copy run/i);
+  assert.match(request!.instructions, /do not invent or default to a ЖК presentation/i);
+  assert.match(request!.instructions, /do not invent or default to a ЖК presentation/i);
+  assert.equal((request!.instructions.match(/CTA POLICY/g) ?? []).length, 1);
   assert.doesNotMatch(request!.instructions, /Do not treat a bare CTA as a lead magnet/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
 });
@@ -520,3 +554,136 @@ test("OpenAI copywriter rejects a null buyer need when Buyer Brief contains expl
   }
 });
 
+test("configured broker persona reaches the OpenAI request and forbids invented credentials", async () => {
+  const originalFetch = globalThis.fetch;
+  let request: { instructions: string; input: string } | undefined;
+  const persona = {
+    fullName: "Никита Иванов",
+    role: "брокер по новостройкам",
+    companyName: "Агентство недвижимости",
+    responsibility: "сопровождение покупки квартиры",
+  };
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [{
+          angle: "FACT_FIRST",
+          title: "Квартира 42 м² с отдельной спальней",
+          description: "Площадь квартиры — 42 м². За сопровождение покупки квартиры отвечает Никита Иванов, брокер по новостройкам. Запросите подробную презентацию ЖК в чате Авито.",
+          usedFactKeys: ["areaM2"],
+          strategyMap: {
+            buyerNeed: null,
+            primaryArgument: "Персональный контакт по покупке",
+            supportingFactKeys: ["areaM2"],
+            objectionAddressed: null,
+            narrativeLogic: "Сначала назвать подтверждённую площадь, затем ответственного специалиста и презентацию",
+          },
+        }],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    const variants = await model.generate({
+      allowedFacts: { areaM2: 42 },
+      requiredAngles: ["FACT_FIRST"],
+      newBuild: true,
+      brokerPersona: persona,
+    });
+    assert.equal(variants.length, 1);
+    assert.ok(variants[0]!.description.includes(persona.fullName));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.ok(request);
+  const payload = JSON.parse(request!.input) as { brokerPersona: typeof persona };
+  assert.deepEqual(payload.brokerPersona, persona);
+  assert.match(request!.instructions, /BROKER PERSONIFICATION: when brokerPersona is supplied/i);
+  assert.match(request!.instructions, /Do not invent biography, experience, credentials, awards/i);
+  assert.match(request!.instructions, /If brokerPersona is absent, do not invent a name/i);
+});
+
+
+test("named nearby destinations in the passport marketing profile reach the actual copywriter request", async () => {
+  const originalFetch = globalThis.fetch;
+  let request: { instructions: string; input: string } | undefined;
+  const marketingProfile: ComplexMarketingProfile = {
+    passportId: "passport-nearby",
+    passportVersion: 4,
+    complexId: "complex-1",
+    complexName: "ЖК Пример",
+    city: "Воронеж",
+    productSummary: "ЖК Пример · Воронеж",
+    characteristics: [{
+      id: "characteristic-park",
+      factKey: "complex.park",
+      value: "Парк Победы — 8 минут пешком",
+      category: "GREEN_SPACE",
+      scope: "COMPLEX",
+      subjectId: "complex-1",
+      sourceFactId: "fact-park",
+      sourceId: "source-owner",
+      evidenceId: "evidence-park",
+      sourceTitle: "Материалы владельца",
+    }],
+    advantages: [{
+      id: "destination-passport-destination-fact-park",
+      title: "Парк Победы — примерно 8 мин пешком",
+      explanation: "Парк Победы: примерно 8 мин пешком от проекта.",
+      buyerRelevance: "Конкретная точка для прогулок вне территории ЖК.",
+      useCases: ["ACTIVE_LIFESTYLE"],
+      supportingCharacteristicIds: [],
+      supportingFactIds: ["fact-park"],
+      strength: "DIRECT",
+    }],
+    nearbyDestinations: [{
+      id: "passport-destination-fact-park",
+      name: "Парк Победы",
+      category: "PARK",
+      walkingMinutes: 8,
+      routeBasis: "OWNER_SUPPLIED",
+      sourceFactIds: ["fact-park"],
+    }],
+    positioning: [],
+    uspHypotheses: [],
+    diagnostics: [],
+  };
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [{
+          angle: "FACT_FIRST",
+          title: "Парк Победы — 8 минут пешком",
+          description: "Парк Победы находится в 8 минутах пешком от ЖК.",
+          usedFactKeys: ["complex.park"],
+          strategyMap: {
+            buyerNeed: null,
+            primaryArgument: "Рядом есть конкретная точка для прогулок",
+            supportingFactKeys: ["complex.park"],
+            objectionAddressed: null,
+            narrativeLogic: "Сначала показать конкретное место, затем объяснить его сценарий использования",
+          },
+        }],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    await model.generate({
+      allowedFacts: { "complex.park": "Парк Победы — 8 минут пешком" },
+      requiredAngles: ["FACT_FIRST"],
+      newBuild: true,
+      marketingProfile,
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assert.ok(request);
+  const payload = JSON.parse(request!.input) as { marketingProfile: typeof marketingProfile };
+  assert.deepEqual(payload.marketingProfile, marketingProfile);
+  assert.match(request!.instructions, /PROJECT MARKETING PROFILE — DERIVED EDITORIAL CONTEXT/i);
+});

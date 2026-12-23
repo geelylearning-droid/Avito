@@ -143,6 +143,8 @@ export interface LotPassportSubject {
   id: string;
   buildingId: string;
   unitReference: string;
+  /** Stable property identity supplied by the inventory source; not an agency ownership claim. */
+  externalPropertyKey?: string;
 }
 
 export interface PassportMediaAsset {
@@ -170,6 +172,8 @@ export interface PassportMediaAsset {
   /** Optional owner-selected buyer offer. Attaching the exact asset is the declaration; no separate approval/SLA workflow is required. */
   leadMagnet?: {
     deliverableSummary: string;
+    /** Explicit owner selection for this exact passport subject; legacy records may omit it. */
+    primary?: boolean;
     /** Legacy optional metadata retained when reading older passport snapshots. */
     ownerId?: string;
     approvalStatus?: "APPROVED" | "PENDING" | "REJECTED";
