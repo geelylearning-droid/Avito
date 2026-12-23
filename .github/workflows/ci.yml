@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, integration/mcp-runtime-vas-cutover-2026-12-23]
   pull_request:
-    branches: [main]
+    branches: [main, integration/content-studio-mvp-2026-12-22]
 
 permissions:
   contents: read
