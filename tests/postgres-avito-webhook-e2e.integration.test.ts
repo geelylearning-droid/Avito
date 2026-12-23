@@ -162,6 +162,9 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
         avitoAccountId:accountId,limit:10,offset:0,
       }))[0]?.id;
       assert.ok(conversationId,"conversation must be committed before the simulated worker crash");
+      const afterWebhookRefresh=await conversationStore.listConversations({avitoAccountId:accountId,limit:10,offset:0});
+      assert.equal(afterWebhookRefresh[0]?.historyComplete,false,
+        "a webhook refresh must not claim that the full historical conversation was imported");
       const afterFirstMessageWrite=await conversationStore.listMessages({
         conversationId:conversationId!,limit:10,offset:0,
       });
@@ -182,6 +185,9 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
         conversationId:conversationId!,limit:10,offset:0,
       });
       assert.equal(finalMessages.length,1,"retry after crash must not duplicate a persisted message");
+      const afterRetry=await conversationStore.listConversations({avitoAccountId:accountId,limit:10,offset:0});
+      assert.equal(afterRetry[0]?.historyComplete,false,
+        "idempotent webhook retry must preserve the incomplete-history marker");
       const finalInbox=await pool.query<{status:string;attempts:number}>(
         "SELECT status,attempts FROM avito_webhook_inbox WHERE id=$1",[event.id],
       );
