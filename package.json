@@ -17,7 +17,8 @@
     "content:studio": "tsx scripts/content-studio-server.ts",
     "start": "yarn migrate && tsx scripts/content-studio-server.ts",
     "content:doctor": "tsx scripts/check-content-studio-db.ts",
-    "avito:mcp:check": "tsx scripts/check-avito-mcp-sidecar.ts"
+    "avito:mcp:check": "tsx scripts/check-avito-mcp-sidecar.ts",
+    "avito:webhook-worker": "tsx scripts/avito-webhook-worker.ts"
   },
   "engines": {
     "node": ">=22.13.0"
