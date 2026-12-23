@@ -50,6 +50,7 @@ import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 import { AvitoMcpVasPriceSource } from "../src/integrations/avito/mcp-vas-price-source.js";
 import { AvitoMcpAutoloadSchemaSource } from "../src/integrations/avito/mcp-autoload-schema-source.js";
 import { validateAvitoAutoloadXmlRecord } from "../src/application/ingestion/avito-autoload-validation.js";
+import { buildAvitoAutoloadXmlFeed } from "../src/application/ingestion/avito-autoload-xml-feed.js";
 import { startAvitoMcpReadRuntime, type AvitoMcpReadRuntime } from "../src/integrations/avito/mcp-read-runtime.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
 import { isValidBasicAuth, requiresContentStudioAuth } from "../src/integrations/content-studio/basic-auth.js";
@@ -3196,6 +3197,57 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "POST" && req.url === "/api/avito/autoload/preview") {
+      const raw=await readBody(req,2_000_000);
+      if (!isObject(raw)||!Array.isArray(raw.categoryPath)||raw.categoryPath.length<1||raw.categoryPath.length>10||
+          raw.categoryPath.some((part:unknown)=>typeof part!=="string"||!part.trim()||part.length>120)||
+          !Array.isArray(raw.records)||raw.records.length<1||raw.records.length>100||
+          raw.records.some((record:unknown)=>!isObject(record)||typeof record.id!=="string"||!record.id.trim()||record.id.length>100||
+            !isObject(record.values)||(record.images!==undefined&&(!Array.isArray(record.images)||record.images.length>100||record.images.some((url:unknown)=>typeof url!=="string"||url.length>2048)))||
+            Object.keys(record.values).length>200)) {
+        sendJson(res,400,{status:"ERROR",error:"Передайте точный путь категории и от 1 до 100 записей с ID, значениями и ссылками на фото"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpAutoloadSchemaSource) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload category metadata tools are unavailable"});
+        return;
+      }
+      try {
+        const schema=await avitoMcpAutoloadSchemaSource.autoloadCategoryFieldsByPath(raw.categoryPath as string[]);
+        const records=(raw.records as Array<Record<string,unknown>>).map(record=>({
+          id:record.id as string,
+          category:schema.node.name,
+          values:record.values as Record<string,unknown>,
+          ...(Array.isArray(record.images)?{images:record.images as string[]}:{}),
+        }));
+        const preview=buildAvitoAutoloadXmlFeed(schema.fields,records);
+        const categoryAlert=schema.alert;
+        const alertType=categoryAlert?.type;
+        const alertTitle=typeof categoryAlert?.title==="string"?categoryAlert.title:"Avito category alert";
+        const alertDetail=typeof categoryAlert?.description==="string"?categoryAlert.description:"";
+        const alertIssue=categoryAlert?{code:"AVITO_CATEGORY_ALERT",tag:"",message:alertDetail?alertTitle+": "+alertDetail:alertTitle}:undefined;
+        const errors=[...preview.errors,...(alertIssue&&alertType==="error"?[alertIssue]:[])];
+        const warnings=[...preview.warnings,...(alertIssue&&alertType!=="error"?[alertIssue]:[])];
+        const complete=errors.length===0&&warnings.length===0;
+        sendJson(res,200,{
+          valid:errors.length===0,
+          complete,
+          recordsValidated:preview.recordsValidated,
+          ...(complete&&preview.xml?{xml:preview.xml}:{}),
+          errors,
+          warnings,
+          category:schema.node,
+          categoryAlert:categoryAlert??null,
+          format:"avito-xml-v3",
+          readOnly:true,
+          published:false,
+        });
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito category schema is temporarily unavailable for feed preview"});
+      }
+      return;
+    }
     if (req.method === "POST" && req.url === "/api/avito/autoload/validate") {
       const raw=await readBody(req,100_000);
       if (!isObject(raw)||!Array.isArray(raw.categoryPath)||raw.categoryPath.length<1||raw.categoryPath.length>10||
