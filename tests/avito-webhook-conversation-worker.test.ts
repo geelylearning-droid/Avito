@@ -142,3 +142,28 @@ test("worker crash after message persistence is recovered by lease reclaim witho
   assert.equal(conversations.messages.size,1);
   assert.equal(providerReads,2);
 });
+
+test("unsupported webhook event types are dead-lettered immediately instead of retried",async()=>{
+  const unsupportedPayload={...payload,id:"worker-unsupported-event",payload:{...payload.payload,type:"account"}};
+  const inbox=new MemoryInbox();
+  const event=normalizeAvitoWebhookEvent(unsupportedPayload,cryptoConfig,"2026-12-23T10:00:00.000Z")!;
+  await inbox.accept(event);
+  const conversations=new MemoryConversationStore();
+  const handler=new AvitoWebhookConversationHandler({
+    async chatMessages(){throw new Error("unsupported events must not call Avito");},
+  },conversations,{
+    avitoAccountId:321,referenceHmacKey:cryptoConfig.referenceHmacKey,
+    encryptionKey:cryptoConfig.encryptionKey,encryptionKeyVersion:cryptoConfig.encryptionKeyVersion,
+  });
+  const inboxWorker=new AvitoWebhookInboxWorker(inbox,cryptoConfig.encryptionKey,{
+    now:()=>new Date("2026-12-23T10:00:01.000Z"),
+  });
+  const worker=new AvitoWebhookConversationWorker(inboxWorker,handler);
+  const result=await worker.processBatch({owner:"123e4567-e89b-42d3-a456-426614174000",limit:10});
+  assert.deepEqual(result,{claimed:1,processed:0,retried:0,deadLettered:1,leaseLost:0});
+  const saved=[...inbox.events.values()][0]!;
+  assert.equal(saved.status,"DEAD_LETTER");
+  assert.equal(saved.attempts,1);
+  assert.equal(saved.lastErrorCode,"WEBHOOK_EVENT_UNSUPPORTED");
+  assert.equal(conversations.conversations.size,0);
+});

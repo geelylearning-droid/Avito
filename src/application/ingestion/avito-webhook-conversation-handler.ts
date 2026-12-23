@@ -7,7 +7,7 @@ import {
   avitoMessageReferenceHash,
   persistAvitoConversationPage,
 } from "./avito-conversation-persistence-adapter.js";
-import type { AvitoWebhookInboxEvent } from "./avito-webhook-inbox.js";
+import { AvitoWebhookPermanentError, type AvitoWebhookInboxEvent } from "./avito-webhook-inbox.js";
 
 const PAGE_SIZE=100;
 const MAX_OFFSET=1000;
@@ -91,8 +91,11 @@ export class AvitoWebhookConversationHandler {
     const envelope=asObject(input.payload);
     const payload=asObject(envelope?.payload);
     const value=asObject(payload?.value);
-    if(!payload||payload.type!=="message"||!value||typeof value.chat_id!=="string"||!value.chat_id.trim()) {
-      throw new Error("Avito webhook message payload is invalid or unsupported");
+    if(!payload||!value||typeof value.chat_id!=="string"||!value.chat_id.trim()) {
+      throw new Error("Avito webhook message payload is invalid");
+    }
+    if(payload.type!=="message") {
+      throw new AvitoWebhookPermanentError("WEBHOOK_EVENT_UNSUPPORTED","Avito webhook event type is unsupported");
     }
     const accountId=positiveInteger(value.user_id);
     if(!accountId||accountId!==this.config.avitoAccountId||accountId!==input.metadata.avitoAccountId) {
@@ -111,7 +114,7 @@ export class AvitoWebhookConversationHandler {
     const chatType=value.chat_type;
     if(chatType!==undefined&&chatType!==null&&
         !["u2i","u2u","a2u"].includes(String(chatType))) {
-      throw new Error("Avito webhook chat type is unsupported");
+      throw new AvitoWebhookPermanentError("WEBHOOK_CHAT_TYPE_UNSUPPORTED","Avito webhook chat type is unsupported");
     }
     const rawItemId=value.item_id;
     const itemId=positiveInteger(rawItemId);
