@@ -89,7 +89,6 @@ async function main():Promise<void> {
         process.stdout.write(JSON.stringify({
           event:"avito_conversation_sync_run",
           status:result.status,
-          chatsRequested:result.chatsRequested,
           chatsReceived:result.chatsReceived,
           messagesReceived:result.messagesReceived,
           messagesInserted:result.messagesInserted,
