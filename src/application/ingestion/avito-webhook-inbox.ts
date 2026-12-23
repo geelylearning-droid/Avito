@@ -196,6 +196,7 @@ export class AvitoWebhookInboxWorker {
       owner:input.owner,now:claimedAt,
       leaseExpiresAt:new Date(Date.parse(claimedAt)+leaseMs).toISOString(),
       limit:Math.min(input.limit,concurrency),
+      ...(this.options.avitoAccountId===undefined?{}:{avitoAccountId:this.options.avitoAccountId}),
     });
     let processed=0,retried=0,deadLettered=0,leaseLost=0;
 
