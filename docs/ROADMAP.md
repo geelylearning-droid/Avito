@@ -9,6 +9,14 @@ The architecture audit and adoption plan are in [Avito MCP reuse audit](AVITO_MC
 
 First adoption slice is offline/read-only: prove the gateway with fake MCP fixtures/demo, then connect listing inventory/statistics, Autoload schema/report reads and buyer-chat reads. No live Avito API calls, mutation, publishing, OpenAI API calls, merge or deployment without explicit owner approval. Do not treat the existence of an MCP tool as proof that the agency account has the corresponding permission.
 
+## Active Avito MCP integration checkpoint — 2026-12-23
+
+**Unified inventory + statistics read sync:** implemented in [PR #380](https://github.com/geelylearning-droid/Avito/pull/380), branch `integration/mcp-runtime-vas-cutover-2026-12-23`. The candidate adds `npm run avito:read-sync`, a single read-only MCP runtime coordinating the existing inventory snapshot and statistics sync pipelines. Inventory and stats retain their existing persistence and run records; no duplicate store or migration was introduced. Stage failures are isolated, optional tool absence skips only the affected stage, and an account-scoped PostgreSQL session advisory lock prevents overlapping runs for the same Avito account.
+
+Latest code HEAD at checkpoint: `a1456eaa3f48134c86bf59bc59920d8179ab0ab1`. CI [#7171](https://github.com/geelylearning-droid/Avito/actions/runs/51329257374) passed on that exact SHA (repository sanity, TypeScript, MCP offline health check and full test suite). PR remains Draft/open, not merged or deployed. Tests cover success, each stage failing independently, and missing-tool isolation.
+
+**Next gate:** expose the existing inventory observations and metric windows through one read-only Content Studio analytics/status surface. It must distinguish freshness, incomplete inventory snapshots, skipped tools and failed stages; do not copy provider data into a second canonical listing store. No live Avito account calls, publication/upload, outbound messages, paid operations, CRM dependency, production migrations or deployment without separate authorization.
+
 ## Active execution checkpoint — 2026-12-22
 
 **Last verified code-bearing main baseline (before documentation-only checkpoint commits):** 71c8fa482b2f11d26ae790804b29b145150795e1. Its CI [50798753037](https://github.com/geelylearning-droid/Avito/actions/runs/50798753037) and Security scan [50798752983](https://github.com/geelylearning-droid/Avito/actions/runs/50798752983) both completed successfully on this exact SHA. This is the latest verified main checkpoint; it is not the latest feature implementation.
