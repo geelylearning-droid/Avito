@@ -104,6 +104,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
     assert.ok(expectedFiles.includes("0068_avito_conversations.sql"));
     assert.ok(expectedFiles.includes("0069_avito_conversation_identifier_envelopes.sql"));
     assert.ok(expectedFiles.includes("0070_avito_conversation_identifier_envelope_constraints.sql"));
+    assert.ok(expectedFiles.includes("0071_avito_webhook_inbox.sql"));
+    assert.ok(expectedFiles.includes("0072_avito_conversation_history_completeness.sql"));
 
     const first = await runMigrations(url);
     assert.equal(first.code, 0, "fresh-database migration run failed:\n" + first.output);
