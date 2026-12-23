@@ -161,4 +161,20 @@ test("batch results provide a read-only XML category picker and download only a 
   assert.ok(source.includes('if(!data.complete||typeof data.xml!=="string")'));
   assert.ok(source.includes('link.download="avito-batch-"+batchId+".xml"'));
   assert.ok(source.includes("Только предпросмотр: не опубликовано."));
+
+  const categoryLoadStart = source.indexOf("async function passportLoadBatchXmlCategories(container)");
+  const previewStart = source.indexOf("async function passportPreviewBatchXml(button)", categoryLoadStart);
+  const categoryLoad = source.slice(categoryLoadStart, previewStart);
+  const previewEnd = source.indexOf("const passportCopyResults", previewStart);
+  const preview = source.slice(previewStart, previewEnd);
+  assert.ok(categoryLoad.includes("previewButton.disabled=true;"), "preview remains disabled until a leaf category is selected");
+  assert.ok(categoryLoad.includes("host.replaceChildren();"), "a category reload clears stale selectors");
+  assert.ok(categoryLoad.includes("catch(error){"), "category-fetch errors are shown without terminating the page workflow");
+  assert.ok(categoryLoad.includes("status.textContent=error instanceof Error?error.message"), "category-fetch failures are visible to the operator");
+  assert.ok(source.includes("await passportLoadBatchXmlCategories(container);return;"), "the delegated category button can invoke the loader again after a failure");
+  assert.ok(preview.includes("if(!data.complete||typeof data.xml!==\"string\")"), "incomplete previews never reach the download path");
+  assert.ok(preview.includes("details.textContent=issues.slice(0,12)"), "per-lot validation errors and warnings remain visible");
+  assert.ok(preview.includes("finally{button.disabled=false;}"), "preview can be retried after a network or validation error");
+  assert.ok(preview.includes("link.click();"), "a file is downloaded only on the complete-preview branch");
+  assert.ok(!categoryLoad.includes("innerHTML")&&!preview.includes("innerHTML"), "untrusted category names and validation messages are rendered as text");
 });
