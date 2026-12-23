@@ -42,3 +42,12 @@ test("dedicated webhook worker checks all required conversation persistence sche
   assert.match(source,/SELECT id,history_complete FROM avito_conversations LIMIT 0/);
   assert.match(source,/SELECT id FROM avito_conversation_messages LIMIT 0/);
 });
+
+
+test("dedicated webhook worker validates the MCP profile ID before starting the sidecar",async()=>{
+  const entry=fileURLToPath(new URL("../scripts/avito-webhook-worker.ts",import.meta.url));
+  const source=await readFile(entry,"utf8");
+  assert.match(source,/AVITO_MCP_PROFILE_ID must be a positive safe integer/);
+  assert.match(source,/!\/\^\\d\+\$\//);
+  assert.match(source,/Number\.isSafeInteger\(Number\(profileId\)\)/);
+});
