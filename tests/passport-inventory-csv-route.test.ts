@@ -22,6 +22,9 @@ test("CSV/XLSX inventory import endpoint is behind authentication and requires a
   assert.ok(body.includes("store.saveVersion"));
   assert.ok(body.includes("rawArtifacts: [{ artifactId: result.artifactId, content: bytes"));
   assert.ok(body.includes("result.errors"));
+  assert.ok(body.includes("changedLotIds: result.changedLotIds"));
+  assert.ok(body.includes("unchangedLotIds: result.unchangedLotIds"));
+  assert.ok(body.includes("unchangedLots: result.unchangedLots"));
 });
 
 test("passport artifact store verifies and persists immutable CSV and XLSX bytes", () => {
@@ -42,6 +45,9 @@ test("inventory import UI exposes CSV/XLSX upload and warns that rows do not pro
   assert.ok(server.includes("не подтверждает право агентства на продажу"));
   assert.ok(server.includes("подтверждены владельцем загрузки"));
   assert.ok(server.includes("автор, дата и исходные ячейки сохраняются"));
+  assert.ok(server.includes("Квартиры с изменениями (для выборочной регенерации)"));
+  assert.ok(server.includes("data.changedLotIds"));
+  assert.ok(server.includes("data.unchangedLots"));
   assert.ok(server.includes("Введите публичную ссылку на страницу ЖК или проекта."));
   assert.ok(!server.includes("Все импортированные факты имеют статус «кандидат»"));
   assert.ok(server.includes("/inventory-file"));
