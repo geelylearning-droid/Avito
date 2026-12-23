@@ -2009,9 +2009,9 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           assert.equal(review.reviewed, true);
           assert.equal(review.versionId, item.variants[0]!.id);
           assert.equal(review.complianceStatus, "PASSED",
-            "the synthetic copy should pass the real automated content review");
+            "the synthetic copy should pass the real automated content review: " + JSON.stringify(review));
           assert.equal(review.newBuildAcceptance?.status, "READY",
-            "the synthetic copy should pass New Build Acceptance");
+            "the synthetic copy should pass New Build Acceptance: " + JSON.stringify(review));
           assert.equal(review.xmlEligible, true);
         }
 
