@@ -96,9 +96,9 @@ async function main():Promise<void> {
           messagesAlreadyPresent:result.messagesAlreadyPresent,
           nextDelayMs,
           errorCode:result.errorCode??null,
-        })+"\\n");
+        })+"\n");
       } catch {
-        process.stderr.write(JSON.stringify({event:"avito_conversation_sync_run_failed",errorCode:"CONVERSATION_SYNC_RUN_FAILED"})+"\\n");
+        process.stderr.write(JSON.stringify({event:"avito_conversation_sync_run_failed",errorCode:"CONVERSATION_SYNC_RUN_FAILED"})+"\n");
       }
       if(!stopping)await sleep(nextDelayMs);
     }
