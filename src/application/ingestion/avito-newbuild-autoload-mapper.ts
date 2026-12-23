@@ -70,25 +70,26 @@ export function mapNewBuildLotToAvitoAutoloadRecord(input:MapNewBuildLotToAvitoI
   const values:Record<string,unknown>={};
   const origins=new Map<string,{value:unknown;source:string}>();
   const factKeysUsed:string[]=[];
-  const addValue=(tag:string,value:unknown,source:string)=>{
+  const addValue=(tag:string,value:unknown,source:string):boolean=>{
     if(!schemaTags.has(tag)&&!["Id","Category","Images"].includes(tag)) {
       warnings.push(issue("FIELD_MAPPING_NOT_IN_CATEGORY",tag,"Mapped value has no matching XML field in the selected Avito category"));
-      return;
+      return false;
     }
     const prior=origins.get(tag);
     if(prior&&JSON.stringify(prior.value)!==JSON.stringify(value)) {
       errors.push(issue("FIELD_MAPPING_CONFLICT",tag,"Conflicting sources map different values to the same Avito field"));
-      return;
+      return false;
     }
     origins.set(tag,{value,source});
     values[tag]=value;
+    return true;
   };
 
   addValue("Title",input.title,"generated_copy");
   addValue("Description",input.description,"generated_copy");
   if(schemaTags.has("City")&&input.profile.city.trim())addValue("City",input.profile.city,"passport_complex");
   if(schemaTags.has("NewDevelopmentName")&&input.profile.complexName.trim())addValue("NewDevelopmentName",input.profile.complexName,"passport_complex");
-  for(const [tag,value] of Object.entries(input.configuredValues??{}))addValue(tag,value,"owner_config");
+  for(const [tag,value] of Object.entries(input.configuredValues??{})) {
 
   const facts:Array<{fact:NewBuildFact;sourceScope:"LOT"|"BUILDING"|"COMPLEX"}>=[];
   for(const fact of lot.facts) {
@@ -98,10 +99,10 @@ export function mapNewBuildLotToAvitoAutoloadRecord(input:MapNewBuildLotToAvitoI
   if(lot.buildingId) {
     for(const group of input.profile.buildingFacts??[]) {
       if(group.buildingId!==lot.buildingId)continue;
-      for(const fact of group.facts)if(isValidApplicability(fact,lot.id,"BUILDING"))facts.push({fact,sourceScope:"BUILDING"});
+      for(const fact of group.facts) {
     }
   }
-  for(const fact of input.profile.complexFacts)if(isValidApplicability(fact,lot.id,"COMPLEX"))facts.push({fact,sourceScope:"COMPLEX"});
+  for(const fact of input.profile.complexFacts) {
 
   for(const {fact,sourceScope} of facts) {
     const tag=FACT_TAGS[fact.key]??(fact.key.startsWith("avito.")?fact.key.slice("avito.".length):undefined);
@@ -114,8 +115,7 @@ export function mapNewBuildLotToAvitoAutoloadRecord(input:MapNewBuildLotToAvitoI
       warnings.push(issue("FACT_VALUE_UNUSABLE",tag,"A passport fact without a usable value was excluded from the Avito feed"));
       continue;
     }
-    addValue(tag,fact.value,sourceScope+":"+fact.key);
-    factKeysUsed.push(fact.key);
+    if(addValue(tag,fact.value,sourceScope+":"+fact.key))factKeysUsed.push(fact.key);
   }
 
   const record:AvitoAutoloadXmlFeedRecord={
