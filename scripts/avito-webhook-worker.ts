@@ -44,7 +44,7 @@ async function main():Promise<void> {
 
   const pool=new Pool({connectionString:databaseUrl,max:Math.max(4,concurrency+1),connectionTimeoutMillis:10_000});
   pool.on("error",()=>{
-    process.stderr.write(JSON.stringify({event:"avito_webhook_database_pool_error",errorCode:"DATABASE_POOL_CLIENT_ERROR"})+"\\n");
+    process.stderr.write(JSON.stringify({event:"avito_webhook_database_pool_error",errorCode:"DATABASE_POOL_CLIENT_ERROR"})+"\n");
   });
   const sidecarEntry=createRequire(import.meta.url).resolve("avito-mcp");
   const sidecar=new AvitoMcpSidecar({
