@@ -283,14 +283,24 @@ test("derives evidenced nearby destinations from passport facts only when walkin
   const profile = buildComplexMarketingProfile(input, {
     nearbyDestinations: deriveNearbyDestinationsFromPassportFacts(input),
   });
-  assert.deepEqual(profile.nearbyDestinations, [{
-    id: "destination-fact-park",
-    name: "Парк Победы",
-    category: "PARK",
-    walkingMinutes: 8,
-    routeBasis: "OWNER_SUPPLIED",
-    sourceFactIds: ["fact-park"],
-  }]);
+  assert.deepEqual(profile.nearbyDestinations, [
+    {
+      id: "destination-fact-school",
+      name: "Школа",
+      category: "SCHOOL",
+      walkingMinutes: 6,
+      routeBasis: "OWNER_SUPPLIED",
+      sourceFactIds: ["fact-school"],
+    },
+    {
+      id: "destination-fact-park",
+      name: "Парк Победы",
+      category: "PARK",
+      walkingMinutes: 8,
+      routeBasis: "OWNER_SUPPLIED",
+      sourceFactIds: ["fact-park"],
+    },
+  ]);
   assert.ok(profile.advantages.some(item => item.title === "Парк Победы — примерно 8 мин пешком"));
   assert.equal(profile.advantages.some(item => item.title.includes("Поликлиника")), false);
 });
