@@ -19,6 +19,7 @@
     "content:doctor": "tsx scripts/check-content-studio-db.ts",
     "avito:mcp:check": "tsx scripts/check-avito-mcp-sidecar.ts",
     "avito:webhook-worker": "tsx scripts/avito-webhook-worker.ts",
+    "avito:conversation-sync-worker": "tsx scripts/avito-conversation-sync-worker.ts",
     "avito:encryption-key-audit": "tsx scripts/audit-avito-encryption-key-usage.ts",
     "avito:retention-review": "tsx scripts/review-avito-retention-age.ts"
   },

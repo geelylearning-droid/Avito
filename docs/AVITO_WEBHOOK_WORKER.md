@@ -121,3 +121,20 @@ npm run avito:encryption-key-audit
 The command requires `DATABASE_URL`, opens a PostgreSQL `READ ONLY` transaction and reports row counts grouped by key version for conversation ID envelopes, message ID envelopes, encrypted message bodies and webhook inbox payloads. It does not select ciphertext, provider identifiers, account IDs, message content or key material; it does not decrypt, re-encrypt, delete or mutate records.
 
 A `<missing>` key-version group indicates legacy/incomplete envelope metadata and must be investigated before any key retirement. A zero count for an old version is only one prerequisite: verify schema coverage, backups and successful reads with the active keyring as part of a separately reviewed rotation procedure. The report never authorizes retirement by itself. Keep the HMAC key stable.
+
+
+## Optional conversation history reconciliation worker
+
+A separate, optional read-only worker can periodically reconcile conversations that were created from webhook events or whose provider history was previously truncated:
+
+```sh
+npm run avito:conversation-sync-worker
+```
+
+It is disabled unless `AVITO_CONVERSATION_SYNC_WORKER_ENABLED=true`. Configure it with the same `DATABASE_URL`, `AVITO_USER_ID`, Avito credentials, and exact same HMAC/encryption key material as the webhook worker. It requires the conversation and sync-state migrations to be applied before startup. It does not run migrations.
+
+The worker performs an account-wide read-only conversation sync immediately at startup and then repeats at `AVITO_CONVERSATION_SYNC_INTERVAL_MS` (default 24 hours; accepted range 60 seconds–7 days). Webhooks remain the primary near-real-time path; the periodic sync is a recovery/backfill safety net. Incomplete conversations are scanned past known message overlap and become complete only when the provider returns a short final page. If the final supported offset is still full, the conversation remains incomplete and the sync reports `MESSAGE_HISTORY_LIMIT_REACHED`.
+
+The worker uses a PostgreSQL account-level lease so only one sync process owns an account at a time. `AVITO_CONVERSATION_SYNC_LEASE_MS` defaults to 120 seconds and is renewed during pagination. Logs contain aggregate counts and bounded status/error codes only. No chat IDs, message content, buyer identities or credentials are logged.
+
+This worker is not enabled or deployed by this PR. Starting it with the enable flag causes read-only Avito Messenger list/history calls; no message-send, mark-read, webhook-subscription, listing-write, Autoload upload, CRM or paid operation is exposed.

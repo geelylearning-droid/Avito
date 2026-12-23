@@ -1,4 +1,3 @@
-import { createRequire } from "node:module";
 import { Pool } from "pg";
 import { AvitoWebhookConversationScheduler } from "../src/application/ingestion/avito-webhook-conversation-scheduler.js";
 import { AvitoWebhookConversationWorker } from "../src/application/ingestion/avito-webhook-conversation-worker.js";
@@ -7,9 +6,7 @@ import { AvitoWebhookInboxWorker } from "../src/application/ingestion/avito-webh
 import { loadAvitoConversationCryptoConfig } from "../src/application/ingestion/avito-conversation-crypto-config.js";
 import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
 import { PostgresAvitoWebhookInboxStore } from "../src/infrastructure/db/postgres-avito-webhook-inbox-store.js";
-import { loadAvitoConfig } from "../src/integrations/avito/config.js";
-import { AvitoMcpSidecar } from "../src/integrations/avito/mcp-sidecar.js";
-import { AvitoMcpReadClient } from "../src/integrations/avito/mcp-read-client.js";
+import { startAvitoMcpMessengerRuntime } from "../src/integrations/avito/mcp-messenger-runtime.js";
 
 function required(name:string):string {
   const value=process.env[name]?.trim();
@@ -34,8 +31,6 @@ async function main():Promise<void> {
   const databaseUrl=required("DATABASE_URL");
   const accountId=Number(required("AVITO_USER_ID"));
   if(!Number.isSafeInteger(accountId)||accountId<=0)throw new Error("AVITO_USER_ID must be a positive safe integer");
-  const profileId=(process.env.AVITO_MCP_PROFILE_ID?.trim()||String(accountId));
-  const avitoConfig=loadAvitoConfig();
   const crypto=loadAvitoConversationCryptoConfig();
   const batchSize=positiveInteger("AVITO_WEBHOOK_WORKER_BATCH_SIZE",10,100);
   const concurrency=positiveInteger("AVITO_WEBHOOK_WORKER_CONCURRENCY",3,20);
@@ -46,19 +41,7 @@ async function main():Promise<void> {
   pool.on("error",()=>{
     process.stderr.write(JSON.stringify({event:"avito_webhook_database_pool_error",errorCode:"DATABASE_POOL_CLIENT_ERROR"})+"\n");
   });
-  const sidecarEntry=createRequire(import.meta.url).resolve("avito-mcp");
-  const sidecar=new AvitoMcpSidecar({
-    command:process.execPath,
-    args:[sidecarEntry],
-    env:{
-      Client_id:avitoConfig.clientId,
-      Client_secret:avitoConfig.clientSecret,
-      Profile_id:profileId,
-      AVITO_ENV_FILE:process.platform==="win32"?"NUL":"/dev/null",
-    },
-    requestTimeoutMs:15_000,
-    shutdownTimeoutMs:2_000,
-  });
+  let runtime:Awaited<ReturnType<typeof startAvitoMcpMessengerRuntime>>|undefined;
 
   let scheduler:AvitoWebhookConversationScheduler|undefined;
   let monitor:ReturnType<typeof setInterval>|undefined;
@@ -70,7 +53,7 @@ async function main():Promise<void> {
     shutdownPromise=(async()=>{
       if(monitor)clearInterval(monitor);
       try{await scheduler?.stop();}catch{/* shutdown continues */}
-      try{await sidecar.close();}catch{/* shutdown continues */}
+      try{await runtime?.close();}catch{/* shutdown continues */}
       try{await pool.end();}catch{/* shutdown continues */}
       process.exitCode=exitCode;
       resolveStopped();
@@ -85,13 +68,8 @@ async function main():Promise<void> {
 
     // MCP initialize/tools/list is local stdio negotiation. No Avito account
     // endpoint is called until the scheduler claims an actual inbox event.
-    await sidecar.start();
-    const tools=await sidecar.listTools();
-    if(!tools.some(tool=>tool.name==="messenger_get_messages_v3")) {
-      throw new Error("Pinned Avito MCP sidecar does not expose messenger_get_messages_v3");
-    }
-
-    const readClient=new AvitoMcpReadClient(sidecar);
+    runtime=await startAvitoMcpMessengerRuntime(process.env,["messenger_get_messages_v3"]);
+    const readClient=runtime.client;
     const conversationStore=new PostgresAvitoConversationStore(pool);
     const inboxStore=new PostgresAvitoWebhookInboxStore(pool);
     const handler=new AvitoWebhookConversationHandler(readClient,conversationStore,{
@@ -125,7 +103,7 @@ async function main():Promise<void> {
     process.once("SIGTERM",()=>{void shutdown(0);});
     process.once("SIGINT",()=>{void shutdown(0);});
     monitor=setInterval(()=>{
-      if(!sidecar.isRunning()) {
+      if(!runtime?.sidecar.isRunning()) {
         process.stderr.write(JSON.stringify({event:"avito_mcp_sidecar_unavailable",action:"worker_shutdown"})+"\n");
         void shutdown(1);
       }
