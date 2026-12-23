@@ -1735,12 +1735,58 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         // Exercise the durable batch HTTP path against the same persisted passport.
         // Duplicate input is reported but must not generate a second draft; every lot
         // must use only its own facts plus explicitly applicable parent-scope facts.
+        const passportBeforeBatch = await passportStore.getLatestVersion(multiPhasePassportId);
+        assert.equal(passportBeforeBatch?.version, 8);
+        const lotTwoAreaEvidence = {
+          id: "evidence-area-lot-two",
+          sourceId,
+          locatorKind: "MANUAL_CONFIRMATION" as const,
+          locator: "lot/2-202/area",
+          excerpt: "Квартира 2-202 — площадь 43,1 м².",
+        };
+        const lotTwoAreaFact = {
+          id: "fact-area-lot-two",
+          factKey: "lot.total_area",
+          scope: "LOT" as const,
+          subjectId: lotTwoId,
+          rawValue: "43,1 м²",
+          normalizedValue: 43.1,
+          unit: "m²",
+          sourceId,
+          evidenceId: lotTwoAreaEvidence.id,
+          status: "VERIFIED" as const,
+          extractionMethod: "MANUAL" as const,
+          confidence: 1,
+          observedAt: reviewedAt,
+          reviewedBy: "manager-acceptance",
+          reviewedAt,
+        };
+        const batchPassportVersion: PropertyPassportVersion = {
+          id: "multi-phase-version-9-" + randomUUID(),
+          passportId: multiPhasePassportId,
+          version: 9,
+          status: "DRAFT",
+          snapshot: {
+            ...passportBeforeBatch!.snapshot,
+            evidence: [...passportBeforeBatch!.snapshot.evidence, lotTwoAreaEvidence],
+            facts: [...passportBeforeBatch!.snapshot.facts, lotTwoAreaFact],
+          },
+          createdAt: new Date().toISOString(),
+          createdBy: "manager-acceptance",
+        };
+        const savedBatchPassport = await passportStore.saveVersion({
+          version: batchPassportVersion,
+          rawArtifacts: [],
+        });
+        assert.equal(savedBatchPassport.validation.status, "VALID",
+          "the second lot's own area fact must be persisted as a valid immutable passport version");
+
         const batchStartResponse = await fetch(studioUrl + "/api/property-passport/batch-draft", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             passportId: multiPhasePassportId,
-            expectedPassportVersion: 8,
+            expectedPassportVersion: 9,
             selectedLotIds: [lotOneId, lotTwoId, lotOneId],
             constructionStage: "UNDER_CONSTRUCTION",
             buyerBrief: { primaryGoal: "Сопоставить подтверждённые характеристики каждой квартиры." },
@@ -1774,11 +1820,11 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           await new Promise(resolve => setTimeout(resolve, 50));
         }
         assert.ok(batchStatusBody, "the batch worker must produce a persisted status");
-        assert.equal(batchStatusBody.passportVersion, 8,
+        assert.equal(batchStatusBody.passportVersion, 9,
           "the batch must remain pinned to the exact immutable passport version");
         assert.equal(batchStatusBody.requestedCount, 3);
         assert.equal(batchStatusBody.uniqueCount, 2);
-        assert.equal(batchStatusBody.counts.GENERATED, 2);
+        assert.equal(batchStatusBody.counts.GENERATED, 2, JSON.stringify(batchStatusBody));
         assert.equal(batchStatusBody.counts.BLOCKED, 0);
         assert.equal(batchStatusBody.counts.FAILED, 0);
         assert.equal(batchStatusBody.counts.PENDING, 0);
@@ -1801,7 +1847,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           }>;
         };
         assert.equal(batchResultsBody.passportId, multiPhasePassportId);
-        assert.equal(batchResultsBody.passportVersion, 8);
+        assert.equal(batchResultsBody.passportVersion, 9);
         assert.equal(batchResultsBody.constructionStage, "UNDER_CONSTRUCTION");
         assert.equal(batchResultsBody.totalCount, 2);
         assert.deepEqual(batchResultsBody.results.map(item => item.lotId).sort(), [lotOneId, lotTwoId].sort());
@@ -1813,9 +1859,11 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           assert.ok(primary.title.trim());
           assert.ok(primary.description.trim());
           if (item.lotId === lotOneId) {
-            assert.ok(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area"),
-              "lot 1 must retain its own verified area claim");
+            assert.ok(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area" && /42,6/.test(claim.claim)),
+              "lot 1 must retain its own verified 42.6 m² area claim");
           } else {
+            assert.ok(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area-lot-two" && /43,1/.test(claim.claim)),
+              "lot 2 must use its own verified 43.1 m² area claim");
             assert.equal(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area"), false,
               "lot 2 must never inherit lot 1's area fact");
             assert.equal(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-elevators"), false,
@@ -1832,7 +1880,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           const persistedBatchDraft = lotHistory.versions.find(version => version.id === primary.id);
           assert.ok(persistedBatchDraft, "the batch result must be present in the selected lot's durable version history");
           assert.equal(persistedBatchDraft?.generator?.passportId, multiPhasePassportId);
-          assert.equal(persistedBatchDraft?.generator?.passportVersion, 8);
+          assert.equal(persistedBatchDraft?.generator?.passportVersion, 9);
           assert.equal(persistedBatchDraft?.generator?.selectedLotId, item.lotId);
           assert.equal(persistedBatchDraft?.generator?.constructionStage, "UNDER_CONSTRUCTION");
           assert.equal(persistedBatchDraft?.generator?.provider, "test",
@@ -1846,8 +1894,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             "the owner-selected complex presentation must flow to every explicitly applicable lot");
           assert.equal(batchOffer?.[0]?.title, "Подробная презентация ЖК");
           assert.equal(batchOffer?.[0]?.deliverableSummary, "Планировки, инфраструктура и условия покупки");
-          assert.equal(batchOffer?.[0]?.operationalEvidence?.passportVersionId, offerAttachBody.version.id);
-          assert.equal(batchOffer?.[0]?.operationalEvidence?.passportVersion, 8);
+          assert.equal(batchOffer?.[0]?.operationalEvidence?.passportVersionId, batchPassportVersion.id);
+          assert.equal(batchOffer?.[0]?.operationalEvidence?.passportVersion, 9);
           assert.equal(batchOffer?.[0]?.operationalEvidence?.passportArtifactId, offerArtifact.id);
         }
 
