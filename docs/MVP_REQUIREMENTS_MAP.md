@@ -9,7 +9,7 @@
 | Inventory intake up to 500 lots with stable identity and source evidence | #379 integration branch (includes earlier intake work) | Representative CSV/XLSX fixture; idempotent re-import; row-level quarantine |
 | Passport and exact lot/building lineage | Existing passport model and #379 integration branch | Approved immutable passport version is pinned through generation/export |
 | Buyer context and listing copy | Existing copywriter/skills and #379 | Fact-grounded listing, buyer-specific argument, owner-selected lead magnet and explicit CTA |
-| Durable batch generation | #379 | Per-lot outcomes, idempotency, retry/restart recovery and no cross-lot leakage |
+| Durable batch generation | #379 plus retry recovery in #392 HEAD `5cf0902` | PostgreSQL-backed retry after `PARTIAL`/`FAILED` restart, maximum three attempts per lot, idempotency and no cross-lot leakage; integrated HTTP/operator acceptance remains outstanding |
 | Read-only Avito/Autoload schema foundation | #380 | Exact category contract and fail-closed handling; no assumed account permission |
 | Deterministic batch XML preview | #392 | XML tied to exact passport/draft versions; invalid lot isolated; safe retry |
 | Actual publication | Not in current acceptance scope | Requires verified feed/hosting contract, account authorization and explicit approval |

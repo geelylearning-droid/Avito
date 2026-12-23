@@ -4,7 +4,7 @@
 
 ## Current product priority
 
-Complete one offline, synthetic-data, end-to-end bulk workflow: inventory intake → immutable approved passport and exact lot lineage → existing copywriter with buyer context and owner-selected lead magnet/CTA → durable per-lot drafts/checkpoints → deterministic fail-closed XML preview. Include a failed lot and safe retry/recovery. The current implementation path is #379 → #380 → #392; no competing architecture or parallel PR stream.
+Complete one offline, synthetic-data, end-to-end bulk workflow: inventory intake → immutable approved passport and exact lot lineage → existing copywriter with buyer context and owner-selected lead magnet/CTA → durable per-lot drafts/checkpoints → deterministic fail-closed XML preview. Include a failed lot and safe retry/recovery. Failed lots now receive bounded automatic retries (maximum three attempts per lot), verified by PostgreSQL integration tests; the full browser/HTTP operator journey remains unverified. The current implementation path is #379 → #380 → #392; no competing architecture or parallel PR stream.
 
 XML preview is not publication. Feed hosting, account authorization, Autoload mutation/upload and item-level live reconciliation remain gated by verified platform contract, account permission and explicit owner authorization. No Render, CRM, paid infrastructure, live Avito/OpenAI calls, browser automation or deployment.
 

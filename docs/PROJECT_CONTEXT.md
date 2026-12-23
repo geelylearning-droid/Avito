@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | [#379](https://github.com/geelylearning-droid/Avito/pull/379) | `integration/content-studio-mvp-2026-12-22` | `a41afbebaece2c7c80e980b249132328591afaea` | `main` at `83f231f0fad8ca10ce502d927576864344b5dbd5` | CI [51406872233](https://github.com/geelylearning-droid/Avito/actions/runs/51406872233) success; Security [51406872213](https://github.com/geelylearning-droid/Avito/actions/runs/51406872213) success |
 | [#380](https://github.com/geelylearning-droid/Avito/pull/380) | `integration/mcp-runtime-vas-cutover-2026-12-23` | `b5468e2a5a2425b0e4618c74a5d507967e67df3e` | #379 branch at `a41afbebaece2c7c80e980b249132328591afaea` | CI [51409052328](https://github.com/geelylearning-droid/Avito/actions/runs/51409052328) success |
-| [#392](https://github.com/geelylearning-droid/Avito/pull/392) | `feature/avito-autoload-batch-preview-2026-12-23` | `2020d2d220f64076891581e669104ea9f0944383` | #380 branch at `b5468e2a5a2425b0e4618c74a5d507967e67df3e` | CI [51436786514](https://github.com/geelylearning-droid/Avito/actions/runs/51436786514) success |
+| [#392](https://github.com/geelylearning-droid/Avito/pull/392) | `feature/avito-autoload-batch-preview-2026-12-23` | `5cf09026e57c60ff04b348de1a862021f09e6d23` | #380 branch at `b5468e2a5a2425b0e4618c74a5d507967e67df3e` | CI [51439413549](https://github.com/geelylearning-droid/Avito/actions/runs/51439413549) success; 1,642 passed, 1 skipped, 0 failed |
 
 All three PRs are open Draft candidates, not merged and not deployed. Green CI proves only the checks run; browser/operator acceptance, live database behavior, live model quality, Avito authorization and actual publication remain unverified.
 
@@ -22,13 +22,17 @@ All three PRs are open Draft candidates, not merged and not deployed. Green CI p
 - #352/#353/#361 are overlapping buyer-intelligence/profile candidates, not parallel active MVP work. #228 is a competing architecture candidate. #365/#375 are supporting Autoload research/adapters; reuse only where the current chain demonstrably lacks a required capability.
 - Conversations PRs #381–#386 remain frozen; CRM, automated replies/messaging, advanced analytics/CPQL, A/B testing, autonomous promotion/budget optimization, and new discovery-source expansion remain deferred.
 
+### Latest implementation evidence
+
+The bounded retry implementation is in #392 HEAD `5cf09026e57c60ff04b348de1a862021f09e6d23`: `PARTIAL`/`FAILED` runs with retryable failed lots are recovered by the existing background scan; each lot is capped at three attempts, and successful/blocked checkpoints are preserved. CI run [51439413549](https://github.com/geelylearning-droid/Avito/actions/runs/51439413549) passed (1,642 passed, 1 skipped, 0 failed). This verifies code and automated tests, not a full browser/HTTP operator acceptance.
+
 ### Immediate product acceptance target
 
 Prove one deterministic offline path using synthetic fixtures:
 1. import a representative inventory file and preserve source evidence/stable lot identity;
 2. create/use the correct approved immutable passport and exact lot/building lineage;
 3. generate a listing using the existing copywriter, buyer context and owner-selected lead magnet/CTA;
-4. persist drafts and per-lot outcomes with idempotent retry/restart recovery;
+4. persist drafts and per-lot outcomes with idempotent restart recovery; failed lots now receive bounded automatic retries (maximum three attempts per lot);
 5. create a deterministic, fail-closed XML preview tied to the exact passport and draft versions;
 6. include one invalid lot and prove it is isolated without corrupting successful lots; retry safely.
 
