@@ -241,13 +241,13 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         id: "00000000-0000-4000-8000-000000000068", avitoAccountId: 123456, startedAt: leaseNow,
       });
       assert.equal(await conversationStore.claimSyncLease({
-        avitoAccountId: 123456, owner: "sync-run-a", now: leaseNow, expiresAt: "2026-12-23T10:05:00.000Z",
+        avitoAccountId: 123456, owner: "00000000-0000-4000-8000-000000000068", now: leaseNow, expiresAt: "2026-12-23T10:05:00.000Z",
       }), true);
       assert.equal(await conversationStore.claimSyncLease({
-        avitoAccountId: 123456, owner: "sync-run-b", now: leaseNow, expiresAt: "2026-12-23T10:05:00.000Z",
+        avitoAccountId: 123456, owner: "00000000-0000-4000-8000-000000000069", now: leaseNow, expiresAt: "2026-12-23T10:05:00.000Z",
       }), false, "a concurrent sync owner must not steal an active lease");
       assert.equal(await conversationStore.completeSync({
-        avitoAccountId: 123456, owner: "sync-run-a", completedAt: "2026-12-23T10:02:00.000Z",
+        avitoAccountId: 123456, owner: "00000000-0000-4000-8000-000000000068", completedAt: "2026-12-23T10:02:00.000Z",
         lastObservedMessageAt: "2026-12-23T10:01:00.000Z",
       }), true);
       await conversationStore.finishSyncRun({
@@ -256,7 +256,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         messagesReceived: 1, messagesSaved: 1,
       });
       assert.equal(await conversationStore.claimSyncLease({
-        avitoAccountId: 123456, owner: "sync-run-b", now: "2026-12-23T10:03:00.000Z", expiresAt: "2026-12-23T10:08:00.000Z",
+        avitoAccountId: 123456, owner: "00000000-0000-4000-8000-000000000069", now: "2026-12-23T10:03:00.000Z", expiresAt: "2026-12-23T10:08:00.000Z",
       }), true, "a completed sync releases its lease");
       await assert.rejects(() => conversationStore.saveMessage({
         ...message, direction: "out",
