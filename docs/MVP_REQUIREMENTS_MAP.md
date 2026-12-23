@@ -1,3 +1,29 @@
+# MVP requirements map
+
+> **Current-state authority — 2026-12-24:** the active candidate chain is #379 → #380 → #392. Current heads, bases, CI runs, scope decisions and the integrated acceptance target are maintained in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md). Older dated statuses in this document are historical and must not be treated as current without a live GitHub refresh.
+
+## Current implementation mapping
+
+| Requirement | Primary implementation candidate | Acceptance still required |
+|---|---|---|
+| Inventory intake up to 500 lots with stable identity and source evidence | #379 integration branch (includes earlier intake work) | Representative CSV/XLSX fixture; idempotent re-import; row-level quarantine |
+| Passport and exact lot/building lineage | Existing passport model and #379 integration branch | Approved immutable passport version is pinned through generation/export |
+| Buyer context and listing copy | Existing copywriter/skills and #379 | Fact-grounded listing, buyer-specific argument, owner-selected lead magnet and explicit CTA |
+| Durable batch generation | #379 | Per-lot outcomes, idempotency, retry/restart recovery and no cross-lot leakage |
+| Read-only Avito/Autoload schema foundation | #380 | Exact category contract and fail-closed handling; no assumed account permission |
+| Deterministic batch XML preview | #392 | XML tied to exact passport/draft versions; invalid lot isolated; safe retry |
+| Actual publication | Not in current acceptance scope | Requires verified feed/hosting contract, account authorization and explicit approval |
+
+## Current non-goals
+
+Conversations feature expansion, CRM integration, automatic replies/messaging, advanced analytics/CPQL, A/B testing, autonomous creative or budget optimization, broad VAS/statistics expansion and new discovery-source integrations are deferred. Existing code and PR history are preserved; deferred does not mean delete or close.
+
+## Acceptance rule
+
+Do not mark the workflow complete based on isolated unit tests or green CI alone. Require an integrated synthetic scenario across intake → passport/lot → generation → persistence/recovery → XML preview, including at least one invalid lot and successful-lot isolation. Explicitly separate repository evidence from browser, live database, live model, Avito account and commercial validation.
+
+---
+
 # Content Studio MVP — requirements and implementation map
 
 ## Owner decision — 300–500-lot bulk workflow (2026-12-22)

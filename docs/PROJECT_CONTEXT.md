@@ -1,3 +1,49 @@
+## Current verified checkpoint — 2026-12-24
+
+**Authority:** this section supersedes older dated snapshots below. GitHub is authoritative for live PR state; refresh heads and CI before each new implementation cycle. Open PRs are candidates, not merged or shipped code.
+
+### Active MVP integration chain
+
+| PR | Branch | Current head | Base | Latest verified workflow |
+|---|---|---|---|---|
+| [#379](https://github.com/geelylearning-droid/Avito/pull/379) | `integration/content-studio-mvp-2026-12-22` | `a41afbebaece2c7c80e980b249132328591afaea` | `main` at `83f231f0fad8ca10ce502d927576864344b5dbd5` | CI [51406872233](https://github.com/geelylearning-droid/Avito/actions/runs/51406872233) success; Security [51406872213](https://github.com/geelylearning-droid/Avito/actions/runs/51406872213) success |
+| [#380](https://github.com/geelylearning-droid/Avito/pull/380) | `integration/mcp-runtime-vas-cutover-2026-12-23` | `b5468e2a5a2425b0e4618c74a5d507967e67df3e` | #379 branch at `a41afbebaece2c7c80e980b249132328591afaea` | CI [51409052328](https://github.com/geelylearning-droid/Avito/actions/runs/51409052328) success |
+| [#392](https://github.com/geelylearning-droid/Avito/pull/392) | `feature/avito-autoload-batch-preview-2026-12-23` | `2020d2d220f64076891581e669104ea9f0944383` | #380 branch at `b5468e2a5a2425b0e4618c74a5d507967e67df3e` | CI [51436786514](https://github.com/geelylearning-droid/Avito/actions/runs/51436786514) success |
+
+All three PRs are open Draft candidates, not merged and not deployed. Green CI proves only the checks run; browser/operator acceptance, live database behavior, live model quality, Avito authorization and actual publication remain unverified.
+
+### Scope and architecture decisions
+
+- Keep #379 → #380 → #392 as the sole active integration path for the current bulk MVP. Do not start a competing publication architecture from #228.
+- #379 includes inventory intake, passport/lot and copywriting handoff, durable batch generation, and also Conversations migrations `0068–0072`. Conversations is frozen as a feature stream; preserve existing code and migrations, but do not extend it or make CRM depend on it. Do not remove/revert existing schema in this documentation update.
+- #380 is retained only for the read-only MCP runtime and Autoload/category-schema foundation needed by feed preparation. Avoid expanding unrelated VAS/statistics scope.
+- #392 provides deterministic batch XML preview. Preview is not feed hosting, upload, or publication.
+- #369 and #371 are historical/source PRs whose relevant work is represented in the #379 integration line; do not re-port their changes without proving a missing delta.
+- #352/#353/#361 are overlapping buyer-intelligence/profile candidates, not parallel active MVP work. #228 is a competing architecture candidate. #365/#375 are supporting Autoload research/adapters; reuse only where the current chain demonstrably lacks a required capability.
+- Conversations PRs #381–#386 remain frozen; CRM, automated replies/messaging, advanced analytics/CPQL, A/B testing, autonomous promotion/budget optimization, and new discovery-source expansion remain deferred.
+
+### Immediate product acceptance target
+
+Prove one deterministic offline path using synthetic fixtures:
+1. import a representative inventory file and preserve source evidence/stable lot identity;
+2. create/use the correct approved immutable passport and exact lot/building lineage;
+3. generate a listing using the existing copywriter, buyer context and owner-selected lead magnet/CTA;
+4. persist drafts and per-lot outcomes with idempotent retry/restart recovery;
+5. create a deterministic, fail-closed XML preview tied to the exact passport and draft versions;
+6. include one invalid lot and prove it is isolated without corrupting successful lots; retry safely.
+
+Do not claim end-to-end acceptance until the same integrated path is exercised. Do not use live OpenAI, live Avito, browser automation, paid services, Render, CRM, or deployment to close repository-level gaps.
+
+### Repository operating controls
+
+- No new branches or PRs during this inventory/reconciliation phase.
+- No merge, close, delete, rebase, force-push, push to `main`, deployment, production migration, live Avito action, paid resource, or CRM integration without the required explicit authorization.
+- Continue only in an already-authorized existing branch when its live head/base are refreshed and the change is safe. Use expected-head protection for branch updates.
+- Preserve superseded and frozen PRs as historical evidence; do not tidy them by destructive action.
+- At cycle start, refresh the three active PR heads/bases and CI once, then work from this checkpoint and the canonical Roadmap/Requirements Map. Do not repeat broad audits unless new evidence changes a decision.
+
+---
+
 # Project context — read this first
 
 ## Active checkpoint — 2026-12-22
