@@ -391,13 +391,14 @@ Current integration-branch implementation includes purpose-built PostgreSQL conv
 
 **Conversation-specific event handler added on 2026-12-23:** the durable inbox worker can now invoke a handler that validates account/chat identity, fetches only the addressed chat through the read-only Messenger API, verifies that the webhook message is visible, and reuses the same encrypted conversation/message persistence as polling. Exact item IDs can resolve to internal listings through an injected resolver. CRM identity is still deliberately absent.
 
-**Queue reliability and supervision added on 2026-12-23:** the inbox worker renews each active event lease, caps claims to configured concurrency, and preserves retry/dead-letter behavior. `AvitoWebhookConversationWorker` composes it with the exact-chat handler. `AvitoWebhookConversationScheduler` adds explicit-start single-flight polling, bounded batches, status and graceful shutdown. It is not instantiated or started by the Content Studio server; no live Avito reads are activated.
+**Queue reliability and supervision added on 2026-12-23:** the inbox worker renews each active event lease, caps claims to configured concurrency, and preserves retry/dead-letter behavior. `AvitoWebhookConversationWorker` composes it with the exact-chat handler. `AvitoWebhookConversationScheduler` adds explicit-start single-flight polling, bounded batches, status and graceful shutdown.
+
+**Dedicated background runtime added on 2026-12-23:** `scripts/avito-webhook-worker.ts` is a separate process entrypoint (`npm run avito:webhook-worker`), not part of the web server. It validates the existing PostgreSQL schema, starts the pinned Avito MCP sidecar in read-only mode, checks that the Messenger history tool is exposed, and supervises the sidecar. It shuts down gracefully on SIGTERM/SIGINT and exits non-zero if the sidecar dies so the hosting platform can restart it. The entrypoint fails closed unless `AVITO_CONVERSATION_WORKER_ENABLED=true`; no worker process was started and no live Avito account reads were made. Deployment variables and the two-service topology are documented in `AVITO_WEBHOOK_WORKER.md`. Startup health and batch logs expose only bounded operational metadata.
 
 Next gates, in order:
-1. Add runtime configuration and health integration for the scheduler, while keeping it disabled by default; implement expired-lease recovery and operator-visible health.
-2. Add retention/deletion and encryption-key rotation/re-encryption procedures before long-term production storage.
-3. Build inbox/query HTTP APIs and operator UI over the existing storage read port and controlled decryption service; never expose raw provider IDs or decrypted bodies in logs.
-4. Only after CRM is ready, implement its explicit identity mapping contract through the future identity-link port. No CRM coupling is allowed before then.
+1. Add durable inbox retention/deletion and encryption-key rotation/re-encryption procedures before long-term production storage.
+2. Build inbox/query HTTP APIs and operator UI over the existing storage read port and controlled decryption service; never expose raw provider IDs or decrypted bodies in logs.
+3. Only after CRM is ready, implement its explicit identity mapping contract through the future identity-link port. No CRM coupling is allowed before then.
 
 Overlap-based incremental polling is implemented; the provider's 1000-offset history cap remains explicitly PARTIAL. No live Avito account call, CRM operation, outbound message, OpenAI API request, deployment or publication is part of this infrastructure milestone.
 
