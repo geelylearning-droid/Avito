@@ -64,7 +64,7 @@ import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/
 import { reviewNewBuildBatchTextSimilarity, reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
 import { resolveComplexSeedIdentity, isClearlyComplexScopedPage, isWithinComplexSeedPath } from "../src/application/property/resolve-complex-seed.js";
-import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
+import { buildComplexMarketingProfile, deriveNearbyDestinationsFromPassportFacts } from "../src/application/property/build-complex-marketing-profile.js";
 import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
 import { addPassportFact } from "../src/application/property/add-passport-fact.js";
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
@@ -4994,7 +4994,10 @@ const server = createServer(async (req, res) => {
        try {
          const latest = await new PostgresPropertyPassportStore(pool).getLatestVersion(passportMarketingProfileMatch[1]!);
          if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
-         const profile = buildComplexMarketingProfile(latest.snapshot, { passportVersion: latest.version });
+         const profile = buildComplexMarketingProfile(latest.snapshot, {
+           passportVersion: latest.version,
+           nearbyDestinations: deriveNearbyDestinationsFromPassportFacts(latest.snapshot),
+         });
          sendJson(res, 200, { profile });
        } catch (error) {
          sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось построить маркетинговый профиль." });
