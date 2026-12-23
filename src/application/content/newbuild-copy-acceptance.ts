@@ -200,6 +200,19 @@ export function evaluateNewBuildCopyAcceptance(input: {
     ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
   });
   const relevantBriefItems = intelligence.buyerBrief.items;
+  // The hook should answer the highest-priority buyer need that has trusted
+  // property evidence. A lower-priority preference must not displace a
+  // grounded primary goal or hard requirement merely because it is easier
+  // to express in a headline.
+  const hookNeedPriority = ["PRIMARY_GOAL", "HARD_REQUIREMENT", "CONCERN", "PREFERENCE"] as const;
+  const prioritizedHookItems = hookNeedPriority
+    .map((classification) => relevantBriefItems.filter((item) =>
+      item.classification === classification &&
+      item.evidenceStatus === "GROUNDED" &&
+      item.evidenceFactKeys.length > 0,
+    ))
+    .find((items) => items.length > 0) ?? [];
+  const hookRelevantBriefItems = prioritizedHookItems.length > 0 ? prioritizedHookItems : relevantBriefItems;
   const titleFacts = facts.filter((fact) =>
     trusted(fact) && factExpressed(fact, content.title),
   );
@@ -209,7 +222,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   ]);
   const buyerRelevantTitleFactKeys = titleFactKeys.filter((key) =>
     !baselineTitleFacts.has(key) &&
-    (relevantBriefItems.length === 0 || relevantBriefItems.some((item) =>
+    (hookRelevantBriefItems.length === 0 || hookRelevantBriefItems.some((item) =>
       item.evidenceStatus === "GROUNDED" && item.evidenceFactKeys.includes(key))),
   );
   // A buyer-relevant differentiator may be numeric or qualitative. It must
@@ -217,7 +230,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const titleHasDistinctiveProof = titleFacts.some((fact) =>
     buyerRelevantTitleFactKeys.includes(fact.key),
   );
-  const painFactInOpening = relevantBriefItems.some((item) =>
+  const painFactInOpening = hookRelevantBriefItems.some((item) =>
     item.evidenceStatus === "GROUNDED" &&
     item.evidenceFactKeys.some((key) => {
       const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
