@@ -118,3 +118,31 @@ test("unavailable optional tools skip only their own stage", async () => {
   assert.equal(deps.calls.inventoryPersisted, 1);
   assert.equal(deps.calls.statsStarted, 0);
 });
+
+
+test("statistics failure does not roll back a completed inventory snapshot", async () => {
+  const deps = dependencies({
+    listTrackedListings: async () => { throw new Error("synthetic statistics read failure"); },
+  });
+  const result = await runAvitoReadSync({
+    accountId: 12345,
+    from: windowFrom,
+    to: capturedAt,
+    startedAt: capturedAt,
+    capturedAt,
+    availableTools: ["items_get_items_info", "items_post_item_analytics"],
+    inventorySource: deps.inventorySource,
+    inventoryStore: deps.inventoryStore,
+    statsSource: deps.statsSource,
+    statsStore: deps.statsStore,
+    statsRunStore: deps.statsRunStore,
+  });
+
+  assert.equal(result.status, "PARTIAL");
+  assert.equal(result.inventory.status, "SUCCEEDED");
+  assert.equal(deps.calls.inventoryPersisted, 1);
+  assert.equal(result.statistics.status, "FAILED");
+  assert.match(result.statistics.reason ?? "", /synthetic statistics read failure/);
+  assert.equal(deps.calls.statsStarted, 1);
+  assert.equal(deps.calls.statsFinished, 1);
+});
