@@ -346,7 +346,7 @@ test("exports the edited batch version only after its own fresh review is READY"
     asOf,
   });
   assert.equal(reviewed.complete, true, JSON.stringify({ errors: reviewed.errors, warnings: reviewed.warnings }));
-  assert.match(reviewed.xml ?? "", /<Title>Обновлённый заголовок<\\/Title>/);
+  assert.ok((reviewed.xml ?? "").includes("<Title>Обновлённый заголовок</Title>"));
   assert.match(reviewed.xml ?? "", /Обновлённый текст/);
   assert.doesNotMatch(reviewed.xml ?? "", /Исходный заголовок/);
 });
