@@ -35,7 +35,7 @@ async function main():Promise<void> {
   const accountId=Number(required("AVITO_USER_ID"));
   if(!Number.isSafeInteger(accountId)||accountId<=0)throw new Error("AVITO_USER_ID must be a positive safe integer");
   const profileId=(process.env.AVITO_MCP_PROFILE_ID?.trim()||String(accountId));
-  if(!/^\\d+$/.test(profileId)||!Number.isSafeInteger(Number(profileId))||Number(profileId)<=0) {
+  if(!/^\d+$/.test(profileId)||!Number.isSafeInteger(Number(profileId))||Number(profileId)<=0) {
     throw new Error("AVITO_MCP_PROFILE_ID must be a positive safe integer when provided");
   }
   const avitoConfig=loadAvitoConfig();
@@ -47,7 +47,7 @@ async function main():Promise<void> {
 
   const pool=new Pool({connectionString:databaseUrl,max:Math.max(4,concurrency+1),connectionTimeoutMillis:10_000});
   pool.on("error",()=>{
-    process.stderr.write(JSON.stringify({event:"avito_webhook_database_pool_error",errorCode:"DATABASE_POOL_CLIENT_ERROR"})+"\\n");
+    process.stderr.write(JSON.stringify({event:"avito_webhook_database_pool_error",errorCode:"DATABASE_POOL_CLIENT_ERROR"})+"\n");
   });
   const sidecarEntry=createRequire(import.meta.url).resolve("avito-mcp");
   const sidecar=new AvitoMcpSidecar({
@@ -116,11 +116,11 @@ async function main():Promise<void> {
           const result=await processor.processBatch(input);
           // Metrics only: no chat IDs, buyer data, message content or credentials.
           if(result.claimed>0||result.leaseLost>0) {
-            process.stdout.write(JSON.stringify({event:"avito_webhook_batch",...result})+"\\n");
+            process.stdout.write(JSON.stringify({event:"avito_webhook_batch",...result})+"\n");
           }
           return result;
         } catch {
-          process.stderr.write(JSON.stringify({event:"avito_webhook_batch_failed",errorCode:"WEBHOOK_BATCH_FAILED"})+"\\n");
+          process.stderr.write(JSON.stringify({event:"avito_webhook_batch_failed",errorCode:"WEBHOOK_BATCH_FAILED"})+"\n");
           throw new Error("Avito webhook batch failed");
         }
       },
@@ -130,7 +130,7 @@ async function main():Promise<void> {
     process.once("SIGINT",()=>{void shutdown(0);});
     monitor=setInterval(()=>{
       if(!sidecar.isRunning()) {
-        process.stderr.write(JSON.stringify({event:"avito_mcp_sidecar_unavailable",action:"worker_shutdown"})+"\\n");
+        process.stderr.write(JSON.stringify({event:"avito_mcp_sidecar_unavailable",action:"worker_shutdown"})+"\n");
         void shutdown(1);
       }
     },1_000);
@@ -142,7 +142,7 @@ async function main():Promise<void> {
       concurrency,
       intervalMs,
       accountConfigured:true,
-    })+"\\n");
+    })+"\n");
     scheduler.start();
     await stopped;
   } catch(error) {
@@ -153,6 +153,6 @@ async function main():Promise<void> {
 
 main().catch(error=>{
   const message=error instanceof Error?error.message:"unknown startup failure";
-  process.stderr.write(JSON.stringify({event:"avito_webhook_worker_start_failed",message})+"\\n");
+  process.stderr.write(JSON.stringify({event:"avito_webhook_worker_start_failed",message})+"\n");
   process.exitCode=1;
 });
