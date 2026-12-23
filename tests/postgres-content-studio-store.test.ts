@@ -199,6 +199,47 @@ test("content studio saves manual edits as a new REVIEW version and preserves th
   assert.equal(calls.some(call => call.sql.includes("content_operator_reviews")), false, "the original version's append-only manager decision must remain attached only to the original ID");
 });
 
+test("content studio persists an automated editorial review and its publication acceptance on the exact version", async () => {
+  let capturedSql = "";
+  let capturedParams: unknown[] | undefined;
+  const db = {
+    async query(sql:string,params?:unknown[]) {
+      capturedSql=sql;
+      capturedParams=params;
+      return {rows:[{id:"version-1"}],rowCount:1};
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresContentStudioStore(db);
+  const saved = await store.recordAutomatedReview({
+    versionId:"version-1",
+    complianceStatus:"REVIEW",
+    automatedReview:{
+      verdict:"REVIEW",
+      reviewedAt:"2026-12-23T12:00:00.000Z",
+      issues:[{
+        code:"cta_missing",severity:"REVIEW",message:"Не найден конкретный CTA.",
+        reason:"Покупателю не предложен следующий шаг.",
+        suggestedAction:"Добавьте один конкретный CTA в чат.",
+        route:"COMPLIANCE",
+      }],
+    },
+    newBuildAcceptance:{
+      status:"NOT_READY",score:6,maximumScore:10,threshold:9,
+      hardBlockers:["mandatory_field_missing:availability"],managerQuestions:["Подтвердить наличие лота."],
+    },
+  });
+  assert.equal(saved,true);
+  assert.match(capturedSql,/UPDATE content_versions/);
+  assert.match(capturedSql,/generator=COALESCE\(generator,'\{\}'::jsonb\) \|\| \$2::jsonb/);
+  assert.match(capturedSql,/compliance_status=\$3/);
+  const metadata=JSON.parse(String(capturedParams?.[1]));
+  assert.equal(metadata.automatedReview.verdict,"REVIEW");
+  assert.equal(metadata.automatedReview.issues[0].code,"cta_missing");
+  assert.equal(metadata.newBuildAcceptance.status,"NOT_READY");
+  assert.equal(capturedParams?.[2],"REVIEW");
+});
+
 test("editing a batch draft atomically replaces its checkpoint reference with the REVIEW version", async () => {
   const calls: Array<{sql:string;params?:unknown[]}> = [];
   const client = {
