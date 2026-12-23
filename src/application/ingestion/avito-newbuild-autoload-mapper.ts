@@ -64,14 +64,14 @@ export function mapNewBuildLotToAvitoAutoloadRecord(input:MapNewBuildLotToAvitoI
   if(!input.description.trim())errors.push(issue("LISTING_DESCRIPTION_MISSING","Description","A generated listing description is required"));
   const availabilityIssues=validateLotAvailability(input.profile,input.asOf).filter(item=>item.lotId===input.lotId);
   for(const item of availabilityIssues)errors.push(issue(item.code,item.lotId??"Availability",item.message));
-  if(!lot) return {valid:false,complete:false,factKeysUsed:[],errors,warnings};
+  if(!lot)return {valid:false,complete:false,factKeysUsed:[],errors,warnings};
 
   const schemaTags=new Set(input.fields.filter(field=>field.feedFormats.includes("xml")).map(field=>field.tag));
   const values:Record<string,unknown>={};
   const origins=new Map<string,{value:unknown;source:string}>();
   const factKeysUsed:string[]=[];
   const addValue=(tag:string,value:unknown,source:string):boolean=>{
-    if(!schemaTags.has(tag)&&!["Id","Category","Images"].includes(tag)) {
+    if(!schemaTags.has(tag)) {
       warnings.push(issue("FIELD_MAPPING_NOT_IN_CATEGORY",tag,"Mapped value has no matching XML field in the selected Avito category"));
       return false;
     }
@@ -90,6 +90,12 @@ export function mapNewBuildLotToAvitoAutoloadRecord(input:MapNewBuildLotToAvitoI
   if(schemaTags.has("City")&&input.profile.city.trim())addValue("City",input.profile.city,"passport_complex");
   if(schemaTags.has("NewDevelopmentName")&&input.profile.complexName.trim())addValue("NewDevelopmentName",input.profile.complexName,"passport_complex");
   for(const [tag,value] of Object.entries(input.configuredValues??{})) {
+    if(["Id","Category","Images"].includes(tag)) {
+      errors.push(issue("FIELD_MAPPING_RESERVED",tag,"Feed identity, category and images are supplied by listing context, not field configuration"));
+    } else {
+      addValue(tag,value,"owner_config");
+    }
+  }
 
   const facts:Array<{fact:NewBuildFact;sourceScope:"LOT"|"BUILDING"|"COMPLEX"}>=[];
   for(const fact of lot.facts) {
@@ -100,9 +106,19 @@ export function mapNewBuildLotToAvitoAutoloadRecord(input:MapNewBuildLotToAvitoI
     for(const group of input.profile.buildingFacts??[]) {
       if(group.buildingId!==lot.buildingId)continue;
       for(const fact of group.facts) {
+        if(fact.scope==="BUILDING"&&fact.buildingId===lot.buildingId&&fact.appliesTo?.targetScope==="LOT"&&fact.appliesTo.targetSubjectId===lot.id) {
+          if(isValidApplicability(fact,lot.id,"BUILDING"))facts.push({fact,sourceScope:"BUILDING"});
+          else warnings.push(issue("FACT_APPLICABILITY_NOT_CONFIRMED",fact.key,"Building fact applicability to this lot is not fully reviewed"));
+        }
+      }
     }
   }
   for(const fact of input.profile.complexFacts) {
+    if(fact.scope==="COMPLEX"&&fact.appliesTo?.targetScope==="LOT"&&fact.appliesTo.targetSubjectId===lot.id) {
+      if(isValidApplicability(fact,lot.id,"COMPLEX"))facts.push({fact,sourceScope:"COMPLEX"});
+      else warnings.push(issue("FACT_APPLICABILITY_NOT_CONFIRMED",fact.key,"Complex fact applicability to this lot is not fully reviewed"));
+    }
+  }
 
   for(const {fact,sourceScope} of facts) {
     const tag=FACT_TAGS[fact.key]??(fact.key.startsWith("avito.")?fact.key.slice("avito.".length):undefined);
