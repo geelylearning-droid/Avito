@@ -19,7 +19,7 @@ const completeFacts: VerifiedPropertyFact[] = [
   fact("rooms", 1),
   fact("roomFormatConfirmed", "1 isolated room; kitchen-living area is not counted as a separate room"),
   fact("priceRubles", 8950000),
-  fact("priceValidityDate", "2026-12-18"),
+  fact("priceValidityDate", "2026-12-18", at),
   fact("floor", 12),
   fact("floorsTotal", 17),
   fact("areaM2", 42.6),
@@ -561,6 +561,28 @@ test("new-build acceptance does not treat an unconfigured offer as attached", ()
   assert.ok(!report.hardBlockers.includes("unverified_lead_magnet_promise"));
 });
 
+
+test("a recent checkedAt on the imported price fact satisfies price-date readiness", () => {
+  const facts=completeFacts
+    .filter((item)=>item.key!=="priceValidityDate")
+    .map((item)=>item.key==="priceRubles"?fact("priceRubles",8950000,at):item);
+  const report=evaluateNewBuildCopyAcceptance({
+    content:content("ЖК Метрополь, 1-комнатная, 42,6 м². Цена — 8 950 000 ₽. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки."),
+    facts,asOf:at,buyerBrief,leadMagnetAssets,
+  });
+  assert.ok(!report.hardBlockers.includes("mandatory_field_missing:priceDate"));
+});
+
+test("a stale price check cannot satisfy price-date readiness", () => {
+  const facts=completeFacts.map((item)=>item.key==="priceValidityDate"
+    ?fact("priceValidityDate","2026-12-16","2026-12-16T10:00:00.000Z")
+    :item);
+  const report=evaluateNewBuildCopyAcceptance({
+    content:content("ЖК Метрополь, 1-комнатная, 42,6 м². Цена — 8 950 000 ₽. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки."),
+    facts,asOf:at,buyerBrief,leadMagnetAssets,
+  });
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:priceDate"));
+});
 
 test("Metropol reference case stays non-publishable when core passport evidence is missing", () => {
   const knownFacts = [
