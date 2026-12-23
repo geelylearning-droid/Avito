@@ -115,3 +115,32 @@ test("webhook handler rejects unsupported event and chat types",async()=>{
     metadata:event,payload:{payload:{type:"message",value:{chat_id:"synthetic-chat-1",user_id:321,chat_type:"unexpected"}}},
   }),/chat type/);
 });
+
+test("concurrent events for one conversation refresh sequentially",async()=>{
+  const store=new MemoryConversationStore();
+  const event=normalizeAvitoWebhookEvent(webhookPayload,cryptoConfig,"2026-12-23T10:00:00.000Z")!;
+  const message={id:"synthetic-message-1",direction:"in",type:"text",created:1790000190,
+    content:{text:"Synthetic buyer enquiry"}};
+  let active=0,maxActive=0,calls=0;
+  const handler=new AvitoWebhookConversationHandler({
+    async chatMessages(){
+      calls++;active++;maxActive=Math.max(maxActive,active);
+      await new Promise(resolve=>setTimeout(resolve,20));
+      active--;return [message];
+    },
+  },store,{
+    avitoAccountId:321,
+    referenceHmacKey:cryptoConfig.referenceHmacKey,
+    encryptionKey:cryptoConfig.encryptionKey,
+    encryptionKeyVersion:cryptoConfig.encryptionKeyVersion,
+  });
+  const results=await Promise.all([
+    handler.handle({metadata:event,payload:webhookPayload}),
+    handler.handle({metadata:event,payload:webhookPayload}),
+  ]);
+  assert.equal(maxActive,1);
+  assert.equal(calls,2);
+  assert.equal(results[0]?.messagesInserted,1);
+  assert.equal(results[1]?.messagesInserted,0);
+  assert.equal(store.messages.size,1);
+});
