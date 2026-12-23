@@ -61,7 +61,7 @@ export class AvitoWebhookConversationHandler {
 
   constructor(
     private readonly client:AvitoWebhookConversationClient,
-    private readonly store:Pick<AvitoConversationStorage,"listMessages"|"saveConversation"|"saveMessage">,
+    private readonly store:Pick<AvitoConversationStorage,"listMessages"|"saveConversation"|"saveMessage"> & {withConversationLock:<T>(key:string,work:()=>Promise<T>)=>Promise<T>},
     private readonly config:AvitoWebhookConversationHandlerConfig,
     private readonly options:{resolveListing?:(externalItemId:string)=>string|undefined}={},
   ) {}
@@ -77,7 +77,7 @@ export class AvitoWebhookConversationHandler {
     this.conversationQueues.set(queueKey,current);
     if(previous)await previous;
     try {
-      return await this.handleSerialized(input);
+      return await this.store.withConversationLock(queueKey,()=>this.handleSerialized(input));
     } finally {
       release();
       if(this.conversationQueues.get(queueKey)===current)this.conversationQueues.delete(queueKey);
