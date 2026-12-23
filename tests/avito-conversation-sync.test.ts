@@ -18,6 +18,19 @@ class MemoryConversationStore implements AvitoConversationStorage {
   syncRuns = new Map<string, Record<string, unknown>>();
   incompleteHistory = new Set<string>();
 
+  private conversationLocks = new Map<string, Promise<void>>();
+  lockKeys: string[] = [];
+
+  async withConversationLock<T>(key: string, work: () => Promise<T>): Promise<T> {
+    this.lockKeys.push(key);
+    const previous=this.conversationLocks.get(key);
+    let release!:()=>void;
+    const current=new Promise<void>(resolve=>{release=resolve;});
+    this.conversationLocks.set(key,current);
+    if(previous) await previous;
+    try { return await work(); }
+    finally { release(); if(this.conversationLocks.get(key)===current) this.conversationLocks.delete(key); }
+  }
   async saveConversation(record: AvitoConversationRecord): Promise<void> {
     const key = record.avitoAccountId + ":" + record.conversationRefHash;
     const existing = this.conversations.get(key);
@@ -115,6 +128,7 @@ test("sync reads Avito chat pages and persists encrypted history without CRM", a
   assert.equal(result.messagesInserted, 1);
   assert.deepEqual(calls, ["chats:0", "messages:0"]);
   const conversations = await store.listConversations({ avitoAccountId: 321, limit: 10, offset: 0 });
+  assert.deepEqual(store.lockKeys,[`321:${conversations[0]!.conversationRefHash}`]);
   assert.equal(conversations.length, 1);
   assert.equal(conversations[0]?.listingId, "listing-sync-1");
   assert.equal(conversations[0]?.historyComplete, true);
