@@ -136,7 +136,7 @@ test("worker crash after message persistence is recovered by lease reclaim witho
   assert.equal(secondClaim?.attempts,2);
   const secondResult=await handler.handle({metadata:secondClaim!,payload});
   assert.equal(secondResult.messagesInserted,0);
-  assert.equal(secondResult.messagesAlreadyPresent,1);
+  assert.equal(secondResult.messagesAlreadyPresent,0); // known overlap is detected before persistence
   assert.equal(await inbox.complete({id:secondClaim!.id,owner:"223e4567-e89b-42d3-a456-426614174000",attempt:secondClaim!.attempts,processedAt:"2026-12-23T10:00:04.000Z"}),true);
   assert.equal([...inbox.events.values()][0]?.status,"PROCESSED");
   assert.equal(conversations.messages.size,1);
