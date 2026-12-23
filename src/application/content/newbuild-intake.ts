@@ -105,6 +105,40 @@ function ageInDays(value: string | undefined, asOf: string): number | undefined 
   return (Date.parse(asOf) - Date.parse(value!)) / 86_400_000;
 }
 
+/**
+ * Price, like availability, is time-sensitive inventory data. When a price is
+ * present it must carry its own recent reviewer/evidence envelope before XML
+ * publication; absence remains the copy-acceptance gate's responsibility.
+ */
+export function validateLotPriceFreshness(
+  profile: NewBuildIntakeProfile,
+  asOf = new Date().toISOString(),
+): NewBuildIntakeIssue[] {
+  if (profile.listingScope !== "LOT" && profile.listingScope !== "MULTI_LOT_SERIES") return [];
+  return profile.lots.flatMap((lot) => {
+    const matches = lot.facts.filter((fact) =>
+      ["price", "priceRubles", "lot.price"].includes(fact.key));
+    if (matches.length === 0) return [];
+    const price = matches.length === 1 ? matches[0] : undefined;
+    const age = ageInDays(price?.checkedAt, asOf);
+    const fresh = age !== undefined && age >= 0 && age <= 1;
+    const numericValue = typeof price?.value === "number"
+      ? price.value
+      : Number(String(price?.value ?? "").replace(/[^\\d.,-]/g, "").replace(/,/g, "."));
+    if (!price || price.scope !== "LOT" || price.appliesTo !== undefined ||
+        !price.verified || !Number.isFinite(numericValue) || numericValue <= 0 ||
+        !fresh || !price.checkedBy?.trim() || !price.checkEvidenceReference?.trim()) {
+      return [{
+        code: "lot_price_unconfirmed",
+        severity: "BLOCK" as const,
+        message: "Для публикации конкретного лота требуется подтверждённая цена с отдельной проверкой не старше 24 часов.",
+        lotId: lot.id,
+      }];
+    }
+    return [];
+  });
+}
+
 export function validateLotAvailability(
   profile: NewBuildIntakeProfile,
   asOf = new Date().toISOString(),
