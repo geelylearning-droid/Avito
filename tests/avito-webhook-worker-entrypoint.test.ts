@@ -33,3 +33,11 @@ test("dedicated webhook worker supervises idle PostgreSQL pool errors without le
   assert.match(source,/avito_webhook_database_pool_error/);
   assert.match(source,/DATABASE_POOL_CLIENT_ERROR/);
 });
+
+
+test("dedicated webhook worker checks message persistence and history completeness schema before claiming events",async()=>{
+  const entry=fileURLToPath(new URL("../scripts/avito-webhook-worker.ts",import.meta.url));
+  const source=await readFile(entry,"utf8");
+  assert.match(source,/SELECT id,history_complete FROM avito_conversations LIMIT 0/);
+  assert.match(source,/SELECT id FROM avito_conversation_messages LIMIT 0/);
+});
