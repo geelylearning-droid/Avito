@@ -24,3 +24,12 @@ test("dedicated webhook worker scopes inbox claims to its configured Avito accou
   const source=await readFile(entry,"utf8");
   assert.match(source,/new AvitoWebhookInboxWorker\(inboxStore,crypto\.encryptionKey,\{\s*avitoAccountId:accountId,/);
 });
+
+
+test("dedicated webhook worker supervises idle PostgreSQL pool errors without leaking details",async()=>{
+  const entry=fileURLToPath(new URL("../scripts/avito-webhook-worker.ts",import.meta.url));
+  const source=await readFile(entry,"utf8");
+  assert.match(source,/pool\.on\("error",\(\)=>\{/);
+  assert.match(source,/avito_webhook_database_pool_error/);
+  assert.match(source,/DATABASE_POOL_CLIENT_ERROR/);
+});
