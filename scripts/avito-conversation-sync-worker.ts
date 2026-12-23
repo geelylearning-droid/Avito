@@ -58,7 +58,7 @@ async function main():Promise<void> {
     runtime=await startAvitoMcpMessengerRuntime(process.env,["messenger_get_chats_v2","messenger_get_messages_v3"]);
     monitor=setInterval(()=>{
       if(!runtime?.sidecar.isRunning()) {
-        process.stderr.write(JSON.stringify({event:"avito_mcp_messenger_sidecar_unavailable",action:"worker_shutdown"})+"\\n");
+        process.stderr.write(JSON.stringify({event:"avito_mcp_messenger_sidecar_unavailable",action:"worker_shutdown"})+"\n");
         process.exitCode=1;
         stop();
       }
