@@ -74,6 +74,8 @@ test("builds a marketing profile from supplied passport facts without re-auditin
   assert.equal(profile.complexName, "ЖК Сосновый");
   assert.equal(profile.characteristics.length, 3);
   assert.ok(profile.characteristics.some((item) => item.sourceFactId === "fact-school"));
+  assert.equal(profile.characteristics.find((item) => item.sourceFactId === "fact-school")?.status, "CANDIDATE");
+  assert.equal(profile.characteristics.find((item) => item.sourceFactId === "fact-courtyard")?.status, "OPERATOR_CONFIRMED");
   assert.equal(profile.characteristics.some((item) => item.sourceFactId === "fact-price"), false);
   assert.ok(profile.advantages.some((item) => item.title === "Более комфортное внутреннее пространство"));
   assert.ok(profile.advantages.some((item) => item.title === "Парк Победы — примерно 8 мин пешком" && item.explanation.includes("Парк Победы") && item.buyerRelevance.includes("прогулок")));
