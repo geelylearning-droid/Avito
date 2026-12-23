@@ -74,6 +74,7 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
         secret:"synthetic-webhook-path-secret-at-least-32-bytes",
         path:"/avito/webhook",
         crypto:cryptoConfig,
+        persistenceDeadlineMs:1_500,
       };
       const server=createServer((req,res)=>{
         void handleAvitoWebhookIngress(req,res,ingressConfig,inboxStore).then(handled=>{
