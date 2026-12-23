@@ -36,6 +36,11 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       "family": /14,2 м²|11,8 м²|19,6 м²/u,
       "investor-incomplete": /900 м/u,
     };
+    const firstScreenPatterns: Record<string, { complex: RegExp; coreOne: RegExp; coreTwo: RegExp; buyerProof: RegExp }> = {
+      "first-home": { complex: /ЖК «Северный парк»/u, coreOne: /1-комнатная/u, coreTwo: /2 этаже/u, buyerProof: /спальн[а-яё]* 10,4 м²/u },
+      "family": { complex: /ЖК «Речной квартал»/u, coreOne: /2-комнатная/u, coreTwo: /5 этаже/u, buyerProof: /двумя отдельными спальнями|14,2 м²|11,8 м²|19,6 м²/u },
+      "investor-incomplete": { complex: /ЖК «Маяк»/u, coreOne: /студия/u, coreTwo: /14 этаже/u, buyerProof: /900 м/u },
+    };
     assert.ok(
       scenario.variants.every((variant) => titleProofPatterns[scenario.id]!.test(variant.title)),
       scenario.id + ": every angle must carry a numeric, buyer-relevant differentiator in its headline",
@@ -45,6 +50,12 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.equal(variant.strategyMap.buyerNeed, scenario.fixture.buyerBrief.primaryGoal);
       const displayedArea = String(scenario.fixture.property.areaM2).replace(".", ",") + " м²";
       assert.ok(!variant.description.includes(displayedArea), "description must add value instead of repeating structured total area");
+      const firstScreen = variant.description.slice(0, 200);
+      const screen = firstScreenPatterns[scenario.id]!;
+      assert.match(firstScreen, screen.complex, scenario.id + ": first screen must identify the exact ЖК");
+      assert.match(firstScreen, screen.coreOne, scenario.id + ": first screen must identify the apartment format");
+      assert.match(firstScreen, screen.coreTwo, scenario.id + ": first screen must include a second core parameter");
+      assert.match(firstScreen, screen.buyerProof, scenario.id + ": first screen must connect the buyer task to a verified differentiator");
       assert.ok(variant.strategyMap!.primaryArgument.length > 20);
       assert.ok(variant.strategyMap!.narrativeLogic.length > 20);
       const usedFactKeys = variant.usedFacts.map((fact) => fact.claim.split("=")[0]);

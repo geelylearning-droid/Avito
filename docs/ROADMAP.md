@@ -13,7 +13,7 @@
 
 | PR | Purpose | Current disposition |
 |---|---|---|
-| [#369](https://github.com/geelylearning-droid/Avito/pull/369) | Consolidated durable batch generation route/UI and PostgreSQL recovery | Primary implementation; review/resolve before merge |
+| [#369](https://github.com/geelylearning-droid/Avito/pull/369) | Consolidated durable batch generation route/UI and PostgreSQL recovery | Draft/open; CI and Security passed on `0cd6606f`; not merged/deployed |\n| [#373](https://github.com/geelylearning-droid/Avito/pull/373) | E/F synthetic generator-quality first-screen alignment | Draft/open; CI and Security passed on `c62b2a79`; not merged/deployed |\n| [#371](https://github.com/geelylearning-droid/Avito/pull/371) | Authenticated CSV/XLSX apartment inventory intake into the existing passport/lot model | Draft/open; CI and Security passed on `341eeb4f`; not merged/deployed |
 | [#364](https://github.com/geelylearning-droid/Avito/pull/364) | Earlier bounded batch orchestrator | Closed unmerged after its implementation was verified in #369 |
 | [#368](https://github.com/geelylearning-droid/Avito/pull/368) | Earlier durable checkpoint store, stacked on #364 | Closed unmerged; store/migrations/tests are represented and extended in #369 |
 | [#366](https://github.com/geelylearning-droid/Avito/pull/366) | Earlier bulk-publication roadmap addendum | Closed unmerged; owner decision and staged pipeline are now in this canonical roadmap |
@@ -26,14 +26,14 @@ PR #369's CI is verified at its exact current head. Its branch is still separate
 ### Product delivery gates
 
 1. **Batch generation:** 1/3/500-lot synthetic batches, no cross-lot leakage, idempotent retry, restart recovery, per-lot outcome and actionable errors. PR #369 contains the current candidate implementation; not yet in main.
-2. **Inventory intake:** import CSV/XLSX or supported inventory source with stable source IDs, provenance, row-level validation and explicit error reporting. Not yet established as complete.
+2. **Inventory intake:** CSV/XLSX apartment intake is implemented as a draft candidate in PR #371 (up to 500 lots per file, stable external IDs, source artifact/evidence, row-level validation and XLSX formula/cached-value separation). CI/Security passed on `341eeb4f`; not merged/deployed.
 3. **Avito feed:** deterministic versioned XML, stable publication IDs, photo URL resolution and category-specific validation against the applicable official contract. Not implemented/contract not yet verified.
 4. **Feed hosting:** stable HTTPS URL, immutable snapshots, access control and operational monitoring. Not implemented.
 5. **Authorized Autoload:** verify actual agency account, tariff, category eligibility, OAuth scopes and operation security before enabling mutations. No access currently established; no bypasses.
 6. **Reconciliation:** persist item-level accepted/rejected/updated/deleted outcomes and source Avito IDs. PR #365 is read-only and fail-closed, not live-authorized.
 7. **Performance optimization:** analytics, qualified-lead/CPQL measurement and controlled creative experiments only after reliable item and funnel data exist.
 
-**Immediate next action:** finish review of PR #369's UI→API→worker→PostgreSQL recovery path, including the credential-unavailable startup behavior. Then proceed to inventory intake and the verified Avito XML contract. Fix only material defects in one coherent package. Then proceed to inventory intake and the verified Avito XML contract. Do not reopen broad repository research or work on Autoload mutations while access is absent.
+**Immediate next action — E/F generator quality:** PR #373 closes the demonstrated synthetic first-screen gap: all nine demo variants now identify the exact ЖК, apartment format/floor and a buyer-relevant verified feature in the opening, with regression coverage. Its exact head `c62b2a79` passed CI (1,347 passed, 1 skipped) and Security. Keep PR #373, #369, #371 and #365 draft/open and unmerged pending owner approval. After this quality slice, advance one-input Passport Builder research; bulk XML/Autoload remain downstream and access-gated.
 
 **Hard boundaries:** no Avito authentication/API bypass, borrowed credentials, unofficial browser automation as a publication API, paid services/model calls, production migration, merge, or deployment without the required owner authorization. XML validity is not proof of Avito acceptance or publication. Green CI is not proof of browser usability, live model quality, moderation success or commercial impact.
 
@@ -360,4 +360,4 @@ The existing Complex Marketing Profile builder now derives a bounded set of buye
 This closes the repository-verifiable prompt-alignment slice only. The fixture texts are not live generations; no claim is made that the 9/10 editorial target is now met. No new scoring engine, model call, browser framework, lead-magnet registry or paid service was added. Browser/operator and clipboard acceptance remain deferred, not blockers for repository-first development.
 
 
-**Current next action — Passport Builder research:** implement the one-input name/URL path using approved source adapters, bounded safe discovery and evidence-preserving extraction; then extend the existing Complex Marketing Profile with evidence-linked buyer/JTBD, pains/objections and hooks. Reuse the current passport store, immutable versions and copywriter hand-off. Do not add paid APIs, live model calls, a second profile store or a parallel agent framework. Browser/operator acceptance and live-model copy quality remain separate deferred validations.
+**Next action after E/F generator quality — Passport Builder research:** implement the one-input name/URL path using approved source adapters, bounded safe discovery and evidence-preserving extraction; then extend the existing Complex Marketing Profile with evidence-linked buyer/JTBD, pains/objections and hooks. Reuse the current passport store, immutable versions and copywriter hand-off. Do not add paid APIs, live model calls, a second profile store or a parallel agent framework. Browser/operator acceptance and live-model copy quality remain separate deferred validations.
