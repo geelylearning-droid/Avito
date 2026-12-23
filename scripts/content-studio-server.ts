@@ -1381,7 +1381,7 @@ async function passportLoadBatchResults(batchId,offset=0){
    return '<section class="result" style="margin:14px 0"><div class="result-top"><strong>'+esc(label)+'</strong><span class="verdict">'+esc(item.status)+'</span></div>'+issue+similarityIssue+resultContent+'</section>';
   }).join("");
   const pager='<div class="result-actions" style="display:flex;align-items:center;justify-content:space-between;margin:16px 0"><button class="copy" type="button" data-batch-page="'+Math.max(0,data.offset-data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage===0?"disabled":"")+'>Назад</button><span class="hint">Страница '+(currentPage+1)+' из '+pages+' · квартир: '+data.totalCount+'</span><button class="copy" type="button" data-batch-page="'+(data.offset+data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage+1>=pages?"disabled":"")+'>Далее</button></div>';
-  const exportAction='<div class="result-actions" style="align-items:center;margin:14px 0"><button class="copy" type="button" data-batch-export data-batch-id="'+esc(batchId)+'">Скачать CSV черновиков</button><span class="hint" data-batch-export-status>Выгружаются все сохранённые основные черновики. Редакторские замечания сохраняются в отдельной колонке и не блокируют экспорт.</span></div>';
+  const exportAction='<div class="result-actions" style="align-items:center;margin:14px 0"><button class="copy" type="button" data-batch-export data-batch-id="'+esc(batchId)+'">Скачать CSV черновиков</button><span class="hint" data-batch-export-status>Выгружаются все сохранённые основные черновики. Редакторские замечания сохраняются в отдельной колонке и не блокируют экспорт.</span></div>'+\n   '<section class="result" data-batch-xml-tools data-batch-id="'+esc(batchId)+'"><h3>XML предпросмотр для Avito</h3><p class="hint">Выберите точную категорию. XML появится только если все квартиры партии пройдут проверку. Файл не загружается и не публикуется.</p><button class="copy" type="button" data-batch-xml-load-category>Загрузить категории Avito</button><div data-batch-xml-category-path style="margin-top:10px"></div><button class="copy" type="button" data-batch-xml-preview disabled>Проверить и скачать XML</button><p class="hint" data-batch-xml-status>XML предпросмотр доступен после завершения генерации.</p><pre data-batch-xml-details style="white-space:pre-wrap"></pre></section>';
   results.innerHTML=similaritySummary+exportAction+(cards||'<p class="hint">На этой странице пока нет результатов.</p>');
   if(data.totalCount>data.limit)results.insertAdjacentHTML("beforeend",pager);
   wireCriticFeedback(results);
@@ -1588,9 +1588,120 @@ async function passportWriteClipboardText(value){
  fallback.remove();
  return copied;
 }
+
+async function passportLoadBatchXmlCategories(container){
+ const status=container.querySelector("[data-batch-xml-status]");
+ const host=container.querySelector("[data-batch-xml-category-path]");
+ const previewButton=container.querySelector("[data-batch-xml-preview]");
+ if(!host||!previewButton)return;
+ status.textContent="Загружаем дерево категорий Avito…";
+ previewButton.disabled=true;
+ host.replaceChildren();
+ try{
+  const response=await fetch("/api/avito/autoload/category-tree",{cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Не удалось загрузить категории Avito.");
+  const categories=Array.isArray(data.categories)?data.categories:[];
+  if(!categories.length)throw new Error("Avito не вернул доступные категории.");
+  const selectedPath=[];
+  function appendLevel(nodes,depth){
+   const wrapper=document.createElement("label");
+   wrapper.className="hint";
+   wrapper.textContent=depth===0?"Раздел Avito":"Подкатегория";
+   wrapper.dataset.categoryDepth=String(depth);
+   const select=document.createElement("select");
+   select.style.display="block";
+   select.style.maxWidth="100%";
+   select.style.margin="6px 0 10px";
+   const placeholder=document.createElement("option");
+   placeholder.value="";
+   placeholder.textContent="Выберите категорию…";
+   select.appendChild(placeholder);
+   nodes.forEach((node,index)=>{
+    const option=document.createElement("option");
+    option.value=String(index);
+    option.textContent=node.name;
+    select.appendChild(option);
+   });
+   wrapper.appendChild(select);
+   host.appendChild(wrapper);
+   select.addEventListener("change",()=>{
+    while(host.children.length>depth+1)host.lastElementChild.remove();
+    selectedPath.length=depth;
+    container.dataset.categoryPath="";
+    previewButton.disabled=true;
+    if(select.value==="")return;
+    const selected=nodes[Number(select.value)];
+    if(!selected)return;
+    selectedPath.push(selected.name);
+    if(Array.isArray(selected.children)&&selected.children.length){
+     appendLevel(selected.children,depth+1);
+     return;
+    }
+    if(typeof selected.slug!=="string"||!selected.slug.trim()){
+     status.textContent="У конечной категории отсутствует идентификатор Avito. Выберите другую ветку.";
+     return;
+    }
+    container.dataset.categoryPath=JSON.stringify(selectedPath);
+    previewButton.disabled=false;
+    status.textContent="Категория выбрана: "+selectedPath.join(" / ")+". Можно проверить всю партию.";
+   });
+  }
+  appendLevel(categories,0);
+  status.textContent="Выберите точную категорию Avito для всех квартир партии.";
+ }catch(error){
+  status.textContent=error instanceof Error?error.message:"Не удалось загрузить категории Avito.";
+ }
+}
+async function passportPreviewBatchXml(button){
+ const container=button.closest("[data-batch-xml-tools]");
+ const batchId=container?.getAttribute("data-batch-id");
+ const status=container?.querySelector("[data-batch-xml-status]");
+ const details=container?.querySelector("[data-batch-xml-details]");
+ let categoryPath=[];
+ try{categoryPath=JSON.parse(container?.dataset.categoryPath||"[]");}catch{}
+ if(!container||!batchId||!Array.isArray(categoryPath)||!categoryPath.length)return;
+ button.disabled=true;
+ if(status)status.textContent="Проверяем все квартиры и собираем XML предпросмотр…";
+ if(details)details.textContent="";
+ try{
+  const response=await fetch("/api/avito/autoload/preview/batch",{
+   method:"POST",headers:{"content-type":"application/json"},
+   body:JSON.stringify({batchId,categoryPath})
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Не удалось проверить XML партии.");
+  const issues=[...(data.errors||[]).map(item=>({...item,kind:"Ошибка"})),...(data.warnings||[]).map(item=>({...item,kind:"Предупреждение"}))];
+  if(!data.complete||typeof data.xml!=="string"){
+   if(status)status.textContent="XML не сформирован. Проверено записей: "+(data.recordsValidated||0)+" из "+(data.requestedCount||0)+". Публикация не выполнялась.";
+   if(details)details.textContent=issues.slice(0,12).map(item=>item.kind+(item.lotId?" · "+item.lotId:"")+" · "+item.code+" · "+item.message).join("\\n")||"Партия пока не готова к XML предпросмотру.";
+   return;
+  }
+  const blob=new Blob([data.xml],{type:"application/xml;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url;
+  link.download="avito-batch-"+batchId+".xml";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  if(status)status.textContent="XML проверен и скачан · объявлений: "+data.recordsValidated+". Только предпросмотр: не опубликовано.";
+  if(details)details.textContent="Все квартиры прошли проверку категории и XML. Файл готов для отдельной ручной проверки.";
+ }catch(error){
+  if(status)status.textContent=error instanceof Error?error.message:"Не удалось проверить XML партии.";
+ }finally{
+  button.disabled=false;
+ }
+}
+
 const passportCopyResults=document.getElementById("passport-copy-results");
 passportCopyResults.addEventListener("click",async(event)=>{
  const target=event.target instanceof Element?event.target:null;
+ const categoryButton=target?.closest("button[data-batch-xml-load-category]");
+ if(categoryButton){const container=categoryButton.closest("[data-batch-xml-tools]");if(container)await passportLoadBatchXmlCategories(container);return;}
+ const xmlPreviewButton=target?.closest("button[data-batch-xml-preview]");
+ if(xmlPreviewButton){await passportPreviewBatchXml(xmlPreviewButton);return;}
  const exportButton=target?.closest("button[data-batch-export]");
  if(exportButton){
   const batchId=exportButton.getAttribute("data-batch-id");
