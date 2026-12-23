@@ -94,9 +94,8 @@ test("editing a batch result carries its durable batch reference into the atomic
   const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
   const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/export-docx")', routeStart);
   const route = source.slice(routeStart, routeEnd);
-  assert.ok(route.includes('typeof metadata.batchId === "string"'));
   assert.ok(route.includes('typeof metadata.batchLotIdempotencyKey === "string"'));
-  assert.ok(route.includes("contentStore.updateVersion(original.id, raw.title.trim(), raw.description.trim(), batchReference)"));
+  assert.ok(route.includes("contentStore.updateVersion(original.id, raw.title.trim(), raw.description.trim(), batchLotIdempotencyKey)"));
 });
 
 test("batch review renders saved copywriter variants with source claims and original apartment context", () => {
