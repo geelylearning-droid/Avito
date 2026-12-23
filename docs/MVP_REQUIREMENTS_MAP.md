@@ -11,7 +11,7 @@
 | Buyer context and listing copy | Existing copywriter/skills and #379 | Fact-grounded listing, buyer-specific argument, owner-selected lead magnet and explicit CTA |
 | Durable batch generation | #379 plus retry recovery in #392 HEAD `5cf0902` | Covered by full migration-chain HTTP integration: approved passport pinning, duplicate-lot handling, per-lot fact isolation, persisted drafts, process restart; bounded retry has a PostgreSQL integration test (maximum three attempts per lot). Browser/WebView acceptance remains outstanding |
 | Read-only Avito/Autoload schema foundation | #380 | Exact category contract and fail-closed handling; no assumed account permission |
-| Deterministic batch XML preview | #392 HEAD `d7e4a85` | Feed-builder unit tests cover exact passport/draft versions, stale facts and deterministic output; HTTP integration with offline MCP schema fixture proves REVIEW-only drafts are blocked and a synthetic persisted PASSED/READY state produces XML. Genuine editorial approval, live category metadata and official Avito validator remain unverified |
+| Deterministic batch XML preview | #392 HEAD `269afd2` | Feed-builder unit tests cover exact passport/draft versions, stale facts and deterministic output; HTTP integration with offline MCP schema fixture proves REVIEW-only drafts are blocked and a synthetic persisted PASSED/READY state produces XML. XML 1.0 Unicode validation and lot `subjectId` mismatch isolation have regression tests. Genuine editorial approval, live category metadata and official Avito validator remain unverified |
 | Actual publication | Not in current acceptance scope | Requires verified feed/hosting contract, account authorization and explicit approval |
 
 ## Current non-goals
