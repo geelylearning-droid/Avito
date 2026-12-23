@@ -14,7 +14,7 @@ test("batch content version lookup handles 1,500 IDs with one ordered UUID-array
       capturedParams = params;
       return { rows: ids.map((id) => ({
         id, title: "Заголовок " + id, description: "Описание", compliance_status: "PASSED",
-        generator: { batchVariantRank: 0 }, claims: [],
+        generator: { batchVariantRank: 0, newBuildAcceptance: { status: "READY", hardBlockers: [] }, strategyMap: { primaryArgument: "семейный сценарий" } }, claims: [],
       })) };
     },
     async connect() { throw new Error("not used"); },
@@ -28,6 +28,9 @@ test("batch content version lookup handles 1,500 IDs with one ordered UUID-array
   assert.deepEqual(capturedParams?.[0], ids);
   assert.equal(versions[0]?.id, ids[0]);
   assert.equal(versions.at(-1)?.id, ids.at(-1));
+  assert.equal(versions[0]?.complianceStatus, "PASSED");
+  assert.deepEqual(versions[0]?.newBuildAcceptance, { status: "READY", hardBlockers: [] });
+  assert.deepEqual(versions[0]?.strategyMap, { primaryArgument: "семейный сценарий" });
 });
 
 test("batch lot content version IDs are ordered by explicit variant rank, not insert timestamp", async () => {
@@ -73,7 +76,12 @@ test("batch draft content and generated checkpoint commit in one lease-fenced tr
   const versions = ids.map((id, index) => ({
     id, propertyId: property.id, title: "Вариант " + index, description: "Описание варианта " + index,
     sellingPoints: [], claims: [], complianceStatus: "PASSED" as const,
-    generator: { batchLotIdempotencyKey: "passport:1:lot-1:PLANNED:context", angle: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"][index], batchVariantRank: index },
+    generator: {
+      batchLotIdempotencyKey: "passport:1:lot-1:PLANNED:context",
+      angle: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"][index],
+      batchVariantRank: index,
+      newBuildAcceptance: { status: index === 0 ? "READY" : "NOT_READY", hardBlockers: [] },
+    },
     createdAt: "2026-12-22T10:01:00.000Z",
   })) as ContentVersion[];
 
@@ -91,6 +99,10 @@ test("batch draft content and generated checkpoint commit in one lease-fenced tr
   assert.ok(sql.findIndex((query) => query.includes("INSERT INTO content_versions")) > 1);
   assert.ok(sql.findIndex((query) => query.includes("UPDATE newbuild_batch_lot_checkpoints")) > 1);
   assert.equal(sql.at(-1), "COMMIT");
+  const contentInsert = calls.find((call) => call.sql.includes("INSERT INTO content_versions"));
+  const persistedGenerator = JSON.parse(String(contentInsert?.params?.[8])) as Record<string, unknown>;
+  assert.deepEqual(persistedGenerator.newBuildAcceptance, { status: "READY", hardBlockers: [] },
+    "the primary version's editorial acceptance must be committed with the content row before GENERATED checkpoint");
   const checkpoint = calls.find((call) => call.sql.includes("UPDATE newbuild_batch_lot_checkpoints"));
   assert.match(checkpoint?.sql ?? "", /status='GENERATED'/);
   assert.match(checkpoint?.sql ?? "", /lease_token=NULL/);
