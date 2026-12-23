@@ -136,7 +136,7 @@ export class PostgresAvitoWebhookInboxStore implements AvitoWebhookInboxStore {
     const result=await this.pool.query(
       `UPDATE avito_webhook_inbox SET status=$6,next_attempt_at=$5,
         lease_owner=NULL,lease_expires_at=NULL,last_error_code=$7,updated_at=$4
-       WHERE id=$1 AND lease_owner=$2 AND status='PROCESSING' AND lease_expires_at >= $3
+       WHERE id=$1 AND lease_owner=$2 AND attempts=$3 AND status='PROCESSING' AND lease_expires_at >= $4
        RETURNING id`,
       [input.id,input.owner,input.attempt,input.failedAt,input.nextAttemptAt,input.deadLetter?"DEAD_LETTER":"RETRY",input.errorCode],
     );
