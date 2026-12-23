@@ -847,12 +847,19 @@ function renderVersions(versions){
  cards.innerHTML=versions.map(v=>{
   const generator=v.generator||{};
   const exportStatusText=passportExportStatusText(v);
+  const review=generator.automatedReview&&typeof generator.automatedReview==="object"?generator.automatedReview:undefined;
+  const reviewIssues=Array.isArray(review?.issues)?review.issues:[];
+  const acceptance=generator.newBuildAcceptance&&typeof generator.newBuildAcceptance==="object"?generator.newBuildAcceptance:undefined;
+  const reviewHtml=review
+   ?'<div class="facts">Автопроверка: '+esc(review.verdict||"—")+' · '+esc(review.reviewedAt||"")+' · замечаний: '+reviewIssues.length+' · New Build Acceptance: '+esc(acceptance?.status||"не определён")+(acceptance?' · '+esc(acceptance.score)+'/'+esc(acceptance.maximumScore):"")+'</div>'+
+    (reviewIssues.length?'<details><summary>Замечания и рекомендации проверки ('+reviewIssues.length+')</summary><ul>'+reviewIssues.map(issue=>'<li><strong>'+esc(issue.severity||"REVIEW")+'</strong> · '+esc(issue.message||"Замечание")+(issue.suggestedAction?'<br>Рекомендация: '+esc(issue.suggestedAction):"")+'</li>').join("")+'</ul></details>':'<p class="hint">Редакторских замечаний не найдено.</p>')
+   :"";
   const passportButton=generator.passportId&&generator.passportVersion&&generator.selectedLotId
    ?'<button class="copy" type="button" data-open-passport-editor>Открыть в редакторе паспорта</button>':"";
   const passportBound=!!(generator.passportId&&generator.passportVersion);
   return '<article class="result" data-version-id="'+esc(v.id)+'" data-property-id="'+esc(v.propertyId)+'" data-passport-bound="'+(passportBound?"true":"false")+'"><div class="result-top"><strong>Сохранённая версия</strong><span class="muted">'+(v.selected?"Основная · ":"")+esc(v.angle||"Вариант")+'</span></div>'+
    '<p class="hint" data-version-publication-status>'+esc(exportStatusText)+'</p>'+
-   (v.passportSourceCurrent===false?'<p class="hint">Паспорт обновлён после генерации. Эта сохранённая версия остаётся доступна для редактирования и экспорта.</p>':"")+
+   (v.passportSourceCurrent===false?'<p class="hint">Паспорт обновлён после генерации. Эта сохранённая версия остаётся доступна для редактирования и экспорта.</p>':"")+reviewHtml+
    '<input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea>'+
    '<div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button><button class="copy" type="button" data-select>Выбрать основной</button><button class="copy" type="button" data-assign>Зафиксировать применение</button>'+passportButton+'</div>'+
    '<div class="facts">Сохранено: '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</div></article>';
