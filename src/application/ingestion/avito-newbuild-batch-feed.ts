@@ -4,6 +4,7 @@ import { buildNewBuildIntakeFromApprovedPassport } from "../content/newbuild-int
 import {
   buildAvitoAutoloadXmlFeed,
   type AvitoAutoloadXmlFeedIssue,
+  type AvitoAutoloadXmlFeedRecord,
 } from "./avito-autoload-xml-feed.js";
 import { mapNewBuildLotToAvitoAutoloadRecord } from "./avito-newbuild-autoload-mapper.js";
 
@@ -60,7 +61,7 @@ export function buildAvitoNewBuildBatchXmlFeed(
     return { valid: false, complete: false, requestedCount, generatedCount: 0, recordsValidated: 0, errors, warnings };
   }
   const versionsById = new Map(input.contentVersions.map((item) => [item.id, item]));
-  const records = [];
+  const records: AvitoAutoloadXmlFeedRecord[] = [];
   let generatedCount = 0;
   const asOf = input.asOf ?? new Date().toISOString();
 
