@@ -30,7 +30,7 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
     const result = await this.pool.query(
       `INSERT INTO avito_conversations(
         id,avito_account_id,provider_chat_ref_hash,provider_chat_id_ciphertext,
-        provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version,history_complete,
+        provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version,
         listing_id,listing_external_item_id,chat_type,provider_created_at,provider_updated_at,last_message_at,history_complete
       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
       ON CONFLICT (avito_account_id,provider_chat_ref_hash) DO UPDATE SET
@@ -112,7 +112,7 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
       provider_created_at:string|null; provider_updated_at:string|null; last_message_at:string|null;
     }>(
       `SELECT id,avito_account_id::text,provider_chat_ref_hash,provider_chat_id_ciphertext,
-        provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version,
+        provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version,history_complete,
         listing_id,listing_external_item_id,chat_type,provider_created_at::text,provider_updated_at::text,last_message_at::text
        FROM avito_conversations WHERE avito_account_id=$1
        ORDER BY last_message_at DESC NULLS LAST,updated_at DESC,id DESC LIMIT $2 OFFSET $3`,
