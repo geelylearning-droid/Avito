@@ -331,7 +331,7 @@ test("River Quarter family copy leads with a buyer-relevant layout fact without 
     fact("priceRubles", 12400000),
     fact("delivery", "IV квартал 2027"),
   ];
-  const description = "Две отдельные спальни и кухня-гостиная 19,6 м². Родители и ребёнок могут спать в разных комнатах, а кухня-гостиная остаётся общей зоной для приготовления еды и совместного времени. В квартире предусмотрена кладовая. Двор — без автомобилей. Отделка — White-box. Планируемая сдача — IV квартал 2027 года. Напишите в чат Авито «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию жилого комплекса.";
+  const description = "Две отдельные спальни позволяют родителям и ребёнку организовать разные места для сна, а кухня-гостиная 19,6 м² остаётся общей зоной для приготовления еды и совместного времени. В квартире предусмотрена кладовая. Двор — без автомобилей. Отделка — White-box. Планируемая сдача — IV квартал 2027 года. Напишите в чат Авито «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию жилого комплекса.";
   const report = evaluateNewBuildCopyAcceptance({
     content: {
       ...content(description, "Пара с ребёнком, переезжающая из однокомнатной квартиры"),
@@ -800,4 +800,116 @@ test("an ungrounded buyer-task hypothesis does not satisfy JTBD", () => {
   });
   assert.equal(report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.passed, false);
   assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, false);
+});
+
+
+test("Buyer Brief JTBD does not pass when practical-use explanation switches to an unrelated fact", () => {
+  const draft = content(
+    "Отдельная спальня 13,1 м². Двор без автомобилей позволяет организовать пространство для отдыха. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки.",
+    "Пара, которой нужна отдельная спальня",
+  );
+  const report = evaluateNewBuildCopyAcceptance({
+    content: draft,
+    facts: [
+      fact("bedroomAreaM2", 13.1),
+      fact("courtyard", "Двор без автомобилей"),
+    ],
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Найти квартиру с отдельной спальней",
+      concerns: ["Нужно отделить место для сна от общей зоны"],
+    },
+  });
+  assert.equal(report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, true);
+  assert.equal(
+    report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed,
+    false,
+    "a grounded courtyard explanation must not stand in for explaining the buyer-relevant bedroom fact",
+  );
+
+  const aligned = evaluateNewBuildCopyAcceptance({
+    content: content(
+      "Отдельная спальня 13,1 м² позволяет отделить место для сна от общей зоны. Двор без автомобилей. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки.",
+      "Пара, которой нужна отдельная спальня",
+    ),
+    facts: [
+      fact("bedroomAreaM2", 13.1),
+      fact("courtyard", "Двор без автомобилей"),
+    ],
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Найти квартиру с отдельной спальней",
+      concerns: ["Нужно отделить место для сна от общей зоны"],
+    },
+  });
+  assert.equal(
+    aligned.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed,
+    true,
+    "the practical-use explanation should pass when it develops the same buyer-relevant bedroom fact",
+  );
+});
+
+
+test("new-build hook does not prioritize a preference over a grounded primary buyer goal", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content(
+        "Кладовая предусмотрена и позволяет хранить сезонные вещи. Напишите в чат «ПРЕЗЕНТАЦИЯ».",
+        "Покупатель ищет квартиру с отдельной спальней",
+      ),
+      title: "Кладовая предусмотрена для хранения сезонных вещей",
+    },
+    facts: [...completeFacts, fact("storage", "Кладовая предусмотрена")],
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Покупатель ищет квартиру с отдельной спальней",
+      primaryGoal: "Найти квартиру с отдельной спальней",
+      hardRequirements: ["Отдельная спальня"],
+      preferences: ["Наличие кладовой"],
+    },
+  });
+  assert.equal(
+    report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed,
+    false,
+    "a storage preference must not validate the headline while the primary bedroom need is available and omitted",
+  );
+  assert.equal(
+    report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed,
+    false,
+    "the first screen must express the highest-priority grounded buyer need",
+  );
+  assert.equal(
+    report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed,
+    false,
+    "practical storage copy must not be treated as fulfilling the separate-bedroom job",
+  );
+});
+
+
+test("new-build hook does not count a primary-need fact hidden in the second sentence", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content(
+        "Кладовая предусмотрена и позволяет хранить сезонные вещи. Отдельная спальня 13,1 м² позволяет отделить место для сна от общей зоны. Напишите в чат «ПРЕЗЕНТАЦИЯ».",
+        "Покупатель ищет квартиру с отдельной спальней",
+      ),
+      title: "Отдельная спальня 13,1 м²",
+    },
+    facts: [...completeFacts, fact("storage", "Кладовая предусмотрена")],
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Покупатель ищет квартиру с отдельной спальней",
+      primaryGoal: "Найти квартиру с отдельной спальней",
+      hardRequirements: ["Отдельная спальня"],
+      preferences: ["Наличие кладовой"],
+    },
+  });
+  assert.equal(
+    report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed,
+    false,
+    "the first visible sentence must carry the primary buyer need; a later sentence cannot rescue a secondary-feature opener",
+  );
 });
