@@ -22,7 +22,7 @@ class MemoryConversationStore implements AvitoConversationStorage {
     const key = record.avitoAccountId + ":" + record.conversationRefHash;
     const existing = this.conversations.get(key);
     if (existing && existing.id !== record.id) throw new Error("conversation identity conflict");
-    this.conversations.set(key, existing ? { ...existing, historyComplete: existing.historyComplete !== false && record.historyComplete !== false } : record);
+    this.conversations.set(key, existing ? { ...existing, historyComplete: record.historyComplete === undefined ? existing.historyComplete : record.historyComplete } : { ...record, historyComplete: record.historyComplete ?? false });
   }
   async saveMessage(record: AvitoConversationMessageRecord): Promise<"INSERTED" | "ALREADY_EXISTS"> {
     const key = record.conversationId + ":" + record.messageRefHash;
