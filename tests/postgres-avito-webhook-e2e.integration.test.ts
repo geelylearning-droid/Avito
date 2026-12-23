@@ -65,7 +65,7 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
     await admin.query('CREATE DATABASE "'+database+'"');
     const migrated=await migrate(url);
     assert.equal(migrated.code,0,"fresh PostgreSQL migration failed:\n"+migrated.output);
-    const pool=new pg.Pool({connectionString:url,max:5});
+    const pool=new pg.Pool({connectionString:url,max:10});
     try {
       const inboxStore=new PostgresAvitoWebhookInboxStore(pool);
       const conversationStore=new PostgresAvitoConversationStore(pool);
@@ -92,7 +92,7 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
         })));
         assert.equal(concurrentDeliveries.length,8);
         assert.ok(concurrentDeliveries.every(response=>response.status===200),
-          "concurrent duplicate deliveries must all be acknowledged after durable deduplication");
+          "concurrent duplicate deliveries must all be acknowledged after durable deduplication; statuses: "+concurrentDeliveries.map(response=>response.status).join(","));
       } finally {
         await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
       }
