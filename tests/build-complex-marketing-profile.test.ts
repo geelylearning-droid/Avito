@@ -273,6 +273,12 @@ test("derives evidenced nearby destinations from passport facts only when walkin
         extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp,
       },
       {
+        id: "fact-grocery", factKey: "complex.grocery", scope: "COMPLEX", subjectId: "complex-1",
+        rawValue: "Магазин у дома — 350 метров пешком", normalizedValue: "Магазин у дома — 350 метров пешком",
+        sourceId: "source-owner", evidenceId: "evidence-3", status: "CANDIDATE",
+        extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp,
+      },
+      {
         id: "fact-building-park", factKey: "complex.park", scope: "BUILDING", subjectId: "building-1",
         rawValue: "Парк в 5 минутах пешком", normalizedValue: "Парк в 5 минутах пешком",
         sourceId: "source-owner", evidenceId: "evidence-3", status: "CANDIDATE",
@@ -299,6 +305,14 @@ test("derives evidenced nearby destinations from passport facts only when walkin
       walkingMinutes: 8,
       routeBasis: "OWNER_SUPPLIED",
       sourceFactIds: ["fact-park"],
+    },
+    {
+      id: "destination-fact-grocery",
+      name: "Магазин у дома",
+      category: "GROCERY",
+      walkingDistanceMeters: 350,
+      routeBasis: "OWNER_SUPPLIED",
+      sourceFactIds: ["fact-grocery"],
     },
   ]);
   assert.ok(profile.advantages.some(item => item.title === "Парк Победы — примерно 8 мин пешком"));
