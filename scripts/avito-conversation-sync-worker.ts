@@ -1,5 +1,5 @@
 import pg from "pg";
-import { AvitoConversationSyncService } from "../src/application/ingestion/avito-conversation-sync.js";
+import { AvitoConversationSyncService, nextAvitoConversationSyncDelayMs } from "../src/application/ingestion/avito-conversation-sync.js";
 import { loadAvitoConversationCryptoConfig } from "../src/application/ingestion/avito-conversation-crypto-config.js";
 import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
 import { startAvitoMcpMessengerRuntime } from "../src/integrations/avito/mcp-messenger-runtime.js";
@@ -86,6 +86,7 @@ async function main():Promise<void> {
           encryptionKey:crypto.encryptionKey,
           encryptionKeyVersion:crypto.encryptionKeyVersion,
         });
+        const nextDelayMs=nextAvitoConversationSyncDelayMs(result.status,intervalMs,leaseMs);
         process.stdout.write(JSON.stringify({
           event:"avito_conversation_sync_run",
           status:result.status,
@@ -93,12 +94,13 @@ async function main():Promise<void> {
           messagesReceived:result.messagesReceived,
           messagesInserted:result.messagesInserted,
           messagesAlreadyPresent:result.messagesAlreadyPresent,
+          nextDelayMs,
           errorCode:result.errorCode??null,
-        })+"\n");
+        })+"\\n");
       } catch {
-        process.stderr.write(JSON.stringify({event:"avito_conversation_sync_run_failed",errorCode:"CONVERSATION_SYNC_RUN_FAILED"})+"\n");
+        process.stderr.write(JSON.stringify({event:"avito_conversation_sync_run_failed",errorCode:"CONVERSATION_SYNC_RUN_FAILED"})+"\\n");
       }
-      if(!stopping)await sleep(intervalMs);
+      if(!stopping)await sleep(nextDelayMs);
     }
   } finally {
     if(monitor)clearInterval(monitor);
