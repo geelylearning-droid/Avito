@@ -145,7 +145,7 @@ const avitoMcpRuntimeReady = startAvitoMcpReadRuntime()
     avitoMcpRuntime = runtime;
     if (runtime) {
       avitoMcpVasPriceSource = new AvitoMcpVasPriceSource(runtime.client);
-      process.stdout.write("Avito MCP read-only runtime: ready\\n");
+      process.stdout.write("Avito MCP read-only runtime: ready\n");
     }
   })
   .catch((error) => {
@@ -5262,16 +5262,20 @@ const server = createServer(async (req, res) => {
     sendJson(res, 400, { error: error instanceof Error ? error.message : "Неизвестная ошибка" });
   }
 });
-process.once("SIGTERM", () => {
-  server.close();
-  void avitoMcpRuntimeReady.then(async () => { await avitoMcpRuntime?.close(); });
-  void pool?.end();
-});
-process.once("SIGINT", () => {
-  server.close();
-  void avitoMcpRuntimeReady.then(async () => { await avitoMcpRuntime?.close(); });
-  void pool?.end();
-});
+let shutdownStarted = false;
+const shutdown = (): void => {
+  if (shutdownStarted) return;
+  shutdownStarted = true;
+  server.close(() => {
+    void (async () => {
+      await avitoMcpRuntimeReady;
+      await avitoMcpRuntime?.close();
+      await pool?.end();
+    })();
+  });
+};
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);
 server.listen(port, host, () => {
   process.stdout.write("Content Studio: http://" + host + ":" + port + "\n");
   const batchGenerationAvailable = !!apiKey ||
