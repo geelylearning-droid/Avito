@@ -252,3 +252,45 @@ test("does not infer apartment benefits from absent or non-positive features", (
   assert.equal(profile.positioning.length, 0);
   assert.equal(profile.uspHypotheses.length, 0);
 });
+
+
+test("derives evidenced nearby destinations from passport facts only when walking metric is explicit", () => {
+  const base = passport();
+  const input: PropertyPassportDraft = {
+    ...base,
+    facts: [
+      ...base.facts,
+      {
+        id: "fact-park", factKey: "complex.park", scope: "COMPLEX", subjectId: "complex-1",
+        rawValue: "Парк Победы в 8 минутах пешком", normalizedValue: "Парк Победы в 8 минутах пешком",
+        sourceId: "source-owner", evidenceId: "evidence-3", status: "CANDIDATE",
+        extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp,
+      },
+      {
+        id: "fact-clinic-no-route", factKey: "complex.clinic", scope: "COMPLEX", subjectId: "complex-1",
+        rawValue: "Поликлиника № 4", normalizedValue: "Поликлиника № 4",
+        sourceId: "source-owner", evidenceId: "evidence-3", status: "CANDIDATE",
+        extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp,
+      },
+      {
+        id: "fact-building-park", factKey: "complex.park", scope: "BUILDING", subjectId: "building-1",
+        rawValue: "Парк в 5 минутах пешком", normalizedValue: "Парк в 5 минутах пешком",
+        sourceId: "source-owner", evidenceId: "evidence-3", status: "CANDIDATE",
+        extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp,
+      },
+    ],
+  };
+  const profile = buildComplexMarketingProfile(input, {
+    nearbyDestinations: deriveNearbyDestinationsFromPassportFacts(input),
+  });
+  assert.deepEqual(profile.nearbyDestinations, [{
+    id: "destination-fact-park",
+    name: "Парк Победы",
+    category: "PARK",
+    walkingMinutes: 8,
+    routeBasis: "OWNER_SUPPLIED",
+    sourceFactIds: ["fact-park"],
+  }]);
+  assert.ok(profile.advantages.some(item => item.title === "Парк Победы — примерно 8 мин пешком"));
+  assert.equal(profile.advantages.some(item => item.title.includes("Поликлиника")), false);
+});
