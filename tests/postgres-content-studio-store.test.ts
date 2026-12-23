@@ -227,6 +227,8 @@ test("content studio persists an automated editorial review and its publication 
     newBuildAcceptance:{
       status:"NOT_READY",score:6,maximumScore:10,threshold:9,
       hardBlockers:["mandatory_field_missing:availability"],managerQuestions:["Подтвердить наличие лота."],
+      criteria:[{key:"COMPLIANCE",score:1,maximumScore:2}],
+      checks:[{id:"L1_READY_LEAD_MAGNET",criterion:"LEAD_MAGNET",passed:false,evidence:[],failure:"Не подтверждён материал."}],
     },
   });
   assert.equal(saved,true);
@@ -237,6 +239,8 @@ test("content studio persists an automated editorial review and its publication 
   assert.equal(metadata.automatedReview.verdict,"REVIEW");
   assert.equal(metadata.automatedReview.issues[0].code,"cta_missing");
   assert.equal(metadata.newBuildAcceptance.status,"NOT_READY");
+  assert.equal(metadata.newBuildAcceptance.criteria[0].key,"COMPLIANCE");
+  assert.equal(metadata.newBuildAcceptance.checks[0].id,"L1_READY_LEAD_MAGNET");
   assert.equal(capturedParams?.[2],"REVIEW");
 });
 
