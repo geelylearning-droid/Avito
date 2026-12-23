@@ -187,19 +187,23 @@ test("builds two distinct apartment records without cross-lot fact or copy conta
 
   const ads = (result.xml ?? "").split(/(?=  <Ad>)/).filter(part => part.startsWith("  <Ad>"));
   assert.equal(ads.length, 2);
-  assert.match(ads[0], /<Id>lot-1<\/Id>/);
-  assert.match(ads[0], /<Title>Двухкомнатная квартира 65,5 м²<\/Title>/);
-  assert.match(ads[0], /<Price>12500000<\/Price>/);
-  assert.match(ads[0], /<Square>65\.5<\/Square>/);
-  assert.match(ads[0], /<Rooms>2<\/Rooms>/);
-  assert.doesNotMatch(ads[0], /8-комнат|8900000|42\.25|<Rooms>1<\/Rooms>/);
+  const firstAd = ads[0];
+  const secondAd = ads[1];
+  assert.ok(firstAd);
+  assert.ok(secondAd);
+  assert.match(firstAd, /<Id>lot-1<\/Id>/);
+  assert.match(firstAd, /<Title>Двухкомнатная квартира 65,5 м²<\/Title>/);
+  assert.match(firstAd, /<Price>12500000<\/Price>/);
+  assert.match(firstAd, /<Square>65\.5<\/Square>/);
+  assert.match(firstAd, /<Rooms>2<\/Rooms>/);
+  assert.doesNotMatch(firstAd, /8-комнат|8900000|42\.25|<Rooms>1<\/Rooms>/);
 
-  assert.match(ads[1], /<Id>lot-2<\/Id>/);
+  assert.match(secondAd, /<Id>lot-2<\/Id>/);
   assert.match(ads[1], /<Title>Однокомнатная квартира 42,25 м²<\/Title>/);
   assert.match(ads[1], /<Price>8900000<\/Price>/);
   assert.match(ads[1], /<Square>42\.25<\/Square>/);
   assert.match(ads[1], /<Rooms>1<\/Rooms>/);
-  assert.doesNotMatch(ads[1], /12500000|65\.5|<Rooms>2<\/Rooms>/);
+  assert.doesNotMatch(secondAd, /12500000|65\.5|<Rooms>2<\/Rooms>/);
 });
 
 test("repeated batch preview is deterministic and duplicate lot checkpoints are rejected", () => {
