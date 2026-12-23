@@ -72,3 +72,6 @@ The web service also needs `DATABASE_URL`, `AVITO_CONVERSATION_HMAC_KEY`, `AVITO
 ## Current validation boundary
 
 The worker entrypoint and lifecycle are covered by typecheck, unit tests for scheduler/supervisor behavior, and the repository CI pipeline. The worker has not been started against a real Avito account, a production database, or a deployed Render service. No live API request is implied by these instructions.
+
+
+**Key lifecycle constraint:** keep `AVITO_CONVERSATION_HMAC_KEY` stable for the lifetime of stored conversation identities. It determines conversation/message reference hashes and inbox deduplication identities; changing it without a designed dual-hash migration would split identities and break joins/deduplication. Encryption keys may rotate independently through the versioned keyring. Key versions are restricted to 1–64 letters, digits, dots, underscores or hyphens.
