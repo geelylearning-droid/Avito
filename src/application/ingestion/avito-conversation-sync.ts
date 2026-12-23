@@ -200,6 +200,7 @@ export class AvitoConversationSyncService {
               },
               chat,
               messages,
+              historyComplete: !historyLimitReached,
               ...(externalItemId ? { listing: { externalItemId, ...(listingId ? { listingId } : {}) } } : {}),
             });
             messagesInserted += persisted.insertedMessages;
