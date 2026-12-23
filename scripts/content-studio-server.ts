@@ -3334,6 +3334,48 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "POST" && req.url === "/api/avito/autoload/id-mapping/by-avito-ids") {
+      const raw=await readBody(req,10_000);
+      if (!isObject(raw)||!Array.isArray(raw.avitoIds)||raw.avitoIds.length<1||raw.avitoIds.length>100||
+          raw.avitoIds.some((id:unknown)=>typeof id!=="number"||!Number.isSafeInteger(id)||id<=0)||
+          new Set(raw.avitoIds as number[]).size!==raw.avitoIds.length) {
+        sendJson(res,400,{status:"ERROR",error:"Укажите от 1 до 100 уникальных положительных Avito ID"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_ad_ids_by_avito_ids")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP feed ID mapping tool is unavailable"});
+        return;
+      }
+      try {
+        const items=await avitoMcpRuntime.client.autoloadAdIdsByAvitoIds(raw.avitoIds as number[]);
+        sendJson(res,200,{items,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Autoload feed ID mapping is temporarily unavailable"});
+      }
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/avito/autoload/id-mapping/by-feed-ids") {
+      const raw=await readBody(req,20_000);
+      if (!isObject(raw)||!Array.isArray(raw.feedIds)||raw.feedIds.length<1||raw.feedIds.length>100||
+          raw.feedIds.some((id:unknown)=>typeof id!=="string"||id.trim()!==id||!id.length||id.length>100||id.includes("|"))||
+          new Set(raw.feedIds as string[]).size!==raw.feedIds.length) {
+        sendJson(res,400,{status:"ERROR",error:"Укажите от 1 до 100 уникальных ID из файла без разделителя |"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_avito_ids_by_ad_ids")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Avito ID mapping tool is unavailable"});
+        return;
+      }
+      try {
+        const items=await avitoMcpRuntime.client.autoloadAvitoIdsByAdIds(raw.feedIds as string[]);
+        sendJson(res,200,{items,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito ID mapping is temporarily unavailable"});
+      }
+      return;
+    }
     if (req.method === "GET" && req.url === "/api/promotion-intelligence/listings") {
       if (!promotionRankStore) { sendJson(res,503,{error:"Для аналитики продвижения настройте DATABASE_URL и примените миграции"}); return; }
       sendJson(res,200,{items:await promotionRankStore.listEligibleListings()}); return;
