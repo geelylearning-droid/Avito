@@ -374,6 +374,13 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </section>
 <details class="photo-panel advanced-tools" id="advanced-tools"><summary>Дополнительные инструменты и общая история объявлений</summary><div class="advanced-tools-content" style="padding-top:16px">
 <section id="listing-analytics" style="margin-top:24px">
+<section class="photo-panel" id="avito-read-sync-panel" style="margin:0 0 16px">
+  <h2>Данные Avito · состояние синхронизации</h2>
+  <p>Показываем последние сохранённые попытки чтения и метрики из PostgreSQL. Этот блок не запускает запросы к Avito и не подменяет отсутствующие данные нулями.</p>
+  <div class="photo-upload"><button class="copy" id="avito-read-sync-refresh" type="button">Обновить статус</button><span id="avito-read-sync-updated" class="muted" aria-live="polite">Статус ещё не загружен.</span></div>
+  <div id="avito-read-sync-output" class="analytics-grid" style="margin-bottom:0" aria-live="polite"></div>
+  <p id="avito-read-sync-error" class="analytics-error" role="alert"></p>
+</section>
   <details class="analytics-panel">
     <summary>Аналитика объявлений — сравнение сопоставимых объектов</summary>
     <p class="hint">Выберите сегмент, чтобы система сравнила контентные признаки только среди близких по характеристикам объектов. Аналитика не объявляет победителя, если нет достаточного числа сопоставимых объявлений.</p>
@@ -2129,6 +2136,38 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
 
 
 
+const avitoReadSyncRefresh=document.getElementById("avito-read-sync-refresh");
+if(avitoReadSyncRefresh){
+ const output=document.getElementById("avito-read-sync-output");
+ const statusText=document.getElementById("avito-read-sync-updated");
+ const errorText=document.getElementById("avito-read-sync-error");
+ const safe=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+ const count=value=>value===null||value===undefined?"нет данных":Number(value).toLocaleString("ru-RU");
+ const date=value=>value?new Date(value).toLocaleString("ru-RU"):"нет данных";
+ const rubles=value=>value===null||value===undefined?"нет данных":(Number(value)/100).toLocaleString("ru-RU",{maximumFractionDigits:2})+" ₽";
+ const stageLabel=value=>({SUCCEEDED:"Успешно",INCOMPLETE:"Неполный снимок",FAILED:"Ошибка",RUNNING:"Выполняется"}[value]||"Нет сохранённого запуска");
+ const card=(title,status,details)=>'<article class="analytics-kpi" style="grid-column:span 1"><strong style="font-size:15px">'+safe(title)+'</strong><span style="display:block;margin:6px 0;font-weight:750;color:#354634">'+safe(stageLabel(status))+'</span><span>'+details+'</span></article>';
+ const refresh=async()=>{
+  avitoReadSyncRefresh.disabled=true;errorText.textContent="";statusText.textContent="Читаем сохранённое состояние…";
+  try{
+   const response=await fetch("/api/avito/read-sync/status",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin"});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось прочитать статус.");
+   const inventory=data.inventory;
+   const stats=data.statistics;
+   const inventoryDetails=inventory
+    ?'Последняя попытка: '+safe(date(inventory.completedAt||inventory.startedAt))+'<br>Страниц: '+count(inventory.pagesRead)+' · объявлений: '+count(inventory.recordsSeen)+' · сохранено наблюдений: '+count(inventory.observationsSaved)+'<br>'+(inventory.snapshotComplete?"Снимок полный.":"Отсутствие объявлений не подтверждено.")+(inventory.errorCode?"<br>Код: "+safe(inventory.errorCode):"")
+    :"Попыток синхронизации пока нет.";
+   const statsMetrics=stats?.metrics;
+   const statsDetails=stats
+    ?'Последняя попытка: '+safe(date(stats.completedAt||stats.startedAt))+'<br>Окно: '+safe(date(stats.windowFrom))+' — '+safe(date(stats.windowTo))+'<br>Получено: '+count(stats.received)+' / '+count(stats.requested)+' · сохранено: '+count(stats.saved)+'<br>Окон метрик: '+count(statsMetrics?.windows)+' · показы: '+count(statsMetrics?.impressions)+' · просмотры: '+count(statsMetrics?.views)+' · контакты: '+count(statsMetrics?.contacts)+'<br>Расход: '+rubles(statsMetrics?.spendKopecks)+' · продвижение: '+rubles(statsMetrics?.promoSpendKopecks)+(stats.errorCode?"<br>Код: "+safe(stats.errorCode):"")
+    :"Попыток синхронизации статистики для этого аккаунта пока нет.";
+   output.innerHTML=card("Инвентарь",inventory?.status,inventoryDetails)+card("Статистика",stats?.status,statsDetails);
+   statusText.textContent="Обновлено: "+new Date().toLocaleString("ru-RU")+". Источники: сохранённые записи PostgreSQL.";
+  }catch(error){output.innerHTML="";statusText.textContent="Состояние не загружено.";errorText.textContent=error instanceof Error?error.message:"Ошибка чтения статуса.";}
+  finally{avitoReadSyncRefresh.disabled=false;}
+ };
+ avitoReadSyncRefresh.addEventListener("click",refresh);
+}
 const analyticsForm=document.getElementById("listing-analytics-form");
 if(analyticsForm){
  const analyticsStatus=document.getElementById("analytics-status");
