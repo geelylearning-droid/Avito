@@ -98,6 +98,24 @@ test("editing a batch result carries its durable batch reference into the atomic
   assert.ok(route.includes("contentStore.updateVersion(original.id, raw.title.trim(), raw.description.trim(), batchLotIdempotencyKey)"));
 });
 
+test("edited batch versions can be re-reviewed against their pinned approved passport and persist the result", () => {
+  const routeStart=source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-version")');
+  const routeEnd=source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/export-docx")',routeStart);
+  const route=source.slice(routeStart,routeEnd);
+  assert.ok(routeStart>=0);
+  assert.ok(route.includes("contentStore.listVersions(raw.selectedLotId)"));
+  assert.ok(route.includes("new PostgresPropertyPassportStore(pool).getVersion(raw.passportId,Number(raw.passportVersion))"));
+  assert.ok(route.includes('passportVersion.status !== "APPROVED"'));
+  assert.ok(route.includes("preparePassportNewBuildCopywriterInput"));
+  assert.ok(route.includes("reviewEditedNewBuildContent(saved,prepared.input"));
+  assert.ok(route.includes("contentStore.recordAutomatedReview"));
+  assert.ok(route.includes("newBuildAcceptance:reviewed.newBuildAcceptance"));
+  assert.ok(route.includes("reviewed.complianceStatus === \"PASSED\" && reviewed.newBuildAcceptance?.status === \"READY\""));
+  assert.ok(!route.includes("generateNewBuildVariantsFromLatestPassport"),"reviewing edited copy must not regenerate it");
+  assert.ok(source.includes('data-passport-edit-review>Проверить сохранённую версию'));
+  assert.ok(source.includes('fetch("/api/property-passport/review-version"'));
+});
+
 test("batch review renders saved copywriter variants with source claims and original apartment context", () => {
   assert.ok(source.includes("passportRenderCopyVariant(mapVariant(variant),true,context)"));
   assert.ok(source.includes("usedFacts:variant.claims||[]"));
