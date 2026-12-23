@@ -51,6 +51,7 @@ import { AvitoMcpVasPriceSource } from "../src/integrations/avito/mcp-vas-price-
 import { AvitoMcpAutoloadSchemaSource } from "../src/integrations/avito/mcp-autoload-schema-source.js";
 import { validateAvitoAutoloadXmlRecord } from "../src/application/ingestion/avito-autoload-validation.js";
 import { buildAvitoAutoloadXmlFeed } from "../src/application/ingestion/avito-autoload-xml-feed.js";
+import { buildAvitoNewBuildBatchXmlFeed } from "../src/application/ingestion/avito-newbuild-batch-feed.js";
 import { mapNewBuildLotToAvitoAutoloadRecord } from "../src/application/ingestion/avito-newbuild-autoload-mapper.js";
 import { buildNewBuildIntakeFromApprovedPassport } from "../src/application/content/newbuild-intake-from-passport.js";
 import { startAvitoMcpReadRuntime, type AvitoMcpReadRuntime } from "../src/integrations/avito/mcp-read-runtime.js";
@@ -3256,6 +3257,89 @@ const server = createServer(async (req, res) => {
         sendJson(res,200,{...result,source:"avito-mcp",readOnly:true});
       } catch {
         sendJson(res,502,{status:"UNAVAILABLE",error:"Avito Autoload category fields are unavailable for the requested exact path"});
+      }
+      return;
+    }
+
+    if (req.method === "POST" && requestUrl.pathname === "/api/avito/autoload/preview/batch") {
+      const raw = await readBody(req, 5_000);
+      if (!isObject(raw) || typeof raw.batchId !== "string" || !/^[0-9a-f-]{36}$/i.test(raw.batchId) ||
+          !Array.isArray(raw.categoryPath) || raw.categoryPath.length < 1 || raw.categoryPath.length > 10 ||
+          raw.categoryPath.some((part: unknown) => typeof part !== "string" || !part.trim() || part.length > 120)) {
+        sendJson(res, 400, { status: "ERROR", error: "Передайте ID партии и точный путь категории Avito" });
+        return;
+      }
+      if (!newBuildBatchStore || !contentStore || !pool) {
+        sendJson(res, 503, { status: "NOT_CONFIGURED", error: "Хранилище массовой генерации и Content Studio недоступно" });
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpAutoloadSchemaSource) {
+        sendJson(res, 503, { status: "NOT_CONFIGURED", error: "Avito MCP Autoload category metadata tools are unavailable" });
+        return;
+      }
+      try {
+        const batchId = raw.batchId;
+        const run = await newBuildBatchStore.getRun(batchId);
+        if (!run) {
+          sendJson(res, 404, { status: "BATCH_NOT_FOUND", error: "Партия генерации не найдена" });
+          return;
+        }
+        const passportStore = new PostgresPropertyPassportStore(pool);
+        const passportVersion = await passportStore.getVersion(run.passportId, run.passportVersion);
+        if (!passportVersion || passportVersion.status !== "APPROVED") {
+          sendJson(res, 409, {
+            status: "PASSPORT_NOT_APPROVED",
+            error: "Для XML нужна утверждённая версия паспорта, совпадающая с версией, использованной при генерации партии",
+            passportVersion: run.passportVersion,
+          });
+          return;
+        }
+        const schema = await avitoMcpAutoloadSchemaSource.autoloadCategoryFieldsByPath(raw.categoryPath as string[]);
+        const checkpoints = await newBuildBatchStore.loadCheckpoints(batchId);
+        const contentVersionIds = checkpoints.flatMap((item) => item.contentVersionIds);
+        const contentVersions = await contentStore.listBatchLotContentVersions(contentVersionIds);
+        const configuredValues: Record<string, unknown> = {};
+        if (process.env.AVITO_AUTOLOAD_OPERATION_TYPE?.trim()) configuredValues.OperationType = process.env.AVITO_AUTOLOAD_OPERATION_TYPE.trim();
+        if (process.env.AVITO_AUTOLOAD_MARKET_TYPE?.trim()) configuredValues.MarketType = process.env.AVITO_AUTOLOAD_MARKET_TYPE.trim();
+        const preview = buildAvitoNewBuildBatchXmlFeed({
+          passport: passportVersion,
+          checkpoints,
+          contentVersions,
+          category: schema.node.name,
+          fields: schema.fields,
+          configuredValues,
+        });
+        const categoryAlert = schema.alert;
+        const alertType = categoryAlert?.type;
+        const alertTitle = typeof categoryAlert?.title === "string" ? categoryAlert.title : "Avito category alert";
+        const alertDetail = typeof categoryAlert?.description === "string" ? categoryAlert.description : "";
+        const alertIssue = categoryAlert
+          ? { code: "AVITO_CATEGORY_ALERT", tag: "", message: alertDetail ? alertTitle + ": " + alertDetail : alertTitle }
+          : undefined;
+        const errors = [...preview.errors, ...(alertIssue && alertType === "error" ? [alertIssue] : [])];
+        const warnings = [...preview.warnings, ...(alertIssue && alertType !== "error" ? [alertIssue] : [])];
+        const complete = errors.length === 0 && warnings.length === 0 && preview.complete;
+        sendJson(res, 200, {
+          valid: errors.length === 0,
+          complete,
+          batchId,
+          passportId: run.passportId,
+          passportVersion: run.passportVersion,
+          category: schema.node,
+          requestedCount: preview.requestedCount,
+          generatedCount: preview.generatedCount,
+          recordsValidated: preview.recordsValidated,
+          ...(complete && preview.xml ? { xml: preview.xml } : {}),
+          errors,
+          warnings,
+          categoryAlert: categoryAlert ?? null,
+          format: "avito-xml-v3",
+          readOnly: true,
+          published: false,
+        });
+      } catch {
+        sendJson(res, 502, { status: "UNAVAILABLE", error: "Не удалось подготовить XML для массовой партии" });
       }
       return;
     }
