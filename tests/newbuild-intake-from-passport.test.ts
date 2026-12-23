@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildNewBuildIntakeFromApprovedPassport } from "../src/application/content/newbuild-intake-from-passport.js";
+import type { PropertyPassportVersion, PassportFactObservation } from "../src/domain/property-passport.js";
+
+const asOf="2026-12-23T12:00:00.000Z";
+
+function makeFact(input:{
+  id:string;key:string;scope:"COMPLEX"|"BUILDING"|"LOT";subjectId:string;
+  value:string|number;sourceId:string;evidenceId:string;checked?:boolean;
+}):PassportFactObservation {
+  return {
+    id:input.id,
+    factKey:input.key,
+    scope:input.scope,
+    subjectId:input.subjectId,
+    rawValue:input.value,
+    normalizedValue:input.value,
+    sourceId:input.sourceId,
+    evidenceId:input.evidenceId,
+    status:input.checked?"OPERATOR_CONFIRMED":"VERIFIED",
+    extractionMethod:"MANUAL",
+    confidence:1,
+    observedAt:asOf,
+    reviewedBy:"manager-1",
+    reviewedAt:asOf,
+    ...(input.checked?{
+      checkedAt:asOf,
+      checkedBy:"manager-1",
+      checkEvidenceId:"evidence-availability-check",
+    }:{}),
+  };
+}
+
+function makeVersion(status:"APPROVED"|"DRAFT"="APPROVED"):PropertyPassportVersion {
+  const facts=[
+    makeFact({id:"fact-availability",key:"lot.availability",scope:"LOT",subjectId:"lot-1",value:"в продаже",sourceId:"inventory",evidenceId:"evidence-inventory",checked:true}),
+    makeFact({id:"fact-price",key:"lot.price",scope:"LOT",subjectId:"lot-1",value:12_500_000,sourceId:"inventory",evidenceId:"evidence-inventory",checked:true}),
+    makeFact({id:"fact-area",key:"lot.total_area",scope:"LOT",subjectId:"lot-1",value:65.5,sourceId:"inventory",evidenceId:"evidence-inventory"}),
+    makeFact({id:"fact-rooms",key:"lot.rooms",scope:"LOT",subjectId:"lot-1",value:2,sourceId:"inventory",evidenceId:"evidence-inventory"}),
+    makeFact({id:"fact-floor",key:"lot.floor",scope:"LOT",subjectId:"lot-1",value:10,sourceId:"inventory",evidenceId:"evidence-inventory"}),
+    makeFact({id:"fact-floors",key:"lot.floors_total",scope:"LOT",subjectId:"lot-1",value:20,sourceId:"inventory",evidenceId:"evidence-inventory"}),
+    makeFact({id:"fact-house",key:"avito.HouseType",scope:"BUILDING",subjectId:"building-1",value:"Монолитный",sourceId:"developer",evidenceId:"evidence-developer"}),
+    makeFact({id:"fact-market",key:"avito.MarketType",scope:"COMPLEX",subjectId:"complex-1",value:"Новостройка",sourceId:"developer",evidenceId:"evidence-developer"}),
+  ];
+  return {
+    id:"version-1",
+    passportId:"passport-1",
+    version:1,
+    status,
+    createdAt:asOf,
+    createdBy:"manager-1",
+    ...(status==="APPROVED"?{approvedBy:"manager-1",approvedAt:asOf}:{}),
+    snapshot:{
+      schemaVersion:"1.1",
+      passportId:"passport-1",
+      createdAt:asOf,
+      complex:{id:"complex-1",name:"ЖК Северный",city:"Воронеж"},
+      buildings:[{id:"building-1",complexId:"complex-1",name:"Корпус 1"}],
+      lots:[{id:"lot-1",buildingId:"building-1",unitReference:"Кв. 101"}],
+      sources:[
+        {id:"inventory",kind:"AUTHORIZED_INVENTORY",authority:"AUTHORIZED_INVENTORY",evidenceClass:"A",title:"Утверждённая выгрузка лотов",url:"https://developer.example.test/inventory",accessStatus:"ALLOWED",registeredAt:asOf},
+        {id:"developer",kind:"DEVELOPER_WEBSITE",authority:"OFFICIAL_DEVELOPER",evidenceClass:"A",title:"Официальный сайт застройщика",url:"https://developer.example.test",accessStatus:"ALLOWED",registeredAt:asOf},
+      ],
+      artifacts:[
+        {id:"artifact-plan",sourceId:"developer",url:"https://cdn.example.test/plan.jpg",mediaType:"image/jpeg",sha256:"a".repeat(64),byteSize:1024,capturedAt:asOf},
+        {id:"artifact-visual",sourceId:"developer",url:"https://cdn.example.test/visual.jpg",mediaType:"image/jpeg",sha256:"b".repeat(64),byteSize:1024,capturedAt:asOf},
+      ],
+      evidence:[
+        {id:"evidence-inventory",sourceId:"inventory",locatorKind:"MANUAL_CONFIRMATION",locator:"inventory row 101",excerpt:"Lot 101 facts"},
+        {id:"evidence-availability-check",sourceId:"inventory",locatorKind:"MANUAL_CONFIRMATION",locator:"availability check 2026-12-23",excerpt:"Confirmed available"},
+        {id:"evidence-developer",sourceId:"developer",locatorKind:"TEXT_EXCERPT",locator:"project/building details",excerpt:"Official project characteristics"},
+      ],
+      facts,
+      applicability:[
+        {id:"app-house",factId:"fact-house",targetScope:"LOT",targetSubjectIds:["lot-1"],evidenceId:"evidence-developer",rationale:"Building characteristic applies to this lot",reviewedBy:"manager-1",reviewedAt:asOf},
+        {id:"app-market",factId:"fact-market",targetScope:"LOT",targetSubjectIds:["lot-1"],evidenceId:"evidence-developer",rationale:"Complex market type applies to this lot",reviewedBy:"manager-1",reviewedAt:asOf},
+      ],
+      media:[
+        {id:"media-plan",subjectScope:"LOT",subjectId:"lot-1",kind:"UNIT_PLAN",sourceId:"developer",artifactId:"artifact-plan",rightsStatus:"CONFIRMED",rightsConfirmedBy:"manager-1",rightsConfirmedAt:asOf,capturedAt:asOf,displayLabel:"План квартиры"},
+        {id:"media-visual",subjectScope:"LOT",subjectId:"lot-1",kind:"VISUALIZATION",sourceId:"developer",artifactId:"artifact-visual",rightsStatus:"CONFIRMED",rightsConfirmedBy:"manager-1",rightsConfirmedAt:asOf,capturedAt:asOf,displayLabel:"Визуализация"},
+      ],
+    },
+  };
+}
+
+test("builds a trusted new-build intake only from an approved passport and explicit lot applicability",()=>{
+  const result=buildNewBuildIntakeFromApprovedPassport(makeVersion(), "lot-1", asOf);
+  assert.equal(result.valid,true);
+  assert.equal(result.complete,true);
+  assert.equal(result.profile?.marketType,"NEW_BUILD");
+  assert.equal(result.profile?.city,"Воронеж");
+  assert.equal(result.profile?.lots[0]?.facts.find(item=>item.key==="lot.price")?.verified,true);
+  assert.equal(result.profile?.buildingFacts?.[0]?.facts[0]?.appliesTo?.targetSubjectId,"lot-1");
+  assert.equal(result.profile?.complexFacts[0]?.appliesTo?.targetSubjectId,"lot-1");
+  assert.deepEqual(result.imageUrls,["https://cdn.example.test/plan.jpg"]);
+  assert.ok(result.profile?.media.some(item=>item.kind==="VISUALIZATION"&&item.displayLabel==="Визуализация"));
+});
+
+test("refuses draft passport versions and unknown lots",()=>{
+  const draft=buildNewBuildIntakeFromApprovedPassport(makeVersion("DRAFT"),"lot-1",asOf);
+  assert.equal(draft.valid,false);
+  assert.ok(draft.issues.some(item=>item.code==="PASSPORT_VERSION_NOT_APPROVED"));
+  const missing=buildNewBuildIntakeFromApprovedPassport(makeVersion(),"lot-missing",asOf);
+  assert.equal(missing.valid,false);
+  assert.ok(missing.issues.some(item=>item.code==="PASSPORT_LOT_NOT_FOUND"));
+});
