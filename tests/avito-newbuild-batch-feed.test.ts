@@ -199,10 +199,10 @@ test("builds two distinct apartment records without cross-lot fact or copy conta
   assert.doesNotMatch(firstAd, /8-комнат|8900000|42\.25|<Rooms>1<\/Rooms>/);
 
   assert.match(secondAd, /<Id>lot-2<\/Id>/);
-  assert.match(ads[1], /<Title>Однокомнатная квартира 42,25 м²<\/Title>/);
-  assert.match(ads[1], /<Price>8900000<\/Price>/);
-  assert.match(ads[1], /<Square>42\.25<\/Square>/);
-  assert.match(ads[1], /<Rooms>1<\/Rooms>/);
+  assert.match(secondAd, /<Title>Однокомнатная квартира 42,25 м²<\/Title>/);
+  assert.match(secondAd, /<Price>8900000<\/Price>/);
+  assert.match(secondAd, /<Square>42\.25<\/Square>/);
+  assert.match(secondAd, /<Rooms>1<\/Rooms>/);
   assert.doesNotMatch(secondAd, /12500000|65\.5|<Rooms>2<\/Rooms>/);
 });
 
