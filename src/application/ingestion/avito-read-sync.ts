@@ -50,7 +50,10 @@ export async function runAvitoReadSync(input: {
   capturedAt?: string;
   availableTools: readonly string[];
   inventorySource: InventorySource;
-  inventoryStore: { recordSnapshot(input: { snapshot: InventorySnapshot; startedAt: string; completedAt: string }): Promise<AvitoInventorySnapshotWriteResult> };
+  inventoryStore: {
+    recordSnapshot(input: { snapshot: InventorySnapshot; startedAt: string; completedAt: string }): Promise<AvitoInventorySnapshotWriteResult>;
+    recordFailure?(input: { startedAt: string; completedAt: string }): Promise<{ syncRunId: string }>;
+  };
   statsSource: AvitoStatsSource;
   statsStore: AvitoStatsStore;
   statsRunStore: AvitoStatsSyncRunStore;
@@ -98,10 +101,15 @@ export async function runAvitoReadSync(input: {
         ...(!snapshot.completed ? { reason: "INVENTORY_PAGINATION_INCOMPLETE" } : {}),
       };
     } catch (error) {
-      result.inventory = {
-        status: "FAILED",
-        reason: (error instanceof Error ? error.message : String(error)).slice(0, 1000),
-      };
+      let reason = (error instanceof Error ? error.message : String(error)).slice(0, 1000);
+      if (input.inventoryStore.recordFailure) {
+        try {
+          await input.inventoryStore.recordFailure({ startedAt, completedAt: new Date().toISOString() });
+        } catch {
+          reason = "INVENTORY_READ_FAILED; FAILURE_STATUS_PERSISTENCE_FAILED";
+        }
+      }
+      result.inventory = { status: "FAILED", reason };
     }
   }
 
