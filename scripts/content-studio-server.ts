@@ -87,6 +87,7 @@ import { PostgresAvitoWebhookInboxStore } from "../src/infrastructure/db/postgre
 import { loadAvitoConversationCryptoConfig } from "../src/application/ingestion/avito-conversation-crypto-config.js";
 import { readAvitoConversationPage } from "../src/application/ingestion/avito-conversation-query.js";
 import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
+import { PostgresAvitoReadSyncStatusStore } from "../src/infrastructure/db/postgres-avito-read-sync-status-store.js";
 import { handleAvitoWebhookIngress, type AvitoWebhookIngressConfig } from "../src/integrations/avito/webhook-ingress.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
@@ -107,6 +108,7 @@ const avitoWebhookPath = process.env.AVITO_WEBHOOK_PATH?.trim() || "/avito/webho
 let avitoWebhookIngressConfig: AvitoWebhookIngressConfig | undefined;
 const avitoWebhookInboxStore = pool ? new PostgresAvitoWebhookInboxStore(pool) : undefined;
 const avitoConversationStore = pool ? new PostgresAvitoConversationStore(pool) : undefined;
+const avitoReadSyncStatusStore = pool ? new PostgresAvitoReadSyncStatusStore(pool) : undefined;
 if (avitoWebhookSecret) {
   const crypto = loadAvitoConversationCryptoConfig(process.env);
   if (!pool || !avitoWebhookInboxStore) {
@@ -2872,6 +2874,26 @@ const server = createServer(async (req, res) => {
       if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
       const history=await descriptionExperimentStore.evaluationHistory(id);
       sendJson(res,200,{experimentId:id,history});return;
+    }
+
+    const avitoReadSyncStatusUrl = new URL(req.url ?? "/", "http://content-studio.local");
+    if (req.method === "GET" && avitoReadSyncStatusUrl.pathname === "/api/avito/read-sync/status") {
+      if (!avitoReadSyncStatusStore) {
+        sendJson(res, 503, { error: "Для статуса синхронизации Avito настройте DATABASE_URL и примените миграции." });
+        return;
+      }
+      const accountValue = process.env.AVITO_USER_ID?.trim() || process.env.AVITO_PROFILE_ID?.trim();
+      const accountId = Number(accountValue);
+      if (!accountValue || !Number.isSafeInteger(accountId) || accountId <= 0) {
+        sendJson(res, 503, { error: "Для статуса статистики Avito настройте AVITO_USER_ID или AVITO_PROFILE_ID." });
+        return;
+      }
+      try {
+        sendJson(res, 200, await avitoReadSyncStatusStore.getLatest(accountId));
+      } catch {
+        sendJson(res, 503, { error: "Не удалось прочитать историю синхронизации Avito. Проверьте применённые миграции и доступность БД." });
+      }
+      return;
     }
 
     const listingConversionUrl=new URL(req.url??"/","http://content-studio.local");
