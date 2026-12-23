@@ -65,3 +65,23 @@ test("Avito XML feed builder does not invent defaults and fails closed on unknow
   assert.equal(result.xml,undefined);
   assert.equal(result.warnings[0]?.code,"UNKNOWN_FIELD_IGNORED");
 });
+
+
+test("Avito XML feed rejects XML 1.0 control characters instead of silently omitting required fields",()=>{
+  const fields=[
+    field("Title",[rule({fieldType:"input",dataType:"string",required:true})]),
+    field("Description",[rule({fieldType:"input",dataType:"string",required:true})]),
+  ];
+  const result=buildAvitoAutoloadXmlFeed(fields,[{
+    id:"listing-unsafe",
+    category:"Квартиры",
+    values:{
+      Title:"Квартира 48 м²",
+      Description:"Текст объявления\\u0001 с недопустимым управляющим символом",
+    },
+  }]);
+  assert.equal(result.valid,false);
+  assert.equal(result.complete,false);
+  assert.equal(result.xml,undefined);
+  assert.ok(result.errors.some(issue=>issue.code==="XML_VALUE_UNSAFE"&&issue.tag==="Description"));
+});
