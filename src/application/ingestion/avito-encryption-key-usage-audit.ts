@@ -6,9 +6,7 @@ export interface AvitoEncryptionKeyUsageRow {
 }
 
 export interface AvitoEncryptionAuditQueryPort {
-  query<T = unknown>(
-    sql: string,
-  ): Promise<{ rows: T[] }>;
+  query(sql: string): Promise<{ rows: AvitoEncryptionKeyUsageRow[] }>;
 }
 
 /**
@@ -18,7 +16,7 @@ export interface AvitoEncryptionAuditQueryPort {
 export async function readAvitoEncryptionKeyUsage(
   client: AvitoEncryptionAuditQueryPort,
 ): Promise<AvitoEncryptionKeyUsageRow[]> {
-  const result = await client.query<AvitoEncryptionKeyUsageRow>(`
+  const result = await client.query(`
     SELECT table_name AS "tableName",
            key_column AS "keyColumn",
            key_version AS "keyVersion",
