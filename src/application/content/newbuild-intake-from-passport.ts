@@ -107,16 +107,16 @@ export function buildNewBuildIntakeFromApprovedPassport(
     return {valid:false,complete:false,imageUrls,issues};
   }
   const validation=validatePropertyPassportVersion(version,asOf);
-  // Review-level warnings may coexist with a usable intake profile. Keep them visible,
-  // but let downstream publication gates turn time-sensitive facts (such as lot price)
-  // into explicit blocking errors. Only structural BLOCK issues stop intake here.
+  for(const item of validation.issues)issues.push({
+    code:item.code,
+    severity:item.severity==="BLOCK"?"ERROR":"WARNING",
+    message:item.message,
+    ...(item.subjectId?{subjectId:item.subjectId}:{}),
+  });
+  // Review-level warnings remain visible while the intake profile is built, so
+  // downstream publication gates can classify time-sensitive facts (such as lot
+  // price) as explicit blockers. Only structural BLOCK issues stop intake here.
   if(validation.status==="BLOCKED") {
-    for(const item of validation.issues)issues.push({
-      code:item.code,
-      severity:item.severity==="BLOCK"?"ERROR":"WARNING",
-      message:item.message,
-      ...(item.subjectId?{subjectId:item.subjectId}:{}),
-    });
     return {valid:false,complete:false,imageUrls,issues};
   }
   const snapshot=version.snapshot;
