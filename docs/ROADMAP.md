@@ -453,3 +453,12 @@ Remaining production-readiness gates are deliberately limited to decisions or wo
 4. CRM identity linking only after the CRM contract is ready; identity remains UNRESOLVED and no participant-to-contact inference is allowed.
 
 No OpenAI API request, live Avito account call, message send, mark-read, publication, production migration, Render deployment, merge or PR approval was performed for this checkpoint. PR #379 remains Draft/open.
+
+
+### Conversation workspace hardening checkpoint — 2026-12-23
+
+Latest branch head `4564c2d7a46c00e79e7846b49eb67b4290814d7c` passes CI and security scan: 1,556 passed, 1 skipped, 0 failed. Typecheck, offline MCP sidecar health, repository sanity and secret scan all passed.
+
+The loopback HTTP smoke test verifies the page is served, and the Basic Auth integration test verifies both the workspace and API reject unauthenticated requests when credentials are configured. Browser-script checks cover safe text-node rendering (no `innerHTML`) and chronological rendering of newest-first API pages. Conversation list/read endpoints now return generic fail-closed storage/decryption errors rather than exposing internal exception details.
+
+No retention duration or deletion behavior has been selected. Do not implement an automatic purge until the owner defines the retention rule, scope, legal/operational exceptions, and recovery requirements. Before production activation, separately verify a real PostgreSQL deployment, operational key backup/rotation, and the authorized retention/deletion process. No live Avito, OpenAI, CRM, merge or deployment actions were performed.
