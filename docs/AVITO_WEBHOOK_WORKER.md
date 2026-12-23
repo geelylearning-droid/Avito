@@ -71,7 +71,9 @@ Both endpoints require `DATABASE_URL` and a positive `AVITO_USER_ID`. Message re
 
 The message route resolves the conversation with both the configured account ID and internal conversation ID before reading message rows. A conversation belonging to another account is returned as not found. Responses omit provider chat IDs, provider message IDs, participant identities, and raw reference hashes. They include only the internal conversation ID, listing association, timestamps, completeness flag, message direction/type/time, safe metadata, and decrypted message content. Pagination is limited to 100 records per request. Reads do not mark chats as read and do not call Avito.
 
-These are API endpoints, not yet a finished operator chat interface. They provide the account-scoped read contract needed by a later UI and CRM bridge without coupling either to the unfinished CRM schema.
+A minimal read-only operator page is available at `/conversations` in the same authenticated Content Studio web process. It lists stored dialogs, opens their persisted message history, and indicates whether history is known to be complete. It uses text-only DOM rendering for message content; there are no send, mark-read, delete, CRM-match or promotion controls. This is a first usable read-only surface, not a full Messenger replacement.
+
+These are API endpoints and a minimal read-only operator page, not yet a full Messenger replacement. They provide the account-scoped read contract needed by a later UI and CRM bridge without coupling either to the unfinished CRM schema.
 
 ## Deployment checklist
 
