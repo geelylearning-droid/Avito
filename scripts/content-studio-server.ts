@@ -3247,7 +3247,7 @@ const server = createServer(async (req, res) => {
       }
       return;
     }
-    const autoloadReportMatch=req.method==="GET"?/^\/api\/avito\/autoload\/reports\/(\d+)$/.exec(req.url??""):null;
+    const autoloadReportMatch=req.method==="GET"?/^\/api\/avito\/autoload\/reports\/(\d+)$/.exec(avitoConversationUrl.pathname):null;
     if (autoloadReportMatch) {
       const reportId=Number(autoloadReportMatch[1]);
       if (!Number.isSafeInteger(reportId)||reportId<=0) {
