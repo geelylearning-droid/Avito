@@ -104,7 +104,7 @@ export function deriveNearbyDestinationsFromPassportFacts(
     if (!category || fact.scope !== "COMPLEX" || fact.subjectId !== passport.complex.id ||
         typeof value !== "string" || !usableFact(fact)) continue;
     const text = value.trim();
-    const minuteMatch = /(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:мин(?:ут(?:а|ы|е)?)?\.?)(?:\s+пешком)\s*$/iu.exec(text);
+    const minuteMatch = /(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:мин(?:ут(?:а|ы|е|ах)?)?\.?)(?:\s+пешком)\s*$/iu.exec(text);
     const meterMatch = /(?:^|\s)(\d+(?:[.,]\d+)?)\s*м(?:етр(?:а|ов)?)?(?:\s+пешком)\s*$/iu.exec(text);
     const match = minuteMatch ?? meterMatch;
     if (!match || match.index === undefined) continue;
