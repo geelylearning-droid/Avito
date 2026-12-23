@@ -94,6 +94,18 @@ test("valid webhook is durably accepted before HTTP 200 and duplicate deliveries
   });
 });
 
+test("oversized webhook body is bounded and never reaches the durable inbox",async()=>{
+  const inbox=new Inbox();
+  const boundedConfig={...config,maxBodyBytes:64};
+  await withServer(async(req,res)=>handleAvitoWebhookIngress(req,res,boundedConfig,inbox),async url=>{
+    const oversizedBody=JSON.stringify(payload)+" ".repeat(256);
+    const response=await post(url,"/avito/webhook/"+secret,oversizedBody);
+    assert.equal(response.status,200);
+    assert.deepEqual(JSON.parse(response.body),{ok:true});
+    assert.equal(inbox.events.length,0,"oversized payload must never be persisted");
+  });
+});
+
 test("invalid secret is acknowledged uniformly and never reaches durable inbox",async()=>{
   const inbox=new Inbox();
   await withServer(async(req,res)=>handleAvitoWebhookIngress(req,res,config,inbox),async url=>{
