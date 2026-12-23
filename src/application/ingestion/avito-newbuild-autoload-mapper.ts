@@ -1,4 +1,4 @@
-import { validateLotAvailability, type NewBuildFact, type NewBuildIntakeProfile } from "../content/newbuild-intake.js";
+import { validateLotAvailability, validateLotPriceFreshness, type NewBuildFact, type NewBuildIntakeProfile } from "../content/newbuild-intake.js";
 import type { AvitoAutoloadField } from "../../integrations/avito/autoload-category-schema.js";
 import { flattenAvitoAutoloadXmlFields } from "./avito-autoload-validation.js";
 import type { AvitoAutoloadXmlFeedRecord, AvitoAutoloadXmlFeedIssue } from "./avito-autoload-xml-feed.js";
@@ -65,6 +65,8 @@ export function mapNewBuildLotToAvitoAutoloadRecord(input:MapNewBuildLotToAvitoI
   if(!input.description.trim())errors.push(issue("LISTING_DESCRIPTION_MISSING","Description","A generated listing description is required"));
   const availabilityIssues=validateLotAvailability(input.profile,input.asOf).filter(item=>item.lotId===input.lotId);
   for(const item of availabilityIssues)errors.push(issue(item.code,item.lotId??"Availability",item.message));
+  const priceIssues=validateLotPriceFreshness(input.profile,input.asOf).filter(item=>item.lotId===input.lotId);
+  for(const item of priceIssues)errors.push(issue(item.code,"Price",item.message));
   if(!lot)return {valid:false,complete:false,factKeysUsed:[],errors,warnings};
 
   const schemaTags=new Set(flattenAvitoAutoloadXmlFields(input.fields).map(field=>field.tag));
