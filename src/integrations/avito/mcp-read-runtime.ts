@@ -1,11 +1,22 @@
 import { createRequire } from "node:module";
 import { AvitoMcpReadClient } from "./mcp-read-client.js";
-import { AvitoMcpSidecar } from "./mcp-sidecar.js";
+import { AvitoMcpSidecar, type AvitoMcpReadTool } from "./mcp-sidecar.js";
 
 export interface AvitoMcpReadRuntime {
   client: AvitoMcpReadClient;
   availableTools: readonly string[];
   close(): Promise<void>;
+}
+
+export function assertAvitoMcpReadToolsAvailable(
+  availableTools: readonly string[],
+  requiredTools: readonly AvitoMcpReadTool[],
+): void {
+  const available = new Set(availableTools);
+  const missing = requiredTools.filter((name) => !available.has(name));
+  if (missing.length) {
+    throw new Error("Avito MCP runtime is missing required read tools: " + missing.join(", "));
+  }
 }
 
 /**
@@ -14,6 +25,7 @@ export interface AvitoMcpReadRuntime {
  */
 export async function startAvitoMcpReadRuntime(
   env: Record<string, string | undefined> = process.env,
+  options: { requiredTools?: readonly AvitoMcpReadTool[] } = {},
 ): Promise<AvitoMcpReadRuntime | undefined> {
   const clientId = env.AVITO_CLIENT_ID?.trim();
   const clientSecret = env.AVITO_CLIENT_SECRET?.trim();
@@ -48,12 +60,7 @@ export async function startAvitoMcpReadRuntime(
   try {
     await sidecar.start();
     const tools = await sidecar.listTools();
-    const requiredTools = ["user_get_user_info_self", "items_post_vas_prices", "items_post_item_analytics", "items_get_items_info"] as const;
-    const available = new Set(tools.map((tool) => tool.name));
-    const missing = requiredTools.filter((name) => !available.has(name));
-    if (missing.length) {
-      throw new Error("Avito MCP runtime is missing required read tools: " + missing.join(", "));
-    }
+    assertAvitoMcpReadToolsAvailable(tools.map((tool) => tool.name), options.requiredTools ?? []);
     return {
       client: new AvitoMcpReadClient(sidecar),
       availableTools: Object.freeze(tools.map((tool) => tool.name)),
