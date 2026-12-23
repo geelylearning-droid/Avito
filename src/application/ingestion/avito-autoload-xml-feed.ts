@@ -100,6 +100,11 @@ export function buildAvitoAutoloadXmlFeed(
   }
   const xmlFields=flattenAvitoAutoloadXmlFields(fields);
   const schemaTags=new Set(xmlFields.map(field=>field.tag));
+  for(const field of xmlFields) {
+    if(!/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(field.tag)) {
+      errors.push(issue("XML_TAG_INVALID",field.tag,"Avito schema contains an invalid XML element name"));
+    }
+  }
   const seenIds=new Set<string>();
   const renderedAds:string[]=[];
 
@@ -112,7 +117,9 @@ export function buildAvitoAutoloadXmlFeed(
     else seenIds.add(id);
     if(!category||!xmlSafe(category))errors.push(issue("FEED_CATEGORY_INVALID","Category","The selected Avito category name is required",recordIndex));
 
-    const images=record.images??[];
+    const rawImages=record.images??record.values.Images;
+    const images:unknown[]=rawImages===undefined?[]:(Array.isArray(rawImages)?rawImages:[rawImages]);
+    const imageUrls=images.filter((url):url is string=>typeof url==="string");
     images.forEach(url=>{
       if(typeof url!=="string"||!validHttpUrl(url)||!xmlSafe(url)) {
         errors.push(issue("IMAGE_URL_INVALID","Images","Images must contain direct HTTP(S) URLs without embedded credentials",recordIndex));
@@ -141,8 +148,8 @@ export function buildAvitoAutoloadXmlFeed(
         emitted.add(field.tag);
       }
     }
-    if(!schemaTags.has("Images")&&!emitted.has("Images")&&images.length) {
-      elements.push(renderImages(images));
+    if(!schemaTags.has("Images")&&!emitted.has("Images")&&imageUrls.length) {
+      elements.push(renderImages(imageUrls));
       emitted.add("Images");
     }
     renderedAds.push("  <Ad>\n"+elements.map(element=>"    "+element).join("\n")+"\n  </Ad>");
