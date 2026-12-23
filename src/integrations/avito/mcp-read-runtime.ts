@@ -46,7 +46,13 @@ export async function startAvitoMcpReadRuntime(
 
   try {
     await sidecar.start();
-    await sidecar.listTools();
+    const tools = await sidecar.listTools();
+    const requiredTools = ["user_get_user_info_self", "items_post_vas_prices"] as const;
+    const available = new Set(tools.map((tool) => tool.name));
+    const missing = requiredTools.filter((name) => !available.has(name));
+    if (missing.length) {
+      throw new Error("Avito MCP runtime is missing required read tools: " + missing.join(", "));
+    }
     return {
       client: new AvitoMcpReadClient(sidecar),
       close: () => sidecar.close(),
