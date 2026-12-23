@@ -384,15 +384,21 @@ function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedProp
     // Match each number against every relevant area key in that context.
     eligible = facts.filter((fact) =>
       fact.key === "areaM2" ||
-      (bedroomContext && fact.key === "bedroomAreaM2") ||
-      (kitchenContext && ["kitchenAreaM2", "layout"].includes(fact.key)),
+      (bedroomContext && ["bedroomAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"].includes(fact.key)) ||
+      (kitchenContext && ["kitchenAreaM2", "kitchenLivingAreaM2", "layout"].includes(fact.key)),
     );
   } else if (/этаж/i.test(lower)) {
     eligible = facts.filter((fact) => /этаж(?:ей|н)/i.test(lower)
       ? fact.key === "floorsTotal"
       : fact.key === "floor");
   } else if (/(?:минут|км)/i.test(lower)) {
-    eligible = facts.filter((fact) => /transport|distance|metro|walk/i.test(fact.key));
+    const parkContext = /парк/i.test(context);
+    const schoolContext = /школ/i.test(context);
+    eligible = facts.filter((fact) =>
+      /transport|distance|metro|walk/i.test(fact.key) ||
+      (parkContext && /park/i.test(fact.key)) ||
+      (schoolContext && /school/i.test(fact.key)),
+    );
   } else if (/(?:руб|₽)/i.test(lower)) {
     eligible = facts.filter((fact) => /price|cost|budget/i.test(fact.key));
   } else if (/лет/i.test(lower)) {
@@ -432,9 +438,9 @@ function suggestedCopyForFact(fact: VerifiedPropertyFact): string {
 }
 
 const BUYER_BRIEF_FACT_HINTS: readonly { pattern: RegExp; keys: readonly string[]; practicalQuestion: string }[] = [
-  { pattern: /планировк|комнат|зон|пространств|спальн/i, keys: ["layout", "rooms", "areaM2", "kitchenAreaM2", "bedroomAreaM2"], practicalQuestion: "Как подтверждённые характеристики помогают оценить организацию пространства?" },
+  { pattern: /планировк|комнат|зон|пространств|спальн/i, keys: ["layout", "rooms", "areaM2", "kitchenAreaM2", "bedroomAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "kitchenLivingAreaM2"], practicalQuestion: "Как подтверждённые характеристики помогают оценить организацию пространства?" },
   { pattern: /цен.{0,30}(?:за\s*(?:кв(?:адратн[а-яё]*)?\.?\s*)?м(?:етр)?|м²)|(?:за\s*(?:кв(?:адратн[а-яё]*)?\.?\s*)?м(?:етр)?|м²).{0,30}цен/i, keys: ["pricePerM2"], practicalQuestion: "Какова подтверждённая цена за квадратный метр и на какую общую стоимость она опирается?" },
-  { pattern: /площад|метраж|квадрат/i, keys: ["areaM2", "kitchenAreaM2"], practicalQuestion: "Соответствует ли подтверждённая площадь запросу покупателя?" },
+  { pattern: /площад|метраж|квадрат/i, keys: ["areaM2", "kitchenAreaM2", "bedroomAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "kitchenLivingAreaM2"], practicalQuestion: "Соответствует ли подтверждённая площадь запросу покупателя?" },
   { pattern: /цен|стоим|бюджет|платеж/i, keys: ["priceRubles", "price"], practicalQuestion: "Какова актуальная подтверждённая стоимость объекта?" },
   { pattern: /ремонт|отделк|состояни|готовност/i, keys: ["renovation", "finish", "condition", "finishMaterial", "finishType", "flooringMaterial", "wallFinish", "bathroomFinish"], practicalQuestion: "Какое состояние объекта подтверждено осмотром или документами?" },
   { pattern: /техник|оборудован|комплект|оста[её]тся|мебел|встроенн/i, keys: ["equipment", "kitchenEquipment", "appliances", "furniture", "customFurniture", "builtInFurniture"], practicalQuestion: "Какая техника и мебель действительно установлены и остаются в квартире? Укажите только подтверждённые позиции." },
@@ -477,7 +483,7 @@ function analyzeBuyerBrief(
       if (/цен/.test(normalizedStatement) && /(?:за\s*(?:кв(?:адратн[а-яё]*)?\.?\s*)?м(?:етр)?|м²)/.test(normalizedStatement)) {
         candidateKeys = ["pricePerM2"];
       } else if (/(?:площад|метраж|квадрат)/.test(normalizedStatement) && /кухн/.test(normalizedStatement)) {
-        candidateKeys = ["kitchenAreaM2"];
+        candidateKeys = ["kitchenAreaM2", "kitchenLivingAreaM2"];
       }
       const matching = facts.filter((fact) => candidateKeys.includes(fact.key));
       const trustedByKey = new Map<string, VerifiedPropertyFact[]>();
@@ -657,7 +663,7 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
       else if (/планировк/.test(normalized)) keys = ["layout"];
       else if (/комнат/.test(normalized)) keys = ["rooms"];
       else if (/(?:площад|метраж|квадрат)/.test(normalized)) {
-        keys = /кухн/.test(normalized) ? ["kitchenAreaM2"] : ["areaM2"];
+        keys = /кухн/.test(normalized) ? ["kitchenAreaM2", "kitchenLivingAreaM2"] : ["areaM2", "bedroomAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"];
       }
       for (const key of keys) {
         operatorPriority.set(key, { priority, requirement, reason });
@@ -723,7 +729,7 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
     else if (/планировк/.test(statement.toLocaleLowerCase("ru"))) keys = ["layout"];
     else if (/комнат/.test(statement.toLocaleLowerCase("ru"))) keys = ["rooms"];
     else if (/(?:площад|метраж|квадрат)/.test(statement.toLocaleLowerCase("ru"))) {
-      keys = /кухн/.test(statement.toLocaleLowerCase("ru")) ? ["kitchenAreaM2"] : ["areaM2"];
+      keys = /кухн/.test(statement.toLocaleLowerCase("ru")) ? ["kitchenAreaM2", "kitchenLivingAreaM2"] : ["areaM2", "bedroomAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"];
     }
     return keys;
   }));
