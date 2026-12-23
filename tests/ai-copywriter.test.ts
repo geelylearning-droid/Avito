@@ -1959,7 +1959,7 @@ test("Case D runs finished-interior evidence, layered context and owner-selected
           buyerNeed: buyerBrief.primaryGoal,
           primaryArgument: "Подтверждённый состав чистовой отделки вместе с отдельными спальнями и общей кухней-гостиной отвечает задаче переезда",
           supportingFactKeys: ["finishMaterial", "bedroomOneAreaM2", "bedroomTwoAreaM2", "kitchenLivingAreaM2"],
-          objectionAddressed: buyerBrief.concerns[0],
+          objectionAddressed: buyerBrief.concerns[0] ?? null,
           narrativeLogic: "Сначала показать точный состав отделки, затем объяснить разделение приватных и общих зон, комплектацию, дом и локацию",
         },
       }];
