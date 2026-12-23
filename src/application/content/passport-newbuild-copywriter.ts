@@ -188,6 +188,8 @@ function nearbyDestinationsFromFacts(facts: readonly VerifiedPropertyFact[]): Ne
     let name = raw
       .replace(/^\s*\d+(?:[.,]\d+)?\s*мин(?:ут(?:а|ы|ах)?|\.)?\s*(?:пешком|ходьбы)\s+до\s+/iu, "")
       .replace(/\s*(?:—|–|-|,|в)?\s*\d+(?:[.,]\d+)?\s*мин(?:ут(?:а|ы|ах)?|\.)?\s*(?:пешком|ходьбы)\s*$/iu, "")
+      .replace(/\s*(?:(?:находится|расположен[аоы]?)\s+)?(?:в\s+)?\d+(?:[.,]\d+)?\s*мин(?:ут(?:а|ы|ах)?|\.)?\s*(?:пешком|ходьбы)\s*$/iu, "")
+      .replace(/\s+(?:находится|расположен[аоы]?)$/iu, "")
       .replace(/\s*(?:—|–|-|,)?\s*\d+(?:[.,]\d+)?\s*(?:м|метр(?:а|ов)?)\s+пешком\s*$/iu, "")
       .replace(/[\s,;—–-]+$/u, "").trim();
     if (!name) name = category === "PARK" ? "Парк" : category === "SQUARE" ? "Сквер"
