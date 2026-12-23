@@ -894,7 +894,7 @@ cards.addEventListener("click",async(event)=>{
    lotSelect.value=meta.selectedLotId;
    document.getElementById("passport-copy-stage").value=meta.constructionStage||"UNKNOWN";
    const results=document.getElementById("passport-copy-results");
-   results.innerHTML='<article class="result"  data-export-saved-title="'+esc(version.title)+'" data-export-saved-description="'+esc(version.description)+'" data-version-id="'+esc(version.id)+'" data-angle="'+esc(meta.angle||version.angle||"FACT_FIRST")+'" data-passport-id="'+esc(meta.passportId)+'" data-passport-version="'+esc(currentVersion)+'" data-source-passport-version="'+esc(sourcePassportVersion)+'" data-selected-lot-id="'+esc(meta.selectedLotId)+'" data-construction-stage="'+esc(meta.constructionStage||"UNKNOWN")+'"><div class="result-top"><strong>Открытая сохранённая версия</strong></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(version.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(version.description)+'</textarea></div><details class="facts" open><summary>Характеристики для Avito ('+(meta.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(meta.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button><p class="hint" data-version-export-status>Сохранённая версия доступна для копирования. Решение о публикации остаётся за владельцем.</p><div class="result-actions"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать всё для Avito</button><button class="copy" type="button" data-export-docx>Скачать DOCX</button></div><button class="copy" type="button" data-passport-edit-save>Сохранить новую версию</button><p class="hint" data-passport-edit-status>Открыта версия '+esc(version.id)+'. Изменения можно сохранить отдельной версией в любой момент.</p></article>';
+   results.innerHTML='<article class="result"  data-export-saved-title="'+esc(version.title)+'" data-export-saved-description="'+esc(version.description)+'" data-version-id="'+esc(version.id)+'" data-angle="'+esc(meta.angle||version.angle||"FACT_FIRST")+'" data-passport-id="'+esc(meta.passportId)+'" data-passport-version="'+esc(currentVersion)+'" data-source-passport-version="'+esc(sourcePassportVersion)+'" data-selected-lot-id="'+esc(meta.selectedLotId)+'" data-construction-stage="'+esc(meta.constructionStage||"UNKNOWN")+'"><div class="result-top"><strong>Открытая сохранённая версия</strong></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(version.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(version.description)+'</textarea></div><details class="facts" open><summary>Характеристики для Avito ('+(meta.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(meta.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button><p class="hint" data-version-export-status>Сохранённая версия доступна для копирования. Решение о публикации остаётся за владельцем.</p><div class="result-actions"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать всё для Avito</button><button class="copy" type="button" data-export-docx>Скачать DOCX</button></div><button class="copy" type="button" data-passport-edit-save>Сохранить новую версию</button><button class="copy" type="button" data-passport-edit-review>Проверить сохранённую версию</button><p class="hint" data-passport-edit-review-status>Проверяется сохранённая версия по ID. Несохранённые изменения в полях не учитываются.</p><div data-passport-edit-review-result></div><p class="hint" data-passport-edit-status>Открыта версия '+esc(version.id)+'. Изменения можно сохранить отдельной версией в любой момент.</p></article>';
    document.getElementById("passport-copy-status").textContent="Редактируется сохранённая версия · квартира "+meta.selectedLotId+" · исходный паспорт v"+sourcePassportVersion+" · актуальный паспорт v"+currentVersion+".";
    if(passportWasUpdated){const note=results.querySelector("[data-passport-edit-status]");if(note)note.textContent="Паспорт обновлён после создания исходного объявления. Новая версия сохраняет исходный снимок паспорта v"+sourcePassportVersion+" останутся в истории.";}
    document.getElementById("passport-workspace").scrollIntoView({behavior:"smooth",block:"start"});
@@ -1317,7 +1317,7 @@ function passportRenderCopyVariant(variant,saved,context={}){
  return '<article class="result" data-export-saved-title="'+esc(variant.title)+'" data-export-saved-description="'+esc(variant.description)+'" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'" data-passport-id="'+esc(context.passportId||"")+'" data-passport-version="'+esc(context.passportVersion||"")+'" data-selected-lot-id="'+esc(context.selectedLotId||"")+'" data-construction-stage="'+esc(context.constructionStage||"")+'">'+
   '<div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div>'+
   '<div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div>'+
-  '<button class="copy" type="button" data-passport-edit-save>Сохранить новую версию</button>'+
+  '<button class="copy" type="button" data-passport-edit-save>Сохранить новую версию</button><button class="copy" type="button" data-passport-edit-review>Проверить сохранённую версию</button><p class="hint" data-passport-edit-review-status>Проверяется сохранённая версия по ID. Несохранённые изменения в полях не учитываются.</p><div data-passport-edit-review-result></div>'+
   '<p class="hint" data-version-export-status>Версия: '+esc(variant.id||"не сохранена")+'</p>'+
   '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать всё для Avito</button><button class="copy" type="button" data-export-docx>Скачать DOCX</button>'+'</div>'+
   '<details class="facts"><summary>Характеристики для Avito ('+(context.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(context.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details>'+
@@ -1865,6 +1865,53 @@ passportCopyResults.addEventListener("click",async(event)=>{
   }
   return;
  }
+ const reviewButton=target?.closest("button[data-passport-edit-review]");
+ if(reviewButton){
+  const card=reviewButton.closest("article[data-version-id]");
+  const status=card?.querySelector("[data-passport-edit-review-status]");
+  const versionId=card?.getAttribute("data-version-id");
+  const angle=card?.getAttribute("data-angle");
+  const resultHost=card?.querySelector("[data-passport-edit-review-result]");
+  if(!card||!status||!versionId||!angle||!resultHost)return;
+  reviewButton.disabled=true;status.textContent="Повторно проверяем сохранённую версию по паспорту и подтверждённым фактам…";
+  try{
+   const response=await fetch("/api/property-passport/review-version",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
+    passportId:card.getAttribute("data-passport-id"),
+    passportVersion:Number(card.getAttribute("data-passport-version")),
+    selectedLotId:card.getAttribute("data-selected-lot-id"),
+    constructionStage:card.getAttribute("data-construction-stage"),
+    versionId,angle
+   })});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось повторно проверить версию.");
+   resultHost.replaceChildren();
+   const summary=document.createElement("p");
+   const acceptance=data.newBuildAcceptance;
+   summary.textContent="Редакторская проверка: "+data.critique.verdict+
+    " · публикационная готовность: "+(acceptance?.status||"не определена")+
+    " · балл: "+(acceptance?acceptance.score+"/"+acceptance.maximumScore:"—")+
+    " · XML: "+(data.xmlEligible?"допущена после проверки":"пока не допущен");
+   resultHost.append(summary);
+   const issues=data.critique.issues||[];
+   if(issues.length){
+    const list=document.createElement("ul");
+    for(const issue of issues){
+     const item=document.createElement("li");
+     item.textContent=issue.severity+" · "+issue.message+" Исправление: "+issue.suggestedAction;
+     list.append(item);
+    }
+    resultHost.append(list);
+   }else{
+    const clean=document.createElement("p");clean.textContent="Редакторских замечаний не найдено.";resultHost.append(clean);
+   }
+   const verdict=card.querySelector(".verdict");
+   if(verdict){verdict.textContent=data.complianceStatus;verdict.className="verdict "+(data.complianceStatus==="PASSED"?"passed":data.complianceStatus==="BLOCKED"?"blocked":"review");}
+   const exportStatus=card.querySelector("[data-version-export-status]");
+   if(exportStatus)exportStatus.textContent="Повторная проверка сохранена: "+data.complianceStatus+" · New Build Acceptance: "+(acceptance?.status||"не определён")+".";
+   status.textContent="Результат проверки сохранён для версии "+versionId+". История текста не изменена.";
+  }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка повторной проверки";}
+  finally{reviewButton.disabled=false;}
+  return;
+ }
  const button=target?.closest("button[data-passport-edit-save]");
  if(!button)return;
  const card=button.closest("article[data-version-id]");
@@ -1900,7 +1947,10 @@ passportCopyResults.addEventListener("click",async(event)=>{
   if(summaryNode)summaryNode.innerHTML="<p>Редакторская диагностика для этой версии не запускалась.</p>";
   const acceptance=card.querySelector("[data-new-build-acceptance]");
   if(acceptance)acceptance.outerHTML='<p class="hint" data-new-build-acceptance>Оценка New Build Acceptance для этой версии не запускалась.</p>';
-  card.querySelector("[data-passport-edit-review-result]")?.remove();
+  const reviewResult=card.querySelector("[data-passport-edit-review-result]");
+  if(reviewResult)reviewResult.replaceChildren();
+  const reviewStatus=card.querySelector("[data-passport-edit-review-status]");
+  if(reviewStatus)reviewStatus.textContent="Новая версия ещё не проверена. Запустите повторную проверку после сохранения.";
  }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка сохранения новой версии";}
  finally{button.disabled=false;}
 });
