@@ -18,12 +18,12 @@ test("retention review separates message bodies from identifiers and returns age
     "2026-01-01T00:00:00.000Z", "2026-01-02T00:00:00.000Z",
     "2026-01-03T00:00:00.000Z", "2026-01-04T00:00:00.000Z",
   ]);
-  assert.match(captured?.sql ?? "", /body_ciphertext IS NOT NULL AND occurred_at < \\$1/);
+  assert.match(captured?.sql ?? "", /body_ciphertext IS NOT NULL AND occurred_at < \$1/);
   assert.match(captured?.sql ?? "", /'message_identifiers'/);
   assert.match(captured?.sql ?? "", /'conversation_identifiers'/);
-  assert.match(captured?.sql ?? "", /status='PROCESSED' AND processed_at < \\$3/);
-  assert.match(captured?.sql ?? "", /status IN \\('PENDING','RETRY','PROCESSING','DEAD_LETTER'\\)/);
-  assert.doesNotMatch(captured?.sql ?? "", /\\bDELETE\\b/i);
+  assert.match(captured?.sql ?? "", /status='PROCESSED' AND processed_at < \$3/);
+  assert.match(captured?.sql ?? "", /status IN \('PENDING','RETRY','PROCESSING','DEAD_LETTER'\)/);
+  assert.doesNotMatch(captured?.sql ?? "", /\bDELETE\b/i);
 });
 
 test("retention review rejects missing, non-UTC and invalid cutoffs before querying", async () => {
