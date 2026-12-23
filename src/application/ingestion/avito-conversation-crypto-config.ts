@@ -12,8 +12,10 @@ export function loadAvitoConversationCryptoConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): AvitoConversationCryptoConfig {
   const hmacKey = env.AVITO_CONVERSATION_HMAC_KEY?.trim() ?? "";
-  const encodedEncryptionKey = env.AVITO_CONVERSATION_ENCRYPTION_KEY?.trim() ?? "";
-  const encryptionKeyVersion = env.AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION?.trim() ?? "";
+  const encodedEncryptionKey = env.AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64?.trim()
+    || env.AVITO_CONVERSATION_ENCRYPTION_KEY?.trim()
+    || "";
+  const encryptionKeyVersion = env.AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION?.trim() || "v1";
   if (Buffer.byteLength(hmacKey, "utf8") < 32) {
     throw new Error("AVITO_CONVERSATION_HMAC_KEY must contain at least 32 UTF-8 bytes");
   }
