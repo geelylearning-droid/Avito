@@ -46,20 +46,20 @@ class MemoryWebhookInbox implements AvitoWebhookInboxStore {
     }
     return ready;
   }
-  async renew(input:{id:string;owner:string;now:string;leaseExpiresAt:string}):Promise<boolean>{
+  async renew(input:{id:string;owner:string;attempt:number;now:string;leaseExpiresAt:string}):Promise<boolean>{
     this.renewals++;
     const event=[...this.events.values()].find(e=>e.id===input.id);
-    if(!event||event.status!=="PROCESSING"||event.leaseOwner!==input.owner||
+    if(!event||event.status!=="PROCESSING"||event.leaseOwner!==input.owner||event.attempts!==input.attempt||
       Date.parse(event.leaseExpiresAt??"")<=Date.parse(input.now))return false;
     event.leaseExpiresAt=input.leaseExpiresAt;return true;
   }
-  async complete(input:{id:string;owner:string;processedAt:string}):Promise<boolean>{
+  async complete(input:{id:string;owner:string;attempt:number;processedAt:string}):Promise<boolean>{
     const event=[...this.events.values()].find(e=>e.id===input.id);
-    if(!event||event.status!=="PROCESSING"||event.leaseOwner!==input.owner) return false;
+    if(!event||event.status!=="PROCESSING"||event.leaseOwner!==input.owner||event.attempts!==input.attempt) return false;
     event.status="PROCESSED";event.processedAt=input.processedAt;delete event.leaseOwner;delete event.leaseExpiresAt;
     return true;
   }
-  async retry(input:{id:string;owner:string;failedAt:string;nextAttemptAt:string;errorCode:string;deadLetter:boolean}):Promise<boolean>{
+  async retry(input:{id:string;owner:string;attempt:number;failedAt:string;nextAttemptAt:string;errorCode:string;deadLetter:boolean}):Promise<boolean>{
     const event=[...this.events.values()].find(e=>e.id===input.id);
     if(!event||event.status!=="PROCESSING"||event.leaseOwner!==input.owner) return false;
     event.status=input.deadLetter?"DEAD_LETTER":"RETRY";event.nextAttemptAt=input.nextAttemptAt;
