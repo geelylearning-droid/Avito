@@ -70,3 +70,40 @@ test("rejects malformed chat or message data instead of creating partial identit
     messages:[{id:"m1",direction:"unknown",type:"text",created:1790000200}],
   }),/direction/);
 });
+
+test("history completeness is committed only after every message has been persisted",async()=>{
+  const completenessWrites:(boolean|undefined)[]=[];
+  let writes=0;
+  const store={
+    async saveConversation(value:AvitoConversationRecord){completenessWrites.push(value.historyComplete);},
+    async saveMessage(){
+      writes++;
+      if(writes===2)throw new Error("synthetic persistence failure");
+      return "INSERTED" as const;
+    },
+  };
+  await assert.rejects(()=>persistAvitoConversationPage({
+    config,store,chat:{id:"incomplete-on-failure"},
+    messages:[
+      {id:"message-1",direction:"in",type:"text",created:1790000200,content:{text:"first"}},
+      {id:"message-2",direction:"in",type:"text",created:1790000201,content:{text:"second"}},
+    ],
+    historyComplete:true,
+  }),/synthetic persistence failure/);
+  assert.deepEqual(completenessWrites,[false]);
+});
+
+test("successful full history persistence marks completeness after message writes",async()=>{
+  const order:string[]=[];
+  const store={
+    async saveConversation(value:AvitoConversationRecord){order.push("conversation:"+String(value.historyComplete));},
+    async saveMessage(){order.push("message");return "INSERTED" as const;},
+  };
+  await persistAvitoConversationPage({
+    config,store,chat:{id:"complete-after-success"},
+    messages:[{id:"message-1",direction:"in",type:"text",created:1790000200,content:{text:"first"}}],
+    historyComplete:true,
+  });
+  assert.deepEqual(order,["conversation:false","message","conversation:true"]);
+});
+
