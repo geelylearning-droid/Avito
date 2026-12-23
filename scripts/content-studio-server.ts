@@ -1992,33 +1992,33 @@ passportUploadButton.addEventListener("click",async()=>{
   }
  }finally{passportUploadButton.disabled=false;}
 });
-const button=document.getElementById("passport-inventory-csv-import"),fileInput=document.getElementById("passport-inventory-csv-file"),report=document.getElementById("passport-inventory-csv-report");
-report.addEventListener("click",async(event)=>{
+const passportInventoryImportButton=document.getElementById("passport-inventory-csv-import"),passportInventoryFileInput=document.getElementById("passport-inventory-csv-file"),passportInventoryReport=document.getElementById("passport-inventory-csv-report");
+passportInventoryReport.addEventListener("click",async(event)=>{
  if(!(event.target instanceof Element))return;
  const action=event.target.closest("button[data-generate-changed-lots]");
  if(!action)return;
  const changedIds=[...passportPendingChangedLotIds];
- if(!changedIds.length){report.textContent="Нет актуального списка изменившихся квартир.";return;}
+ if(!changedIds.length){passportInventoryReport.textContent="Нет актуального списка изменившихся квартир.";return;}
  action.disabled=true;
  try{await passportGenerateBatch(changedIds);}finally{action.disabled=false;}
 });
-button.addEventListener("click",async()=>{
- if(!passportWorkspaceState){report.textContent="Сначала откройте паспорт ЖК.";return;}
- const file=fileInput.files?.[0];if(!file){report.textContent="Выберите CSV- или XLSX-файл.";return;}
- const lowerName=file.name.toLowerCase();if((!lowerName.endsWith(".csv")&&!lowerName.endsWith(".xlsx"))||file.size<1||file.size>5*1024*1024){report.textContent="Нужен CSV или XLSX размером от 1 байта до 5 МБ.";return;}
+passportInventoryImportButton.addEventListener("click",async()=>{
+ if(!passportWorkspaceState){passportInventoryReport.textContent="Сначала откройте паспорт ЖК.";return;}
+ const file=passportInventoryFileInput.files?.[0];if(!file){passportInventoryReport.textContent="Выберите CSV- или XLSX-файл.";return;}
+ const lowerName=file.name.toLowerCase();if((!lowerName.endsWith(".csv")&&!lowerName.endsWith(".xlsx"))||file.size<1||file.size>5*1024*1024){passportInventoryReport.textContent="Нужен CSV или XLSX размером от 1 байта до 5 МБ.";return;}
  const passportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
- button.disabled=true;report.textContent="Проверяем строки и импортируем квартиры…";
+ passportInventoryImportButton.disabled=true;passportInventoryReport.textContent="Проверяем строки и импортируем квартиры…";
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());let binary="";
   for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId)+"/inventory-file",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:file.name,contentBase64:btoa(binary),expectedVersion})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось импортировать квартирный реестр.");
-  if(data.duplicateFile){report.textContent="Этот файл уже импортирован в паспорт. Новая версия не создавалась.";return;}
+  if(data.duplicateFile){passportInventoryReport.textContent="Этот файл уже импортирован в паспорт. Новая версия не создавалась.";return;}
   if(passportWorkspaceState?.passportId!==passportId||passportWorkspaceState?.version!==expectedVersion)throw new Error("Паспорт изменился во время импорта. Обновите рабочее пространство.");
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";
   passportRenderSubjectOptions();passportRenderApplicability();passportRenderManualFactOptions();passportRenderCopyLotOptions();
   await passportRefreshFactRegistry();await passportRefreshVersions();
-  fileInput.value="";
+  passportInventoryFileInput.value="";
   const errorHtml=(data.errors||[]).map(item=>"<li>Строка "+esc(item.row)+": "+esc(item.message)+"</li>").join("");
   const warningHtml=(data.warnings||[]).map(item=>"<li>"+esc(item)+"</li>").join("");
   const changedIds=(data.changedLotIds||[]).map(id=>String(id));
@@ -2026,12 +2026,12 @@ button.addEventListener("click",async()=>{
   const changedSummary=changedIds.length
    ?"<p><strong>Квартиры с изменениями:</strong> "+esc(changedIds.join(", "))+"</p><button class='copy' type='button' data-generate-changed-lots>Сгенерировать объявления только для изменившихся квартир ("+esc(changedIds.length)+")</button>"
    :"<p>Изменений в характеристиках существующих квартир нет. Повторная генерация не требуется.</p>";
-  report.innerHTML="<strong>Импорт завершён.</strong> Строк обработано: "+esc(data.importedRows)+"; новых корпусов: "+esc(data.createdBuildings)+"; новых квартир: "+esc(data.createdLots)+"; изменившихся существующих квартир: "+esc(data.updatedLots)+"; без изменений: "+esc(data.unchangedLots)+"; пропущено строк: "+esc(data.skippedRows)+
+  passportInventoryReport.innerHTML="<strong>Импорт завершён.</strong> Строк обработано: "+esc(data.importedRows)+"; новых корпусов: "+esc(data.createdBuildings)+"; новых квартир: "+esc(data.createdLots)+"; изменившихся существующих квартир: "+esc(data.updatedLots)+"; без изменений: "+esc(data.unchangedLots)+"; пропущено строк: "+esc(data.skippedRows)+
    changedSummary+(errorHtml?"<ul class='issues'>"+errorHtml+"</ul>":"")+(warningHtml?"<ul class='issues'>"+warningHtml+"</ul>":"")+
    "<p>Импортированные значения подтверждены владельцем загрузки и доступны генератору. Автор, дата и исходные ячейки сохранены; для цены и наличия дата загрузки фиксируется как дата проверки. Файл не подтверждает право агентства на продажу.</p>";
   passportStatus.textContent="Квартирный реестр сохранён в новой версии паспорта v"+data.version.version+".";
- }catch(error){report.textContent=error instanceof Error?error.message:"Ошибка импорта квартир.";}
- finally{button.disabled=false;}
+ }catch(error){passportInventoryReport.textContent=error instanceof Error?error.message:"Ошибка импорта квартир.";}
+ finally{passportInventoryImportButton.disabled=false;}
 });
 passportMapButton.addEventListener("click",async()=>{
  if(!passportWorkspaceState||!passportArtifactId)return;
