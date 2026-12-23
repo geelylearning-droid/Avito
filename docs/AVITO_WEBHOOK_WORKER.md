@@ -50,11 +50,11 @@ The web service also needs `DATABASE_URL`, `AVITO_CONVERSATION_HMAC_KEY`, `AVITO
 
 ## Lifecycle and failure behavior
 
-- Startup performs local MCP stdio `initialize` and `tools/list` negotiation only. It does not call an Avito account endpoint.
+- Startup checks that the required PostgreSQL tables exist, then performs local MCP stdio `initialize` and `tools/list` negotiation only. It does not apply migrations or call an Avito account endpoint.
 - After startup, the scheduler polls PostgreSQL. It calls only the read-only Messenger history operation when a queued event is claimed.
 - The sidecar allowlist is enforced inside the application gateway and upstream MCP server. The worker has no message-send, mark-read, webhook-subscription, listing-mutation, or promotion tool.
 - SIGTERM/SIGINT stops new scheduler batches, waits for the current batch, closes the MCP sidecar, and closes the database pool.
-- If the MCP child process exits unexpectedly, the worker shuts down with a non-zero exit code so the hosting platform can restart the process. Durable inbox leases and attempt fencing allow another process to reclaim unfinished events.
+- If the MCP child process exits unexpectedly, the worker shuts down with a non-zero exit code so the hosting platform can restart the process. The liveness monitor supervises the child independently of batch errors. Durable inbox leases and attempt fencing allow another process to reclaim unfinished events.
 - Logs contain batch counters and bounded error codes only. Do not add buyer names, chat IDs, message text, webhook payloads, or credentials to logs.
 - CRM identity remains unresolved. This worker does not create CRM contacts, infer person identity, or write CRM pipeline events.
 
