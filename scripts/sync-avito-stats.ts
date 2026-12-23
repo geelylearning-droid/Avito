@@ -37,7 +37,7 @@ async function main(): Promise<void> {
 
   let closeRuntime: (() => Promise<void>) | undefined;
   try {
-    const runtime = await startAvitoMcpReadRuntime();
+    const runtime = await startAvitoMcpReadRuntime(process.env, { requiredTools: ["items_post_item_analytics"] });
     if (!runtime) {
       throw new Error("Avito MCP is not configured; set AVITO_CLIENT_ID, AVITO_CLIENT_SECRET and AVITO_PROFILE_ID (or AVITO_USER_ID)");
     }
