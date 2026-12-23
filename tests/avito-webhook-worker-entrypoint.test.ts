@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
@@ -15,4 +16,11 @@ test("dedicated webhook worker refuses to start without explicit enablement",()=
   assert.equal(result.status,1);
   assert.match(result.stderr,/AVITO_CONVERSATION_WORKER_ENABLED=true/);
   assert.doesNotMatch(result.stderr,/DATABASE_URL is required|AVITO_CLIENT_SECRET is required/);
+});
+
+
+test("dedicated webhook worker scopes inbox claims to its configured Avito account",async()=>{
+  const entry=fileURLToPath(new URL("../scripts/avito-webhook-worker.ts",import.meta.url));
+  const source=await readFile(entry,"utf8");
+  assert.match(source,/new AvitoWebhookInboxWorker\(inboxStore,crypto\.encryptionKey,\{\s*avitoAccountId:accountId,/);
 });
