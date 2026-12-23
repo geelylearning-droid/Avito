@@ -1896,3 +1896,176 @@ test("copy critic flags omitted verified complex and nearby-location narrative l
   assert.equal(coveredCodes.includes("narrative_complex_layer_missing"), false);
   assert.equal(coveredCodes.includes("narrative_location_layer_missing"), false);
 });
+
+
+test("trusted passport finish-material facts ground finished-interior language", async () => {
+  const { validateContent } = await import("../src/application/content/content-validator.js");
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-23T00:00:00Z",
+    verifiedAt: "2026-12-23T00:00:00Z",
+  };
+  const finishFact = {
+    key: "finishMaterial",
+    value: "Инженерная доска, окрашенные стены и керамогранит в санузле",
+    provenance,
+  };
+  const content = {
+    id: "finished-interior-evidence",
+    propertyId: "p1",
+    title: "Квартира с чистовой отделкой",
+    description: "В чистовой отделке — инженерная доска, окрашенные стены, керамогранит в санузле.",
+    sellingPoints: [],
+    claims: [{ claim: `finishMaterial=${finishFact.value}`, provenance }],
+    generator: { promptVersion: "test" },
+    complianceStatus: "PENDING" as const,
+    createdAt: "2026-12-23T00:00:00Z",
+  };
+  const result = validateContent(content, [finishFact]);
+  assert.equal(result.issues.includes("ungrounded_semantic_claim:renovation"), false);
+  assert.equal(result.status, "PASSED");
+
+  const aiFinishFact = {
+    ...finishFact,
+    provenance: { source: "ai" as const, observedAt: "2026-12-23T00:00:00Z" },
+  };
+  const untrusted = validateContent(content, [aiFinishFact]);
+  assert.ok(untrusted.issues.includes("ungrounded_semantic_claim:renovation"));
+  assert.equal(untrusted.status, "BLOCKED");
+});
+
+
+test("Case D runs finished-interior evidence, layered context and owner-selected CTA through the existing review pipeline", async () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const facts = [
+    { key: "rooms", value: 2, provenance },
+    { key: "areaM2", value: 74.2, provenance },
+    { key: "renovation", value: "Чистовая отделка", provenance },
+    { key: "finishMaterial", value: "Инженерная доска, окрашенные стены, керамогранит в санузле", provenance },
+    { key: "layout", value: "Две отдельные спальни и кухня-гостиная", provenance },
+    { key: "bedroomOneAreaM2", value: "15,4 м²", provenance },
+    { key: "bedroomTwoAreaM2", value: "13,2 м²", provenance },
+    { key: "kitchenLivingAreaM2", value: "25,6 м²", provenance },
+    { key: "kitchenEquipment", value: "Встроенная кухня", provenance },
+    { key: "appliancesIncluded", value: "Бытовая техника не входит в комплект", provenance },
+    { key: "building.concierge", value: "Консьерж во входной группе", provenance },
+    { key: "complex.courtyard", value: "Благоустроенный внутренний двор", provenance },
+    { key: "park", value: "8 минут пешком", provenance },
+    { key: "school", value: "11 минут пешком", provenance },
+    { key: "complex.park", value: "Парк — 8 минут пешком", provenance },
+    { key: "complex.school", value: "Школа — 11 минут пешком", provenance },
+    { key: "unsupportedAppliance", value: "Холодильник и посудомоечная машина включены", provenance: { ...provenance, source: "ai" as const } },
+  ];
+  const usedFactKeys = [
+    "rooms", "renovation", "finishMaterial", "layout", "kitchenEquipment",
+    "appliancesIncluded", "building.concierge", "complex.courtyard",
+    "park", "school", "complex.park", "complex.school",
+  ];
+  const buyerBrief = {
+    audienceContext: "Семья рассматривает переезд в квартиру с подтверждённой чистовой отделкой",
+    situation: "Пара с ребёнком хочет переехать без самостоятельной организации ремонта",
+    primaryGoal: "Переехать в квартиру с чистовой отделкой, отдельными приватными комнатами и общей зоной",
+    hardRequirements: ["Чистовая отделка", "Две отдельные спальни"],
+    preferences: ["Встроенная кухня", "Благоустроенный внутренний двор"],
+    concerns: ["Что входит в отделку и комплектацию кухни"],
+  };
+  const selectedAsset = {
+    kind: "FLOOR_PLAN" as const,
+    title: "Планировка с размерами и состав отделки",
+    ready: true,
+    approved: true,
+    deliverable: true,
+    deliverableSummary: "планировку с размерами и перечень материалов отделки",
+    operationalEvidence: {
+      passportMediaId: "media-case-d-plan",
+      passportArtifactId: "artifact-case-d-plan",
+      assetLocator: "artifact:artifact-case-d-plan",
+      sha256: "d".repeat(64),
+    },
+  };
+  let received: Parameters<CopywriterModel["generate"]>[0] | undefined;
+  const model: CopywriterModel = {
+    async generate(input) {
+      received = input;
+      return [{
+        angle: "FACT_FIRST",
+        title: "Чистовая отделка: инженерная доска и керамогранит",
+        description: [
+          "Чистовая отделка: инженерная доска, окрашенные стены и керамогранит в санузле.",
+          "В 2-комнатной квартире планировка позволяет разделить приватные комнаты и общую зону: две отдельные спальни и кухня-гостиная.",
+          "Установлена встроенная кухня; бытовая техника не входит в комплект.",
+          "Консьерж во входной группе. Благоустроенный внутренний двор.",
+          "Парк — 8 минут пешком. Школа — 11 минут пешком.",
+          "Напишите в чат Авито «ПЛАНИРОВКА» — отправлю «Планировка с размерами и состав отделки»: планировку с размерами и перечень материалов отделки.",
+        ].join("\n\n"),
+        usedFactKeys,
+        strategyMap: {
+          buyerNeed: buyerBrief.primaryGoal,
+          primaryArgument: "Подтверждённая чистовая отделка и планировка с отдельными приватными комнатами отвечают задаче переезда",
+          supportingFactKeys: ["renovation", "finishMaterial", "layout"],
+          objectionAddressed: buyerBrief.concerns[0] ?? null,
+          narrativeLogic: "Сначала показать состав чистовой отделки, затем объяснить разделение приватных и общих зон, комплектацию, дом и локацию",
+        },
+      }];
+    },
+  };
+
+  const [reviewed] = await createReviewedVariants(model, {
+    property,
+    facts,
+    buyerBrief,
+    newBuild: true,
+    requiredAngles: ["FACT_FIRST"],
+    leadMagnetAssets: [selectedAsset],
+    displayedCharacteristics: ["ЖК «Лесная линия»", "2 комнаты", "74,2 м²", "7 этаж"],
+  });
+
+  assert.ok(received);
+  assert.equal(received?.newBuild, true);
+  assert.deepEqual(received?.buyerBrief, buyerBrief);
+  assert.deepEqual(received?.requiredAngles, ["FACT_FIRST"]);
+  assert.deepEqual(received?.allowedFacts, Object.fromEntries(
+    facts.filter((fact) => fact.provenance.source !== "ai").map((fact) => [fact.key, fact.value]),
+  ));
+  assert.deepEqual(received?.leadMagnetAssets, [{
+    kind: "FLOOR_PLAN",
+    title: selectedAsset.title,
+    ready: true,
+    approved: true,
+    deliverable: true,
+    deliverableSummary: selectedAsset.deliverableSummary,
+  }]);
+  assert.equal("operationalEvidence" in (received?.leadMagnetAssets?.[0] ?? {}), false);
+  assert.equal("brokerPersona" in (received ?? {}), false);
+
+  assert.ok(reviewed);
+  assert.deepEqual(reviewed.content.claims.map((claim) => claim.claim), usedFactKeys.map((key) => {
+    const fact = facts.find((candidate) => candidate.key === key);
+    assert.ok(fact);
+    return `${key}=${String(fact.value)}`;
+  }));
+  assert.match(reviewed.content.description, /бытовая техника не входит в комплект/i);
+  assert.doesNotMatch(reviewed.content.description, /холодильник и посудомоечная машина включены/i);
+  assert.match(reviewed.content.description, /Консьерж во входной группе/);
+  assert.match(reviewed.content.description, /Благоустроенный внутренний двор/);
+  assert.match(reviewed.content.description, /Парк — 8 минут пешком/);
+  assert.match(reviewed.content.description, /Школа — 11 минут пешком/);
+  assert.match(reviewed.content.description, /Напишите в чат Авито/);
+  assert.match(reviewed.content.description, /Планировка с размерами и состав отделки/);
+  assert.equal((reviewed.content.description.match(/Напишите в чат Авито/g) ?? []).length, 1);
+  assert.equal(reviewed.critique.issues.some((issue) =>
+    issue.code.startsWith("ungrounded_semantic_claim:") ||
+    issue.code.startsWith("claim_not_mentioned:") ||
+    issue.code.startsWith("unmatched_numeric_claim:") ||
+    issue.code === "variant_strategy_evidence_mismatch" ||
+    issue.code === "external_contact_or_url" ||
+    issue.code === "multiple_cta",
+  ), false, JSON.stringify(reviewed.critique.issues.map((issue) => issue.code)));
+  // No passport version is attached to this synthetic fixture, so this test
+  // deliberately cannot claim production readiness or publication approval.
+  assert.notEqual(reviewed.newBuildAcceptance?.status, "READY");
+});
