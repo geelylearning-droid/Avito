@@ -194,6 +194,12 @@ export class AvitoMcpSidecar {
     };
   }
 
+  /** True only while the child process is alive and the gateway has not been closed. */
+  isRunning(): boolean {
+    return this.started && !this.closed && !!this.child &&
+      this.child.exitCode === null && this.child.signalCode === null;
+  }
+
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
