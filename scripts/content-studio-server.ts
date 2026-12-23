@@ -3221,7 +3221,7 @@ const server = createServer(async (req, res) => {
       }
       return;
     }
-    if (req.method === "GET" && req.url === "/api/avito/autoload/reports") {
+    if (req.method === "GET" && avitoConversationUrl.pathname === "/api/avito/autoload/reports") {
       const url=new URL(req.url,"http://content-studio.local");
       const page=Number(url.searchParams.get("page")??1);
       const perPage=Number(url.searchParams.get("perPage")??50);
@@ -3270,7 +3270,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && req.url === "/api/avito/autoload/items/status") {
       const raw=await readBody(req,10_000);
       if (!isObject(raw)||!Array.isArray(raw.ids)||raw.ids.length<1||raw.ids.length>100||
-          raw.ids.some((id:unknown)=>typeof id!=="string"||!id.trim()||id.length>128)||
+          raw.ids.some((id:unknown)=>typeof id!=="string"||id.trim()!==id||!/^[A-Za-z0-9_-]{1,128}$/.test(id))||
           new Set(raw.ids as string[]).size!==raw.ids.length) {
         sendJson(res,400,{status:"ERROR",error:"Укажите от 1 до 100 уникальных ID объявлений из файла Autoload"});
         return;
