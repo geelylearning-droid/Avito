@@ -53,16 +53,26 @@ function passport(): PropertyPassportDraft {
 }
 
 test("builds a marketing profile from supplied passport facts without re-auditing candidate inputs", () => {
-  const profile = buildComplexMarketingProfile(passport(), {
+  const base = passport();
+  const input: PropertyPassportDraft = {
+    ...base,
+    facts: [...base.facts, {
+      id: "fact-park", factKey: "complex.park", scope: "COMPLEX", subjectId: "complex-1",
+      rawValue: "Парк Победы в 8 минутах пешком", normalizedValue: "Парк Победы в 8 минутах пешком",
+      sourceId: "source-owner", evidenceId: "evidence-3", status: "CANDIDATE",
+      extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp,
+    }],
+  };
+  const profile = buildComplexMarketingProfile(input, {
     nearbyDestinations: [{
       id: "park-1", name: "Парк Победы", category: "PARK",
-      walkingMinutes: 8, routeBasis: "OWNER_SUPPLIED", sourceFactIds: ["fact-school"],
+      walkingMinutes: 8, routeBasis: "OWNER_SUPPLIED", sourceFactIds: ["fact-park"],
     }],
   });
 
   assert.equal(profile.passportId, "passport-test");
   assert.equal(profile.complexName, "ЖК Сосновый");
-  assert.equal(profile.characteristics.length, 2);
+  assert.equal(profile.characteristics.length, 3);
   assert.ok(profile.characteristics.some((item) => item.sourceFactId === "fact-school"));
   assert.equal(profile.characteristics.some((item) => item.sourceFactId === "fact-price"), false);
   assert.ok(profile.advantages.some((item) => item.title === "Более комфортное внутреннее пространство"));
@@ -104,7 +114,35 @@ test("does not invent walking time for destinations without route metrics", () =
 
   assert.equal(profile.nearbyDestinations[0]?.walkingMinutes, undefined);
   assert.equal(profile.advantages.some((item) => item.explanation.includes("Школа № 1")), false);
-  assert.ok(profile.diagnostics.some((item) => item.code === "nearby_destination_missing_walk_metric"));
+  assert.ok(profile.diagnostics.some((item) => item.code === "nearby_destination_missing_or_invalid_walk_metric"));
+});
+
+test("rejects nearby destination claims with missing, mismatched or invalid evidence", () => {
+  const base = passport();
+  const input: PropertyPassportDraft = {
+    ...base,
+    facts: [...base.facts, {
+      id: "fact-park", factKey: "complex.park", scope: "COMPLEX", subjectId: "complex-1",
+      rawValue: "Парк Победы", normalizedValue: "Парк Победы",
+      sourceId: "source-owner", evidenceId: "evidence-3", status: "CANDIDATE",
+      extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp,
+    }],
+  };
+  const profile = buildComplexMarketingProfile(input, {
+    nearbyDestinations: [
+      { id: "wrong-category", name: "Парк без park evidence", category: "PARK", walkingMinutes: 8, routeBasis: "OWNER_SUPPLIED", sourceFactIds: ["fact-school"] },
+      { id: "unknown-fact", name: "Парк без связанного факта", category: "PARK", walkingMinutes: 8, routeBasis: "OWNER_SUPPLIED", sourceFactIds: ["missing-fact"] },
+      { id: "negative-distance", name: "Парк с отрицательным временем", category: "PARK", walkingMinutes: -5, routeBasis: "OWNER_SUPPLIED", sourceFactIds: ["fact-park"] },
+      { id: "valid", name: "Парк Победы", category: "PARK", walkingMinutes: 8, routeBasis: "OWNER_SUPPLIED", sourceFactIds: ["fact-park"] },
+    ],
+  });
+  assert.equal(profile.advantages.filter((item) => item.id.startsWith("destination-")).length, 1);
+  assert.deepEqual(
+    profile.advantages.find((item) => item.id === "destination-valid")?.supportingFactIds,
+    ["fact-park"],
+  );
+  assert.ok(profile.diagnostics.some((item) => item.code === "nearby_destination_missing_matching_evidence"));
+  assert.ok(profile.diagnostics.some((item) => item.code === "nearby_destination_missing_or_invalid_walk_metric"));
 });
 
 test("does not derive amenity advantages from explicit negative values", () => {
