@@ -47,6 +47,8 @@ import { PostgresLearningStore } from "../src/infrastructure/db/postgres-learnin
 import { buildPromotionDoseLearningReport } from "../src/application/experiments/promotion-dose-learning-report.js";
 import { loadAvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
+import { AvitoMcpVasPriceSource } from "../src/integrations/avito/mcp-vas-price-source.js";
+import { startAvitoMcpReadRuntime, type AvitoMcpReadRuntime } from "../src/integrations/avito/mcp-read-runtime.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
 import { isValidBasicAuth, requiresContentStudioAuth } from "../src/integrations/content-studio/basic-auth.js";
 import { buildNewBuildStudioReview } from "../src/application/content/newbuild-content-studio.js";
@@ -135,7 +137,20 @@ const economicSnapshotStore = pool ? new PostgresEconomicSnapshotStore(pool) : u
 const learningStore = pool ? new PostgresLearningStore(pool) : undefined;
 const propertyResearchStore = pool ? new PostgresPropertyResearchStore(pool) : undefined;
 let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
-try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Optional until Avito credentials are configured. */ }
+try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Retained for CPX until that read path is migrated. */ }
+let avitoMcpRuntime: AvitoMcpReadRuntime | undefined;
+let avitoMcpVasPriceSource: AvitoMcpVasPriceSource | undefined;
+const avitoMcpRuntimeReady = startAvitoMcpReadRuntime()
+  .then((runtime) => {
+    avitoMcpRuntime = runtime;
+    if (runtime) {
+      avitoMcpVasPriceSource = new AvitoMcpVasPriceSource(runtime.client);
+      process.stdout.write("Avito MCP read-only runtime: ready\\n");
+    }
+  })
+  .catch((error) => {
+    console.error("Avito MCP read-only runtime unavailable:", error instanceof Error ? error.message : "unknown error");
+  });
 
 const html = String.raw`<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -3178,9 +3193,10 @@ const server = createServer(async (req, res) => {
       if(!listing){sendJson(res,404,{status:"ERROR",error:"Выбранное объявление не найдено среди собственных активных объявлений"});return;}
       const itemId=Number(listing.externalItemId);
       if(!Number.isSafeInteger(itemId)||itemId<=0){sendJson(res,400,{status:"ERROR",error:"У объявления некорректный Avito ID"});return;}
-      if(!avitoReadOnlyApi){sendJson(res,503,{status:"NOT_CONFIGURED",error:"Настройте AVITO_CLIENT_ID и AVITO_CLIENT_SECRET на сервере"});return;}
+      await avitoMcpRuntimeReady;
+      if(!avitoMcpVasPriceSource){sendJson(res,503,{status:"NOT_CONFIGURED",error:"Настройте AVITO_CLIENT_ID, AVITO_CLIENT_SECRET и AVITO_PROFILE_ID (или AVITO_USER_ID) для Avito MCP"});return;}
       try{
-        const result=await avitoReadOnlyApi.vasPrices([itemId]);
+        const result=await avitoMcpVasPriceSource.vasPrices([itemId]);
         const item=result.items.find(x=>x.itemId===itemId);
         if(!item){sendJson(res,200,{status:"UNAVAILABLE",httpStatus:404});return;}
         const fetchedAt=new Date().toISOString();
@@ -5245,6 +5261,16 @@ const server = createServer(async (req, res) => {
   } catch (error) {
     sendJson(res, 400, { error: error instanceof Error ? error.message : "Неизвестная ошибка" });
   }
+});
+process.once("SIGTERM", () => {
+  server.close();
+  void avitoMcpRuntimeReady.then(async () => { await avitoMcpRuntime?.close(); });
+  void pool?.end();
+});
+process.once("SIGINT", () => {
+  server.close();
+  void avitoMcpRuntimeReady.then(async () => { await avitoMcpRuntime?.close(); });
+  void pool?.end();
 });
 server.listen(port, host, () => {
   process.stdout.write("Content Studio: http://" + host + ":" + port + "\n");
