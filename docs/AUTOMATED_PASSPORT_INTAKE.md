@@ -1,7 +1,7 @@
 # Automated ЖК Passport Intake
 
 **Decision date:** 2026-12-21  
-**Status:** product direction accepted; implementation not yet complete.
+**Status:** URL-only intake is implemented in main (PR #348 merged); name-only discovery and automatic BUILDING/LOT subject creation remain incomplete.
 
 ## Product rule
 
@@ -37,40 +37,45 @@ Optional files and notes enrich the result; they are not prerequisites.
 - A partial passport is still useful: save what is supported and label gaps honestly.
 - Existing publication/readiness gates remain unchanged.
 
-## Current implementation gap
+## Current implementation status
 
-The existing collector is a useful foundation but is not yet an automatic passport creator:
-- `POST /api/property-passport/collect` requires a prebuilt passport, a registered official source, a source ID, a version number and explicit page assignments.
-- The collector's `assignPage` callback is caller-supplied. Unassigned pages do not produce facts.
-- The current UI makes manual creation, DOCX/RTF upload and page mapping prominent; automatic collection is optional and happens after a passport exists.
-- DOCX/RTF ingestion still requires manual mapping/review. PDF is not currently parsed.
-- Discovery is bounded to same-origin links from the supplied seed page; broad multi-source discovery and official-register integration are not implemented.
+The first URL-based one-input slice is already implemented in main:
+
+- The primary UI has one intake field and one action. It accepts a public project URL; the legacy manual passport workflow remains collapsed as a fallback.
+- `POST /api/property-passport/intake` validates the public URL and uses the existing SSRF-aware bounded fetcher. The seed response is reused by the collector rather than fetched twice.
+- Project name and city are resolved only from unambiguous JSON-LD/Microdata complex entities or the conservative title + independent meta-description + explicit address fallback. Ambiguous identity returns `IDENTITY_NOT_RESOLVED` and creates no passport.
+- A successful URL intake creates immutable version 1 as DRAFT. The run is durably checkpointed and can recover a committed passport version without duplicate persistence.
+- A user-supplied URL is stored as SECONDARY / evidence class D until official developer authority is independently established. Extracted facts remain CANDIDATE.
+- The seed page is assigned only to COMPLEX after identity resolution, and strict subject hints prevent BUILDING/LOT candidates from leaking into the complex. Discovered child pages are attached only when structured identity or the bounded project-path rules support complex scope. Narrower or ambiguous pages remain unassigned.
+- The UI displays quarantined pages as read-only exceptions. It does not require the operator to assign every page manually.
+
+**Important UI correction:** the input previously suggested that a ЖК name alone was supported, although the route returned `NEEDS_SOURCE_URL`. The current UI now says clearly that a public URL is required until a compliant name-search source is available.
+
+### Remaining implementation gaps
+
+- **Name-only discovery is NOT_IMPLEMENTED.** The route explicitly returns `NEEDS_SOURCE_URL` for a name. The official ЕИСЖС business API requires a commercial access process; no free, current source with confirmed commercial-use permission has been accepted. Do not scrape search-engine results or undocumented internal catalog endpoints.
+- **Official-source verification is NOT_IMPLEMENTED.** A user-provided URL is not proof of domain ownership or developer authority.
+- **Automatic BUILDING/LOT subject creation is NOT_IMPLEMENTED.** The current intake attaches safe complex-scoped facts only. It does not invent building or lot subjects from URL slugs or page titles; narrower pages stay quarantined until stable identity and parent relationships are supported by evidence.
+- **Wider field extraction is PARTIAL.** JSON-LD, Microdata and bounded visible context are supported. Unstructured free-text facts still require source-specific extraction rules and must not be silently promoted to facts.
+- **Document coverage is PARTIAL.** DOCX/RTF ingestion exists as a separate optional enrichment path; PDF is not part of this intake slice.
+- **Incremental diff refresh, buyer-intelligence collection and walking-route enrichment remain separate future capabilities.**
 
 ## Implementation sequence
 
-### A1 — Make the one-input path real
-- Add an intake command that accepts a ЖК name or URL without requiring an existing passport.
-- For a URL, validate and resolve the public origin safely. For a name, discover candidate official project sources through an approved search/source adapter; do not guess a URL.
-- Create the initial complex identity, source record and passport draft internally.
-- Reuse the current safe fetcher, page discovery, extractors, merge logic and PostgreSQL immutable version store.
+### A1 — URL-only intake (implemented in main)
+Keep the current one-link URL workflow, safe fetch, identity resolution, immutable DRAFT creation and durable recovery. Do not rebuild it as a parallel intake subsystem.
 
-### A2 — Remove mandatory page mapping
-- Add evidence-based automatic page classification for Complex / Building / Lot.
-- Extract stable identity keys from structured metadata, page content, URL patterns and official documents.
-- Create subjects automatically only when confidence and identity constraints pass.
-- Put ambiguous pages/facts into an unresolved queue, not into a blocking manual mapping form.
-- Preserve all current scope and applicability validation.
+### A1b — Name-only discovery (blocked on a compliant source)
+Continue source research only if a free, current and commercially permitted discovery source can be verified. Do not use the paid ЕИСЖС business API, scrape search engines or undocumented internal catalog endpoints, guess developer domains, or bypass access controls. Until then, preserve the explicit `NEEDS_SOURCE_URL` response.
+
+### A2 — Automatic BUILDING/LOT classification (not implemented)
+Add this only when representative source pages expose stable entity IDs and explicit parent relationships. Create subjects only when identity and parentage are supported; otherwise preserve the current unassigned exception behavior. Do not infer identity from URL path alone.
 
 ### A3 — Improve document coverage only where it materially helps
-- Automatically fetch and parse supported public documents discovered on official pages.
-- Prioritize PDF only after the PDF/XLSX prior-art/security audit already in the repository is applied.
-- Reuse one extraction/evidence contract; no parallel document subsystem.
+Automatically fetch and parse supported public documents discovered on official pages only after the PDF/XLSX prior-art/security audit is applied. Reuse the existing evidence contract; do not create a parallel document subsystem.
 
-### A4 — Make the result the primary UI
-- Replace the current passport-first manual workflow with a single name/URL intake.
-- Show collection progress and then a completed/partial passport with evidence, conflicts and only necessary questions.
-- Move manual fact entry, explicit mappings and advanced source controls behind optional recovery/override actions.
-- Do not make the user perform a sequence of setup operations to get a first useful passport.
+### A4 — Keep the result as the primary UI
+The URL intake remains the primary workflow. Manual fact entry, explicit mappings and source controls stay as optional recovery/override actions. Name-only search must not be presented as supported until its source adapter is implemented and tested.
 
 ## Acceptance criteria
 
