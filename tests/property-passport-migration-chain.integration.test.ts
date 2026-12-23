@@ -513,7 +513,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       const buildingOneId = "building-one-" + randomUUID();
       const buildingTwoId = "building-two-" + randomUUID();
       const lotOneId = randomUUID();
-      const lotTwoId = "lot-two-" + randomUUID();
+      const lotTwoId = randomUUID();
       const sourceId = "source-" + randomUUID();
       const facts = [
         {
@@ -1731,6 +1731,203 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(offerSuccessorVersion?.generator?.editedFromVersionId, offerPrimaryId);
         assert.equal(offerSuccessorVersion?.generator?.newBuildAcceptance, undefined,
           "editing must not carry stale automated diagnostics onto the successor");
+
+        // Exercise the durable batch HTTP path against the same persisted passport.
+        // Duplicate input is reported but must not generate a second draft; every lot
+        // must use only its own facts plus explicitly applicable parent-scope facts.
+        const passportBeforeBatch = await passportStore.getLatestVersion(multiPhasePassportId);
+        assert.equal(passportBeforeBatch?.version, 8);
+        const lotTwoAreaEvidence = {
+          id: "evidence-area-lot-two",
+          sourceId,
+          locatorKind: "MANUAL_CONFIRMATION" as const,
+          locator: "lot/2-202/area",
+          excerpt: "Квартира 2-202 — площадь 43,1 м².",
+        };
+        const lotTwoAreaFact = {
+          id: "fact-area-lot-two",
+          factKey: "lot.total_area",
+          scope: "LOT" as const,
+          subjectId: lotTwoId,
+          rawValue: "43,1 м²",
+          normalizedValue: 43.1,
+          unit: "m²",
+          sourceId,
+          evidenceId: lotTwoAreaEvidence.id,
+          status: "VERIFIED" as const,
+          extractionMethod: "MANUAL" as const,
+          confidence: 1,
+          observedAt: reviewedAt,
+          reviewedBy: "manager-acceptance",
+          reviewedAt,
+        };
+        const batchPassportVersion: PropertyPassportVersion = {
+          id: "multi-phase-version-9-" + randomUUID(),
+          passportId: multiPhasePassportId,
+          version: 9,
+          status: "DRAFT",
+          snapshot: {
+            ...passportBeforeBatch!.snapshot,
+            evidence: [...passportBeforeBatch!.snapshot.evidence, lotTwoAreaEvidence],
+            facts: [...passportBeforeBatch!.snapshot.facts, lotTwoAreaFact],
+          },
+          createdAt: new Date().toISOString(),
+          createdBy: "manager-acceptance",
+        };
+        const savedBatchPassport = await passportStore.saveVersion({
+          version: batchPassportVersion,
+          rawArtifacts: [],
+        });
+        assert.equal(savedBatchPassport.validation.status, "VALID",
+          "the second lot's own area fact must be persisted as a valid immutable passport version");
+        const draftBatchResponse = await fetch(studioUrl + "/api/property-passport/batch-draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: multiPhasePassportId,
+            expectedPassportVersion: 9,
+            selectedLotIds: [lotOneId, lotTwoId],
+            constructionStage: "UNDER_CONSTRUCTION",
+          }),
+        });
+        assert.equal(draftBatchResponse.status, 409,
+          "the durable HTTP batch route must reject a valid but unapproved DRAFT passport");
+        const draftBatchError = await draftBatchResponse.json() as { status?: string };
+        assert.equal(draftBatchError.status, "PASSPORT_NOT_APPROVED");
+
+        const approvedBatchPassport = approvePropertyPassportVersion({
+          current: batchPassportVersion,
+          reviewerId: "manager-acceptance",
+          approvedAt: new Date().toISOString(),
+          createId: () => "multi-phase-batch-approved-" + randomUUID(),
+        });
+        const persistedApprovedBatchPassport = await passportStore.saveVersion({
+          version: approvedBatchPassport.version,
+          rawArtifacts: [],
+        });
+        assert.equal(persistedApprovedBatchPassport.validation.status, "VALID");
+
+        const batchStartResponse = await fetch(studioUrl + "/api/property-passport/batch-draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: multiPhasePassportId,
+            expectedPassportVersion: 10,
+            selectedLotIds: [lotOneId, lotTwoId, lotOneId],
+            constructionStage: "UNDER_CONSTRUCTION",
+            buyerBrief: { primaryGoal: "Сопоставить подтверждённые характеристики каждой квартиры." },
+          }),
+        });
+        assert.equal(batchStartResponse.status, 202,
+          "the authenticated batch route must accept a valid passport snapshot and selected lot IDs");
+        const batchStart = await batchStartResponse.json() as {
+          batchId: string; status: string; requestedCount: number; uniqueCount: number;
+        };
+        assert.ok(batchStart.batchId);
+        assert.equal(batchStart.status, "RUNNING");
+        assert.equal(batchStart.requestedCount, 3);
+        assert.equal(batchStart.uniqueCount, 2,
+          "duplicate inventory IDs remain visible in requested count but are generated only once");
+
+        let batchStatusBody: {
+          status: string;
+          passportVersion: number;
+          requestedCount: number;
+          uniqueCount: number;
+          counts: { PENDING: number; RUNNING: number; GENERATED: number; BLOCKED: number; FAILED: number };
+        } | undefined;
+        for (let attempt = 0; attempt < 120; attempt++) {
+          const statusResponse = await fetch(studioUrl + "/api/property-passport/batch-draft/" + batchStart.batchId, {
+            cache: "no-store",
+          });
+          assert.equal(statusResponse.status, 200);
+          batchStatusBody = await statusResponse.json() as NonNullable<typeof batchStatusBody>;
+          if (batchStatusBody.counts.PENDING === 0 && batchStatusBody.counts.RUNNING === 0) break;
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        assert.ok(batchStatusBody, "the batch worker must produce a persisted status");
+        assert.equal(batchStatusBody.passportVersion, 10,
+          "the batch must remain pinned to the exact immutable passport version");
+        assert.equal(batchStatusBody.requestedCount, 3);
+        assert.equal(batchStatusBody.uniqueCount, 2);
+        assert.equal(batchStatusBody.counts.GENERATED, 2, JSON.stringify(batchStatusBody));
+        assert.equal(batchStatusBody.counts.BLOCKED, 0);
+        assert.equal(batchStatusBody.counts.FAILED, 0);
+        assert.equal(batchStatusBody.counts.PENDING, 0);
+        assert.equal(batchStatusBody.counts.RUNNING, 0);
+
+        const batchResultsResponse = await fetch(
+          studioUrl + "/api/property-passport/batch-draft/" + batchStart.batchId + "/results?offset=0&limit=20",
+          { cache: "no-store" },
+        );
+        assert.equal(batchResultsResponse.status, 200);
+        const batchResultsBody = await batchResultsResponse.json() as {
+          passportId: string;
+          passportVersion: number;
+          constructionStage: string;
+          totalCount: number;
+          results: Array<{
+            lotId: string;
+            status: string;
+            variants: Array<{ id: string; title: string; description: string; displayedCharacteristics: string[]; claims: Array<{ claim: string; provenance: Record<string, unknown> }> }>;
+          }>;
+        };
+        assert.equal(batchResultsBody.passportId, multiPhasePassportId);
+        assert.equal(batchResultsBody.passportVersion, 10);
+        assert.equal(batchResultsBody.constructionStage, "UNDER_CONSTRUCTION");
+        assert.equal(batchResultsBody.totalCount, 2);
+        assert.deepEqual(batchResultsBody.results.map(item => item.lotId).sort(), [lotOneId, lotTwoId].sort());
+        for (const item of batchResultsBody.results) {
+          assert.equal(item.status, "GENERATED");
+          assert.ok(item.variants.length > 0, "each generated lot must expose its persisted draft versions");
+          const primary = item.variants[0]!;
+          assert.ok(primary.id);
+          assert.ok(primary.title.trim());
+          assert.ok(primary.description.trim());
+          if (item.lotId === lotOneId) {
+            assert.ok(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area"),
+              "lot 1 must retain its own verified 42.6 m² area claim");
+            assert.ok(primary.displayedCharacteristics.some(value => /42,6/.test(value)),
+              "lot 1 must expose its own 42.6 m² structured characteristic");
+          } else {
+            assert.ok(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area-lot-two"),
+              "lot 2 must use its own verified 43.1 m² area claim");
+            assert.ok(primary.displayedCharacteristics.some(value => /43,1/.test(value)),
+              "lot 2 must expose its own 43.1 m² structured characteristic");
+            assert.equal(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area"), false,
+              "lot 2 must never inherit lot 1's area fact");
+            assert.equal(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-elevators"), false,
+              "lot 2 must never inherit building 1's elevator fact");
+          }
+
+          const lotHistoryResponse = await fetch(studioUrl + "/api/objects/" + item.lotId + "/versions", {
+            cache: "no-store",
+          });
+          assert.equal(lotHistoryResponse.status, 200);
+          const lotHistory = await lotHistoryResponse.json() as {
+            versions: Array<{ id: string; generator?: Record<string, unknown> }>;
+          };
+          const persistedBatchDraft = lotHistory.versions.find(version => version.id === primary.id);
+          assert.ok(persistedBatchDraft, "the batch result must be present in the selected lot's durable version history");
+          assert.equal(persistedBatchDraft?.generator?.passportId, multiPhasePassportId);
+          assert.equal(persistedBatchDraft?.generator?.passportVersion, 10);
+          assert.equal(persistedBatchDraft?.generator?.selectedLotId, item.lotId);
+          assert.equal(persistedBatchDraft?.generator?.constructionStage, "UNDER_CONSTRUCTION");
+          assert.equal(persistedBatchDraft?.generator?.provider, "test",
+            "the HTTP batch integration must use the deterministic local model fixture, never a paid model call");
+          const batchOffer = persistedBatchDraft?.generator?.leadMagnetAttestations as Array<{
+            title?: string;
+            deliverableSummary?: string;
+            operationalEvidence?: { passportVersionId?: string; passportVersion?: number; passportArtifactId?: string };
+          }> | undefined;
+          assert.equal(batchOffer?.length, 1,
+            "the owner-selected complex presentation must flow to every explicitly applicable lot");
+          assert.equal(batchOffer?.[0]?.title, "Подробная презентация ЖК");
+          assert.equal(batchOffer?.[0]?.deliverableSummary, "Планировки, инфраструктура и условия покупки");
+          assert.equal(batchOffer?.[0]?.operationalEvidence?.passportVersionId, approvedBatchPassport.version.id);
+          assert.equal(batchOffer?.[0]?.operationalEvidence?.passportVersion, 10);
+          assert.equal(batchOffer?.[0]?.operationalEvidence?.passportArtifactId, offerArtifact.id);
+        }
 
         // Restart the actual Content Studio process against the same disposable
         // PostgreSQL database. A fresh process must recover the edited version,

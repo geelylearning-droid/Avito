@@ -252,6 +252,10 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div class="hint" id="passport-inventory-csv-report" aria-live="polite"></div>
     </div>
     <p class="hint" id="passport-workspace-status" aria-live="polite">Сначала создайте паспорт ЖК.</p>
+    <div class="result-actions" id="passport-approval-actions" hidden>
+      <button class="copy" id="passport-approve" type="button">Утвердить текущую версию паспорта</button>
+      <span class="hint" id="passport-approval-status" aria-live="polite">Утверждение создаёт отдельную неизменяемую версию.</span>
+    </div>
     <details class="result" id="passport-developer-collection-panel" style="margin-top:14px;padding:14px 18px" hidden>
       <summary style="cursor:pointer;font-weight:700">Собрать сведения с сайта застройщика — необязательно</summary>
       <p class="hint">Указанная страница ЖК будет отнесена к паспорту этого ЖК. Найденные внутренние страницы сохранятся как доказательства, но останутся без привязки к корпусу или квартире до отдельного сопоставления. Все найденные факты — кандидаты, не подтверждённые сведения.</p>
@@ -993,7 +997,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
 const passportCreateButton=document.getElementById("passport-create"),passportUploadButton=document.getElementById("passport-upload"),passportMapButton=document.getElementById("passport-map");
 const passportStatus=document.getElementById("passport-workspace-status"),passportUploadFields=document.getElementById("passport-upload-fields"),passportReviewFields=document.getElementById("passport-review-fields");
 const passportMappingRows=document.getElementById("passport-mapping-rows"),passportCandidateResults=document.getElementById("passport-candidate-results"),passportVersionHistory=document.getElementById("passport-version-history");
-let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0,passportGenerationRequestSequence=0,passportMarketingProfileRequestSequence=0;
+let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0,passportGenerationRequestSequence=0,passportMarketingProfileRequestSequence=0,passportPendingChangedLotIds=[],passportPendingChangedLotIdsVersion=0,passportPendingChangedLotIdsPassportId="";
 const passportFactChoices=[
  {value:"COMPLEX|property.name",label:"Название ЖК",scope:"COMPLEX"},
  {value:"COMPLEX|property.description",label:"Описание ЖК",scope:"COMPLEX"},
@@ -1388,15 +1392,21 @@ async function passportLoadBatchResults(batchId,offset=0){
   status.textContent=error instanceof Error?error.message:"Не удалось загрузить результаты партии.";
  }
 }
-async function passportGenerateBatch(){
+async function passportGenerateBatch(lotIdsOverride){
  const status=document.getElementById("passport-copy-status"),results=document.getElementById("passport-copy-results");
  if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
  const lots=passportWorkspaceState.passport?.lots||[];
- const selectedLotIds=lots.map(lot=>lot.id).filter(Boolean);
- if(!selectedLotIds.length||selectedLotIds.length>500){status.textContent="В паспорте должно быть от 1 до 500 квартир.";return;}
+ const availableLotIds=new Set(lots.map(lot=>lot.id).filter(Boolean));
+ const selectedLotIds=Array.isArray(lotIdsOverride)
+  ?[...new Set(lotIdsOverride.filter(id=>typeof id==="string"&&availableLotIds.has(id)))]
+  :lots.map(lot=>lot.id).filter(Boolean);
+ if(Array.isArray(lotIdsOverride)&&(passportWorkspaceState.version!==passportPendingChangedLotIdsVersion||passportWorkspaceState.passportId!==passportPendingChangedLotIdsPassportId)){status.textContent="Паспорт изменился после импорта. Повторно загрузите реестр перед выборочной регенерацией.";return;}
+ if(Array.isArray(lotIdsOverride)&&selectedLotIds.length!==lotIdsOverride.length){status.textContent="Список изменившихся квартир устарел. Повторно загрузите реестр.";return;}
+ if(!selectedLotIds.length||selectedLotIds.length>500){status.textContent="Для генерации выберите от 1 до 500 квартир.";return;}
  const constructionStage=document.getElementById("passport-copy-stage").value;
  if(!constructionStage){status.textContent="Выберите стадию строительства для всей партии.";return;}
- if(!window.confirm("Запустить генерацию для "+selectedLotIds.length+" квартир? Каждая квартира будет обработана отдельно, с использованием её фактов и выбранной версии паспорта."))return;
+ const selectionLabel=Array.isArray(lotIdsOverride)?"изменившихся квартир":"квартир";
+ if(!window.confirm("Запустить генерацию для "+selectedLotIds.length+" "+selectionLabel+"? Каждая квартира будет обработана отдельно, с использованием её фактов и выбранной версии паспорта."))return;
  const requestedPassportId=passportWorkspaceState.passportId,expectedPassportVersion=passportWorkspaceState.version;
  const requestSequence=++passportGenerationRequestSequence;
  const button=document.getElementById("passport-copy-generate-batch");
@@ -1870,6 +1880,10 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
   passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-copy-stage").value="";document.getElementById("passport-copy-results").innerHTML="";document.getElementById("passport-copy-status").textContent="";passportRenderDeveloperPageMappings([]);document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
+  document.getElementById("passport-approval-actions").hidden=false;
+  passportApproveButton.disabled=passportWorkspaceState.status==="APPROVED";
+  passportApproveButton.textContent=passportWorkspaceState.status==="APPROVED"?"Версия паспорта утверждена":"Утвердить текущую версию паспорта";
+  document.getElementById("passport-approval-status").textContent=passportWorkspaceState.status==="APPROVED"?"Текущая версия утверждена.":"Утверждение создаст отдельную неизменяемую версию.";
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
   passportRenderManualFactOptions();
@@ -1881,6 +1895,29 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   await passportRefreshVersions();await passportRefreshFactRegistry();
  }catch(error){passportStatus.textContent=error.message;}
  finally{button.disabled=false;}
+});
+const passportApproveButton=document.getElementById("passport-approve");
+passportApproveButton.addEventListener("click",async()=>{
+ if(!passportWorkspaceState){passportStatus.textContent="Сначала откройте паспорт.";return;}
+ if(passportWorkspaceState.status==="APPROVED"){passportStatus.textContent="Текущая версия паспорта уже утверждена.";return;}
+ const passportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
+ if(!window.confirm("Утвердить текущую версию паспорта ЖК? Будет создана новая неизменяемая версия. Продолжайте только после проверки фактов, источников и квартирного реестра."))return;
+ passportApproveButton.disabled=true;
+ const approvalStatus=document.getElementById("passport-approval-status");
+ approvalStatus.textContent="Проверяем паспорт и утверждаем версию…";
+ try{
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId)+"/approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmApproval:true,expectedVersion})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось утвердить паспорт.");
+  if(passportWorkspaceState?.passportId!==passportId||passportWorkspaceState?.version!==expectedVersion)throw new Error("Паспорт изменился во время утверждения. Обновите рабочее пространство.");
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status;
+  if(passportPendingChangedLotIdsPassportId===passportId&&passportPendingChangedLotIdsVersion===expectedVersion)passportPendingChangedLotIdsVersion=data.version.version;
+  passportRenderSubjectOptions();passportRenderApplicability();passportRenderManualFactOptions();passportRenderCopyLotOptions();passportRenderLeadMagnetChoices();
+  await passportRefreshFactRegistry();await passportRefreshVersions();
+  approvalStatus.textContent="Утверждена версия v"+data.version.version+".";
+  passportStatus.textContent="Паспорт утверждён. Теперь можно запускать выборочную генерацию по изменившимся квартирам.";
+  passportApproveButton.textContent="Версия паспорта утверждена";
+  passportApproveButton.disabled=true;
+ }catch(error){approvalStatus.textContent=error instanceof Error?error.message:"Ошибка утверждения паспорта.";passportApproveButton.disabled=false;}
 });
 document.getElementById("passport-auto-intake-button").addEventListener("click",async()=>{
  const input=document.getElementById("passport-auto-seed-url"),button=document.getElementById("passport-auto-intake-button"),status=document.getElementById("passport-auto-intake-status");
@@ -2021,32 +2058,48 @@ passportUploadButton.addEventListener("click",async()=>{
   }
  }finally{passportUploadButton.disabled=false;}
 });
-document.getElementById("passport-inventory-csv-import").addEventListener("click",async()=>{
- const button=document.getElementById("passport-inventory-csv-import"),fileInput=document.getElementById("passport-inventory-csv-file"),report=document.getElementById("passport-inventory-csv-report");
- if(!passportWorkspaceState){report.textContent="Сначала откройте паспорт ЖК.";return;}
- const file=fileInput.files?.[0];if(!file){report.textContent="Выберите CSV- или XLSX-файл.";return;}
- const lowerName=file.name.toLowerCase();if((!lowerName.endsWith(".csv")&&!lowerName.endsWith(".xlsx"))||file.size<1||file.size>5*1024*1024){report.textContent="Нужен CSV или XLSX размером от 1 байта до 5 МБ.";return;}
+const passportInventoryImportButton=document.getElementById("passport-inventory-csv-import"),passportInventoryFileInput=document.getElementById("passport-inventory-csv-file"),passportInventoryReport=document.getElementById("passport-inventory-csv-report");
+passportInventoryReport.addEventListener("click",async(event)=>{
+ if(!(event.target instanceof Element))return;
+ const action=event.target.closest("button[data-generate-changed-lots]");
+ if(!action)return;
+ const changedIds=[...passportPendingChangedLotIds];
+ if(!changedIds.length){passportInventoryReport.textContent="Нет актуального списка изменившихся квартир.";return;}
+ if(passportWorkspaceState?.status!=="APPROVED"){passportInventoryReport.textContent="Сначала утвердите текущую версию паспорта. После утверждения этот список изменившихся квартир сохранится.";return;}
+ action.disabled=true;
+ try{await passportGenerateBatch(changedIds);}finally{action.disabled=false;}
+});
+passportInventoryImportButton.addEventListener("click",async()=>{
+ if(!passportWorkspaceState){passportInventoryReport.textContent="Сначала откройте паспорт ЖК.";return;}
+ const file=passportInventoryFileInput.files?.[0];if(!file){passportInventoryReport.textContent="Выберите CSV- или XLSX-файл.";return;}
+ const lowerName=file.name.toLowerCase();if((!lowerName.endsWith(".csv")&&!lowerName.endsWith(".xlsx"))||file.size<1||file.size>5*1024*1024){passportInventoryReport.textContent="Нужен CSV или XLSX размером от 1 байта до 5 МБ.";return;}
  const passportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
- button.disabled=true;report.textContent="Проверяем строки и импортируем квартиры…";
+ passportInventoryImportButton.disabled=true;passportInventoryReport.textContent="Проверяем строки и импортируем квартиры…";
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());let binary="";
   for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId)+"/inventory-file",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:file.name,contentBase64:btoa(binary),expectedVersion})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось импортировать квартирный реестр.");
-  if(data.duplicateFile){report.textContent="Этот файл уже импортирован в паспорт. Новая версия не создавалась.";return;}
+  if(data.duplicateFile){passportInventoryReport.textContent="Этот файл уже импортирован в паспорт. Новая версия не создавалась.";return;}
   if(passportWorkspaceState?.passportId!==passportId||passportWorkspaceState?.version!==expectedVersion)throw new Error("Паспорт изменился во время импорта. Обновите рабочее пространство.");
+  passportApproveButton.disabled=false;passportApproveButton.textContent="Утвердить текущую версию паспорта";document.getElementById("passport-approval-status").textContent="Импорт создал новую DRAFT-версию. Проверьте и утвердите её перед массовой генерацией.";
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";
   passportRenderSubjectOptions();passportRenderApplicability();passportRenderManualFactOptions();passportRenderCopyLotOptions();
   await passportRefreshFactRegistry();await passportRefreshVersions();
-  fileInput.value="";
+  passportInventoryFileInput.value="";
   const errorHtml=(data.errors||[]).map(item=>"<li>Строка "+esc(item.row)+": "+esc(item.message)+"</li>").join("");
   const warningHtml=(data.warnings||[]).map(item=>"<li>"+esc(item)+"</li>").join("");
-  report.innerHTML="<strong>Импорт завершён.</strong> Добавлено/обновлено квартир: "+esc(data.importedRows)+"; новых корпусов: "+esc(data.createdBuildings)+"; новых квартир: "+esc(data.createdLots)+"; обновлено: "+esc(data.updatedLots)+"; пропущено строк: "+esc(data.skippedRows)+
-   (errorHtml?"<ul class='issues'>"+errorHtml+"</ul>":"")+(warningHtml?"<ul class='issues'>"+warningHtml+"</ul>":"")+
+  const changedIds=(data.changedLotIds||[]).map(id=>String(id));
+  passportPendingChangedLotIds=changedIds;passportPendingChangedLotIdsVersion=data.version.version;passportPendingChangedLotIdsPassportId=passportId;
+  const changedSummary=changedIds.length
+   ?"<p><strong>Квартиры с изменениями:</strong> "+esc(changedIds.join(", "))+"</p><button class='copy' type='button' data-generate-changed-lots>Сгенерировать объявления только для изменившихся квартир ("+esc(changedIds.length)+")</button>"
+   :"<p>Изменений в характеристиках существующих квартир нет. Повторная генерация не требуется.</p>";
+  passportInventoryReport.innerHTML="<strong>Импорт завершён.</strong> Строк обработано: "+esc(data.importedRows)+"; новых корпусов: "+esc(data.createdBuildings)+"; новых квартир: "+esc(data.createdLots)+"; изменившихся существующих квартир: "+esc(data.updatedLots)+"; без изменений: "+esc(data.unchangedLots)+"; пропущено строк: "+esc(data.skippedRows)+
+   changedSummary+(errorHtml?"<ul class='issues'>"+errorHtml+"</ul>":"")+(warningHtml?"<ul class='issues'>"+warningHtml+"</ul>":"")+
    "<p>Импортированные значения подтверждены владельцем загрузки и доступны генератору. Автор, дата и исходные ячейки сохранены; для цены и наличия дата загрузки фиксируется как дата проверки. Файл не подтверждает право агентства на продажу.</p>";
   passportStatus.textContent="Квартирный реестр сохранён в новой версии паспорта v"+data.version.version+".";
- }catch(error){report.textContent=error instanceof Error?error.message:"Ошибка импорта квартир.";}
- finally{button.disabled=false;}
+ }catch(error){passportInventoryReport.textContent=error instanceof Error?error.message:"Ошибка импорта квартир.";}
+ finally{passportInventoryImportButton.disabled=false;}
 });
 passportMapButton.addEventListener("click",async()=>{
  if(!passportWorkspaceState||!passportArtifactId)return;
@@ -2498,6 +2551,9 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
   const pinnedPassport = await passportStore.getVersion(run.passportId, run.passportVersion);
   if (!pinnedPassport) {
     throw new Error("Зафиксированная версия паспорта для партии не найдена.");
+  }
+  if (pinnedPassport.status !== "APPROVED") {
+    throw new Error("Массовая генерация разрешена только из утверждённой версии паспорта.");
   }
   const fixtureMode = process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production";
   if (!apiKey && !fixtureMode) throw new Error("На сервере не задан OPENAI_API_KEY");
@@ -4779,6 +4835,9 @@ const server = createServer(async (req, res) => {
           createdBuildings: result.createdBuildings,
           createdLots: result.createdLots,
           updatedLots: result.updatedLots,
+          unchangedLots: result.unchangedLots,
+          changedLotIds: result.changedLotIds,
+          unchangedLotIds: result.unchangedLotIds,
           skippedRows: result.skippedRows,
           warnings: result.warnings,
           errors: result.errors,
@@ -5181,6 +5240,10 @@ const server = createServer(async (req, res) => {
         const latestPassport = await passportStore.getLatestVersion(raw.passportId);
         if (!latestPassport || latestPassport.version !== Number(raw.expectedPassportVersion)) {
           sendJson(res, 409, { error: "Паспорт изменился. Обновите рабочее пространство перед массовой генерацией.", status: "PASSPORT_VERSION_STALE" });
+          return;
+        }
+        if (latestPassport.status !== "APPROVED") {
+          sendJson(res, 409, { error: "Сначала утвердите текущую версию паспорта. Генерация из DRAFT запрещена.", status: "PASSPORT_NOT_APPROVED" });
           return;
         }
         const run = await newBuildBatchStore.createOrResumeRun({

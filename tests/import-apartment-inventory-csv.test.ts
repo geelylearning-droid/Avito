@@ -40,6 +40,8 @@ test("imports semicolon-delimited Russian inventory and retains per-cell evidenc
   assert.equal(result.importedRows, 2);
   assert.equal(result.createdBuildings, 1);
   assert.equal(result.createdLots, 2);
+  assert.deepEqual(result.changedLotIds, result.passport.lots.map((lot) => lot.id));
+  assert.deepEqual(result.unchangedLotIds, []);
   assert.equal(result.errors.length, 0);
   assert.equal(result.passport.facts.length, 8);
   assert.ok(result.passport.facts.every((fact) => fact.status === "OPERATOR_CONFIRMED"));
@@ -87,17 +89,38 @@ test("re-import resolves existing lots by stable external key and updates owner-
   assert.equal(areaFacts.find((fact) => fact.status === "STALE")?.normalizedValue, 45);
 });
 
+test("re-import identifies only apartments with semantic fact changes", () => {
+  const first = run("building,unit,external_id,area,price\nA,101,developer-1,45,10000000\nA,102,developer-2,50,11000000");
+  const firstId = first.passport.lots.find((lot) => lot.unitReference === "101")!.id;
+  const secondId = first.passport.lots.find((lot) => lot.unitReference === "102")!.id;
+  const second = run("building,unit,external_id,area,price,comment\nA,101,developer-1,45,10000000,same\nA,102,developer-2,52,11000000,changed", first.passport);
+
+  assert.deepEqual(second.changedLotIds, [secondId]);
+  assert.deepEqual(second.unchangedLotIds, [firstId]);
+  assert.equal(second.updatedLots, 1);
+  assert.equal(second.unchangedLots, 1);
+  const firstLotArea = second.passport.facts.filter((fact) => fact.subjectId === firstId && fact.factKey === "lot.total_area");
+  const secondLotArea = second.passport.facts.filter((fact) => fact.subjectId === secondId && fact.factKey === "lot.total_area");
+  assert.equal(firstLotArea.length, 1);
+  assert.equal(firstLotArea[0]?.status, "OPERATOR_CONFIRMED");
+  assert.equal(secondLotArea.filter((fact) => fact.status === "STALE").length, 1);
+  assert.equal(secondLotArea.find((fact) => fact.status === "OPERATOR_CONFIRMED")?.normalizedValue, 52);
+});
+
 test("identical file hash is idempotent and does not append another artifact", () => {
   const first = run("building,unit\nA,1");
   const second = run("building,unit\nA,1", first.passport);
   assert.equal(second.duplicateFile, true);
   assert.equal(second.passport.artifacts.length, 1);
   assert.equal(second.importedRows, 0);
+  assert.deepEqual(second.changedLotIds, []);
+  assert.deepEqual(second.unchangedLotIds, []);
 });
 
 test("owner-uploaded inventory facts are operator-confirmed without asserting agency ownership", () => {
   const result = run("building,unit,price\nA,1,10000000");
   assert.equal(result.passport.sources[0]?.authority, "OPERATOR_CONFIRMATION");
+  assert.equal(result.passport.sources[0]?.evidenceClass, "C");
   assert.equal(result.passport.facts[0]?.status, "OPERATOR_CONFIRMED");
   assert.equal(result.passport.facts[0]?.reviewedBy, "operator");
   assert.equal(result.passport.facts[0]?.checkedBy, "operator");
