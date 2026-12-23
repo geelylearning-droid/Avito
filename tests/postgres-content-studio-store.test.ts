@@ -199,6 +199,58 @@ test("content studio saves manual edits as a new REVIEW version and preserves th
   assert.equal(calls.some(call => call.sql.includes("content_operator_reviews")), false, "the original version's append-only manager decision must remain attached only to the original ID");
 });
 
+test("editing a batch draft atomically replaces its checkpoint reference with the REVIEW version", async () => {
+  const calls: Array<{sql:string;params?:unknown[]}> = [];
+  const client = {
+    async query(sql:string,params?:unknown[]) {
+      calls.push({sql,params});
+      if (sql.includes("SELECT * FROM content_versions")) return {rows:[{
+        id:"version-original",property_id:"property-id",listing_id:null,title:"Старый",description:"Старое описание",
+        audience:null,selling_points:[],claims:[],generator:{batchId:"batch-1",batchLotIdempotencyKey:"passport%3A1%3Alot%3APLANNED%3Ahash"},
+      }],rowCount:1};
+      if (sql.includes("UPDATE newbuild_batch_lot_checkpoints")) return {rows:[],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    release() {},
+  };
+  const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
+  const store = new PostgresContentStudioStore(db);
+  const newId = await store.updateVersion("version-original","Новый заголовок","Новое описание",{
+    batchId:"batch-1",idempotencyKey:"passport%3A1%3Alot%3APLANNED%3Ahash",
+  });
+  assert.ok(newId);
+  const checkpoint = calls.find(call=>call.sql.includes("UPDATE newbuild_batch_lot_checkpoints"));
+  assert.ok(checkpoint, "batch checkpoint must be updated in the same database transaction");
+  assert.match(checkpoint?.sql ?? "",/jsonb_array_elements_text/);
+  assert.match(checkpoint?.sql ?? "",/content_version_ids @> jsonb_build_array/);
+  assert.deepEqual(checkpoint?.params,[
+    "batch-1","passport%3A1%3Alot%3APLANNED%3Ahash","version-original",newId,
+  ]);
+  assert.equal(calls.at(-1)?.sql,"COMMIT");
+});
+
+test("batch edit rolls back the new version if its checkpoint reference cannot be replaced", async () => {
+  const calls: string[] = [];
+  const client = {
+    async query(sql:string) {
+      calls.push(sql);
+      if (sql.includes("SELECT * FROM content_versions")) return {rows:[{
+        id:"version-original",property_id:"property-id",generator:{batchId:"batch-1",batchLotIdempotencyKey:"lot-key"},
+      }],rowCount:1};
+      if (sql.includes("UPDATE newbuild_batch_lot_checkpoints")) return {rows:[],rowCount:0};
+      return {rows:[],rowCount:1};
+    },
+    release() {},
+  };
+  const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
+  const store = new PostgresContentStudioStore(db);
+  await assert.rejects(
+    store.updateVersion("version-original","Новый заголовок","Новое описание",{batchId:"batch-1",idempotencyKey:"lot-key"}),
+    /no longer linked to its generation checkpoint/,
+  );
+  assert.equal(calls.at(-1),"ROLLBACK");
+});
+
 test("content studio returns a saved object's version history", async () => {
   const db = {
     async query(sql: string) {
