@@ -147,7 +147,9 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const { content, facts } = input;
   const asOf = input.asOf ?? new Date().toISOString();
   const description = content.description;
-  const opening = description.slice(0, 200);
+  // Treat the first visible sentence as the hook. A primary-need fact hidden
+  // in sentence two must not validate a first line led by a secondary feature.
+  const opening = (description.split(/(?<=[.!?])\\s+|\\n+/u).map((sentence) => sentence.trim()).find(Boolean) ?? description).slice(0, 200);
   const blockers: string[] = [];
   const questions: string[] = [];
   const required = new Map(REQUIRED_FIELDS.map((field) => {
@@ -355,7 +357,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
       id: "H2_SEGMENT_HOOK",
       criterion: "HOOK",
       passed: painFactInOpening,
-      evidence: painFactInOpening ? ["buyer-need fact is expressed in first 200 characters"] : [],
+      evidence: painFactInOpening ? ["buyer-need fact is expressed in the first visible sentence"] : [],
       failure: "В хук не вынесен подтверждённый факт, отвечающий на главную потребность выбранного сегмента.",
     },
     {
