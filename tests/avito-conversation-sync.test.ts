@@ -16,12 +16,13 @@ class MemoryConversationStore implements AvitoConversationStorage {
   messages = new Map<string, AvitoConversationMessageRecord>();
   leaseOwner?: string;
   syncRuns = new Map<string, Record<string, unknown>>();
+  incompleteHistory = new Set<string>();
 
   async saveConversation(record: AvitoConversationRecord): Promise<void> {
     const key = record.avitoAccountId + ":" + record.conversationRefHash;
     const existing = this.conversations.get(key);
     if (existing && existing.id !== record.id) throw new Error("conversation identity conflict");
-    this.conversations.set(key, existing ?? record);
+    this.conversations.set(key, existing ? { ...existing, historyComplete: existing.historyComplete !== false && record.historyComplete !== false } : record);
   }
   async saveMessage(record: AvitoConversationMessageRecord): Promise<"INSERTED" | "ALREADY_EXISTS"> {
     const key = record.conversationId + ":" + record.messageRefHash;
@@ -43,6 +44,12 @@ class MemoryConversationStore implements AvitoConversationStorage {
     return [...this.messages.values()].filter(x => x.conversationId === input.conversationId)
       .sort((a,b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
       .slice(input.offset, input.offset + input.limit);
+  }
+  async isConversationHistoryComplete(conversationId: string): Promise<boolean> {
+    return !this.incompleteHistory.has(conversationId);
+  }
+  async markConversationHistoryIncomplete(conversationId: string): Promise<void> {
+    this.incompleteHistory.add(conversationId);
   }
   async claimSyncLease(input: { owner: string }): Promise<boolean> {
     if (this.leaseOwner) return false;
