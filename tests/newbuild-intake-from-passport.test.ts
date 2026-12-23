@@ -113,12 +113,13 @@ test("refuses draft passport versions and unknown lots",()=>{
 test("manual Avito directory ID must pass candidate review and exact-lot applicability before reaching trusted intake",()=>{
   const base=makeVersion();
   const draft=structuredClone(base.snapshot) as unknown as PropertyPassportDraft;
-  draft.sources.push({
-    id:"operator-source",kind:"OPERATOR",authority:"OPERATOR_CONFIRMATION",evidenceClass:"C",
-    title:"Подтверждение менеджера",accessStatus:"ALLOWED",registeredAt:asOf,
-  });
+  const operatorSource={
+    id:"operator-source",kind:"OPERATOR" as const,authority:"OPERATOR_CONFIRMATION" as const,evidenceClass:"C" as const,
+    title:"Подтверждение менеджера",accessStatus:"ALLOWED" as const,registeredAt:asOf,
+  };
+  const passportWithOperatorSource={...draft,sources:[...draft.sources,operatorSource]};
   const added=addPassportFact({
-    passport:draft,scope:"COMPLEX",factKey:"avito.NewDevelopmentId",
+    passport:passportWithOperatorSource,scope:"COMPLEX",factKey:"avito.NewDevelopmentId",
     subjectId:"complex-1",value:"directory-123",
     rationale:"ID получен из справочника Avito для ЖК Северный.",
     reviewerId:"manager-1",observedAt:asOf,createId:(kind)=>"manual-"+kind,
