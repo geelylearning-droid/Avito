@@ -2548,7 +2548,7 @@ const server = createServer(async (req, res) => {
       return;
     }
     const avitoConversationMessagesMatch = req.method === "GET"
-      ? /^\\/api\\/avito\\/conversations\\/([A-Za-z0-9_-]+)\\/messages$/.exec(avitoConversationUrl.pathname)
+      ? /^\/api\/avito\/conversations\/([A-Za-z0-9_-]+)\/messages$/.exec(avitoConversationUrl.pathname)
       : null;
     if (avitoConversationMessagesMatch) {
       if (!avitoConversationStore || !Number.isSafeInteger(avitoConversationAccountId) || avitoConversationAccountId <= 0) {
