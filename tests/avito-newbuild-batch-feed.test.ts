@@ -273,7 +273,7 @@ test("isolates an unsupported applicable complex fact to its lot and withholds t
       facts:[...base.snapshot.facts,unsupported],
       applicability:[
         ...(base.snapshot.applicability??[]),
-        {id:"complex-boolean-lot-2",factId:unsupported.id,targetScope:"LOT",targetSubjectIds:["lot-2"],evidenceId:"inventory-evidence",rationale:"This complex fact is explicitly linked to lot 2",reviewedBy:"operator-1",reviewedAt:asOf},
+        {id:"complex-boolean-lot-2",factId:unsupported.id,targetScope:"LOT",targetSubjectIds:["lot-2"],evidenceId:"developer-evidence",rationale:"This complex fact is explicitly linked to lot 2",reviewedBy:"operator-1",reviewedAt:asOf},
       ],
     },
   };
