@@ -18,6 +18,7 @@ export interface AvitoConversationRecord {
   providerCreatedAt?: string;
   providerUpdatedAt?: string;
   lastMessageAt?: string;
+  historyComplete?: boolean;
 }
 
 export interface AvitoConversationMessageRecord {
@@ -42,6 +43,8 @@ export interface AvitoConversationStorage {
   saveMessage(record: AvitoConversationMessageRecord): Promise<"INSERTED" | "ALREADY_EXISTS">;
   listConversations(input: { avitoAccountId: number; limit: number; offset: number }): Promise<StoredAvitoConversation[]>;
   listMessages(input: { conversationId: string; limit: number; offset: number }): Promise<StoredAvitoConversationMessage[]>;
+  isConversationHistoryComplete(conversationId: string): Promise<boolean>;
+  markConversationHistoryIncomplete(conversationId: string): Promise<void>;
   claimSyncLease(input: { avitoAccountId: number; owner: string; now: string; expiresAt: string }): Promise<boolean>;
   renewSyncLease(input: { avitoAccountId: number; owner: string; now: string; expiresAt: string }): Promise<boolean>;
   completeSync(input: { avitoAccountId: number; owner: string; completedAt: string; lastObservedMessageAt?: string }): Promise<boolean>;
