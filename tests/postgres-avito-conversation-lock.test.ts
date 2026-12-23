@@ -31,7 +31,7 @@ test("PostgreSQL conversation lock is released when the refresh fails",async()=>
   const store=new PostgresAvitoConversationStore({
     async query(){return {rows:[],rowCount:0};},
     async connect(){return client as never;},
-  });
+  } as never);
   await assert.rejects(()=>store.withConversationLock("321:abc",async()=>{throw new Error("synthetic failure");}),/synthetic failure/);
   assert.equal(statements.length,2);
   assert.match(statements[1]!,/pg_advisory_unlock/);
