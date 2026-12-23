@@ -88,10 +88,10 @@ test("re-import resolves existing lots by stable external key and updates owner-
 });
 
 test("re-import identifies only apartments with semantic fact changes", () => {
-  const first = run("building,unit,external_id,area,price\\nA,101,developer-1,45,10000000\\nA,102,developer-2,50,11000000");
+  const first = run("building,unit,external_id,area,price\nA,101,developer-1,45,10000000\nA,102,developer-2,50,11000000");
   const firstId = first.passport.lots.find((lot) => lot.unitReference === "101")!.id;
   const secondId = first.passport.lots.find((lot) => lot.unitReference === "102")!.id;
-  const second = run("building,unit,external_id,area,price,comment\\nA,101,developer-1,45,10000000,same\\nA,102,developer-2,52,11000000,changed", first.passport);
+  const second = run("building,unit,external_id,area,price,comment\nA,101,developer-1,45,10000000,same\nA,102,developer-2,52,11000000,changed", first.passport);
 
   assert.deepEqual(second.changedLotIds, [secondId]);
   assert.deepEqual(second.unchangedLotIds, [firstId]);
