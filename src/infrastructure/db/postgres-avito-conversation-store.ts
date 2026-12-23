@@ -195,8 +195,7 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
       "SELECT history_complete FROM avito_conversations WHERE id=$1",
       [conversationId],
     );
-    if (!result.rows[0]) throw new Error("Avito conversation does not exist");
-    return result.rows[0].history_complete;
+    return result.rows[0]?.history_complete ?? true;
   }
 
   async markConversationHistoryIncomplete(conversationId: string): Promise<void> {
