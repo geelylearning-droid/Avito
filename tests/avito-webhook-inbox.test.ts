@@ -61,7 +61,8 @@ class MemoryWebhookInbox implements AvitoWebhookInboxStore {
   }
   async retry(input:{id:string;owner:string;attempt:number;failedAt:string;nextAttemptAt:string;errorCode:string;deadLetter:boolean}):Promise<boolean>{
     const event=[...this.events.values()].find(e=>e.id===input.id);
-    if(!event||event.status!=="PROCESSING"||event.leaseOwner!==input.owner) return false;
+    if(!event||event.status!=="PROCESSING"||event.leaseOwner!==input.owner||event.attempts!==input.attempt||
+      Date.parse(event.leaseExpiresAt??"")<Date.parse(input.failedAt)) return false;
     event.status=input.deadLetter?"DEAD_LETTER":"RETRY";event.nextAttemptAt=input.nextAttemptAt;
     event.lastErrorCode=input.errorCode;delete event.leaseOwner;delete event.leaseExpiresAt;
     return true;
