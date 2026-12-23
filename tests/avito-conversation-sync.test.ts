@@ -196,3 +196,38 @@ test("sync isolates one broken chat and records a partial run while preserving s
   assert.equal(store.leaseOwner, undefined);
   assert.equal([...store.syncRuns.values()][0]?.status, "PARTIAL");
 });
+
+
+test("history pagination cap remains durable across later incremental syncs", async () => {
+  const store = new MemoryConversationStore();
+  const allMessages = Array.from({ length: 1100 }, (_, index) => ({
+    id: "history-message-" + index,
+    direction: "in" as const,
+    type: "text",
+    created: 1790000000 + index,
+    content: { text: "Synthetic history " + index },
+  }));
+  const service = new AvitoConversationSyncService({
+    async listChats() {
+      return { chats: [{ id: "history-cap-chat", context: { type: "item", value: { id: 778 } } }] };
+    },
+    async chatMessages(input) {
+      return allMessages.slice(input.offset, input.offset + input.limit);
+    },
+  }, store, { now: fixedNow });
+
+  const first = await service.syncAccount({
+    avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
+  });
+  assert.equal(first.status, "PARTIAL");
+  assert.equal(first.errorCode, "MESSAGE_HISTORY_LIMIT_REACHED");
+  assert.equal(store.messages.size, 1100);
+
+  const second = await service.syncAccount({
+    avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
+  });
+  assert.equal(second.status, "PARTIAL");
+  assert.equal(second.errorCode, "MESSAGE_HISTORY_INCOMPLETE");
+  assert.equal(second.messagesInserted, 0);
+  assert.equal(store.messages.size, 1100);
+});
