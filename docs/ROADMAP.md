@@ -478,3 +478,11 @@ No retention duration or deletion behavior has been selected. Do not implement a
 Added `npm run avito:encryption-key-audit` and its aggregate query port. It runs inside a PostgreSQL `READ ONLY` transaction and counts key-version usage across conversation ID envelopes, message ID envelopes, encrypted message bodies and webhook inbox payloads. The query does not select ciphertext, provider IDs, account IDs, message bodies or key material. Missing version metadata is reported as `<missing>`; the command cannot decrypt, re-encrypt, delete data or authorize retirement.
 
 Exact code head `8c28115b9a1686e034d8b29e9705c8132245d028): TypeScript passed; 1,558 tests total, 1,557 passed, 0 failed, 1 skipped; repository sanity, Avito MCP offline sidecar health and full-history secret scan passed. This validates the offline audit implementation only; the audit command was not run against a database. No key retirement, data mutation, OpenAI API request, live Avito account call, merge or deployment occurred.
+
+
+### Read-only retention age review (2026-12-23)
+
+- Added `npm run avito:retention-review`; requires four explicit caller-supplied UTC cutoffs and runs in a PostgreSQL `READ ONLY` transaction.
+- Reports aggregate age matches for messages, conversations, processed webhook events and completed sync runs, plus counts of pending/retry/processing/dead-letter webhook work and running syncs.
+- Age matches are explicitly **not deletion candidates**. Legal holds, backup/restore obligations and provider replay horizons are not represented by the current schema; output always sets `deletionAllowed: false`.
+- No data mutation, decryption, scheduler or purge path was added.
