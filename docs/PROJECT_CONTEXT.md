@@ -24,7 +24,7 @@ All three PRs are open Draft candidates, not merged and not deployed. Green CI p
 
 ### Latest implementation evidence
 
-The bounded retry implementation is in #392 HEAD `5cf09026e57c60ff04b348de1a862021f09e6d23`: `PARTIAL`/`FAILED` runs with retryable failed lots are recovered by the existing background scan; each lot is capped at three attempts, and successful/blocked checkpoints are preserved. CI run [51439413549](https://github.com/geelylearning-droid/Avito/actions/runs/51439413549) passed (1,642 passed, 1 skipped, 0 failed). This verifies code and automated tests, not a full browser/HTTP operator acceptance.
+The bounded retry implementation is in #392 HEAD `5cf09026e57c60ff04b348de1a862021f09e6d23`: `PARTIAL`/`FAILED` runs with retryable failed lots are recovered by the existing background scan; each lot is capped at three attempts, and successful/blocked checkpoints are preserved. CI run [51439413549](https://github.com/geelylearning-droid/Avito/actions/runs/51439413549) passed (1,642 passed, 1 skipped, 0 failed). The existing `tests/property-passport-migration-chain.integration.test.ts` also exercises the real HTTP batch start/status/results routes against disposable PostgreSQL, approved immutable passport pinning, duplicate-lot handling, per-lot fact isolation, persisted draft retrieval and a real application-process restart. The batch XML preview endpoint is not yet covered end-to-end with a live category-schema response; browser/WebView acceptance remains unverified.
 
 ### Immediate product acceptance target
 

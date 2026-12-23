@@ -9,9 +9,9 @@
 | Inventory intake up to 500 lots with stable identity and source evidence | #379 integration branch (includes earlier intake work) | Representative CSV/XLSX fixture; idempotent re-import; row-level quarantine |
 | Passport and exact lot/building lineage | Existing passport model and #379 integration branch | Approved immutable passport version is pinned through generation/export |
 | Buyer context and listing copy | Existing copywriter/skills and #379 | Fact-grounded listing, buyer-specific argument, owner-selected lead magnet and explicit CTA |
-| Durable batch generation | #379 plus retry recovery in #392 HEAD `5cf0902` | PostgreSQL-backed retry after `PARTIAL`/`FAILED` restart, maximum three attempts per lot, idempotency and no cross-lot leakage; integrated HTTP/operator acceptance remains outstanding |
+| Durable batch generation | #379 plus retry recovery in #392 HEAD `5cf0902` | Covered by full migration-chain HTTP integration: approved passport pinning, duplicate-lot handling, per-lot fact isolation, persisted drafts, process restart; bounded retry has a PostgreSQL integration test (maximum three attempts per lot). Browser/WebView acceptance remains outstanding |
 | Read-only Avito/Autoload schema foundation | #380 | Exact category contract and fail-closed handling; no assumed account permission |
-| Deterministic batch XML preview | #392 | XML tied to exact passport/draft versions; invalid lot isolated; safe retry |
+| Deterministic batch XML preview | #392 | Feed-builder unit tests cover exact passport/draft versions, stale facts, deterministic output and fail-closed incomplete lots; HTTP preview route with live category-schema response and official Avito validator remain unverified |
 | Actual publication | Not in current acceptance scope | Requires verified feed/hosting contract, account authorization and explicit approval |
 
 ## Current non-goals
