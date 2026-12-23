@@ -60,9 +60,9 @@ test("Content Studio does not expose compliance verdicts as export permission", 
 
 test("Avito conversations workspace browser JavaScript is syntactically valid", () => {
   const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
-  const html = source.match(/const avitoConversationsHtml = String\\.raw\x60([\\s\\S]*?)\x60;/)?.[1];
+  const html = source.match(/const avitoConversationsHtml = String\.raw\x60([\s\S]*?)\x60;/)?.[1];
   assert.ok(html, "Avito conversations workspace HTML template must exist");
-  const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.equal(scripts.length, 1, "conversation workspace must have one browser script");
   assert.doesNotThrow(
     () => new Script(scripts[0]![1]!, { filename: "avito-conversations-inline.js" }),
