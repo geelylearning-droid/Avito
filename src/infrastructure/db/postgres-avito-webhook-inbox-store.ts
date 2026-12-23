@@ -105,7 +105,7 @@ export class PostgresAvitoWebhookInboxStore implements AvitoWebhookInboxStore {
       throw new Error("Avito webhook lease renewal input is invalid");
     }
     const result=await this.pool.query(
-      `UPDATE avito_webhook_inbox SET lease_expires_at=$4,updated_at=$3
+      `UPDATE avito_webhook_inbox SET lease_expires_at=$5,updated_at=$4
        WHERE id=$1 AND lease_owner=$2 AND attempts=$3 AND status='PROCESSING' AND lease_expires_at > $4
        RETURNING id`,
       [input.id,input.owner,input.attempt,input.now,input.leaseExpiresAt],
@@ -118,8 +118,8 @@ export class PostgresAvitoWebhookInboxStore implements AvitoWebhookInboxStore {
       throw new Error("Avito webhook completion input is invalid");
     }
     const result=await this.pool.query(
-      `UPDATE avito_webhook_inbox SET status='PROCESSED',processed_at=$3,
-        lease_owner=NULL,lease_expires_at=NULL,last_error_code=NULL,updated_at=$3
+      `UPDATE avito_webhook_inbox SET status='PROCESSED',processed_at=$4,
+        lease_owner=NULL,lease_expires_at=NULL,last_error_code=NULL,updated_at=$4
        WHERE id=$1 AND lease_owner=$2 AND attempts=$3 AND status='PROCESSING' AND lease_expires_at >= $4
        RETURNING id`,
       [input.id,input.owner,input.attempt,input.processedAt],
