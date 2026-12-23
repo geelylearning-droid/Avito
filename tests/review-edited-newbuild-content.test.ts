@@ -20,6 +20,8 @@ test("edited new-build review reuses deterministic checks and cannot approve cop
 
   assert.equal(result.reviewedAt, "2026-12-23T12:00:00.000Z");
   assert.ok(result.critique.newBuildAcceptance);
+  assert.ok((result.newBuildAcceptance?.criteria.length ?? 0) > 0);
+  assert.ok((result.newBuildAcceptance?.checks.length ?? 0) > 0);
   assert.notEqual(result.newBuildAcceptance?.status, "READY");
   assert.notEqual(result.complianceStatus, "PASSED");
 });
