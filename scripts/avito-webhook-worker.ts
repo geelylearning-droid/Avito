@@ -81,7 +81,8 @@ async function main():Promise<void> {
   try {
     // Fail fast when migrations have not been applied; the worker never migrates.
     await pool.query("SELECT id FROM avito_webhook_inbox LIMIT 0");
-    await pool.query("SELECT id FROM avito_conversations LIMIT 0");
+    await pool.query("SELECT id,history_complete FROM avito_conversations LIMIT 0");
+    await pool.query("SELECT id FROM avito_conversation_messages LIMIT 0");
 
     // MCP initialize/tools/list is local stdio negotiation. No Avito account
     // endpoint is called until the scheduler claims an actual inbox event.
