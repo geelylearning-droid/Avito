@@ -237,3 +237,53 @@ test("does not map an Avito development directory ID when its reviewed relation 
   assert.deepEqual(result.factKeysUsed,[]);
   assert.deepEqual(result.warnings,[]);
 });
+
+test("does not export an unreviewed Avito development directory ID candidate",()=>{
+  const base=makeProfile();
+  const profile:NewBuildIntakeProfile={
+    ...base,
+    lots:base.lots.map(lot=>({...lot,facts:lot.facts.filter(item=>item.key==="availability")})),
+    buildingFacts:[],
+    complexFacts:[fact("avito.NewDevelopmentId","directory-123","COMPLEX",{
+      verified:false,appliesTo:appliesTo("lot-1"),
+    })],
+  };
+  const nestedGroup:AvitoAutoloadField={
+    ...field("Development"),feedFormats:[],children:[field("NewDevelopmentId")],
+  };
+  const result=mapNewBuildLotToAvitoAutoloadRecord({
+    profile,lotId:"lot-1",category:"Квартиры",
+    title:"Заголовок квартиры",description:"Описание квартиры",
+    fields:[field("Title"),field("Description"),nestedGroup],asOf,
+  });
+  assert.equal(result.valid,true);
+  assert.equal(result.complete,false);
+  assert.equal(result.record?.values.NewDevelopmentId,undefined);
+  assert.ok(result.warnings.some(item=>item.code==="FACT_NOT_VERIFIED"&&item.tag==="NewDevelopmentId"));
+});
+
+test("does not export a reviewed Avito development directory ID linked to another apartment",()=>{
+  const base=makeProfile();
+  const profile:NewBuildIntakeProfile={
+    ...base,
+    lots:base.lots.map(lot=>({...lot,facts:lot.facts.filter(item=>item.key==="availability")})),
+    buildingFacts:[],
+    complexFacts:[fact("avito.NewDevelopmentId","directory-123","COMPLEX",{
+      appliesTo:appliesTo("another-lot"),
+    })],
+  };
+  const nestedGroup:AvitoAutoloadField={
+    ...field("Development"),feedFormats:[],children:[field("NewDevelopmentId")],
+  };
+  const result=mapNewBuildLotToAvitoAutoloadRecord({
+    profile,lotId:"lot-1",category:"Квартиры",
+    title:"Заголовок квартиры",description:"Описание квартиры",
+    fields:[field("Title"),field("Description"),nestedGroup],asOf,
+  });
+  assert.equal(result.valid,true);
+  assert.equal(result.complete,true);
+  assert.equal(result.record?.values.NewDevelopmentId,undefined);
+  assert.deepEqual(result.factKeysUsed,[]);
+  assert.deepEqual(result.warnings,[]);
+});
+
