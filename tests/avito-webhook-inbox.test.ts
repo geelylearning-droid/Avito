@@ -27,6 +27,7 @@ const payload={
 class MemoryWebhookInbox implements AvitoWebhookInboxStore {
   events=new Map<string,AvitoWebhookInboxEvent>();
   renewals=0;
+  claimedAccountId:number|undefined;
   async accept(event:AvitoWebhookInboxEvent):Promise<"ACCEPTED"|"DUPLICATE"> {
     const key=event.avitoAccountId+":"+event.eventRefHash;
     const existing=this.events.get(key);
@@ -37,7 +38,8 @@ class MemoryWebhookInbox implements AvitoWebhookInboxStore {
     this.events.set(key,event);
     return "ACCEPTED";
   }
-  async claimBatch(input:{owner:string;now:string;leaseExpiresAt:string;limit:number}):Promise<AvitoWebhookInboxEvent[]> {
+  async claimBatch(input:{owner:string;now:string;leaseExpiresAt:string;limit:number;avitoAccountId?:number}):Promise<AvitoWebhookInboxEvent[]> {
+    this.claimedAccountId=input.avitoAccountId;
     const ready=[...this.events.values()].filter(e=>
       (e.status==="PENDING"||e.status==="RETRY")&&Date.parse(e.nextAttemptAt)<=Date.parse(input.now)
     ).slice(0,input.limit);
@@ -133,7 +135,7 @@ test("webhook worker decrypts and processes accepted events, then acknowledges t
   const event=normalizeAvitoWebhookEvent(payload,cryptoConfig,"2026-12-23T10:00:00.000Z")!;
   assert.equal(await store.accept(event),"ACCEPTED");
   const worker=new AvitoWebhookInboxWorker(store,cryptoConfig.encryptionKey,{
-    now:()=>new Date("2026-12-23T10:00:01.000Z"),
+    now:()=>new Date("2026-12-23T10:00:01.000Z"),avitoAccountId:321,
   });
   let seen:unknown;
   const result=await worker.processBatch({
@@ -141,6 +143,7 @@ test("webhook worker decrypts and processes accepted events, then acknowledges t
     async handle(input){seen=input.payload;},
   });
   assert.deepEqual(seen,payload);
+  assert.equal(store.claimedAccountId,321);
   assert.deepEqual(result,{claimed:1,processed:1,retried:0,deadLettered:0,leaseLost:0});
   assert.equal([...store.events.values()][0]?.status,"PROCESSED");
 });
