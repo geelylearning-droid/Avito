@@ -513,7 +513,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       const buildingOneId = "building-one-" + randomUUID();
       const buildingTwoId = "building-two-" + randomUUID();
       const lotOneId = randomUUID();
-      const lotTwoId = "lot-two-" + randomUUID();
+      const lotTwoId = randomUUID();
       const sourceId = "source-" + randomUUID();
       const facts = [
         {
