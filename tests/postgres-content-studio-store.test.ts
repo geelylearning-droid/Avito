@@ -83,7 +83,7 @@ test("batch draft content and generated checkpoint commit in one lease-fenced tr
       newBuildAcceptance: { status: index === 0 ? "READY" : "NOT_READY", hardBlockers: [] },
     },
     createdAt: "2026-12-22T10:01:00.000Z",
-  })) as ContentVersion[];
+  })) as unknown as ContentVersion[];
 
   const persistedIds = await store.saveBatchDraftWithLease({
     property, versions, batchId: "batch-1", lotId: "lot-1",
