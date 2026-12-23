@@ -165,7 +165,8 @@ export function buildNewBuildIntakeFromApprovedPassport(
       for(const relation of relationsByFact.get(fact.id)??[]) {
         const applies=relationForLot(relation,lotId,asOf,evidence.get(relation.evidenceId)?.locator);
         if(!applies)continue;
-        const mapped=toNewBuildFact(fact,evidenceReference,checkEvidenceReference,applies);
+        const source=sources.get(fact.sourceId);
+        const mapped=toNewBuildFact(fact,source?.kind,source?.url,evidenceReference,checkEvidenceReference,applies);
         if(mapped)complexFacts.push(mapped);
       }
     }
