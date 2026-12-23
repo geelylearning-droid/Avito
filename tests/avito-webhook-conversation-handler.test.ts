@@ -5,6 +5,7 @@ import {
   type AvitoConversationRecord,
 } from "../src/application/ingestion/avito-conversation-storage.js";
 import {
+  AvitoWebhookPermanentError,
   normalizeAvitoWebhookEvent,
   type AvitoWebhookCryptoConfig,
 } from "../src/application/ingestion/avito-webhook-inbox.js";
@@ -194,4 +195,21 @@ test("separate handler instances share the store-level conversation lock",async(
   ]);
   assert.equal(maxActive,1);
   assert.equal(store.messages.size,1);
+});
+
+test("webhook event beyond Avito's maximum Messenger history offset is dead-letter eligible, not retried forever",async()=>{
+  const store=new MemoryConversationStore();
+  const calls:Array<Record<string,unknown>>=[];
+  const page=Array.from({length:100},(_,index)=>({
+    id:`history-message-${index}`,direction:"in",type:"text",created:1790000000-index,
+    content:{text:"Synthetic older history message"},
+  }));
+  const {event,handler}=createHandler(store,page,calls);
+  await assert.rejects(
+    ()=>handler.handle({metadata:event,payload:webhookPayload}),
+    (error:unknown)=>error instanceof AvitoWebhookPermanentError&&error.code==="WEBHOOK_HISTORY_OFFSET_LIMIT",
+  );
+  assert.deepEqual(calls.map(call=>call.offset),[0,100,200,300,400,500,600,700,800,900,1000]);
+  assert.equal(store.conversations.size,0);
+  assert.equal(store.messages.size,0);
 });
