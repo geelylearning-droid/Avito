@@ -1780,6 +1780,21 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         });
         assert.equal(savedBatchPassport.validation.status, "VALID",
           "the second lot's own area fact must be persisted as a valid immutable passport version");
+        const draftBatchResponse = await fetch(studioUrl + "/api/property-passport/batch-draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: multiPhasePassportId,
+            expectedPassportVersion: 9,
+            selectedLotIds: [lotOneId, lotTwoId],
+            constructionStage: "UNDER_CONSTRUCTION",
+          }),
+        });
+        assert.equal(draftBatchResponse.status, 409,
+          "the durable HTTP batch route must reject a valid but unapproved DRAFT passport");
+        const draftBatchError = await draftBatchResponse.json() as { status?: string };
+        assert.equal(draftBatchError.status, "PASSPORT_NOT_APPROVED");
+
         const approvedBatchPassport = approvePropertyPassportVersion({
           current: batchPassportVersion,
           reviewerId: "manager-acceptance",
