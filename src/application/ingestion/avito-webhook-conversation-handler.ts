@@ -134,6 +134,7 @@ export class AvitoWebhookConversationHandler {
       : undefined;
     let targetFound=!targetHash||knownHashes.has(targetHash);
     let messagesReceived=0;
+    let paginationLimitReached=false;
     const newMessages:unknown[]=[];
 
     for(let offset=0;offset<=MAX_OFFSET;offset+=PAGE_SIZE) {
@@ -141,6 +142,7 @@ export class AvitoWebhookConversationHandler {
         chatId,limit:PAGE_SIZE,offset,userId:accountId,
       }));
       messagesReceived+=page.length;
+      if(offset===MAX_OFFSET&&page.length===PAGE_SIZE)paginationLimitReached=true;
       let overlapFound=false;
       for(const rawMessage of page) {
         const message=asObject(rawMessage);
@@ -161,6 +163,12 @@ export class AvitoWebhookConversationHandler {
     }
 
     if(!targetFound) {
+      if(paginationLimitReached) {
+        throw new AvitoWebhookPermanentError(
+          "WEBHOOK_HISTORY_OFFSET_LIMIT",
+          "Avito webhook message is older than the maximum readable Messenger history offset",
+        );
+      }
       throw new Error("Avito webhook message is not yet visible in the read-only chat history");
     }
 
