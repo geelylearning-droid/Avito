@@ -52,6 +52,17 @@ export interface AvitoConversationSyncResult {
   errorCode?: string;
 }
 
+/** Retry a busy account after its current lease should have expired; normal cycles keep their configured cadence. */
+export function nextAvitoConversationSyncDelayMs(
+  status: AvitoConversationSyncResult["status"], intervalMs: number, leaseMs: number,
+): number {
+  if (!Number.isSafeInteger(intervalMs) || intervalMs < 1 || !Number.isSafeInteger(leaseMs) || leaseMs < 1) {
+    throw new Error("Avito conversation sync schedule values must be positive integers");
+  }
+  return status === "BUSY" ? Math.min(intervalMs, leaseMs) : intervalMs;
+}
+
+
 /**
  * Offline-testable account sync coordinator. It only calls the injected read
  * facade; it never sends messages, marks chats read, registers webhooks or calls CRM.
