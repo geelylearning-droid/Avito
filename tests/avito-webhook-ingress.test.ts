@@ -30,7 +30,9 @@ const config:AvitoWebhookIngressConfig={
 class Inbox implements AvitoWebhookInboxStore {
   events:AvitoWebhookInboxEvent[]=[];
   fail=false;
+  delayMs=0;
   async accept(event:AvitoWebhookInboxEvent):Promise<"ACCEPTED"|"DUPLICATE">{
+    if(this.delayMs) await new Promise(resolve=>setTimeout(resolve,this.delayMs));
     if(this.fail) throw new Error("database unavailable");
     const existing=this.events.find(x=>x.eventRefHash===event.eventRefHash);
     if(existing) return "DUPLICATE";
@@ -120,5 +122,16 @@ test("unrelated paths are left to the host application",async()=>{
     const response=await post(url,"/other/path","{}");
     assert.equal(response.status,404);
     assert.equal(inbox.events.length,0);
+  });
+});
+
+
+test("slow durable inbox write returns 503 before the configured acknowledgement deadline",async()=>{
+  const inbox=new Inbox();inbox.delayMs=80;
+  const boundedConfig={...config,persistenceDeadlineMs:20};
+  await withServer(async(req,res)=>handleAvitoWebhookIngress(req,res,boundedConfig,inbox),async url=>{
+    const response=await post(url,"/avito/webhook/"+secret,JSON.stringify(payload));
+    assert.equal(response.status,503);
+    assert.deepEqual(JSON.parse(response.body),{ok:false});
   });
 });
