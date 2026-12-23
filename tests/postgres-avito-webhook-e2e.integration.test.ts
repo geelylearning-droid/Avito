@@ -21,7 +21,7 @@ const cryptoConfig={
   encryptionKeyVersion:"e2e-k1",
 };
 const accountId=731246;
-const nowMs=Date.parse("2026-12-23T12:00:00.000Z");
+const nowMs=Date.now();
 const messageCreated=Math.floor((nowMs-10_000)/1000);
 const providerMessageId="synthetic-provider-message-9001";
 const providerChatId="synthetic-private-chat-9001";
