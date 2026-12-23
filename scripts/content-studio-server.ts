@@ -1877,6 +1877,13 @@ passportCopyResults.addEventListener("click",async(event)=>{
     " · балл: "+(acceptance?acceptance.score+"/"+acceptance.maximumScore:"—")+
     " · XML: "+(data.xmlEligible?"допущена после проверки":"пока не допущен");
    resultHost.append(summary);
+   const acceptanceFindings=[...(acceptance?.hardBlockers||[]).map(code=>"Блокер публикации: "+code),...(acceptance?.managerQuestions||[]).map(question=>"Требуется подтверждение: "+question)];
+   if(acceptanceFindings.length){
+    const heading=document.createElement("p");heading.textContent="Что ещё мешает публикации:";resultHost.append(heading);
+    const list=document.createElement("ul");
+    for(const finding of acceptanceFindings){const item=document.createElement("li");item.textContent=finding;list.append(item);}
+    resultHost.append(list);
+   }
    const issues=data.critique.issues||[];
    if(issues.length){
     const list=document.createElement("ul");
