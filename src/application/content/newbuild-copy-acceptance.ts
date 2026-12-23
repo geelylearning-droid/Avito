@@ -147,7 +147,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const { content, facts } = input;
   const asOf = input.asOf ?? new Date().toISOString();
   const description = content.description;
-  const opening = description.slice(0, 200);
+  // The first visible sentence is the hook; later text cannot rescue a weak opener.
+  const opening = (description.split(/(?<=[.!?])\\s+|\\n+/u).map((sentence) => sentence.trim()).find(Boolean) ?? description).slice(0, 200);
   const blockers: string[] = [];
   const questions: string[] = [];
   const required = new Map(REQUIRED_FIELDS.map((field) => {
@@ -204,6 +205,15 @@ export function evaluateNewBuildCopyAcceptance(input: {
     ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
   });
   const relevantBriefItems = intelligence.buyerBrief.items;
+  const hookNeedPriority = ["PRIMARY_GOAL", "HARD_REQUIREMENT", "PREFERENCE", "CONCERN"] as const;
+  const prioritizedHookItems = hookNeedPriority
+    .map((classification) => relevantBriefItems.filter((item) =>
+      item.classification === classification &&
+      item.evidenceStatus === "GROUNDED" &&
+      item.evidenceFactKeys.length > 0,
+    ))
+    .find((items) => items.length > 0) ?? [];
+  const hookRelevantBriefItems = prioritizedHookItems.length > 0 ? prioritizedHookItems : relevantBriefItems;
   const titleFacts = facts.filter((fact) =>
     trusted(fact) && factExpressed(fact, content.title),
   );
@@ -213,7 +223,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   ]);
   const buyerRelevantTitleFactKeys = titleFactKeys.filter((key) =>
     !baselineTitleFacts.has(key) &&
-    (relevantBriefItems.length === 0 || relevantBriefItems.some((item) =>
+    (hookRelevantBriefItems.length === 0 || hookRelevantBriefItems.some((item) =>
       item.evidenceStatus === "GROUNDED" && item.evidenceFactKeys.includes(key))),
   );
   // A buyer-relevant differentiator may be numeric or qualitative. It must
@@ -221,7 +231,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const titleHasDistinctiveProof = titleFacts.some((fact) =>
     buyerRelevantTitleFactKeys.includes(fact.key),
   );
-  const painFactInOpening = relevantBriefItems.some((item) =>
+  const painFactInOpening = hookRelevantBriefItems.some((item) =>
     item.evidenceStatus === "GROUNDED" &&
     item.evidenceFactKeys.some((key) => {
       const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
@@ -279,14 +289,17 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const practicalUseIndex = descriptionSentences.findIndex((sentence) =>
     /(?:могут\s+(?:спать|готовить|работать|учиться|отдыхать|хранить|проводить)|(?:можно|позволяет|помогает)\s+(?:разделить|отделить|организовать|разместить|хранить|готовить|работать|учиться|отдыхать|проводить)|оста[её]тся\s+(?:общей|семейной|рабочей|личной|отдельной)\s+(?:зоной|комнатой|пространством)|для\s+(?:приготовления|работы|уч[её]бы|отдыха|хранения|совместного времени)|(?:спать|готовить|работать|учиться|отдыхать)\s+(?:в|по|на))/iu.test(sentence),
   );
-  // The practical-use sentence may naturally follow the fact it explains.
-  // Evaluate it together with the immediately preceding sentence; do not
-  // require a boilerplate "подойдёт такой-то аудитории" construction.
-  const practicalUseContext = practicalUseIndex >= 0
-    ? descriptionSentences.slice(Math.max(0, practicalUseIndex - 1), practicalUseIndex + 1).join(". ")
-    : "";
-  const fitSentenceGrounded = !!practicalUseContext &&
-    facts.some((fact) => trusted(fact) && factExpressed(fact, practicalUseContext));
+  // The practical-use sentence itself must express the buyer-relevant fact.
+  // Including the previous sentence would let a bare opening hook validate an
+  // unrelated explanation that happens to follow it.
+  const practicalUseSentence = practicalUseIndex >= 0 ? descriptionSentences[practicalUseIndex] ?? "" : "";
+  const buyerTaskFactInPracticalUse = !!practicalUseSentence && relevantBriefItems.some((item) =>
+    item.evidenceStatus === "GROUNDED" &&
+    item.evidenceFactKeys.some((key) => {
+      const supportingFact = facts.find((fact) => fact.key === key && trusted(fact));
+      return factExpressed(supportingFact, practicalUseSentence);
+    }),
+  );
   const strategyMap = content.generator?.strategyMap;
   const buyerHypothesis = strategyMap?.buyerHypothesis;
   const hypothesisSupportingFactKeys = strategyMap?.supportingFactKeys ?? [];
@@ -299,10 +312,10 @@ export function evaluateNewBuildCopyAcceptance(input: {
       const supportingFact = facts.find((fact) => fact.key === key && trusted(fact));
       return factExpressed(supportingFact, opening);
     });
-  const buyerHypothesisPracticalUseGrounded = !!practicalUseContext &&
+  const buyerHypothesisPracticalUseGrounded = !!practicalUseSentence &&
     hypothesisEvidenceFactKeys.some((key) => {
       const supportingFact = facts.find((fact) => fact.key === key && trusted(fact));
-      return factExpressed(supportingFact, practicalUseContext);
+      return factExpressed(supportingFact, practicalUseSentence);
     });
   // Buyer Brief is optional enrichment. Its audience context is sufficient when
   // supplied; without it, only a source-linked, fact-expressed strategy hypothesis
@@ -343,7 +356,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
       id: "H2_SEGMENT_HOOK",
       criterion: "HOOK",
       passed: painFactInOpening,
-      evidence: painFactInOpening ? ["buyer-need fact is expressed in first 200 characters"] : [],
+      evidence: painFactInOpening ? ["buyer-need fact is expressed in the first visible sentence"] : [],
       failure: "В хук не вынесен подтверждённый факт, отвечающий на главную потребность выбранного сегмента.",
     },
     {
@@ -380,11 +393,11 @@ export function evaluateNewBuildCopyAcceptance(input: {
       id: "J2_COPY_ALIGNS_WITH_JOB",
       criterion: "JTBD",
       passed: input.buyerBrief
-        ? buyerContextAvailable && explicitBuyerJobAvailable && painFactInOpening && fitSentenceGrounded
+        ? buyerContextAvailable && explicitBuyerJobAvailable && painFactInOpening && buyerTaskFactInPracticalUse
         : inferredBuyerJobAvailable && buyerHypothesisPracticalUseGrounded,
       evidence: [
         ...(painFactInOpening ? ["opening supports the stated buyer job"] : []),
-        ...(fitSentenceGrounded ? ["fact-grounded for-whom sentence"] : []),
+        ...(buyerTaskFactInPracticalUse ? ["buyer-need fact is expressed in the practical-use explanation"] : []),
         ...(inferredBuyerJobAvailable && buyerHypothesisPracticalUseGrounded
           ? ["provisional buyer hypothesis is linked to a trusted fact expressed in the practical-use explanation"]
           : []),
