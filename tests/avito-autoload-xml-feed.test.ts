@@ -89,7 +89,12 @@ test("Avito XML feed rejects XML 1.0 control characters instead of silently omit
 
 test("Avito XML feed rejects XML 1.0-invalid Unicode code points and lone surrogates",()=> {
   const fields=[field("Title",[rule({fieldType:"input",dataType:"string",required:true})])];
-  for (const title of ["Invalid BMP character \\uFFFE", "Invalid terminal character \\uFFFF", "Lone high surrogate \\uD800"]) {
+  const invalidTitles = [
+    "Invalid BMP character " + String.fromCharCode(0xfffe),
+    "Invalid terminal character " + String.fromCharCode(0xffff),
+    "Lone high surrogate " + String.fromCharCode(0xd800),
+  ];
+  for (const title of invalidTitles) {
     const result=buildAvitoAutoloadXmlFeed(fields,[{
       id:"listing-invalid-unicode",category:"Квартиры",values:{Title:title},
     }]);
