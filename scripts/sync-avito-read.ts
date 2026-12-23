@@ -82,7 +82,7 @@ async function main(): Promise<void> {
     } finally {
       try {
         if (lockAcquired) {
-          await lockClient.query("SELECT pg_advisory_unlock(730002, $1)", [accountId]);
+          await lockClient.query("SELECT pg_advisory_unlock($1::bigint)", [String(730002n * 1_000_000_000_000n + BigInt(accountId))]);
         }
       } finally {
         lockClient.release();
