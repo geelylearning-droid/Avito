@@ -47,7 +47,7 @@ export async function startAvitoMcpReadRuntime(
   try {
     await sidecar.start();
     const tools = await sidecar.listTools();
-    const requiredTools = ["user_get_user_info_self", "items_post_vas_prices"] as const;
+    const requiredTools = ["user_get_user_info_self", "items_post_vas_prices", "items_post_item_analytics"] as const;
     const available = new Set(tools.map((tool) => tool.name));
     const missing = requiredTools.filter((name) => !available.has(name));
     if (missing.length) {
