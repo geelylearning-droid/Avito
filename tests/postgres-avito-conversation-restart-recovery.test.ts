@@ -19,7 +19,7 @@ test("reclaiming an expired account sync lease finalizes abandoned RUNNING sync 
   assert.match(captured!.sql,/WITH claimed AS/);
   assert.match(captured!.sql,/UPDATE avito_conversation_sync_runs AS runs/);
   assert.match(captured!.sql,/runs\.status='RUNNING'/);
-  assert.match(captured!.sql,/runs\.id<>\$2/);
+  assert.match(captured!.sql,/runs\.id::text<>\$2/);
   assert.match(captured!.sql,/WORKER_RESTART_RECOVERY/);
   assert.deepEqual(captured!.values,[
     321,"223e4567-e89b-42d3-a456-426614174000",
