@@ -43,6 +43,9 @@ async function main():Promise<void> {
   if(intervalMs<250)throw new Error("AVITO_WEBHOOK_POLL_INTERVAL_MS must be at least 250");
 
   const pool=new Pool({connectionString:databaseUrl,max:Math.max(4,concurrency+1),connectionTimeoutMillis:10_000});
+  pool.on("error",()=>{
+    process.stderr.write(JSON.stringify({event:"avito_webhook_database_pool_error",errorCode:"DATABASE_POOL_CLIENT_ERROR"})+"\\n");
+  });
   const sidecarEntry=createRequire(import.meta.url).resolve("avito-mcp");
   const sidecar=new AvitoMcpSidecar({
     command:process.execPath,
