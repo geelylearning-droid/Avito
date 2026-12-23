@@ -3261,7 +3261,7 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    if (req.method === "POST" && requestUrl.pathname === "/api/avito/autoload/preview/batch") {
+    if (req.method === "POST" && req.url === "/api/avito/autoload/preview/batch") {
       const raw = await readBody(req, 5_000);
       if (!isObject(raw) || typeof raw.batchId !== "string" || !/^[0-9a-f-]{36}$/i.test(raw.batchId) ||
           !Array.isArray(raw.categoryPath) || raw.categoryPath.length < 1 || raw.categoryPath.length > 10 ||
