@@ -59,7 +59,7 @@ export interface AvitoWebhookInboxEvent {
 export interface AvitoWebhookInboxStore {
   accept(event: AvitoWebhookInboxEvent): Promise<"ACCEPTED" | "DUPLICATE">;
   claimBatch(input: {
-    owner: string; now: string; leaseExpiresAt: string; limit: number;
+    owner: string; now: string; leaseExpiresAt: string; limit: number; avitoAccountId?:number;
   }): Promise<AvitoWebhookInboxEvent[]>;
   renew(input: { id: string; owner: string; attempt: number; now: string; leaseExpiresAt: string }): Promise<boolean>;
   complete(input: { id: string; owner: string; attempt: number; processedAt: string }): Promise<boolean>;
@@ -173,7 +173,7 @@ export class AvitoWebhookInboxWorker {
     private readonly store: AvitoWebhookInboxStore,
     private readonly encryptionKey: Buffer,
     private readonly options: {
-      now?:()=>Date; leaseMs?:number; maxAttempts?:number; concurrency?:number;
+      now?:()=>Date; leaseMs?:number; maxAttempts?:number; concurrency?:number; avitoAccountId?:number;
     } = {},
   ) {}
 
@@ -187,7 +187,7 @@ export class AvitoWebhookInboxWorker {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.owner)||
         !Number.isSafeInteger(input.limit)||input.limit<1||input.limit>100||
         !Number.isSafeInteger(leaseMs)||leaseMs<1_000||
-        !Number.isSafeInteger(concurrency)||concurrency<1||concurrency>20) {
+        !Number.isSafeInteger(concurrency)||concurrency<1||concurrency>20||\n        (this.options.avitoAccountId!==undefined&&(!Number.isSafeInteger(this.options.avitoAccountId)||this.options.avitoAccountId<=0))) {
       throw new Error("Avito webhook worker configuration is invalid");
     }
     const claimedAt=now().toISOString();
