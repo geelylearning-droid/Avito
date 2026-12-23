@@ -124,7 +124,7 @@ export function validateLotPriceFreshness(
     const fresh = age !== undefined && age >= 0 && age <= 1;
     const numericValue = typeof price?.value === "number"
       ? price.value
-      : Number(String(price?.value ?? "").replace(/[^\\d.,-]/g, "").replace(/,/g, "."));
+      : Number(String(price?.value ?? "").replace(/[^\d.,-]/g, "").replace(/,/g, "."));
     if (!price || price.scope !== "LOT" || price.appliesTo !== undefined ||
         !price.verified || !Number.isFinite(numericValue) || numericValue <= 0 ||
         !fresh || !price.checkedBy?.trim() || !price.checkEvidenceReference?.trim()) {
