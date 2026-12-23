@@ -1845,7 +1845,6 @@ passportCopyResults.addEventListener("click",async(event)=>{
  const reviewButton=target?.closest("button[data-passport-edit-review]");
  if(!reviewButton)return;
  event.stopImmediatePropagation();
- const reviewButton=target?.closest("button[data-passport-edit-review]");
  if(reviewButton){
   const card=reviewButton.closest("article[data-version-id]");
   const status=card?.querySelector("[data-passport-edit-review-status]");
