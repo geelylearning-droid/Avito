@@ -1814,6 +1814,33 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           reviewedBy: "manager-acceptance",
           reviewedAt,
         };
+        const batchAvailabilityCheckedAt = new Date().toISOString();
+        const batchAvailabilityEvidence = [lotOneId, lotTwoId].map((lotId, index) => ({
+          id: "evidence-batch-availability-" + (index + 1),
+          sourceId: "source-availability",
+          locatorKind: "TEXT_EXCERPT" as const,
+          locator: `inventory/${lotId}/availability`,
+          excerpt: `Synthetic inventory recheck for ${lotId}: available.`,
+        }));
+        const batchAvailabilityFacts = [lotOneId, lotTwoId].map((lotId, index) => ({
+          id: "fact-batch-availability-" + (index + 1),
+          factKey: "lot.availability",
+          scope: "LOT" as const,
+          subjectId: lotId,
+          rawValue: "В продаже",
+          normalizedValue: "AVAILABLE",
+          sourceId: "source-availability",
+          evidenceId: batchAvailabilityEvidence[index]!.id,
+          status: "VERIFIED" as const,
+          extractionMethod: "MANUAL" as const,
+          confidence: 1,
+          observedAt: batchAvailabilityCheckedAt,
+          reviewedBy: "manager-acceptance",
+          reviewedAt: batchAvailabilityCheckedAt,
+          checkedAt: batchAvailabilityCheckedAt,
+          checkedBy: "manager-acceptance",
+          checkEvidenceId: batchAvailabilityEvidence[index]!.id,
+        }));
         const batchPassportVersion: PropertyPassportVersion = {
           id: "multi-phase-version-9-" + randomUUID(),
           passportId: multiPhasePassportId,
@@ -1821,8 +1848,17 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           status: "DRAFT",
           snapshot: {
             ...passportBeforeBatch!.snapshot,
-            evidence: [...passportBeforeBatch!.snapshot.evidence, lotTwoAreaEvidence],
-            facts: [...passportBeforeBatch!.snapshot.facts, lotTwoAreaFact],
+            evidence: [
+              ...passportBeforeBatch!.snapshot.evidence,
+              lotTwoAreaEvidence,
+              ...batchAvailabilityEvidence,
+            ],
+            facts: [
+              ...passportBeforeBatch!.snapshot.facts.filter(fact =>
+                !(fact.factKey === "lot.availability" && [lotOneId, lotTwoId].includes(fact.subjectId))),
+              lotTwoAreaFact,
+              ...batchAvailabilityFacts,
+            ],
           },
           createdAt: new Date().toISOString(),
           createdBy: "manager-acceptance",
