@@ -1,5 +1,21 @@
 # Content Studio MVP — requirements and implementation map
 
+## Current implementation status — 2026-12-23
+
+This checkpoint supersedes the older initial-status statements below where they conflict. The authoritative phase sequence and safety boundaries are in [ROADMAP.md](ROADMAP.md).
+
+| Capability | Current candidate evidence | Status / limitation |
+|---|---|---|
+| Inventory intake + durable batch generation | [PR #379](https://github.com/geelylearning-droid/Avito/pull/379), HEAD `a41afbebaece2c7c80e980b249132328591afaea); CSV/XLSX intake, stable lot IDs, source evidence, selective changed-lot regeneration, 1–500-lot durable generation, per-lot checkpoints/recovery, existing copywriter and owner-selected lead-magnet handoff. CI [51406872233](https://github.com/geelylearning-droid/Avito/actions/runs/51406872233) and Security [51406872213](https://github.com/geelylearning-droid/Avito/actions/runs/51406872213) passed. | Implemented in an open Draft integration candidate; not merged/deployed. 500-lot end-to-end acceptance remains required. |
+| Avito MCP / Autoload schema | [PR #380](https://github.com/geelylearning-droid/Avito/pull/380), HEAD `b5468e2a5a2425b0e4618c74a5d507967e67df3e); pinned read-only MCP runtime, category/schema reads, field/dependency validation and local XML construction. CI [51409052328](https://github.com/geelylearning-droid/Avito/actions/runs/51409052328) passed. | Implemented in an open Draft PR stacked on #379; read-only only. No account mutation or upload. |
+| Batch XML preview | [PR #392](https://github.com/geelylearning-droid/Avito/pull/392), HEAD `bc0d1321f5cb5041a5bd87de6ac96109532dfcca); preview from persisted primary drafts, exact approved passport version, per-lot readiness/compliance and freshness checks, safe XML and batch recovery. CI [51423425887](https://github.com/geelylearning-droid/Avito/actions/runs/51423425887) passed. | Implemented in an open Draft PR stacked on #380. Preview is local/read-only and explicitly `published: false`; not provider validation, hosted feed or publication. |
+| Stable HTTPS feed | No implementation verified. | Not implemented; requires a separately approved hosting/infrastructure decision. |
+| Authorized Autoload upload and reconciliation | Upload remains blocked; no owner account/tariff/OAuth eligibility or live contract acceptance is established. | Not implemented / access-gated. Requires explicit owner approval before any live account call or publication. |
+
+**Current next action:** prove the existing #379 → #380 → #392 chain with 1-, 3- and 500-lot synthetic acceptance. Check per-lot isolation, terminal states, retry/restart behavior, exact passport and lead-magnet binding, and deterministic XML. Implement only the first demonstrated blocker. Do not expand CRM, Conversations, advanced analytics/A-B testing, VAS or new discovery sources while this chain is being proven.
+
+---
+
 ## Owner decision — 300–500-lot bulk workflow (2026-12-22)
 
 **This decision supersedes conflicting first-release scope statements elsewhere in this document.** The product target is one workflow that prepares 300–500 distinct apartment listings and ultimately publishes them through the owner's authorized Avito account. Manual copy/export is a temporary fallback when platform access is unavailable, not the terminal product outcome.
@@ -21,10 +37,10 @@ Offline implementation must continue without Avito credentials. Until authorized
 
 ### Current evidence and status
 
-- Durable batch generation is consolidated in [PR #369](https://github.com/geelylearning-droid/Avito/pull/369); its current head and CI status are tracked in [ROADMAP.md](ROADMAP.md). It is not merged or deployed.
+- Durable batch generation and inventory intake are integrated in [PR #379](https://github.com/geelylearning-droid/Avito/pull/379); current head and CI status are tracked in [ROADMAP.md](ROADMAP.md). PR #369 and PR #371 are predecessor work consolidated into this candidate; #379 is not merged or deployed.
 - Earlier batch PRs #364 and #368 and roadmap PR #366 were closed unmerged after their changes were consolidated or superseded.
-- CSV/XLSX apartment inventory intake is implemented as a draft candidate in [PR #371](https://github.com/geelylearning-droid/Avito/pull/371): up to 500 apartments per file, stable external lot identity, original artifact SHA-256, source/cell evidence, row-level errors, repeat-import identity resolution and idempotent identical-file handling. XLSX is parsed in an isolated worker with ZIP/XML limits; formulas are never executed, cached values are separately evidenced and missing caches are skipped with warnings. First visible sheet only; other sheets are reported. CI [51104914916](https://github.com/geelylearning-droid/Avito/actions/runs/51104914916) and Security [51104914993](https://github.com/geelylearning-droid/Avito/actions/runs/51104914993) passed on verified head `7db7d7a1d294b149f8b90705f00b689be9e1dd70` (1,368 passed, 1 skipped, 0 failed). PR remains unmerged and undeployed. DOCX/RTF passport intake is not a substitute for XLSX apartment inventory import.
-- XML generation and category-specific validation are not implemented; the official applicable Avito contract still needs verification. The official real-estate template/validator URLs were found but could not be retrieved in the current research pass; secondary evidence is not sufficient to code against. See [AVITO_REALTY_XML_FEED_CONTRACT.md](audits/AVITO_REALTY_XML_FEED_CONTRACT.md) for the exact acceptance package and fail-closed gate.
+- CSV/XLSX apartment inventory intake from predecessor [PR #371](https://github.com/geelylearning-droid/Avito/pull/371) is included in the #379 integration candidate: up to 500 apartments per file, stable external lot identity, original artifact SHA-256, source/cell evidence, row-level errors, repeat-import identity resolution, idempotent identical-file handling and selective changed-lot regeneration. XLSX formulas are never executed; cached values are separately evidenced. First visible sheet only; other sheets are reported. See the current #379 checkpoint above. DOCX/RTF passport intake is not a substitute for XLSX apartment inventory import.
+- Local XML v3 construction and category/schema-driven validation are implemented in #380; batch-level read-only preview from persisted drafts is implemented in #392. This does not establish live provider acceptance. Verify the official real-estate feed contract before any upload; see [AVITO_REALTY_XML_FEED_CONTRACT.md](audits/AVITO_REALTY_XML_FEED_CONTRACT.md).
 - Feed hosting and authorized publication are not implemented. No Avito agency-account/API authorization has been verified.
 
 ### Acceptance gates
