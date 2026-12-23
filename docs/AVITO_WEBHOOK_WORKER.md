@@ -49,6 +49,12 @@ The web service also needs `DATABASE_URL`, `AVITO_CONVERSATION_HMAC_KEY`, `AVITO
 
 `AVITO_WEBHOOK_SECRET` is an application-owned route guard; it is not an Avito-defined cryptographic sender signature. Do not describe it as provider-authenticated webhook signing. It must contain at least 32 UTF-8 bytes; use a cryptographically random value (for example, 32 random bytes encoded as hex), keep it private, and expose the endpoint only over HTTPS. Because it is carried in the callback URL path, configure proxy/access logs to redact that path segment.
 
+## Provider callback contract and delivery recovery
+
+The publicly available Messenger webhook specification documents a successful `200 OK` callback response within a 2-second timeout for endpoint verification. It does **not** specify delivery retry behavior, retry count, backoff, or a guaranteed response-code policy for failed deliveries. Do not rely on a `503` response to cause redelivery; it prevents the application from falsely acknowledging a failed durable write, while periodic read-only conversation reconciliation is the recovery fallback.
+
+The ingress currently returns a uniform `200` for an invalid path secret, malformed JSON, oversized body, or body-read timeout, and does not persist those requests. This avoids distinguishing the configured route secret at the HTTP response layer, but means a wrong callback URL/secret or invalid delivery can be silently acknowledged. Keep the configured URL exact, redact its secret segment from logs, monitor the ingress/worker, and keep periodic history reconciliation enabled when operating the integration.
+
 ## Lifecycle and failure behavior
 
 - Startup checks that the required PostgreSQL tables exist, then performs local MCP stdio `initialize` and `tools/list` negotiation only. It does not apply migrations or call an Avito account endpoint.
