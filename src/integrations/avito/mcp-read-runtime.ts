@@ -22,7 +22,7 @@ export async function startAvitoMcpReadRuntime(
   }
 
   const profileId = env.AVITO_PROFILE_ID?.trim() || env.AVITO_USER_ID?.trim();
-  if (!profileId || !/^\\d+$/.test(profileId) || Number(profileId) <= 0) {
+  if (!profileId || !/^\d+$/.test(profileId) || Number(profileId) <= 0) {
     throw new Error("AVITO_PROFILE_ID (or AVITO_USER_ID) must be a positive numeric Avito profile id for MCP");
   }
 
