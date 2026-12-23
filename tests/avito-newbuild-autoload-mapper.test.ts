@@ -155,3 +155,33 @@ test("does not inherit a complex fact unless its applicability targets this exac
   assert.equal(result.record?.values.MarketType,undefined);
   assert.deepEqual(result.factKeysUsed,["lot.price","lot.total_area","lot.rooms","lot.floor","lot.floors_total"]);
 });
+
+
+test("maps configured values to nested XML category fields",()=>{
+  const base=makeProfile();
+  const profile:NewBuildIntakeProfile={
+    ...base,
+    lots:base.lots.map(lot=>({...lot,facts:lot.facts.filter(item=>item.key==="availability")})),
+    buildingFacts:[],
+    complexFacts:[],
+  };
+  const nestedGroup:AvitoAutoloadField={
+    ...field("Development"),
+    feedFormats:[],
+    children:[field("NewDevelopmentId")],
+  };
+  const result=mapNewBuildLotToAvitoAutoloadRecord({
+    profile,
+    lotId:"lot-1",
+    category:"Квартиры",
+    title:"Заголовок квартиры",
+    description:"Описание квартиры",
+    fields:[field("Title"),field("Description"),nestedGroup],
+    configuredValues:{NewDevelopmentId:"directory-123"},
+    asOf,
+  });
+  assert.equal(result.valid,true);
+  assert.equal(result.complete,true);
+  assert.equal(result.record?.values.NewDevelopmentId,"directory-123");
+  assert.deepEqual(result.warnings,[]);
+});

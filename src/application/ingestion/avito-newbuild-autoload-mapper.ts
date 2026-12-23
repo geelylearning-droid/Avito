@@ -1,5 +1,6 @@
 import { validateLotAvailability, type NewBuildFact, type NewBuildIntakeProfile } from "../content/newbuild-intake.js";
 import type { AvitoAutoloadField } from "../../integrations/avito/autoload-category-schema.js";
+import { flattenAvitoAutoloadXmlFields } from "./avito-autoload-validation.js";
 import type { AvitoAutoloadXmlFeedRecord, AvitoAutoloadXmlFeedIssue } from "./avito-autoload-xml-feed.js";
 
 export interface MapNewBuildLotToAvitoInput {
@@ -66,7 +67,7 @@ export function mapNewBuildLotToAvitoAutoloadRecord(input:MapNewBuildLotToAvitoI
   for(const item of availabilityIssues)errors.push(issue(item.code,item.lotId??"Availability",item.message));
   if(!lot)return {valid:false,complete:false,factKeysUsed:[],errors,warnings};
 
-  const schemaTags=new Set(input.fields.filter(field=>field.feedFormats.includes("xml")).map(field=>field.tag));
+  const schemaTags=new Set(flattenAvitoAutoloadXmlFields(input.fields).map(field=>field.tag));
   const values:Record<string,unknown>={};
   const origins=new Map<string,{value:unknown;source:string}>();
   const factKeysUsed:string[]=[];
