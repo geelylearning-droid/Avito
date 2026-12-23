@@ -486,3 +486,10 @@ Exact code head `8c28115b9a1686e034d8b29e9705c8132245d028): TypeScript passed; 1
 - Reports aggregate age matches for messages, conversations, processed webhook events and completed sync runs, plus counts of pending/retry/processing/dead-letter webhook work and running syncs.
 - Age matches are explicitly **not deletion candidates**. Legal holds, backup/restore obligations and provider replay horizons are not represented by the current schema; output always sets `deletionAllowed: false`.
 - No data mutation, decryption, scheduler or purge path was added.
+
+
+## Avito deletion ledger and restore safety — architecture draft (2026-12-23)
+
+The independent-ledger and restore-reconciliation architecture is specified in [AVITO_DELETION_LEDGER_RESTORE_DESIGN.md](AVITO_DELETION_LEDGER_RESTORE_DESIGN.md). A tombstone ledger inside the conversation PostgreSQL database is explicitly insufficient because an older database restore can roll it back with the deleted records. The future ledger must be independently durable, append-only, authenticated and sequence-verifiable. Restore must remain quarantined until ledger verification and reconciliation pass; webhook replay and sync must not resurrect tombstoned data.
+
+**Status:** design only. No external provider selected, no ledger store/key/restore gate/tombstone enforcement/deletion worker implemented, no retention values approved. Do not claim deletion or restore protection is operational.
