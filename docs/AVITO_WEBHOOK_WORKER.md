@@ -28,7 +28,7 @@ The command is deliberately fail-closed. It exits unless `AVITO_CONVERSATION_WOR
 | `AVITO_CLIENT_SECRET` | Avito OAuth client secret. |
 | `AVITO_CONVERSATION_HMAC_KEY` | Stable private HMAC key, at least 32 UTF-8 bytes. |
 | `AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64` | Stable canonical Base64 encoding of exactly 32 random bytes. |
-| `AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION` | Stable key version; defaults to `v1`. |
+| `AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION` | Active key version used for new writes; defaults to `v1`. |\n| `AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS` | Optional JSON object mapping retained old key versions to canonical Base64 32-byte keys; used only to decrypt older rows during a controlled rotation. Never remove an old key while rows still use its version. |
 
 `AVITO_MCP_PROFILE_ID` is optional and defaults to `AVITO_USER_ID`. Set it separately only when the MCP profile identifier for the configured credentials differs from the Avito user ID. The worker maps these values to the upstream sidecar's `Profile_id`, `Client_id`, and `Client_secret` environment contract.
 
@@ -63,7 +63,7 @@ The web service also needs `DATABASE_URL`, `AVITO_CONVERSATION_HMAC_KEY`, `AVITO
 1. Apply migrations through the normal application migration step before starting either service.
 2. Configure the web service with the webhook route secret and shared conversation keys.
 3. Configure a separate background worker service with the required worker variables and start command above.
-4. Copy the exact same HMAC key, encryption key, and encryption key version to both services. Do not regenerate them independently.
+4. Copy the exact same HMAC key, active encryption key, historical keyring and key versions to both services. Do not regenerate them independently. For rotation, deploy the new active key version while retaining old versions in `AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS`; only retire an old key after a verified re-encryption/backfill and a database audit shows no remaining rows use that version. This release adds multi-version decryption support, not an automated re-encryption job.
 5. Keep the worker disabled until Avito Messenger credentials and account access are intentionally approved. Enabling it allows read-only Messenger history calls for queued events.
 6. Verify worker startup and bounded batch metrics in service logs. No webhook registration or outbound Avito operation is performed by this worker.
 
