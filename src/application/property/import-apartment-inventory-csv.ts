@@ -38,6 +38,9 @@ export interface InventoryCsvImportResult {
   createdBuildings: number;
   createdLots: number;
   updatedLots: number;
+  unchangedLots: number;
+  changedLotIds: string[];
+  unchangedLotIds: string[];
   skippedRows: number;
   warnings: string[];
   errors: InventoryCsvRowError[];
@@ -221,7 +224,7 @@ function importApartmentInventoryParsed(
         status: "DRAFT", snapshot: input.passport, createdAt: input.capturedAt, createdBy: input.uploadedBy,
       },
       artifactId: duplicate.id, sha256, importedRows: 0, createdBuildings: 0, createdLots: 0,
-      updatedLots: 0, skippedRows: 0, warnings: ["Этот файл уже импортирован в паспорт; повторная обработка не требуется."],
+      updatedLots: 0, unchangedLots: 0, changedLotIds: [], unchangedLotIds: [], skippedRows: 0, warnings: ["Этот файл уже импортирован в паспорт; повторная обработка не требуется."],
       errors: [], duplicateFile: true,
     };
   }
@@ -254,6 +257,8 @@ function importApartmentInventoryParsed(
   const seenRows = new Set<string>();
   const seenExternalIds = new Set<string>();
   const importedLotIds = new Set<string>();
+  const changedLotIds = new Set<string>();
+  const unchangedLotIds = new Set<string>();
   let createdBuildings = 0;
   let createdLots = 0;
   let updatedLots = 0;
@@ -372,13 +377,14 @@ function importApartmentInventoryParsed(
         buildings.push(building); createdBuildings += 1;
       }
       let lotId: string;
+      let rowChanged = !existing;
       if (existing) {
         lotId = existing.id;
         if (externalId && !existing.externalPropertyKey) {
           const lotIndex = lots.findIndex((item) => item.id === existing.id);
           lots[lotIndex] = { ...existing, externalPropertyKey: externalId };
+          rowChanged = true;
         }
-        updatedLots += 1;
       } else {
         lotId = safeId(input, "lot", usedIds);
         lots.push({ id: lotId, buildingId: building.id, unitReference, ...(externalId ? { externalPropertyKey: externalId } : {}) });
@@ -387,7 +393,24 @@ function importApartmentInventoryParsed(
       importedLotIds.add(lotId);
       seenRows.add(rowKey);
       if (externalId) seenExternalIds.add(externalId);
-      for (const value of values) addFact(lotId, value.key, value.value, value.rawValue, value.unit, rowNumber, value.columnIndex);
+      for (const value of values) {
+        const activeFacts = facts.filter((fact) =>
+          fact.scope === "LOT" && fact.subjectId === lotId && fact.factKey === value.key &&
+          (fact.status === "CANDIDATE" || fact.status === "OPERATOR_CONFIRMED"));
+        const current = activeFacts.length === 1 ? activeFacts[0] : undefined;
+        const unchanged = current?.status === "OPERATOR_CONFIRMED" &&
+          current.normalizedValue === value.value && (current.unit ?? undefined) === value.unit;
+        if (!unchanged) {
+          addFact(lotId, value.key, value.value, value.rawValue, value.unit, rowNumber, value.columnIndex);
+          rowChanged = true;
+        }
+      }
+      if (rowChanged) {
+        changedLotIds.add(lotId);
+        if (existing) updatedLots += 1;
+      } else {
+        unchangedLotIds.add(lotId);
+      }
     } catch (error) {
       errors.push({ row: rowNumber, code: "row_invalid", message: error instanceof Error ? error.message : "Не удалось обработать строку." });
     }
@@ -410,7 +433,8 @@ function importApartmentInventoryParsed(
   };
   return {
     passport, version, artifactId, sha256, importedRows: importedLotIds.size, createdBuildings, createdLots,
-    updatedLots, skippedRows: errors.length, warnings, errors, duplicateFile: false,
+    updatedLots, unchangedLots: unchangedLotIds.size, changedLotIds: [...changedLotIds], unchangedLotIds: [...unchangedLotIds],
+    skippedRows: errors.length, warnings, errors, duplicateFile: false,
   };
 }
 
