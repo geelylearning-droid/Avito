@@ -438,5 +438,5 @@ test("builds a complete 500-lot XML preview with unique lot-scoped records", () 
     assert.match(result.xml ?? "", new RegExp(`<Id>lot-${number}<\\/Id>`));
     assert.match(result.xml ?? "", new RegExp(`<Title>Квартира ${number} — ${40 + number / 100} м²<\\/Title>`));
   }
-  assert.doesNotMatch(result.xml ?? "", /<Id>lot-0<\\/Id>/);
+  assert.doesNotMatch(result.xml ?? "", /<Id>lot-0<\/Id>/);
 });
