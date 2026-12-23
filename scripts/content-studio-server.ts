@@ -958,7 +958,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
 const passportCreateButton=document.getElementById("passport-create"),passportUploadButton=document.getElementById("passport-upload"),passportMapButton=document.getElementById("passport-map");
 const passportStatus=document.getElementById("passport-workspace-status"),passportUploadFields=document.getElementById("passport-upload-fields"),passportReviewFields=document.getElementById("passport-review-fields");
 const passportMappingRows=document.getElementById("passport-mapping-rows"),passportCandidateResults=document.getElementById("passport-candidate-results"),passportVersionHistory=document.getElementById("passport-version-history");
-let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0,passportGenerationRequestSequence=0,passportMarketingProfileRequestSequence=0;
+let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0,passportGenerationRequestSequence=0,passportMarketingProfileRequestSequence=0,passportPendingChangedLotIds=[];
 const passportFactChoices=[
  {value:"COMPLEX|property.name",label:"Название ЖК",scope:"COMPLEX"},
  {value:"COMPLEX|property.description",label:"Описание ЖК",scope:"COMPLEX"},
@@ -1353,15 +1353,20 @@ async function passportLoadBatchResults(batchId,offset=0){
   status.textContent=error instanceof Error?error.message:"Не удалось загрузить результаты партии.";
  }
 }
-async function passportGenerateBatch(){
+async function passportGenerateBatch(lotIdsOverride){
  const status=document.getElementById("passport-copy-status"),results=document.getElementById("passport-copy-results");
  if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
  const lots=passportWorkspaceState.passport?.lots||[];
- const selectedLotIds=lots.map(lot=>lot.id).filter(Boolean);
- if(!selectedLotIds.length||selectedLotIds.length>500){status.textContent="В паспорте должно быть от 1 до 500 квартир.";return;}
+ const availableLotIds=new Set(lots.map(lot=>lot.id).filter(Boolean));
+ const selectedLotIds=Array.isArray(lotIdsOverride)
+  ?[...new Set(lotIdsOverride.filter(id=>typeof id==="string"&&availableLotIds.has(id)))]
+  :lots.map(lot=>lot.id).filter(Boolean);
+ if(Array.isArray(lotIdsOverride)&&selectedLotIds.length!==lotIdsOverride.length){status.textContent="Список изменившихся квартир устарел. Повторно загрузите реестр.";return;}
+ if(!selectedLotIds.length||selectedLotIds.length>500){status.textContent="Для генерации выберите от 1 до 500 квартир.";return;}
  const constructionStage=document.getElementById("passport-copy-stage").value;
  if(!constructionStage){status.textContent="Выберите стадию строительства для всей партии.";return;}
- if(!window.confirm("Запустить генерацию для "+selectedLotIds.length+" квартир? Каждая квартира будет обработана отдельно, с использованием её фактов и выбранной версии паспорта."))return;
+ const selectionLabel=Array.isArray(lotIdsOverride)?"изменившихся квартир":"квартир";
+ if(!window.confirm("Запустить генерацию для "+selectedLotIds.length+" "+selectionLabel+"? Каждая квартира будет обработана отдельно, с использованием её фактов и выбранной версии паспорта."))return;
  const requestedPassportId=passportWorkspaceState.passportId,expectedPassportVersion=passportWorkspaceState.version;
  const requestSequence=++passportGenerationRequestSequence;
  const button=document.getElementById("passport-copy-generate-batch");
@@ -1986,8 +1991,17 @@ passportUploadButton.addEventListener("click",async()=>{
   }
  }finally{passportUploadButton.disabled=false;}
 });
-document.getElementById("passport-inventory-csv-import").addEventListener("click",async()=>{
- const button=document.getElementById("passport-inventory-csv-import"),fileInput=document.getElementById("passport-inventory-csv-file"),report=document.getElementById("passport-inventory-csv-report");
+const button=document.getElementById("passport-inventory-csv-import"),fileInput=document.getElementById("passport-inventory-csv-file"),report=document.getElementById("passport-inventory-csv-report");
+report.addEventListener("click",async(event)=>{
+ if(!(event.target instanceof Element))return;
+ const action=event.target.closest("button[data-generate-changed-lots]");
+ if(!action)return;
+ const changedIds=[...passportPendingChangedLotIds];
+ if(!changedIds.length){report.textContent="Нет актуального списка изменившихся квартир.";return;}
+ action.disabled=true;
+ await passportGenerateBatch(changedIds);
+});
+button.addEventListener("click",async()=>{
  if(!passportWorkspaceState){report.textContent="Сначала откройте паспорт ЖК.";return;}
  const file=fileInput.files?.[0];if(!file){report.textContent="Выберите CSV- или XLSX-файл.";return;}
  const lowerName=file.name.toLowerCase();if((!lowerName.endsWith(".csv")&&!lowerName.endsWith(".xlsx"))||file.size<1||file.size>5*1024*1024){report.textContent="Нужен CSV или XLSX размером от 1 байта до 5 МБ.";return;}
@@ -2007,7 +2021,10 @@ document.getElementById("passport-inventory-csv-import").addEventListener("click
   const errorHtml=(data.errors||[]).map(item=>"<li>Строка "+esc(item.row)+": "+esc(item.message)+"</li>").join("");
   const warningHtml=(data.warnings||[]).map(item=>"<li>"+esc(item)+"</li>").join("");
   const changedIds=(data.changedLotIds||[]).map(id=>String(id));
-  const changedSummary=changedIds.length?"<p><strong>Квартиры с изменениями (для выборочной регенерации):</strong> "+esc(changedIds.join(", "))+"</p>":"<p>Изменений в характеристиках существующих квартир нет.</p>";
+  passportPendingChangedLotIds=changedIds;
+  const changedSummary=changedIds.length
+   ?"<p><strong>Квартиры с изменениями:</strong> "+esc(changedIds.join(", "))+"</p><button class='copy' type='button' data-generate-changed-lots>Сгенерировать объявления только для изменившихся квартир ("+esc(changedIds.length)+")</button>"
+   :"<p>Изменений в характеристиках существующих квартир нет. Повторная генерация не требуется.</p>";
   report.innerHTML="<strong>Импорт завершён.</strong> Строк обработано: "+esc(data.importedRows)+"; новых корпусов: "+esc(data.createdBuildings)+"; новых квартир: "+esc(data.createdLots)+"; изменившихся существующих квартир: "+esc(data.updatedLots)+"; без изменений: "+esc(data.unchangedLots)+"; пропущено строк: "+esc(data.skippedRows)+
    changedSummary+(errorHtml?"<ul class='issues'>"+errorHtml+"</ul>":"")+(warningHtml?"<ul class='issues'>"+warningHtml+"</ul>":"")+
    "<p>Импортированные значения подтверждены владельцем загрузки и доступны генератору. Автор, дата и исходные ячейки сохранены; для цены и наличия дата загрузки фиксируется как дата проверки. Файл не подтверждает право агентства на продажу.</p>";
