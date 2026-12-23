@@ -415,3 +415,17 @@ The durable, account-scoped webhook inbox, encrypted conversation/message persis
 Encryption keyring support currently validates active and retained historical keys and the message reader can decrypt a page using the matching `keyVersion`. **This is not yet end-to-end rotation:** the dedicated webhook worker writes with the active key, but there is no automated re-encryption/backfill, no identifier-envelope rotation, and no verified application/CRM read endpoint that supplies the keyring to the reader. Do not remove historical keys until a separately implemented and verified backfill plus database audit proves no stored rows use them. Keep the HMAC key stable; it is part of conversation/message identity and inbox deduplication.
 
 The current web service only accepts and durably queues webhook deliveries; the worker reads history after a queued event. The stored-message reader remains an application primitive, not a buyer-facing API. Before CRM integration, add a narrowly scoped, account-authorized read port and a stable identity-link port; do not infer Avito participants as CRM contacts. Retention/deletion policy and operational key management remain explicit delivery gates rather than guessed defaults.
+
+## Conversation read API checkpoint — 2026-12-23
+
+The previous "add inbox/query HTTP APIs" gate is now partially closed. The integration branch exposes authenticated, read-only account-scoped endpoints in the Content Studio server:
+
+- `GET /api/avito/conversations` returns bounded conversation summaries for the configured `AVITO_USER_ID`.
+- `GET /api/avito/conversations/:conversationId/messages` resolves the conversation with both account ID and internal conversation ID before reading messages, then decrypts message content inside the application boundary using the active/historical keyring.
+- API responses omit raw provider chat/message IDs, participant identities and HMAC reference hashes. Reads do not mark chats as read and make no Avito network calls.
+- Added query-service tests for cross-account isolation, historical key selection, missing-key failure and pagination; PostgreSQL store tests verify account ID is part of the lookup predicate.
+- The endpoints use the existing Content Studio Basic Auth gate. Production/public server startup already requires a strong `CONTENT_STUDIO_ACCESS_PASSWORD`; API activation additionally requires `DATABASE_URL`, positive `AVITO_USER_ID` and conversation encryption keys.
+
+Latest verified head: `a3347be626e3244b093619200f9db3476b0e04ff`. CI: 1,554 passed, 1 skipped, 0 failed; typecheck, offline MCP sidecar health, repository sanity and secret scan passed.
+
+This closes the backend read API slice, **not the operator chat UI**. Next work should add a minimal read-only operator interface over these endpoints, then define owner-approved retention/deletion and operational key rotation before any production activation. Do not invent a retention period. CRM remains deferred; no identity inference, message sending, mark-read operation, live Avito call, OpenAI API request, merge or deployment.
