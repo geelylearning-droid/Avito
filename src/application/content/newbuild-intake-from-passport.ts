@@ -107,7 +107,10 @@ export function buildNewBuildIntakeFromApprovedPassport(
     return {valid:false,complete:false,imageUrls,issues};
   }
   const validation=validatePropertyPassportVersion(version,asOf);
-  if(validation.status!=="VALID") {
+  // Review-level warnings may coexist with a usable intake profile. Keep them visible,
+  // but let downstream publication gates turn time-sensitive facts (such as lot price)
+  // into explicit blocking errors. Only structural BLOCK issues stop intake here.
+  if(validation.status==="BLOCKED") {
     for(const item of validation.issues)issues.push({
       code:item.code,
       severity:item.severity==="BLOCK"?"ERROR":"WARNING",
