@@ -71,7 +71,7 @@ export interface AvitoWebhookInboxStore {
 
 export class AvitoWebhookPermanentError extends Error {
   constructor(
-    readonly code:"WEBHOOK_EVENT_UNSUPPORTED"|"WEBHOOK_CHAT_TYPE_UNSUPPORTED",
+    readonly code:"WEBHOOK_EVENT_UNSUPPORTED"|"WEBHOOK_CHAT_TYPE_UNSUPPORTED"|"WEBHOOK_HISTORY_OFFSET_LIMIT",
     message:string,
   ) {
     super(message);
