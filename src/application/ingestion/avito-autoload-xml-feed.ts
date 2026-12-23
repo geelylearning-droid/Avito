@@ -129,6 +129,21 @@ export function buildAvitoAutoloadXmlFeed(
     const validation=validateAvitoAutoloadXmlRecord(fields,values);
     errors.push(...validation.errors.map(item=>({...item,recordIndex})));
     warnings.push(...validation.warnings.map(item=>({...item,recordIndex})));
+    // A value can pass the schema's type/range checks but still be impossible
+    // to serialize as XML 1.0. Never silently omit such a field and emit a
+    // seemingly complete feed (especially a required Description).
+    for (const field of xmlFields) {
+      const value = values[field.tag];
+      const unsafe = (typeof value === "string" && !xmlSafe(value)) ||
+        (Array.isArray(value) && value.some((item) => typeof item === "string" && !xmlSafe(item)));
+      if (unsafe) errors.push(issue(
+        "XML_VALUE_UNSAFE",
+        field.tag,
+        "Field contains characters that cannot be represented safely in XML 1.0",
+        recordIndex,
+      ));
+    }
+
 
     const elements:string[]=[];
     const emitted=new Set<string>();
