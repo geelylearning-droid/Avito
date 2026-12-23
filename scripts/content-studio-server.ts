@@ -78,6 +78,8 @@ import { extractStructuredPropertyPage } from "../src/integrations/property-coll
 import { buildListingDocx } from "../src/integrations/content-export/docx-listing-export.js";
 import { PostgresAvitoWebhookInboxStore } from "../src/infrastructure/db/postgres-avito-webhook-inbox-store.js";
 import { loadAvitoConversationCryptoConfig } from "../src/application/ingestion/avito-conversation-crypto-config.js";
+import { readAvitoConversationPage } from "../src/application/ingestion/avito-conversation-query.js";
+import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
 import { handleAvitoWebhookIngress, type AvitoWebhookIngressConfig } from "../src/integrations/avito/webhook-ingress.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
@@ -97,6 +99,7 @@ const avitoWebhookSecret = process.env.AVITO_WEBHOOK_SECRET?.trim();
 const avitoWebhookPath = process.env.AVITO_WEBHOOK_PATH?.trim() || "/avito/webhook";
 let avitoWebhookIngressConfig: AvitoWebhookIngressConfig | undefined;
 const avitoWebhookInboxStore = pool ? new PostgresAvitoWebhookInboxStore(pool) : undefined;
+const avitoConversationStore = pool ? new PostgresAvitoConversationStore(pool) : undefined;
 if (avitoWebhookSecret) {
   const crypto = loadAvitoConversationCryptoConfig(process.env);
   if (!pool || !avitoWebhookInboxStore) {
@@ -2514,6 +2517,65 @@ const server = createServer(async (req, res) => {
         "cache-control": "no-store",
       });
       res.end("Требуется авторизация");
+      return;
+    }
+    const avitoConversationUrl = new URL(req.url ?? "/", "http://content-studio.local");
+    const avitoConversationAccountId = Number(process.env.AVITO_USER_ID);
+    if (req.method === "GET" && avitoConversationUrl.pathname === "/api/avito/conversations") {
+      if (!avitoConversationStore || !Number.isSafeInteger(avitoConversationAccountId) || avitoConversationAccountId <= 0) {
+        sendJson(res, 503, { error: "Хранилище переписок или AVITO_USER_ID не настроены." }); return;
+      }
+      const limit = Number(avitoConversationUrl.searchParams.get("limit") ?? 50);
+      const offset = Number(avitoConversationUrl.searchParams.get("offset") ?? 0);
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+          !Number.isSafeInteger(offset) || offset < 0 || offset > 100_000) {
+        sendJson(res, 400, { error: "Некорректная пагинация переписок." }); return;
+      }
+      const conversations = await avitoConversationStore.listConversations({ avitoAccountId: avitoConversationAccountId, limit, offset });
+      sendJson(res, 200, {
+        conversations: conversations.map(conversation => ({
+          id: conversation.id,
+          ...(conversation.listingId ? { listingId: conversation.listingId } : {}),
+          ...(conversation.listingExternalItemId ? { listingExternalItemId: conversation.listingExternalItemId } : {}),
+          ...(conversation.chatType ? { chatType: conversation.chatType } : {}),
+          ...(conversation.providerCreatedAt ? { createdAt: conversation.providerCreatedAt } : {}),
+          ...(conversation.providerUpdatedAt ? { updatedAt: conversation.providerUpdatedAt } : {}),
+          ...(conversation.lastMessageAt ? { lastMessageAt: conversation.lastMessageAt } : {}),
+          historyComplete: conversation.historyComplete === true,
+        })),
+        limit, offset,
+      });
+      return;
+    }
+    const avitoConversationMessagesMatch = req.method === "GET"
+      ? /^\\/api\\/avito\\/conversations\\/([A-Za-z0-9_-]+)\\/messages$/.exec(avitoConversationUrl.pathname)
+      : null;
+    if (avitoConversationMessagesMatch) {
+      if (!avitoConversationStore || !Number.isSafeInteger(avitoConversationAccountId) || avitoConversationAccountId <= 0) {
+        sendJson(res, 503, { error: "Хранилище переписок или AVITO_USER_ID не настроены." }); return;
+      }
+      const limit = Number(avitoConversationUrl.searchParams.get("limit") ?? 50);
+      const offset = Number(avitoConversationUrl.searchParams.get("offset") ?? 0);
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+          !Number.isSafeInteger(offset) || offset < 0 || offset > 100_000) {
+        sendJson(res, 400, { error: "Некорректная пагинация сообщений." }); return;
+      }
+      let crypto;
+      try { crypto = loadAvitoConversationCryptoConfig(process.env); }
+      catch {
+        sendJson(res, 503, { error: "Ключи шифрования переписок не настроены." }); return;
+      }
+      const page = await readAvitoConversationPage({
+        store: avitoConversationStore,
+        avitoAccountId: avitoConversationAccountId,
+        conversationId: avitoConversationMessagesMatch[1]!,
+        encryptionKey: crypto.encryptionKey,
+        encryptionKeyVersion: crypto.encryptionKeyVersion,
+        encryptionKeys: crypto.encryptionKeys,
+        limit, offset,
+      });
+      if (!page) { sendJson(res, 404, { error: "Переписка не найдена." }); return; }
+      sendJson(res, 200, page);
       return;
     }
     if (req.method === "GET" && req.url === "/api/agent-profile") {
