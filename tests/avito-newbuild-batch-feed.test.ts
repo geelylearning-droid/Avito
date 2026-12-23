@@ -309,10 +309,16 @@ test("allows the prior approved passport while a newer draft remains unapproved"
 });
 
 test("batch XML feed rejects a stale lot price even when the edited copy review is PASSED and READY", () => {
-  const stalePassport=structuredClone(passport());
-  stalePassport.snapshot.facts=stalePassport.snapshot.facts.map((item)=>item.id==="price"
-    ?{...item,checkedAt:"2026-12-20T12:00:00.000Z"}
-    :item);
+  const approvedPassport=passport();
+  const stalePassport:PropertyPassportVersion={
+    ...approvedPassport,
+    snapshot:{
+      ...approvedPassport.snapshot,
+      facts:approvedPassport.snapshot.facts.map((item)=>item.id==="price"
+        ?{...item,checkedAt:"2026-12-20T12:00:00.000Z"}
+        :item),
+    },
+  };
   const result=buildAvitoNewBuildBatchXmlFeed({
     passport:stalePassport,
     latestApprovedPassportVersion:1,
