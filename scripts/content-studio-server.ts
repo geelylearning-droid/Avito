@@ -2485,6 +2485,9 @@ async function executeNewBuildBatch(batchId: string): Promise<void> {
   if (!pinnedPassport) {
     throw new Error("Зафиксированная версия паспорта для партии не найдена.");
   }
+  if (pinnedPassport.status !== "APPROVED") {
+    throw new Error("Массовая генерация разрешена только из утверждённой версии паспорта.");
+  }
   const fixtureMode = process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production";
   if (!apiKey && !fixtureMode) throw new Error("На сервере не задан OPENAI_API_KEY");
   const model: CopywriterModel = fixtureMode ? {
@@ -4798,6 +4801,10 @@ const server = createServer(async (req, res) => {
         const latestPassport = await passportStore.getLatestVersion(raw.passportId);
         if (!latestPassport || latestPassport.version !== Number(raw.expectedPassportVersion)) {
           sendJson(res, 409, { error: "Паспорт изменился. Обновите рабочее пространство перед массовой генерацией.", status: "PASSPORT_VERSION_STALE" });
+          return;
+        }
+        if (latestPassport.status !== "APPROVED") {
+          sendJson(res, 409, { error: "Сначала утвердите текущую версию паспорта. Генерация из DRAFT запрещена.", status: "PASSPORT_NOT_APPROVED" });
           return;
         }
         const run = await newBuildBatchStore.createOrResumeRun({
