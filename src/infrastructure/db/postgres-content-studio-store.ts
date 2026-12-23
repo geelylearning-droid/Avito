@@ -414,6 +414,39 @@ export class PostgresContentStudioStore {
     }));
   }
 
+  /** Persists the automated review against this immutable content version. */
+  async recordAutomatedReview(input: {
+    versionId: string;
+    complianceStatus: "PASSED" | "REVIEW" | "BLOCKED";
+    automatedReview: {
+      verdict: "PASS" | "REVIEW" | "BLOCK";
+      issues: Array<{
+        code: string;
+        severity: "INFO" | "REVIEW" | "BLOCK";
+        message: string;
+        reason: string;
+        suggestedAction: string;
+        route: "FACT" | "BUYER_STRATEGY" | "STRUCTURE" | "EXPRESSION" | "COMPLIANCE";
+        excerpt?: string;
+      }>;
+      reviewedAt: string;
+    };
+    newBuildAcceptance: NonNullable<ContentVersion["generator"]>["newBuildAcceptance"];
+  }): Promise<boolean> {
+    const result = await this.db.query(
+      `UPDATE content_versions
+       SET generator=COALESCE(generator,'{}'::jsonb) || $2::jsonb,
+           compliance_status=$3
+       WHERE id=$1
+       RETURNING id`,
+      [input.versionId,JSON.stringify({
+        automatedReview:input.automatedReview,
+        newBuildAcceptance:input.newBuildAcceptance,
+      }),input.complianceStatus],
+    );
+    return (result.rowCount ?? result.rows.length) === 1;
+  }
+
   async updateVersion(id: string,title: string,description: string,batchLotIdempotencyKey?: string): Promise<string | undefined> {
     const client = await this.db.connect();
     try {
