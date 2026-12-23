@@ -255,9 +255,38 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         completedAt: "2026-12-23T10:02:00.000Z", chatsRequested: 100, chatsReceived: 1,
         messagesReceived: 1, messagesSaved: 1,
       });
+      await conversationStore.startSyncRun({
+        id: "00000000-0000-4000-8000-000000000069", avitoAccountId: 123456,
+        startedAt: "2026-12-23T10:03:00.000Z",
+      });
       assert.equal(await conversationStore.claimSyncLease({
         avitoAccountId: 123456, owner: "00000000-0000-4000-8000-000000000069", now: "2026-12-23T10:03:00.000Z", expiresAt: "2026-12-23T10:08:00.000Z",
       }), true, "a completed sync releases its lease");
+
+      // Simulate process death: run B remains RUNNING and its account lease expires.
+      await conversationStore.startSyncRun({
+        id: "00000000-0000-4000-8000-000000000070", avitoAccountId: 123456,
+        startedAt: "2026-12-23T10:09:00.000Z",
+      });
+      assert.equal(await conversationStore.claimSyncLease({
+        avitoAccountId: 123456, owner: "00000000-0000-4000-8000-000000000070",
+        now: "2026-12-23T10:09:00.000Z", expiresAt: "2026-12-23T10:14:00.000Z",
+      }), true, "a new process can reclaim an expired account lease");
+      const recoveredRun = await pool.query<{ status: string; error_code: string | null }>(
+        "SELECT status,error_code FROM avito_conversation_sync_runs WHERE id=$1",
+        ["00000000-0000-4000-8000-000000000069"],
+      );
+      assert.equal(recoveredRun.rows[0]?.status, "FAILED");
+      assert.equal(recoveredRun.rows[0]?.error_code, "WORKER_RESTART_RECOVERY");
+      assert.equal(await conversationStore.completeSync({
+        avitoAccountId: 123456, owner: "00000000-0000-4000-8000-000000000070",
+        completedAt: "2026-12-23T10:10:00.000Z",
+      }), true);
+      await conversationStore.finishSyncRun({
+        id: "00000000-0000-4000-8000-000000000070", status: "SUCCEEDED",
+        completedAt: "2026-12-23T10:10:00.000Z", chatsRequested: 0, chatsReceived: 0,
+        messagesReceived: 0, messagesSaved: 0,
+      });
       await assert.rejects(() => conversationStore.saveMessage({
         ...message, direction: "out",
       }), /conflicts with an existing stored message/);
