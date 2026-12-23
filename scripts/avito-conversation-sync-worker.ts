@@ -49,7 +49,7 @@ async function main():Promise<void> {
 
   try {
     // The worker never runs migrations; all persistence contracts must exist before startup.
-    await pool.query("SELECT id FROM avito_conversations LIMIT 0");
+    await pool.query("SELECT id,history_complete FROM avito_conversations LIMIT 0");
     await pool.query("SELECT id FROM avito_conversation_messages LIMIT 0");
     await pool.query("SELECT id FROM avito_conversation_sync_runs LIMIT 0");
     await pool.query("SELECT avito_account_id FROM avito_conversation_sync_state LIMIT 0");
