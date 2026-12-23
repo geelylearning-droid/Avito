@@ -35,6 +35,9 @@ async function main():Promise<void> {
   const accountId=Number(required("AVITO_USER_ID"));
   if(!Number.isSafeInteger(accountId)||accountId<=0)throw new Error("AVITO_USER_ID must be a positive safe integer");
   const profileId=(process.env.AVITO_MCP_PROFILE_ID?.trim()||String(accountId));
+  if(!/^\\d+$/.test(profileId)||!Number.isSafeInteger(Number(profileId))||Number(profileId)<=0) {
+    throw new Error("AVITO_MCP_PROFILE_ID must be a positive safe integer when provided");
+  }
   const avitoConfig=loadAvitoConfig();
   const crypto=loadAvitoConversationCryptoConfig();
   const batchSize=positiveInteger("AVITO_WEBHOOK_WORKER_BATCH_SIZE",10,100);
