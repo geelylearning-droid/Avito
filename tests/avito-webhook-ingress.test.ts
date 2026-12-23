@@ -3,6 +3,7 @@ import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 import {
+  assertAvitoWebhookSecretStrength,
   handleAvitoWebhookIngress,
   avitoWebhookSecretsMatch,
   type AvitoWebhookIngressConfig,
@@ -69,6 +70,11 @@ function post(url:string,path:string,body:string):Promise<{status:number;body:st
     req.on("error",reject);req.end(body);
   });
 }
+
+test("Avito webhook route secret must contain at least 32 UTF-8 bytes",()=>{
+  assert.doesNotThrow(()=>assertAvitoWebhookSecretStrength(secret));
+  assert.throws(()=>assertAvitoWebhookSecretStrength("too-short-secret"),/at least 32 UTF-8 bytes/);
+});
 
 test("Avito webhook path secret comparison accepts only exact configured secret",()=>{
   assert.equal(avitoWebhookSecretsMatch(secret,secret),true);
