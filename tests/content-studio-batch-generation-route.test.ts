@@ -90,6 +90,15 @@ test("batch status polling stays compact and listing content is loaded through a
   assert.ok(!statusRoute.includes("listBatchLotContentVersions"), "status polling must not repeatedly download all generated copy");
 });
 
+test("editing a batch result carries its durable batch reference into the atomic version update", () => {
+  const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
+  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/export-docx")', routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(route.includes('typeof metadata.batchId === "string"'));
+  assert.ok(route.includes('typeof metadata.batchLotIdempotencyKey === "string"'));
+  assert.ok(route.includes("contentStore.updateVersion(original.id, raw.title.trim(), raw.description.trim(), batchReference)"));
+});
+
 test("batch review renders saved copywriter variants with source claims and original apartment context", () => {
   assert.ok(source.includes("passportRenderCopyVariant(mapVariant(variant),true,context)"));
   assert.ok(source.includes("usedFacts:variant.claims||[]"));
