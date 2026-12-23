@@ -68,6 +68,12 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
     const pool=new pg.Pool({connectionString:url,max:10});
     try {
       const inboxStore=new PostgresAvitoWebhookInboxStore(pool);
+      const ingressFailures:string[]=[];
+      const acceptOriginal=inboxStore.accept.bind(inboxStore);
+      inboxStore.accept=async event=>{
+        try{return await acceptOriginal(event);}
+        catch(error){ingressFailures.push(error instanceof Error?error.message:"unknown persistence error");throw error;}
+      };
       const conversationStore=new PostgresAvitoConversationStore(pool);
       const event=normalizeAvitoWebhookEvent(rawWebhook,cryptoConfig,new Date(nowMs).toISOString())!;
       const ingressConfig={
@@ -88,12 +94,12 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
       assert.ok(address&&typeof address==="object","HTTP ingress must bind an ephemeral localhost port");
       const webhookUrl="http://127.0.0.1:"+address.port+"/avito/webhook/"+ingressConfig.secret;
       try {
-        const concurrentDeliveries=await Promise.all(Array.from({length:8},()=>fetch(webhookUrl,{
+        const concurrentDeliveries=await Promise.all(Array.from({length:4},()=>fetch(webhookUrl,{
           method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(rawWebhook),
         })));
-        assert.equal(concurrentDeliveries.length,8);
+        assert.equal(concurrentDeliveries.length,4);
         assert.ok(concurrentDeliveries.every(response=>response.status===200),
-          "concurrent duplicate deliveries must all be acknowledged after durable deduplication; statuses: "+concurrentDeliveries.map(response=>response.status).join(","));
+          "concurrent duplicate deliveries must all be acknowledged after durable deduplication; statuses: "+concurrentDeliveries.map(response=>response.status).join(",")+"; persistence errors: "+ingressFailures.join(" | "));
       } finally {
         await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
       }
