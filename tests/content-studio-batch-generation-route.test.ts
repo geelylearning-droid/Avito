@@ -100,7 +100,7 @@ test("editing a batch result carries its durable batch reference into the atomic
 
 test("edited batch versions can be re-reviewed against their pinned approved passport and persist the result", () => {
   const routeStart=source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-version")');
-  const routeEnd=source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/export-docx")',routeStart);
+  const routeEnd=source.indexOf('if (req.method === "POST" && req.url === "/api/draft")',routeStart);
   const route=source.slice(routeStart,routeEnd);
   assert.ok(routeStart>=0);
   assert.ok(route.includes("contentStore.listVersions(raw.selectedLotId)"));
