@@ -23,7 +23,25 @@ function bytesEqual(left: Buffer | null, right: Buffer | null): boolean {
 }
 
 export class PostgresAvitoConversationStore implements AvitoConversationStorage {
-  constructor(private readonly pool: Pick<Pool, "query">) {}
+  constructor(private readonly pool: Pick<Pool, "query" | "connect">) {}
+
+  /** Holds a PostgreSQL session advisory lock across the full conversation refresh. */
+  async withConversationLock<T>(key:string,work:()=>Promise<T>):Promise<T> {
+    if(!key.trim()||key.length>512) throw new Error("Avito conversation lock key is invalid");
+    const client=await this.pool.connect();
+    let acquired=false;
+    try {
+      await client.query("SELECT pg_advisory_lock(hashtextextended($1,0))",[key]);
+      acquired=true;
+      return await work();
+    } finally {
+      try {
+        if(acquired) await client.query("SELECT pg_advisory_unlock(hashtextextended($1,0))",[key]);
+      } finally {
+        client.release();
+      }
+    }
+  }
 
   async saveConversation(record: AvitoConversationRecord): Promise<void> {
     validateAvitoConversationRecord(record);
