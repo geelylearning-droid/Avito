@@ -175,7 +175,7 @@ function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
     const roomPattern = new RegExp("(?:^|\\s)" + count + "\\s*комнатн[а-я]*", "i");
     return roomPattern.test(body) || tokens(body).some((token) => ROOM_WORDS[token] === count);
   }
-  if (["areaM2", "kitchenAreaM2"].includes(fact.key)) {
+  if (["areaM2", "kitchenAreaM2", "bedroomAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "kitchenLivingAreaM2"].includes(fact.key)) {
     const number = value.replace(".", "\\.");
     return new RegExp("(?:^|\\s)" + number + "\\s*(?:м²|м2|кв м|квадратн\\w* метр\\w*)", "i").test(body);
   }
