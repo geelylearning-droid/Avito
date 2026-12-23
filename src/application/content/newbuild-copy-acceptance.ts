@@ -50,7 +50,7 @@ const REQUIRED_FIELDS: ReadonlyArray<{
   { id: "floorsTotal", label: "этажность дома", keys: ["floorsTotal"] },
   { id: "availability", label: "актуальное наличие конкретного лота", keys: ["availability", "lotAvailability", "availabilityStatus", "lot.availability"], valid: (value) => { const normalized = value.trim().toLocaleLowerCase("ru").replace(/[_-]/g, " "); return ["available", "in stock", "for sale", "в продаже"].includes(normalized) || normalized.startsWith("свобод") || normalized.startsWith("доступн"); }, requiresFreshCheck: true },
   { id: "price", label: "цена лота", keys: ["priceRubles", "price"] },
-  { id: "priceDate", label: "дата актуальности цены", keys: ["priceValidityDate", "priceCheckedAt"] },
+  { id: "priceDate", label: "дата актуальности цены", keys: ["priceValidityDate", "priceCheckedAt"], requiresFreshCheck: true },
   { id: "delivery", label: "срок сдачи", keys: ["delivery", "deliveryDate", "handoverDate"] },
   { id: "deal", label: "схема сделки (ДДУ/эскроу)", keys: ["dealScheme", "transactionScheme", "contractType"], valid: (value) => /(?:дду|эскроу|договор\\s+долевого\\s+участия)/i.test(value) },
   { id: "finish", label: "состав отделки", keys: ["finishComposition", "finishDetails"] },
@@ -151,7 +151,11 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const blockers: string[] = [];
   const questions: string[] = [];
   const required = new Map(REQUIRED_FIELDS.map((field) => {
-    const fact = factByAliases(facts, field.keys);
+    const explicitFact = factByAliases(facts, field.keys);
+    const checkedPrice = field.id === "priceDate" ? factByAliases(facts, ["priceRubles", "price"]) : undefined;
+    const fact = field.id === "priceDate" && checkedPrice?.checkedAt
+      ? { ...checkedPrice, value: checkedPrice.checkedAt }
+      : explicitFact;
     const value = fact ? String(fact.value).trim() : "";
     const checkAge = fact?.checkedAt && Number.isFinite(Date.parse(fact.checkedAt)) && Number.isFinite(Date.parse(asOf))
       ? (Date.parse(asOf) - Date.parse(fact.checkedAt)) / 86_400_000
