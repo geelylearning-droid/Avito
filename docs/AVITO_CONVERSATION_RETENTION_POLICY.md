@@ -64,7 +64,7 @@ When a policy is approved and implementation is separately reviewed, cleanup mus
 
 ## 6. Restore and deletion consistency
 
-A database restore can reintroduce records deleted after the backup snapshot. Any future deletion system therefore needs a durable deletion ledger/tombstone or equivalent reconciliation mechanism that is itself protected and retained long enough to re-apply approved deletions after restore. The ledger must contain only the minimum identifiers required for reconciliation, protected with the same account isolation and privacy controls. This mechanism is not implemented.
+A database restore can reintroduce records deleted after the backup snapshot. A ledger stored only in the same database or backup/restore failure domain is insufficient because it can be rolled back together with the deleted records. The required independent-ledger architecture, event ordering, restore quarantine and failure tests are specified in [Avito deletion ledger and backup-restore reconciliation](AVITO_DELETION_LEDGER_RESTORE_DESIGN.md). No ledger store or reconciliation mechanism is implemented.
 
 ## 7. Implementation gates
 
