@@ -307,14 +307,24 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
       throw new Error("Avito conversation sync lease input is invalid");
     }
     const result = await this.pool.query(
-      `INSERT INTO avito_conversation_sync_state(avito_account_id,lease_owner,lease_expires_at,updated_at)
-       VALUES($1,$2,$4,$3)
-       ON CONFLICT (avito_account_id) DO UPDATE SET
-         lease_owner=EXCLUDED.lease_owner,lease_expires_at=EXCLUDED.lease_expires_at,updated_at=EXCLUDED.updated_at
-       WHERE avito_conversation_sync_state.lease_expires_at IS NULL
-          OR avito_conversation_sync_state.lease_expires_at <= EXCLUDED.updated_at
-          OR avito_conversation_sync_state.lease_owner=EXCLUDED.lease_owner
-       RETURNING avito_account_id`,
+      `WITH claimed AS (
+         INSERT INTO avito_conversation_sync_state(avito_account_id,lease_owner,lease_expires_at,updated_at)
+         VALUES($1,$2,$4,$3)
+         ON CONFLICT (avito_account_id) DO UPDATE SET
+           lease_owner=EXCLUDED.lease_owner,lease_expires_at=EXCLUDED.lease_expires_at,updated_at=EXCLUDED.updated_at
+         WHERE avito_conversation_sync_state.lease_expires_at IS NULL
+            OR avito_conversation_sync_state.lease_expires_at <= EXCLUDED.updated_at
+            OR avito_conversation_sync_state.lease_owner=EXCLUDED.lease_owner
+         RETURNING avito_account_id
+       ), recovered AS (
+         UPDATE avito_conversation_sync_runs AS runs
+         SET status='FAILED',completed_at=$3,error_code='WORKER_RESTART_RECOVERY'
+         FROM claimed
+         WHERE runs.avito_account_id=claimed.avito_account_id
+           AND runs.status='RUNNING' AND runs.id<>$2
+         RETURNING runs.id
+       )
+       SELECT avito_account_id FROM claimed`,
       [input.avitoAccountId,input.owner,input.now,input.expiresAt],
     );
     return (result.rowCount ?? 0) === 1;
