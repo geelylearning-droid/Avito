@@ -321,7 +321,7 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
          SET status='FAILED',completed_at=$3,error_code='WORKER_RESTART_RECOVERY'
          FROM claimed
          WHERE runs.avito_account_id=claimed.avito_account_id
-           AND runs.status='RUNNING' AND runs.id<>$2
+           AND runs.status='RUNNING' AND runs.id::text<>$2
          RETURNING runs.id
        )
        SELECT avito_account_id FROM claimed`,
