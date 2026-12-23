@@ -542,8 +542,8 @@ test("version history displays the persisted automated review and complete accep
   assert.ok(renderer.includes("reviewIssues.map"));
   assert.ok(renderer.includes("review.reviewedAt"));
   assert.ok(renderer.includes("issue.suggestedAction"));
-  assert.ok(renderer.includes("acceptance.hardBlockers"));
-  assert.ok(renderer.includes("acceptance.managerQuestions"));
+  assert.ok(renderer.includes("acceptance?.hardBlockers"));
+  assert.ok(renderer.includes("acceptance?.managerQuestions"));
   assert.ok(renderer.includes("New Build Acceptance"));
 });
 
