@@ -114,7 +114,7 @@ test("sync reads Avito chat pages and persists encrypted history without CRM", a
   assert.equal(conversations.length, 1);
   assert.equal(conversations[0]?.listingId, "listing-sync-1");
   const readable = await readAvitoConversationMessages(store, {
-    conversation: conversations[0]!, encryptionKey, encryptionKeyVersion: "v1", limit: 10,
+    conversation: conversations[0]!, encryptionKey, encryptionKeyVersion: "test-k1", limit: 10,
   });
   assert.deepEqual(readable[0]?.content, { text: "Synthetic enquiry" });
   assert.equal("personKey" in readable[0]!, false);
