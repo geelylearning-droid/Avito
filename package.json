@@ -21,7 +21,8 @@
     "avito:webhook-worker": "tsx scripts/avito-webhook-worker.ts",
     "avito:encryption-key-audit": "tsx scripts/audit-avito-encryption-key-usage.ts",
     "avito:retention-review": "tsx scripts/review-avito-retention-age.ts",
-    "avito:read-inventory": "tsx scripts/read-avito-inventory.ts"
+    "avito:read-inventory": "tsx scripts/read-avito-inventory.ts",
+    "avito:read-sync": "tsx scripts/sync-avito-read.ts"
   },
   "engines": {
     "node": ">=22.13.0"
