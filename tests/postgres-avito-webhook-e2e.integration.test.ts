@@ -202,6 +202,53 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
         "retries must remain scoped to the configured Avito account");
       assert.equal(otherAccountFinal.rows[0]?.attempts,0);
       assert.equal(clientCalls,2);
+
+      // Exercise lease expiry and fencing against real PostgreSQL state, not
+      // only the in-memory worker fake.
+      const leaseEvent=normalizeAvitoWebhookEvent({
+        ...rawWebhook,
+        id:"synthetic-webhook-event-lease-expiry",
+        payload:{type:"message",value:{
+          ...rawWebhook.payload.value,
+          chat_id:"synthetic-private-chat-lease-expiry",
+          id:"synthetic-provider-message-lease-expiry",
+        }},
+      },cryptoConfig,new Date().toISOString())!;
+      assert.equal(await inboxStore.accept(leaseEvent),"ACCEPTED");
+      const leaseNowMs=Date.now()+1_000;
+      const leaseNow=new Date(leaseNowMs).toISOString();
+      const oldLeaseExpiry=new Date(leaseNowMs+1_000).toISOString();
+      const [oldClaim]=await inboxStore.claimBatch({
+        owner:"323e4567-e89b-42d3-a456-426614174003",
+        now:leaseNow,leaseExpiresAt:oldLeaseExpiry,limit:1,avitoAccountId:accountId,
+      });
+      assert.equal(oldClaim?.id,leaseEvent.id);
+      assert.equal(oldClaim?.attempts,1);
+      const reclaimedAt=new Date(leaseNowMs+1_001).toISOString();
+      const newLeaseExpiry=new Date(leaseNowMs+10_000).toISOString();
+      const [newClaim]=await inboxStore.claimBatch({
+        owner:"423e4567-e89b-42d3-a456-426614174004",
+        now:reclaimedAt,leaseExpiresAt:newLeaseExpiry,limit:1,avitoAccountId:accountId,
+      });
+      assert.equal(newClaim?.id,leaseEvent.id);
+      assert.equal(newClaim?.attempts,2);
+      assert.equal(await inboxStore.renew({
+        id:leaseEvent.id,owner:"323e4567-e89b-42d3-a456-426614174003",
+        attempt:1,now:reclaimedAt,leaseExpiresAt:new Date(leaseNowMs+5_000).toISOString(),
+      }),false,"expired worker must not renew a reclaimed lease");
+      assert.equal(await inboxStore.complete({
+        id:leaseEvent.id,owner:"323e4567-e89b-42d3-a456-426614174003",
+        attempt:1,processedAt:reclaimedAt,
+      }),false,"expired worker must not complete a reclaimed lease");
+      assert.equal(await inboxStore.retry({
+        id:leaseEvent.id,owner:"323e4567-e89b-42d3-a456-426614174003",
+        attempt:1,failedAt:reclaimedAt,nextAttemptAt:new Date(leaseNowMs+6_000).toISOString(),
+        errorCode:"STALE_WORKER",deadLetter:false,
+      }),false,"expired worker must not retry a reclaimed lease");
+      assert.equal(await inboxStore.complete({
+        id:leaseEvent.id,owner:"423e4567-e89b-42d3-a456-426614174004",
+        attempt:2,processedAt:reclaimedAt,
+      }),true,"current lease owner must be able to complete the reclaimed event");
     } finally {
       await pool.end();
     }
