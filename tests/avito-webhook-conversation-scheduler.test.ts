@@ -45,3 +45,30 @@ test("webhook scheduler stores only a bounded processor error code and can resta
   assert.equal(calls,2);
   assert.deepEqual(scheduler.status().lastResult,success);
 });
+
+
+test("webhook scheduler automatically retries after a transient database failure",async()=>{
+  let calls=0;
+  let resolveRecovered!:()=>void;
+  const recovered=new Promise<void>(resolve=>{resolveRecovered=resolve;});
+  const scheduler=new AvitoWebhookConversationScheduler({
+    async processBatch(){
+      calls++;
+      if(calls===1)throw new Error("synthetic PostgreSQL unavailable");
+      resolveRecovered();
+      return success;
+    },
+  },{intervalMs:250,batchSize:1});
+  scheduler.start();
+  try {
+    await Promise.race([
+      recovered,
+      new Promise<never>((_,reject)=>setTimeout(()=>reject(new Error("scheduler did not retry after database recovery")),2_000)),
+    ]);
+    assert.ok(calls>=2);
+    assert.deepEqual(scheduler.status().lastResult,success);
+    assert.equal(scheduler.status().lastErrorCode,undefined);
+  } finally {
+    await scheduler.stop();
+  }
+});
