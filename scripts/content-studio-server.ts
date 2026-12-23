@@ -1842,17 +1842,17 @@ passportCopyResults.addEventListener("click",async(event)=>{
 });
 passportCopyResults.addEventListener("click",async(event)=>{
  const target=event.target instanceof Element?event.target:null;
- const reviewButton=target?.closest("button[data-passport-edit-review]");
- if(!reviewButton)return;
+ const savedVersionReviewButton=target?.closest("button[data-passport-edit-review]");
+ if(!savedVersionReviewButton)return;
  event.stopImmediatePropagation();
- if(reviewButton){
-  const card=reviewButton.closest("article[data-version-id]");
+ if(savedVersionReviewButton){
+  const card=savedVersionReviewButton.closest("article[data-version-id]");
   const status=card?.querySelector("[data-passport-edit-review-status]");
   const versionId=card?.getAttribute("data-version-id");
   const angle=card?.getAttribute("data-angle");
   const resultHost=card?.querySelector("[data-passport-edit-review-result]");
   if(!card||!status||!versionId||!angle||!resultHost)return;
-  reviewButton.disabled=true;status.textContent="Повторно проверяем сохранённую версию по паспорту и подтверждённым фактам…";
+  savedVersionReviewButton.disabled=true;status.textContent="Повторно проверяем сохранённую версию по паспорту и подтверждённым фактам…";
   try{
    const response=await fetch("/api/property-passport/review-version",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
     passportId:card.getAttribute("data-passport-id"),
@@ -1888,7 +1888,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
    if(exportStatus)exportStatus.textContent="Повторная проверка сохранена: "+data.complianceStatus+" · New Build Acceptance: "+(acceptance?.status||"не определён")+".";
    status.textContent="Результат проверки сохранён для версии "+versionId+". История текста не изменена.";
   }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка повторной проверки";}
-  finally{reviewButton.disabled=false;}
+  finally{savedVersionReviewButton.disabled=false;}
   return;
  }
  });
