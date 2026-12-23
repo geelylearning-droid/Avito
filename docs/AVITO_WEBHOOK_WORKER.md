@@ -1,0 +1,72 @@
+# Avito webhook background worker
+
+## Runtime split
+
+Run two independent services from the same repository and release:
+
+1. **Content Studio web service** runs `scripts/content-studio-server.ts`. It validates the webhook route, encrypts and deduplicates incoming deliveries, writes them to PostgreSQL, and acknowledges only after durable inbox acceptance.
+2. **Background worker** runs `npm run avito:webhook-worker`. It claims durable inbox rows, reads the corresponding conversation history through the pinned `avito-mcp@2.1.1` sidecar in read-only mode, persists encrypted messages, then completes/retries/dead-letters the inbox event.
+
+Do not run the worker inside the web server process. Both services must use the same PostgreSQL database and the same conversation HMAC/encryption key material. The worker does not run migrations; deploy the schema migrations before starting it.
+
+## Worker start command
+
+```sh
+npm run avito:webhook-worker
+```
+
+The command is deliberately fail-closed. It exits unless `AVITO_CONVERSATION_WORKER_ENABLED=true` is set on the dedicated background worker service.
+
+## Required worker environment
+
+| Variable | Purpose |
+| --- | --- |
+| `AVITO_CONVERSATION_WORKER_ENABLED` | Must be exactly `true` on the worker service only. |
+| `DATABASE_URL` | Same PostgreSQL database as the web service. |
+| `AVITO_USER_ID` | Positive Avito account/user ID; must match webhook `payload.value.user_id`. |
+| `AVITO_CLIENT_ID` | Avito OAuth client ID for read-only Messenger history. |
+| `AVITO_CLIENT_SECRET` | Avito OAuth client secret. |
+| `AVITO_CONVERSATION_HMAC_KEY` | Stable private HMAC key, at least 32 UTF-8 bytes. |
+| `AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64` | Stable canonical Base64 encoding of exactly 32 random bytes. |
+| `AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION` | Stable key version; defaults to `v1`. |
+
+`AVITO_MCP_PROFILE_ID` is optional and defaults to `AVITO_USER_ID`. Set it separately only when the MCP profile identifier for the configured credentials differs from the Avito user ID. The worker maps these values to the upstream sidecar's `Profile_id`, `Client_id`, and `Client_secret` environment contract.
+
+## Optional throughput controls
+
+| Variable | Default | Bounds |
+| --- | ---: | ---: |
+| `AVITO_WEBHOOK_WORKER_BATCH_SIZE` | 10 | 1–100 |
+| `AVITO_WEBHOOK_WORKER_CONCURRENCY` | 3 | 1–20 |
+| `AVITO_WEBHOOK_POLL_INTERVAL_MS` | 5000 | 250–300000 |
+
+Conversation refresh uses a PostgreSQL advisory lock per account/conversation. Keep concurrency modest: each active conversation refresh holds one checked-out database connection while reading the provider history. The pool is sized to at least concurrency + one connection.
+
+## Web service environment
+
+The web service also needs `DATABASE_URL`, `AVITO_CONVERSATION_HMAC_KEY`, `AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64`, and the same key version. It separately requires `AVITO_WEBHOOK_SECRET` and may set `AVITO_WEBHOOK_PATH` (default `/avito/webhook`) to expose the guarded ingress route.
+
+`AVITO_WEBHOOK_SECRET` is an application-owned route guard; it is not an Avito-defined cryptographic sender signature. Do not describe it as provider-authenticated webhook signing.
+
+## Lifecycle and failure behavior
+
+- Startup performs local MCP stdio `initialize` and `tools/list` negotiation only. It does not call an Avito account endpoint.
+- After startup, the scheduler polls PostgreSQL. It calls only the read-only Messenger history operation when a queued event is claimed.
+- The sidecar allowlist is enforced inside the application gateway and upstream MCP server. The worker has no message-send, mark-read, webhook-subscription, listing-mutation, or promotion tool.
+- SIGTERM/SIGINT stops new scheduler batches, waits for the current batch, closes the MCP sidecar, and closes the database pool.
+- If the MCP child process exits unexpectedly, the worker shuts down with a non-zero exit code so the hosting platform can restart the process. Durable inbox leases and attempt fencing allow another process to reclaim unfinished events.
+- Logs contain batch counters and bounded error codes only. Do not add buyer names, chat IDs, message text, webhook payloads, or credentials to logs.
+- CRM identity remains unresolved. This worker does not create CRM contacts, infer person identity, or write CRM pipeline events.
+
+## Deployment checklist
+
+1. Apply migrations through the normal application migration step before starting either service.
+2. Configure the web service with the webhook route secret and shared conversation keys.
+3. Configure a separate background worker service with the required worker variables and start command above.
+4. Copy the exact same HMAC key, encryption key, and encryption key version to both services. Do not regenerate them independently.
+5. Keep the worker disabled until Avito Messenger credentials and account access are intentionally approved. Enabling it allows read-only Messenger history calls for queued events.
+6. Verify worker startup and bounded batch metrics in service logs. No webhook registration or outbound Avito operation is performed by this worker.
+
+## Current validation boundary
+
+The worker entrypoint and lifecycle are covered by typecheck, unit tests for scheduler/supervisor behavior, and the repository CI pipeline. The worker has not been started against a real Avito account, a production database, or a deployed Render service. No live API request is implied by these instructions.
