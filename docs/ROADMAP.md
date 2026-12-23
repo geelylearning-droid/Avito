@@ -360,4 +360,14 @@ The existing Complex Marketing Profile builder now derives a bounded set of buye
 This closes the repository-verifiable prompt-alignment slice only. The fixture texts are not live generations; no claim is made that the 9/10 editorial target is now met. No new scoring engine, model call, browser framework, lead-magnet registry or paid service was added. Browser/operator and clipboard acceptance remain deferred, not blockers for repository-first development.
 
 
+
+
+### Name-only ЖК discovery — source boundary, 2026-12-22
+
+The existing `POST /api/property-passport/intake` flow accepts a public project URL, resolves identity from conservative structured/metadata evidence, and reuses the bounded safe collector. It does **not** implement name-only discovery: a name currently returns `NEEDS_SOURCE_URL`. Keep the UI honest about this limitation until a permitted discovery adapter exists.
+
+No unauthenticated, free, documented search API for ЕИСЖС/наш.дом.рф was verified in this review. The operator describes API ЕИСЖС as a business integration service with tariffs/connection terms; the integration page describes a formal connection process for the API «Сведения о жилищном строительстве». Do not assume it is a free public search endpoint, scrape undocumented internal endpoints, or introduce a paid provider without owner approval. References: [official API ЕИСЖС overview](https://наш.дом.рф/api-еисжс) and [official integration requirements](https://наш.дом.рф/интеграция).
+
+**Decision:** retain URL-based autonomous intake as the working path. Name-only discovery stays an explicit unresolved product requirement until a source with documented access and permitted commercial use is selected. Once available, name lookup must require enough context to resolve ambiguity (at minimum project name + city), return candidate identities for disambiguation where necessary, and then hand the selected canonical URL into the existing resolver/collector. Do not duplicate the passport store, identity resolver or safe-fetch pipeline.
+
 **Current next action — Passport Builder research:** implement the one-input name/URL path using approved source adapters, bounded safe discovery and evidence-preserving extraction; then extend the existing Complex Marketing Profile with evidence-linked buyer/JTBD, pains/objections and hooks. Reuse the current passport store, immutable versions and copywriter hand-off. Do not add paid APIs, live model calls, a second profile store or a parallel agent framework. Browser/operator acceptance and live-model copy quality remain separate deferred validations.
