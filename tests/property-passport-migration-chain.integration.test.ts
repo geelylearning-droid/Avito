@@ -1855,7 +1855,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             ],
             facts: [
               ...passportBeforeBatch!.snapshot.facts.filter(fact =>
-                !(fact.factKey === "lot.availability" && [lotOneId, lotTwoId].includes(fact.subjectId))),
+                !(fact.factKey === "lot.availability" && (fact.subjectId === lotOneId || fact.subjectId === lotTwoId))),
               lotTwoAreaFact,
               ...batchAvailabilityFacts,
             ],
