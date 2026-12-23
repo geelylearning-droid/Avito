@@ -150,3 +150,15 @@ test("batch XML preview uses the exact approved passport version and never publi
   assert.ok(route.includes("readOnly: true"));
   assert.ok(!route.includes("upload"));
 });
+
+
+test("batch results provide a read-only XML category picker and download only a complete validated feed", () => {
+  assert.ok(source.includes('data-batch-xml-tools'));
+  assert.ok(source.includes('data-batch-xml-load-category'));
+  assert.ok(source.includes('data-batch-xml-preview'));
+  assert.ok(source.includes('fetch("/api/avito/autoload/category-tree"'));
+  assert.ok(source.includes('fetch("/api/avito/autoload/preview/batch"'));
+  assert.ok(source.includes('if(!data.complete||typeof data.xml!=="string")'));
+  assert.ok(source.includes('link.download="avito-batch-"+batchId+".xml"'));
+  assert.ok(source.includes("Только предпросмотр: не опубликовано."));
+});
