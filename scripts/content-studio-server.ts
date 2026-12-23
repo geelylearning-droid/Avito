@@ -2000,7 +2000,7 @@ report.addEventListener("click",async(event)=>{
  const changedIds=[...passportPendingChangedLotIds];
  if(!changedIds.length){report.textContent="Нет актуального списка изменившихся квартир.";return;}
  action.disabled=true;
- await passportGenerateBatch(changedIds);
+ try{await passportGenerateBatch(changedIds);}finally{action.disabled=false;}
 });
 button.addEventListener("click",async()=>{
  if(!passportWorkspaceState){report.textContent="Сначала откройте паспорт ЖК.";return;}
