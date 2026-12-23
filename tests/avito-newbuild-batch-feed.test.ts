@@ -187,10 +187,8 @@ test("builds two distinct apartment records without cross-lot fact or copy conta
 
   const ads = (result.xml ?? "").split(/(?=  <Ad>)/).filter(part => part.startsWith("  <Ad>"));
   assert.equal(ads.length, 2);
-  const firstAd = ads[0];
-  const secondAd = ads[1];
-  assert.ok(firstAd);
-  assert.ok(secondAd);
+  const firstAd = ads[0] ?? "";
+  const secondAd = ads[1] ?? "";
   assert.match(firstAd, /<Id>lot-1<\/Id>/);
   assert.match(firstAd, /<Title>Двухкомнатная квартира 65,5 м²<\/Title>/);
   assert.match(firstAd, /<Price>12500000<\/Price>/);
