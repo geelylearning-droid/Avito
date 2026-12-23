@@ -139,6 +139,7 @@ export class AvitoConversationSyncService {
             // at the first known message; incomplete histories continue past known
             // overlap so older messages can be backfilled before completeness is restored.
             const chatRefHash = avitoConversationReferenceHash(chatRow.id, input.hmacKey);
+            const chatId = chatRow.id;
             const conversationId = avitoConversationStorageId(input.avitoAccountId, chatRefHash);
             await this.store.withConversationLock(`${input.avitoAccountId}:${chatRefHash}`, async () => {
             const historyWasComplete = await this.store.isConversationHistoryComplete(conversationId);
@@ -151,7 +152,7 @@ export class AvitoConversationSyncService {
             for (let messageOffset = 0; messageOffset <= MAX_OFFSET; messageOffset += PAGE_SIZE) {
               await renewLease();
               const page = extractMessages(await this.client.chatMessages({
-                chatId: chatRow.id, limit: PAGE_SIZE, offset: messageOffset,
+                chatId, limit: PAGE_SIZE, offset: messageOffset,
                 ...(input.userId === undefined ? {} : { userId: input.userId }),
               }));
               messagesReceived += page.length;
