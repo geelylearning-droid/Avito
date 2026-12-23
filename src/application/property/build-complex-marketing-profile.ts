@@ -104,11 +104,11 @@ export function deriveNearbyDestinationsFromPassportFacts(
     if (!category || fact.scope !== "COMPLEX" || fact.subjectId !== passport.complex.id ||
         typeof value !== "string" || !usableFact(fact)) continue;
     const text = value.trim();
-    const minuteMatch = /(?:^|\\s)(\\d+(?:[.,]\\d+)?)\\s*(?:мин(?:ут(?:а|ы|е)?)?\\.?)(?:\\s+пешком)\\s*$/iu.exec(text);
-    const meterMatch = /(?:^|\\s)(\\d+(?:[.,]\\d+)?)\\s*м(?:етр(?:а|ов)?)?(?:\\s+пешком)\\s*$/iu.exec(text);
+    const minuteMatch = /(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:мин(?:ут(?:а|ы|е)?)?\.?)(?:\s+пешком)\s*$/iu.exec(text);
+    const meterMatch = /(?:^|\s)(\d+(?:[.,]\d+)?)\s*м(?:етр(?:а|ов)?)?(?:\s+пешком)\s*$/iu.exec(text);
     const match = minuteMatch ?? meterMatch;
     if (!match || match.index === undefined) continue;
-    const name = text.slice(0, match.index).replace(/[\\s,;:—–-]+$/u, "").replace(/\\s+в$/iu, "").trim();
+    const name = text.slice(0, match.index).replace(/[\s,;:—–-]+$/u, "").replace(/\s+в$/iu, "").trim();
     const metric = Number(match[1]!.replace(",", "."));
     if (!name || !Number.isFinite(metric) || metric <= 0) continue;
     destinations.push({
