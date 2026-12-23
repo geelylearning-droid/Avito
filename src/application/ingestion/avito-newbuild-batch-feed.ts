@@ -24,6 +24,7 @@ export interface AvitoNewBuildBatchFeedContentVersion {
 
 export interface AvitoNewBuildBatchFeedInput {
   passport: PropertyPassportVersion;
+  latestApprovedPassportVersion: number;
   checkpoints: readonly AvitoNewBuildBatchFeedCheckpoint[];
   contentVersions: readonly AvitoNewBuildBatchFeedContentVersion[];
   category: string;
@@ -60,6 +61,16 @@ export function buildAvitoNewBuildBatchXmlFeed(
   }
   if (input.passport.status !== "APPROVED") {
     errors.push({ code: "PASSPORT_NOT_APPROVED", tag: "", message: "The exact passport version used for the batch must be approved before feed generation" });
+    return { valid: false, complete: false, requestedCount, generatedCount: 0, recordsValidated: 0, errors, warnings };
+  }
+  if (!Number.isSafeInteger(input.latestApprovedPassportVersion) ||
+      input.latestApprovedPassportVersion < input.passport.version ||
+      input.latestApprovedPassportVersion !== input.passport.version) {
+    errors.push({
+      code: "PASSPORT_VERSION_SUPERSEDED",
+      tag: "",
+      message: "A newer approved passport version exists; regenerate this batch from the latest approved snapshot before XML export",
+    });
     return { valid: false, complete: false, requestedCount, generatedCount: 0, recordsValidated: 0, errors, warnings };
   }
   const versionsById = new Map(input.contentVersions.map((item) => [item.id, item]));
