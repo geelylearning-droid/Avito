@@ -48,7 +48,8 @@ export class PostgresAvitoWebhookInboxStore implements AvitoWebhookInboxStore {
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.owner)||
         !Number.isFinite(Date.parse(input.now))||!Number.isFinite(Date.parse(input.leaseExpiresAt))||
         Date.parse(input.leaseExpiresAt)<=Date.parse(input.now)||
-        !Number.isSafeInteger(input.limit)||input.limit<1||input.limit>100||\n        (input.avitoAccountId!==undefined&&(!Number.isSafeInteger(input.avitoAccountId)||input.avitoAccountId<=0))) {
+        !Number.isSafeInteger(input.limit)||input.limit<1||input.limit>100||
+        (input.avitoAccountId!==undefined&&(!Number.isSafeInteger(input.avitoAccountId)||input.avitoAccountId<=0))) {
       throw new Error("Avito webhook inbox claim input is invalid");
     }
     const result=await this.pool.query<{
