@@ -132,6 +132,17 @@ test("sync reads Avito chat pages and persists encrypted history without CRM", a
   assert.equal(store.messages.size, 1);
   assert.deepEqual(calls, ["chats:0", "messages:0"]);
 
+  // Once a history cap has been recorded, ordinary incremental sync must not
+  // silently relabel that conversation as complete.
+  const conversationId = conversations[0]!.id;
+  await store.markConversationHistoryIncomplete(conversationId);
+  const stillIncomplete = await service.syncAccount({
+    avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
+  });
+  assert.equal(stillIncomplete.status, "PARTIAL");
+  assert.equal(stillIncomplete.errorCode, "MESSAGE_HISTORY_INCOMPLETE");
+  assert.equal(stillIncomplete.messagesInserted, 0);
+
   // A new message followed by the last known message is the normal overlap window.
   providerHistory = [
     { id: "sync-message-2", direction: "in", type: "text", created: 1790000200, content: { text: "Second enquiry" } },
@@ -140,7 +151,8 @@ test("sync reads Avito chat pages and persists encrypted history without CRM", a
   const incremental = await service.syncAccount({
     avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
   });
-  assert.equal(incremental.status, "SUCCEEDED");
+  assert.equal(incremental.status, "PARTIAL");
+  assert.equal(incremental.errorCode, "MESSAGE_HISTORY_INCOMPLETE");
   assert.equal(incremental.messagesInserted, 1);
   assert.equal(store.messages.size, 2);
 });
