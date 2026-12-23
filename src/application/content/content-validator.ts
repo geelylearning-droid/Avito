@@ -44,7 +44,7 @@ export function validateContent(
     // natural-language enumerations, while preserving word order and content.
     const normalizeEvidenceText = (text: string): string => text
       .replace(/ё/g, "е")
-      .replace(/\bи\b/gu, " ")
+      .replace(/(?<!\p{L})и(?!\p{L})/gu, " ")
       .replace(/[^\p{L}\p{N}]+/gu, " ")
       .replace(/\s+/gu, " ")
       .trim();
