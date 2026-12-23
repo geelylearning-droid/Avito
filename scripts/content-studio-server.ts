@@ -850,9 +850,10 @@ function renderVersions(versions){
   const review=generator.automatedReview&&typeof generator.automatedReview==="object"?generator.automatedReview:undefined;
   const reviewIssues=Array.isArray(review?.issues)?review.issues:[];
   const acceptance=generator.newBuildAcceptance&&typeof generator.newBuildAcceptance==="object"?generator.newBuildAcceptance:undefined;
+  const acceptanceFindings=[...(acceptance?.hardBlockers||[]).map(code=>"Блокер публикации: "+code),...(acceptance?.managerQuestions||[]).map(question=>"Требуется подтверждение: "+question)];
   const reviewHtml=review
    ?'<div class="facts">Автопроверка: '+esc(review.verdict||"—")+' · '+esc(review.reviewedAt||"")+' · замечаний: '+reviewIssues.length+' · New Build Acceptance: '+esc(acceptance?.status||"не определён")+(acceptance?' · '+esc(acceptance.score)+'/'+esc(acceptance.maximumScore):"")+'</div>'+
-    (reviewIssues.length?'<details><summary>Замечания и рекомендации проверки ('+reviewIssues.length+')</summary><ul>'+reviewIssues.map(issue=>'<li><strong>'+esc(issue.severity||"REVIEW")+'</strong> · '+esc(issue.message||"Замечание")+(issue.suggestedAction?'<br>Рекомендация: '+esc(issue.suggestedAction):"")+'</li>').join("")+'</ul></details>':'<p class="hint">Редакторских замечаний не найдено.</p>')
+    (reviewIssues.length||acceptanceFindings.length?'<details><summary>Замечания и блокеры публикации ('+(reviewIssues.length+acceptanceFindings.length)+')</summary><ul>'+reviewIssues.map(issue=>'<li><strong>'+esc(issue.severity||"REVIEW")+'</strong> · '+esc(issue.message||"Замечание")+(issue.suggestedAction?'<br>Рекомендация: '+esc(issue.suggestedAction):"")+'</li>').join("")+acceptanceFindings.map(finding=>'<li>'+esc(finding)+'</li>').join("")+'</ul></details>':'<p class="hint">Редакторских замечаний и блокеров не найдено.</p>')
    :"";
   const passportButton=generator.passportId&&generator.passportVersion&&generator.selectedLotId
    ?'<button class="copy" type="button" data-open-passport-editor>Открыть в редакторе паспорта</button>':"";
