@@ -3222,7 +3222,7 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method === "GET" && avitoConversationUrl.pathname === "/api/avito/autoload/reports") {
-      const url=new URL(req.url,"http://content-studio.local");
+      const url=new URL(req.url??"/","http://content-studio.local");
       const page=Number(url.searchParams.get("page")??1);
       const perPage=Number(url.searchParams.get("perPage")??50);
       const dateFrom=url.searchParams.get("dateFrom")??undefined;
