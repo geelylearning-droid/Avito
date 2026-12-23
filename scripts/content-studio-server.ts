@@ -80,7 +80,7 @@ import { PostgresAvitoWebhookInboxStore } from "../src/infrastructure/db/postgre
 import { loadAvitoConversationCryptoConfig } from "../src/application/ingestion/avito-conversation-crypto-config.js";
 import { readAvitoConversationPage } from "../src/application/ingestion/avito-conversation-query.js";
 import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
-import { handleAvitoWebhookIngress, type AvitoWebhookIngressConfig } from "../src/integrations/avito/webhook-ingress.js";
+import { assertAvitoWebhookSecretStrength, handleAvitoWebhookIngress, type AvitoWebhookIngressConfig } from "../src/integrations/avito/webhook-ingress.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
 const isLoopbackHost = host === "127.0.0.1" || host === "::1" || host === "localhost";
@@ -101,6 +101,7 @@ let avitoWebhookIngressConfig: AvitoWebhookIngressConfig | undefined;
 const avitoWebhookInboxStore = pool ? new PostgresAvitoWebhookInboxStore(pool) : undefined;
 const avitoConversationStore = pool ? new PostgresAvitoConversationStore(pool) : undefined;
 if (avitoWebhookSecret) {
+  assertAvitoWebhookSecretStrength(avitoWebhookSecret);
   const crypto = loadAvitoConversationCryptoConfig(process.env);
   if (!pool || !avitoWebhookInboxStore) {
     throw new Error("AVITO_WEBHOOK_SECRET requires DATABASE_URL; webhook deliveries must be durable before acknowledgement");
