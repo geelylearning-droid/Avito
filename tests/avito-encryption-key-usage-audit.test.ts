@@ -24,6 +24,6 @@ test("encryption key usage audit reports aggregate version counts only", async (
   assert.match(capturedSql, /encryption_key_version/);
   assert.match(capturedSql, /<missing>/);
   assert.doesNotMatch(capturedSql, /provider_chat_id_ciphertext|provider_message_id_ciphertext|payload_ciphertext|avito_account_id/i);
-  assert.match(capturedSql, /COUNT\\(\\*\\)::text/);
+  assert.ok(capturedSql.includes("COUNT(*)::text"));
   assert.match(capturedSql, /GROUP BY/);
 });
