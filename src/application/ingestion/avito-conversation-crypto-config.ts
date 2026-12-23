@@ -2,6 +2,8 @@ export interface AvitoConversationCryptoConfig {
   hmacKey: string;
   encryptionKey: Buffer;
   encryptionKeyVersion: string;
+  /** Active key first, followed by retained historical keys for decryption. */
+  encryptionKeys: ReadonlyMap<string, Buffer>;
 }
 
 /**
@@ -29,5 +31,29 @@ export function loadAvitoConversationCryptoConfig(
   if (Buffer.from(hmacKey, "utf8").equals(encryptionKey)) {
     throw new Error("Avito conversation HMAC and encryption keys must be different");
   }
-  return { hmacKey, encryptionKey, encryptionKeyVersion };
+
+  const encryptionKeys = new Map<string, Buffer>([[encryptionKeyVersion, encryptionKey]]);
+  const previousKeysRaw = env.AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS?.trim();
+  if (previousKeysRaw) {
+    let previousKeys: unknown;
+    try { previousKeys = JSON.parse(previousKeysRaw) as unknown; }
+    catch { throw new Error("AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS must be a JSON object of key versions to Base64 keys"); }
+    if (!previousKeys || typeof previousKeys !== "object" || Array.isArray(previousKeys)) {
+      throw new Error("AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS must be a JSON object");
+    }
+    for (const [version, encoded] of Object.entries(previousKeys)) {
+      if (!/^[A-Za-z0-9._-]{1,64}$/.test(version) || version === encryptionKeyVersion || typeof encoded !== "string" || !encoded.trim()) {
+        throw new Error("Previous Avito encryption key entry is invalid or duplicates the active version");
+      }
+      const key = Buffer.from(encoded, "base64");
+      if (key.length !== 32 || key.toString("base64").replace(/=+$/, "") !== encoded.replace(/=+$/, "")) {
+        throw new Error("Every previous Avito encryption key must be canonical Base64 for exactly 32 bytes");
+      }
+      if (key.equals(Buffer.from(hmacKey, "utf8")) || [...encryptionKeys.values()].some(existing => existing.equals(key))) {
+        throw new Error("Avito encryption keys must be distinct from the HMAC key and each other");
+      }
+      encryptionKeys.set(version, key);
+    }
+  }
+  return { hmacKey, encryptionKey, encryptionKeyVersion, encryptionKeys };
 }
