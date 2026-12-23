@@ -48,6 +48,7 @@ import { buildPromotionDoseLearningReport } from "../src/application/experiments
 import { loadAvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 import { AvitoMcpVasPriceSource } from "../src/integrations/avito/mcp-vas-price-source.js";
+import { AvitoMcpAutoloadSchemaSource } from "../src/integrations/avito/mcp-autoload-schema-source.js";
 import { startAvitoMcpReadRuntime, type AvitoMcpReadRuntime } from "../src/integrations/avito/mcp-read-runtime.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
 import { isValidBasicAuth, requiresContentStudioAuth } from "../src/integrations/content-studio/basic-auth.js";
@@ -140,11 +141,15 @@ let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
 try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Retained for CPX until that read path is migrated. */ }
 let avitoMcpRuntime: AvitoMcpReadRuntime | undefined;
 let avitoMcpVasPriceSource: AvitoMcpVasPriceSource | undefined;
+let avitoMcpAutoloadSchemaSource: AvitoMcpAutoloadSchemaSource | undefined;
 const avitoMcpRuntimeReady = startAvitoMcpReadRuntime()
   .then((runtime) => {
     avitoMcpRuntime = runtime;
     if (runtime) {
       avitoMcpVasPriceSource = new AvitoMcpVasPriceSource(runtime.client);
+      if (runtime.availableTools.includes("autoload_user_docs_tree") && runtime.availableTools.includes("autoload_user_docs_node_fields")) {
+        avitoMcpAutoloadSchemaSource = new AvitoMcpAutoloadSchemaSource(runtime.client);
+      }
       process.stdout.write("Avito MCP read-only runtime: ready\n");
     }
   })
@@ -3151,6 +3156,41 @@ const server = createServer(async (req, res) => {
       const versionId = await contentStore.updateVersion(updateMatch[1]!, raw.title.trim(), raw.description.trim());
       if (!versionId) { sendJson(res, 404, { error: "Версия не найдена" }); return; }
       sendJson(res, 200, { saved: true, versionId, complianceStatus: "REVIEW", historyPreserved: true }); return;
+    }
+
+    if (req.method === "GET" && req.url === "/api/avito/autoload/category-tree") {
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpAutoloadSchemaSource) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload category metadata tools are unavailable"});
+        return;
+      }
+      try {
+        const categories=await avitoMcpAutoloadSchemaSource.autoloadCategoryTree();
+        sendJson(res,200,{categories,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito Autoload category tree is temporarily unavailable"});
+      }
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/avito/autoload/category-fields") {
+      const raw=await readBody(req,5_000);
+      if (!isObject(raw)||!Array.isArray(raw.categoryPath)||raw.categoryPath.length<1||raw.categoryPath.length>10||
+          raw.categoryPath.some((part:unknown)=>typeof part!=="string"||!part.trim()||part.length>120)) {
+        sendJson(res,400,{status:"ERROR",error:"Укажите точный путь категории: массив из 1–10 названий"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpAutoloadSchemaSource) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload category metadata tools are unavailable"});
+        return;
+      }
+      try {
+        const result=await avitoMcpAutoloadSchemaSource.autoloadCategoryFieldsByPath(raw.categoryPath as string[]);
+        sendJson(res,200,{...result,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito Autoload category fields are unavailable for the requested exact path"});
+      }
+      return;
     }
 
     if (req.method === "GET" && req.url === "/api/promotion-intelligence/listings") {
