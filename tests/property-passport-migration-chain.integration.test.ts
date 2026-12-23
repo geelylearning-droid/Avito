@@ -1909,7 +1909,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             "the owner-selected complex presentation must flow to every explicitly applicable lot");
           assert.equal(batchOffer?.[0]?.title, "Подробная презентация ЖК");
           assert.equal(batchOffer?.[0]?.deliverableSummary, "Планировки, инфраструктура и условия покупки");
-          assert.equal(batchOffer?.[0]?.operationalEvidence?.passportVersionId, batchPassportVersion.id);
+          assert.equal(batchOffer?.[0]?.operationalEvidence?.passportVersionId, approvedBatchPassport.version.id);
           assert.equal(batchOffer?.[0]?.operationalEvidence?.passportVersion, 10);
           assert.equal(batchOffer?.[0]?.operationalEvidence?.passportArtifactId, offerArtifact.id);
         }
