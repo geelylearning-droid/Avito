@@ -40,7 +40,7 @@ The command is deliberately fail-closed. It exits unless `AVITO_CONVERSATION_WOR
 | `AVITO_WEBHOOK_WORKER_CONCURRENCY` | 3 | 1–20 |
 | `AVITO_WEBHOOK_POLL_INTERVAL_MS` | 5000 | 250–300000 |
 
-Conversation refresh uses a PostgreSQL advisory lock per account/conversation. Keep concurrency modest: each active conversation refresh holds one checked-out database connection while reading the provider history. The pool is sized to at least concurrency + one connection.
+The effective claim batch is `min(AVITO_WEBHOOK_WORKER_BATCH_SIZE, AVITO_WEBHOOK_WORKER_CONCURRENCY)`: the worker claims no more events than it can process concurrently, so leases are not held while waiting in an in-process queue. Conversation refresh uses a PostgreSQL advisory lock per account/conversation. Keep concurrency modest: each active conversation refresh holds one checked-out database connection while reading the provider history. The pool is sized to at least concurrency + one connection.
 
 ## Web service environment
 
