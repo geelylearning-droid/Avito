@@ -87,6 +87,24 @@ test("re-import resolves existing lots by stable external key and updates owner-
   assert.equal(areaFacts.find((fact) => fact.status === "STALE")?.normalizedValue, 45);
 });
 
+test("re-import identifies only apartments with semantic fact changes", () => {
+  const first = run("building,unit,external_id,area,price\\nA,101,developer-1,45,10000000\\nA,102,developer-2,50,11000000");
+  const firstId = first.passport.lots.find((lot) => lot.unitReference === "101")!.id;
+  const secondId = first.passport.lots.find((lot) => lot.unitReference === "102")!.id;
+  const second = run("building,unit,external_id,area,price,comment\\nA,101,developer-1,45,10000000,same\\nA,102,developer-2,52,11000000,changed", first.passport);
+
+  assert.deepEqual(second.changedLotIds, [secondId]);
+  assert.deepEqual(second.unchangedLotIds, [firstId]);
+  assert.equal(second.updatedLots, 1);
+  assert.equal(second.unchangedLots, 1);
+  const firstLotArea = second.passport.facts.filter((fact) => fact.subjectId === firstId && fact.factKey === "lot.total_area");
+  const secondLotArea = second.passport.facts.filter((fact) => fact.subjectId === secondId && fact.factKey === "lot.total_area");
+  assert.equal(firstLotArea.length, 1);
+  assert.equal(firstLotArea[0]?.status, "OPERATOR_CONFIRMED");
+  assert.equal(secondLotArea.filter((fact) => fact.status === "STALE").length, 1);
+  assert.equal(secondLotArea.find((fact) => fact.status === "OPERATOR_CONFIRMED")?.normalizedValue, 52);
+});
+
 test("identical file hash is idempotent and does not append another artifact", () => {
   const first = run("building,unit\nA,1");
   const second = run("building,unit\nA,1", first.passport);
