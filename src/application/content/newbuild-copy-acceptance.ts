@@ -149,7 +149,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const description = content.description;
   // Treat the first visible sentence as the hook. A primary-need fact hidden
   // in sentence two must not validate a first line led by a secondary feature.
-  const opening = (description.split(/(?<=[.!?])\\s+|\\n+/u).map((sentence) => sentence.trim()).find(Boolean) ?? description).slice(0, 200);
+  const opening = (description.split(/(?<=[.!?])\s+|\n+/u).map((sentence) => sentence.trim()).find(Boolean) ?? description).slice(0, 200);
   const blockers: string[] = [];
   const questions: string[] = [];
   const required = new Map(REQUIRED_FIELDS.map((field) => {
