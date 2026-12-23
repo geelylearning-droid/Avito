@@ -43,18 +43,18 @@ export function validateContent(
     const number = normalizedNumber(value);
     return !!number && body.replace(",", ".").includes(number);
   };
-  const semanticRequirements: Array<[string, string[]]> = [
-    ["rooms", ["комнат", "комн."]],
-    ["areaM2", ["м²", "кв. м", "площад"]],
-    ["floor", ["этаж"]],
-    ["complex", ["жилой комплекс", "жк "]],
-    ["address", ["адрес", "улиц", "проспект"]],
-    ["transport", ["метро", "остановк", "транспорт"]],
-    ["view", ["вид из окна", "вид на "]],
-    ["renovation", ["ремонт", "отделк"]],
+  const semanticRequirements: Array<[string, string[], string[]]> = [
+    ["rooms", ["rooms"], ["комнат", "комн."]],
+    ["areaM2", ["areaM2"], ["м²", "кв. м", "площад"]],
+    ["floor", ["floor"], ["этаж"]],
+    ["complex", ["complex"], ["жилой комплекс", "жк "]],
+    ["address", ["address"], ["адрес", "улиц", "проспект"]],
+    ["transport", ["transport"], ["метро", "остановк", "транспорт"]],
+    ["view", ["view"], ["вид из окна", "вид на "]],
+    ["renovation", ["renovation", "finishMaterial", "finishComposition", "finishDetails"], ["ремонт", "отделк"]],
   ];
-  for (const [key, terms] of semanticRequirements) {
-    if (trustedKeys.has(key) && claimedKeys.has(key)) continue;
+  for (const [key, factKeys, terms] of semanticRequirements) {
+    if (factKeys.some((factKey) => trustedKeys.has(factKey) && claimedKeys.has(factKey))) continue;
     if (terms.some((term) => content.title.toLowerCase().includes(term) || content.description.toLowerCase().includes(term))) {
       issues.push(`ungrounded_semantic_claim:${key}`);
     }
