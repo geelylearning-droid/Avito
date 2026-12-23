@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadAvitoConversationCryptoConfig } from "../src/application/ingestion/avito-conversation-crypto-config.js";
+import { decryptAvitoValue, encryptAvitoValue } from "../src/application/ingestion/avito-conversation-storage.js";
 
 const encryptionKey = Buffer.from("0123456789abcdef0123456789abcdef", "utf8");
 
@@ -32,4 +33,35 @@ test("fails closed when keys are absent, weak, malformed or reused", () => {
     AVITO_CONVERSATION_ENCRYPTION_KEY: encryptionKey.toString("base64"),
     AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION: "v1",
   }), /must be different/);
+});
+
+test("established BASE64 environment name survives a fresh runtime restart", () => {
+  const env = {
+    AVITO_CONVERSATION_HMAC_KEY: "separate-hmac-key-material-at-least-32-bytes",
+    AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64: encryptionKey.toString("base64"),
+    AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION: "v1",
+  };
+  const firstProcessConfig = loadAvitoConversationCryptoConfig(env);
+  const stored = encryptAvitoValue(
+    "Synthetic buyer message",
+    firstProcessConfig.encryptionKey,
+    firstProcessConfig.encryptionKeyVersion,
+    "conversation:restart:message:1",
+  );
+  // A new process loads fresh environment state; it must decrypt existing rows.
+  const restartedProcessConfig = loadAvitoConversationCryptoConfig({ ...env });
+  assert.equal(restartedProcessConfig.encryptionKeyVersion, stored.keyVersion);
+  assert.equal(
+    decryptAvitoValue(stored, restartedProcessConfig.encryptionKey, "conversation:restart:message:1"),
+    "Synthetic buyer message",
+  );
+});
+
+test("supports the concise encryption key alias and defaults the initial key version", () => {
+  const config = loadAvitoConversationCryptoConfig({
+    AVITO_CONVERSATION_HMAC_KEY: "separate-hmac-key-material-at-least-32-bytes",
+    AVITO_CONVERSATION_ENCRYPTION_KEY: encryptionKey.toString("base64"),
+  });
+  assert.equal(config.encryptionKeyVersion, "v1");
+  assert.deepEqual(config.encryptionKey, encryptionKey);
 });
