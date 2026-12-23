@@ -403,3 +403,6 @@ Next gates, in order:
 Overlap-based incremental polling is implemented; the provider's 1000-offset history cap remains explicitly PARTIAL. No live Avito account call, CRM operation, outbound message, OpenAI API request, deployment or publication is part of this infrastructure milestone.
 
 No live Avito account call, CRM operation, outbound message, OpenAI API request, deployment or publication is part of this infrastructure milestone.
+
+
+**Encryption-key rotation groundwork — 2026-12-23:** runtime crypto configuration now accepts an active AES-256-GCM key plus a versioned historical keyring (AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS). The bounded conversation reader selects the exact key version recorded on each encrypted message and fails closed if that version is unavailable. Tests cover old/new key decryption and malformed, duplicate, weak or reused key entries. This is multi-version decryption support only: automated re-encryption/backfill, chat/message identifier envelope rotation, retention policy and deletion jobs remain unimplemented. Never retire an old key until all ciphertext using its version has been re-encrypted and a database audit confirms zero remaining rows.
