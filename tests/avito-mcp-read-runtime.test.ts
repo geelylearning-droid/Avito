@@ -53,3 +53,27 @@ test("Avito MCP runtime validates only the capabilities required by the calling 
     /missing required read tools: items_post_item_analytics/,
   );
 });
+
+test("Avito MCP runtime can serve the HTTP preview through an explicit offline test fixture", async () => {
+  const runtime = await startAvitoMcpReadRuntime({
+    NODE_ENV: "test",
+    CONTENT_STUDIO_TEST_AVITO_MCP_FIXTURE: "1",
+  });
+  assert.ok(runtime);
+  try {
+    assert.ok(runtime.availableTools.includes("autoload_user_docs_tree"));
+    assert.ok(runtime.availableTools.includes("autoload_user_docs_node_fields"));
+    const tree = await runtime.client.autoloadCategoryTree() as {
+      categories: Array<{ name: string; slug: string }>;
+    };
+    assert.equal(tree.categories[0]?.name, "Недвижимость");
+    const fields = await runtime.client.autoloadCategoryFields("sale-flats") as {
+      node: { name: string; slug: string };
+      fields: Array<{ tag: string }>;
+    };
+    assert.equal(fields.node.slug, "sale-flats");
+    assert.ok(fields.fields.some((field) => field.tag === "Title"));
+  } finally {
+    await runtime.close();
+  }
+});

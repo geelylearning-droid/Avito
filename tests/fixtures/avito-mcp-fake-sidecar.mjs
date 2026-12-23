@@ -52,7 +52,17 @@ lines.on("line", (line) => {
         content: [{ type: "text", text: "Fictional category fields" }],
         structuredContent: {
           node: { name: "Продажа квартир", slug: message.params?.arguments?.node_slug },
-          fields: [{ tag: "Title", feed_format: ["xml"], content: [{ field_type: "input", data_type: "string", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] }],
+                    fields: [
+            { tag: "Title", feed_format: ["xml"], content: [{ field_type: "input", data_type: "string", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] },
+            { tag: "Description", feed_format: ["xml"], content: [{ field_type: "input", data_type: "string", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] },
+            { tag: "City", feed_format: ["xml"], content: [{ field_type: "input", data_type: "string", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] },
+            { tag: "NewDevelopmentName", feed_format: ["xml"], content: [{ field_type: "input", data_type: "string", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] },
+            { tag: "Price", feed_format: ["xml"], content: [{ field_type: "input", data_type: "integer", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] },
+            { tag: "Square", feed_format: ["xml"], content: [{ field_type: "input", data_type: "float", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] },
+            { tag: "Rooms", feed_format: ["xml"], content: [{ field_type: "input", data_type: "integer", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] },
+            { tag: "Floor", feed_format: ["xml"], content: [{ field_type: "input", data_type: "integer", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] },
+            { tag: "Floors", feed_format: ["xml"], content: [{ field_type: "input", data_type: "integer", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] },
+          ],
         },
       });
     } else if (message.params?.name === "items_get_items_info") {

@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { AvitoMcpReadClient } from "./mcp-read-client.js";
 import { AvitoMcpSidecar, type AvitoMcpReadTool } from "./mcp-sidecar.js";
 
@@ -27,15 +28,16 @@ export async function startAvitoMcpReadRuntime(
   env: Record<string, string | undefined> = process.env,
   options: { requiredTools?: readonly AvitoMcpReadTool[] } = {},
 ): Promise<AvitoMcpReadRuntime | undefined> {
+  const fixtureMode = env.CONTENT_STUDIO_TEST_AVITO_MCP_FIXTURE === "1" && env.NODE_ENV !== "production";
   const clientId = env.AVITO_CLIENT_ID?.trim();
   const clientSecret = env.AVITO_CLIENT_SECRET?.trim();
-  if (!clientId && !clientSecret) return undefined;
-  if (!clientId || !clientSecret) {
+  if (!fixtureMode && !clientId && !clientSecret) return undefined;
+  if (!fixtureMode && (!clientId || !clientSecret)) {
     throw new Error("AVITO_CLIENT_ID and AVITO_CLIENT_SECRET must be configured together");
   }
 
   const profileId = env.AVITO_PROFILE_ID?.trim() || env.AVITO_USER_ID?.trim();
-  if (!profileId || !/^\d+$/.test(profileId) || Number(profileId) <= 0) {
+  if (!fixtureMode && (!profileId || !/^\d+$/.test(profileId) || Number(profileId) <= 0)) {
     throw new Error("AVITO_PROFILE_ID (or AVITO_USER_ID) must be a positive numeric Avito profile id for MCP");
   }
 
@@ -45,16 +47,20 @@ export async function startAvitoMcpReadRuntime(
   }
 
   const require = createRequire(import.meta.url);
-  const entry = require.resolve("avito-mcp");
+  const entry = fixtureMode ? undefined : require.resolve("avito-mcp");
   const sidecar = new AvitoMcpSidecar({
     command: process.execPath,
-    args: [entry],
+    args: fixtureMode
+      ? [resolve(process.cwd(), "tests/fixtures/avito-mcp-fake-sidecar.mjs")]
+      : [entry!],
     requestTimeoutMs: timeoutMs,
-    env: {
-      Client_id: clientId,
-      Client_secret: clientSecret,
-      Profile_id: profileId,
-    },
+    ...(fixtureMode ? {} : {
+      env: {
+        Client_id: clientId!,
+        Client_secret: clientSecret!,
+        Profile_id: profileId!,
+      },
+    }),
   });
 
   try {

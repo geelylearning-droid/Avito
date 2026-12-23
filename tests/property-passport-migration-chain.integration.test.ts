@@ -780,6 +780,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           PORT: String(port),
           OPENAI_API_KEY: "",
           CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE: "1",
+          CONTENT_STUDIO_TEST_AVITO_MCP_FIXTURE: "1",
           CONTENT_STUDIO_TEST_DROP_COMMIT_ACK_AFTER_VERSION_INSERT: "2",
         },
         stdio: ["ignore", "pipe", "pipe"],
@@ -1929,6 +1930,42 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           assert.equal(batchOffer?.[0]?.operationalEvidence?.passportArtifactId, offerArtifact.id);
         }
 
+        const xmlPreviewResponse = await fetch(studioUrl + "/api/avito/autoload/preview/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            batchId: batchStart.batchId,
+            categoryPath: ["Недвижимость", "Квартиры", "Продажа квартир"],
+          }),
+        });
+        assert.equal(xmlPreviewResponse.status, 200);
+        const xmlPreview = await xmlPreviewResponse.json() as {
+          complete: boolean;
+          valid: boolean;
+          published: boolean;
+          readOnly: boolean;
+          requestedCount: number;
+          generatedCount: number;
+          recordsValidated: number;
+          xml?: string;
+          errors: Array<{ code: string; lotId?: string }>;
+          warnings: Array<{ code: string; lotId?: string }>;
+        };
+        assert.equal(xmlPreview.readOnly, true);
+        assert.equal(xmlPreview.published, false);
+        assert.equal(xmlPreview.requestedCount, 2);
+        assert.equal(xmlPreview.generatedCount, 2);
+        assert.equal(xmlPreview.recordsValidated, 2,
+          JSON.stringify({ errors: xmlPreview.errors, warnings: xmlPreview.warnings }));
+        assert.equal(xmlPreview.valid, true,
+          JSON.stringify({ errors: xmlPreview.errors, warnings: xmlPreview.warnings }));
+        assert.equal(xmlPreview.complete, true,
+          JSON.stringify({ errors: xmlPreview.errors, warnings: xmlPreview.warnings }));
+        assert.match(xmlPreview.xml ?? "", /<Ad>/);
+        assert.match(xmlPreview.xml ?? "", /<Title>/);
+        assert.match(xmlPreview.xml ?? "", new RegExp(lotOneId));
+        assert.match(xmlPreview.xml ?? "", new RegExp(lotTwoId));
+
         // Restart the actual Content Studio process against the same disposable
         // PostgreSQL database. A fresh process must recover the edited version,
         // its exact passport-backed presentation and Avito export characteristics.
@@ -1944,6 +1981,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             PORT: String(restartedPort),
             OPENAI_API_KEY: "",
             CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE: "1",
+          CONTENT_STUDIO_TEST_AVITO_MCP_FIXTURE: "1",
           },
           stdio: ["ignore", "pipe", "pipe"],
         });
