@@ -60,6 +60,19 @@ The web service also needs `DATABASE_URL`, `AVITO_CONVERSATION_HMAC_KEY`, `AVITO
 - Logs contain batch counters and bounded error codes only. Do not add buyer names, chat IDs, message text, webhook payloads, or credentials to logs.
 - CRM identity remains unresolved. This worker does not create CRM contacts, infer person identity, or write CRM pipeline events.
 
+## Operator read API
+
+The Content Studio web process exposes two authenticated, read-only endpoints over the persisted conversation store:
+
+- `GET /api/avito/conversations?limit=50&offset=0` — account-scoped conversation summaries.
+- `GET /api/avito/conversations/:conversationId/messages?limit=50&offset=0` — one conversation's bounded message page, decrypted inside the application boundary.
+
+Both endpoints require `DATABASE_URL` and a positive `AVITO_USER_ID`. Message reads additionally require the same conversation encryption configuration as the worker, including `AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS` when older rows still use historical key versions. The web server's existing Content Studio Basic Auth gate protects these routes; production/public deployments already fail startup without a sufficiently long `CONTENT_STUDIO_ACCESS_PASSWORD`.
+
+The message route resolves the conversation with both the configured account ID and internal conversation ID before reading message rows. A conversation belonging to another account is returned as not found. Responses omit provider chat IDs, provider message IDs, participant identities, and raw reference hashes. They include only the internal conversation ID, listing association, timestamps, completeness flag, message direction/type/time, safe metadata, and decrypted message content. Pagination is limited to 100 records per request. Reads do not mark chats as read and do not call Avito.
+
+These are API endpoints, not yet a finished operator chat interface. They provide the account-scoped read contract needed by a later UI and CRM bridge without coupling either to the unfinished CRM schema.
+
 ## Deployment checklist
 
 1. Apply migrations through the normal application migration step before starting either service.
