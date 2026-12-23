@@ -37,7 +37,7 @@ class MemoryConversationStore {
   async saveConversation(record:AvitoConversationRecord):Promise<void>{
     const existing=this.conversations.get(record.id);
     this.conversations.set(record.id,existing
-      ? {...existing,...record,historyComplete:record.historyComplete===undefined?existing.historyComplete:existing.historyComplete!==false&&record.historyComplete}
+      ? {...existing,...record,historyComplete:record.historyComplete===undefined?existing.historyComplete:record.historyComplete}
       : {...record,historyComplete:record.historyComplete??false});
   }
   async saveMessage(record:AvitoConversationMessageRecord):Promise<"INSERTED"|"ALREADY_EXISTS">{
