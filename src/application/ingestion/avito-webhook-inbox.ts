@@ -187,7 +187,8 @@ export class AvitoWebhookInboxWorker {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.owner)||
         !Number.isSafeInteger(input.limit)||input.limit<1||input.limit>100||
         !Number.isSafeInteger(leaseMs)||leaseMs<1_000||
-        !Number.isSafeInteger(concurrency)||concurrency<1||concurrency>20||\n        (this.options.avitoAccountId!==undefined&&(!Number.isSafeInteger(this.options.avitoAccountId)||this.options.avitoAccountId<=0))) {
+        !Number.isSafeInteger(concurrency)||concurrency<1||concurrency>20||
+        (this.options.avitoAccountId!==undefined&&(!Number.isSafeInteger(this.options.avitoAccountId)||this.options.avitoAccountId<=0))) {
       throw new Error("Avito webhook worker configuration is invalid");
     }
     const claimedAt=now().toISOString();
