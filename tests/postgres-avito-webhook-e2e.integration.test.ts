@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spawn } from "node:child_process";
+import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
 import { PostgresAvitoWebhookInboxStore } from "../src/infrastructure/db/postgres-avito-webhook-inbox-store.js";
+import { handleAvitoWebhookIngress } from "../src/integrations/avito/webhook-ingress.js";
 import { AvitoWebhookConversationHandler } from "../src/application/ingestion/avito-webhook-conversation-handler.js";
 import {
   AvitoWebhookInboxWorker,
@@ -68,11 +70,36 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
       const inboxStore=new PostgresAvitoWebhookInboxStore(pool);
       const conversationStore=new PostgresAvitoConversationStore(pool);
       const event=normalizeAvitoWebhookEvent(rawWebhook,cryptoConfig,new Date(nowMs).toISOString())!;
-      assert.equal(await inboxStore.accept(event),"ACCEPTED");
-      assert.equal(await inboxStore.accept(event),"DUPLICATE",
-        "a repeated provider delivery must not create a second durable inbox row");
+      const ingressConfig={
+        secret:"synthetic-webhook-path-secret",
+        path:"/avito/webhook",
+        crypto:cryptoConfig,
+      };
+      const server=createServer((req,res)=>{
+        void handleAvitoWebhookIngress(req,res,ingressConfig,inboxStore).then(handled=>{
+          if(!handled&&!res.headersSent)res.writeHead(404).end();
+        }).catch(()=>{
+          if(!res.headersSent)res.writeHead(500).end();
+        });
+      });
+      await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve));
+      const address=server.address();
+      assert.ok(address&&typeof address==="object","HTTP ingress must bind an ephemeral localhost port");
+      const webhookUrl="http://127.0.0.1:"+address.port+"/avito/webhook/"+ingressConfig.secret;
+      try {
+        const firstDelivery=await fetch(webhookUrl,{
+          method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(rawWebhook),
+        });
+        assert.equal(firstDelivery.status,200,"valid webhook must be acknowledged after durable inbox commit");
+        const duplicateDelivery=await fetch(webhookUrl,{
+          method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(rawWebhook),
+        });
+        assert.equal(duplicateDelivery.status,200,"duplicate provider delivery remains safely acknowledged");
+      } finally {
+        await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+      }
       const inboxRows=await pool.query("SELECT id,status,attempts FROM avito_webhook_inbox");
-      assert.equal(inboxRows.rowCount,1);
+      assert.equal(inboxRows.rowCount,1,"HTTP ingress must persist one deduplicated inbox event");
 
       let clientCalls=0;
       const handler=new AvitoWebhookConversationHandler({
