@@ -306,3 +306,47 @@ test("allows the prior approved passport while a newer draft remains unapproved"
   });
   assert.equal(result.complete, true, JSON.stringify({ errors: result.errors, warnings: result.warnings }));
 });
+
+test("exports the edited batch version only after its own fresh review is READY", () => {
+  const checkpoint = [{ lotId: "lot-1", status: "GENERATED" as const, contentVersionIds: ["edited-version"] }];
+  const editedDraft = {
+    id: "edited-version",
+    title: "Обновлённый заголовок",
+    description: "Обновлённый текст. Подробная презентация — по запросу.",
+  };
+  const blocked = buildAvitoNewBuildBatchXmlFeed({
+    passport: passport(),
+    latestApprovedPassportVersion: 1,
+    checkpoints: checkpoint,
+    contentVersions: [{
+      ...editedDraft,
+      complianceStatus: "REVIEW" as const,
+    }],
+    category: "Квартиры",
+    fields,
+    configuredValues: { OperationType: "Продам" },
+    asOf,
+  });
+  assert.equal(blocked.complete, false);
+  assert.equal(blocked.xml, undefined);
+  assert.ok(blocked.errors.some(issue => issue.code === "CONTENT_COMPLIANCE_NOT_PASSED"));
+
+  const reviewed = buildAvitoNewBuildBatchXmlFeed({
+    passport: passport(),
+    latestApprovedPassportVersion: 1,
+    checkpoints: checkpoint,
+    contentVersions: [{
+      ...editedDraft,
+      complianceStatus: "PASSED" as const,
+      newBuildAcceptance: { status: "READY" },
+    }],
+    category: "Квартиры",
+    fields,
+    configuredValues: { OperationType: "Продам" },
+    asOf,
+  });
+  assert.equal(reviewed.complete, true, JSON.stringify({ errors: reviewed.errors, warnings: reviewed.warnings }));
+  assert.match(reviewed.xml ?? "", /<Title>Обновлённый заголовок<\\/Title>/);
+  assert.match(reviewed.xml ?? "", /Обновлённый текст/);
+  assert.doesNotMatch(reviewed.xml ?? "", /Исходный заголовок/);
+});
