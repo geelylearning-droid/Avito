@@ -154,7 +154,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 .result input,.result textarea{width:100%;border:1px solid #e5e8e1;border-radius:9px;padding:11px 12px;font:inherit;font-size:14px;margin-bottom:9px}.result input{font-weight:750;font-size:16px}.result textarea{min-height:155px;line-height:1.55;resize:vertical}.issues{font-size:12px;color:#866326;margin:2px 0 12px;padding-left:17px}.result-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}.copy{background:#edf1e9;color:#344a35}.facts{font-size:11px;color:#899087;margin-top:12px}.notice{display:none;padding:12px 14px;background:#fff1dc;border-radius:10px;color:#805b1b;font-size:13px;margin-bottom:14px}.photo-panel{margin-top:18px;background:#fff;border:1px solid #e7e9e3;border-radius:18px;padding:20px}.advanced-tools{margin:0 0 20px}.advanced-tools>summary{cursor:pointer;font-size:15px;font-weight:750;color:#354634;list-style:none}.advanced-tools>summary::-webkit-details-marker{display:none}.advanced-tools>summary:after{content:"＋";float:right;color:#71816b}.advanced-tools[open]>summary:after{content:"−"}.advanced-tools-content>.photo-panel{margin:0 0 16px}.advanced-tools-content>.photo-panel:last-child{margin-bottom:0}.manual-fallback{margin:18px 0}.manual-fallback>summary{cursor:pointer;font-size:15px;font-weight:750;color:#354634;list-style:none}.manual-fallback>summary::-webkit-details-marker{display:none}.manual-fallback>summary:after{content:"＋";float:right;color:#71816b}.manual-fallback[open]>summary:after{content:"−"}.photo-panel h2{font-size:17px;margin:0 0 8px}.photo-panel p{font-size:12px;color:#737b70;line-height:1.5}.photo-upload{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}.photo-upload input{max-width:100%;font-size:13px}.photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}.photo-card{border:1px solid #e5e8e1;border-radius:12px;padding:12px;min-width:0}.photo-card img{width:100%;height:150px;object-fit:cover;border-radius:8px;background:#f1f2ef}.photo-card strong{display:block;font-size:13px;margin:10px 0 6px;overflow-wrap:anywhere}.photo-score{font-size:12px;color:#52694e;font-weight:700}.photo-feedback{font-size:12px;line-height:1.5;color:#5f665d}.analytics-panel{margin:22px 0;background:#fff;border:1px solid #e7e9e3;border-radius:18px;padding:20px}.analytics-panel>summary{cursor:pointer;font-weight:800;font-size:17px;color:#354634;list-style:none}.analytics-panel>summary::-webkit-details-marker{display:none}.analytics-panel>summary:after{content:"＋";float:right;color:#71816b}.analytics-panel[open]>summary:after{content:"−"}.analytics-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}.analytics-kpi{border:1px solid #e7e9e3;border-radius:12px;padding:13px}.analytics-kpi strong{display:block;font-size:22px;letter-spacing:-.03em}.analytics-kpi span{font-size:11px;color:#737b70}.analytics-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.analytics-filters .field{margin:0}.analytics-actions{display:flex;gap:8px;align-items:center;margin-top:14px}.analytics-result{margin-top:16px;border-top:1px solid #edf0e9;padding-top:14px}.analytics-signal{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #edf0e9}.analytics-signal:last-child{border-bottom:0}.analytics-signal small{display:block;color:#737b70;font-size:11px;margin-top:4px}.analytics-delta{font-weight:800;font-variant-numeric:tabular-nums}.analytics-note{font-size:12px;color:#737b70;line-height:1.55;background:#f7f8f5;border-radius:10px;padding:12px;margin-top:14px}.analytics-error{color:#a33d35;font-size:13px;margin-top:12px}.analytics-listing{border:1px solid #e7e9e3;border-radius:12px;padding:13px;margin:10px 0}.analytics-listing-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.analytics-listing-head span{font-size:12px;font-weight:700;color:#66785f}.analytics-listing-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0;font-size:12px;color:#687066}.analytics-listing p{font-size:13px;margin:8px 0}.analytics-listing small{font-size:12px;color:#687066;line-height:1.5}@media(max-width:850px){.analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.analytics-grid,.analytics-filters{grid-template-columns:1fr}}
 @media(max-width:850px){.layout{grid-template-columns:1fr}.panel{position:static}.shell{padding:22px 14px 50px}h1{font-size:28px}header{margin-bottom:24px}}
 </style></head><body><main class="shell">
-<header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header>
+<header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div style="display:flex;gap:14px;align-items:center"><a href="/conversations" style="color:#405a43;text-decoration:none;font-size:13px;font-weight:700">Переписки</a><div class="status">Черновики · без публикации</div></div></header>
 <section id="agent-profile-panel" class="photo-panel" style="margin:0 0 16px">
   <h2>Профиль ответственного агента</h2>
   <p>Заполните один раз. Имя и ответственность будут автоматически использоваться в объявлениях. Не указывайте телефон и личные контакты.</p>
@@ -2166,6 +2166,87 @@ if(analyticsForm){
 }
 </script></body></html>`;
 
+const avitoConversationsHtml = String.raw`<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Переписки Авито · Content Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#20231f;font:14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:20px 28px;background:#fff;border-bottom:1px solid #e5e8e1}
+a{color:#405a43;text-decoration:none;font-weight:650}.wrap{max-width:1180px;margin:26px auto;padding:0 20px}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.03em}.muted{color:#788075;font-size:12px}
+.layout{display:grid;grid-template-columns:360px 1fr;gap:16px;margin-top:20px;align-items:start}
+.panel{background:#fff;border:1px solid #e5e8e1;border-radius:14px;overflow:hidden}.panel h2{font-size:14px;margin:0;padding:16px;border-bottom:1px solid #edf0e9}
+#list{max-height:72vh;overflow:auto}.chat{display:block;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #edf0e9;border-radius:0;padding:14px 16px;cursor:pointer;color:inherit}.chat:hover,.chat.active{background:#f1f5ee}.chat strong{display:block;margin-bottom:6px}.chat small{display:block;color:#788075;margin-top:5px}
+#messages{padding:16px;min-height:320px;max-height:72vh;overflow:auto}.message{border:1px solid #e6e9e2;border-radius:12px;padding:12px;margin:0 0 10px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere;background:#fafbf9}.message.out{margin-left:auto;background:#edf3e9}.message small{display:block;color:#788075;margin-bottom:7px}.empty{padding:28px;color:#788075;text-align:center}.toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid #edf0e9}.toolbar button{border:1px solid #dfe4da;background:#f7f8f5;border-radius:8px;padding:8px 12px;cursor:pointer}.toolbar button:disabled{opacity:.4;cursor:default}
+.status{padding:10px 14px;background:#edf2e9;border-radius:9px;color:#4b6047;font-size:12px;margin-top:12px}.error{background:#fff0ed;color:#9a4037}
+@media(max-width:760px){header{padding:16px}.wrap{padding:0 12px}.layout{grid-template-columns:1fr}.panel #list{max-height:36vh}#messages{max-height:55vh}.message{max-width:96%}}
+</style></head><body>
+<header><a href="/">← Content Studio</a><strong>Переписки Авито · только чтение</strong></header>
+<main class="wrap"><h1>Переписки с покупателями</h1><div class="muted">История из защищённого хранилища. Сообщения не отправляются, статус прочтения не меняется.</div>
+<div id="status" class="status">Загружаю переписки…</div>
+<div class="layout"><section class="panel"><h2>Диалоги</h2><div id="list"></div><div class="toolbar"><button id="prev">Назад</button><span id="list-page" class="muted">Страница 1</span><button id="next">Далее</button></div></section>
+<section class="panel"><h2 id="conversation-title">Выберите диалог</h2><div id="messages"><div class="empty">Выберите диалог слева, чтобы открыть историю сообщений.</div></div><div class="toolbar"><span id="history-status" class="muted">—</span><button id="more" disabled>Загрузить ещё</button></div></section></div></main>
+<script>
+const statusNode=document.getElementById("status"),listNode=document.getElementById("list"),messagesNode=document.getElementById("messages");
+let listOffset=0,selectedId=null,messageOffset=0,selectedHistoryComplete=false;
+const limit=50;
+function status(text,error=false){statusNode.textContent=text;statusNode.className=error?"status error":"status";}
+function formatDate(value){if(!value)return "Дата неизвестна";const date=new Date(value);return Number.isNaN(date.getTime())?"Дата неизвестна":date.toLocaleString("ru-RU");}
+function addText(parent,tag,className,value){const node=document.createElement(tag);if(className)node.className=className;node.textContent=value;parent.append(node);return node;}
+async function loadList(){
+ status("Загружаю переписки…");
+ try{
+  const response=await fetch("/api/avito/conversations?limit="+limit+"&offset="+listOffset,{credentials:"same-origin"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить переписки");
+  listNode.replaceChildren();
+  for(const chat of data.conversations){
+   const button=document.createElement("button");button.className="chat"+(chat.id===selectedId?" active":"");button.type="button";
+   const title=chat.listingExternalItemId?"Объявление №"+chat.listingExternalItemId:"Диалог Авито";
+   addText(button,"strong","",title);
+   addText(button,"span","muted",formatDate(chat.lastMessageAt||chat.updatedAt||chat.createdAt));
+   addText(button,"small","",chat.historyComplete?"История синхронизирована полностью":"История может быть неполной");
+   button.addEventListener("click",()=>openConversation(chat));listNode.append(button);
+  }
+  if(!data.conversations.length)addText(listNode,"div","empty","Переписок пока нет.");
+  document.getElementById("list-page").textContent="Страница "+(Math.floor(listOffset/limit)+1);
+  document.getElementById("prev").disabled=listOffset===0;
+  document.getElementById("next").disabled=data.conversations.length<limit;
+  status("Загружено диалогов: "+data.conversations.length);
+ }catch(error){status(error instanceof Error?error.message:"Ошибка загрузки",true);}
+}
+async function loadMessages(append=false){
+ if(!selectedId)return;
+ const offset=append?messageOffset:0;
+ try{
+  const response=await fetch("/api/avito/conversations/"+encodeURIComponent(selectedId)+"/messages?limit="+limit+"&offset="+offset,{credentials:"same-origin"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить сообщения");
+  if(!append)messagesNode.replaceChildren();
+  for(const message of data.messages){
+   const card=document.createElement("article");card.className="message "+message.direction;
+   addText(card,"small","",formatDate(message.occurredAt)+" · "+(message.direction==="in"?"Покупатель":"Исходящее"));
+   const content=message.content===undefined?"[Содержимое сообщения не сохранено]":typeof message.content==="string"?message.content:JSON.stringify(message.content,null,2);
+   addText(card,"div","",content);messagesNode.append(card);
+  }
+  messageOffset=offset+data.messages.length;
+  selectedHistoryComplete=data.conversation.historyComplete;
+  document.getElementById("history-status").textContent=selectedHistoryComplete?"Полная история":"История неполная или требует досинхронизации";
+  document.getElementById("more").disabled=data.messages.length<limit;
+  if(!data.messages.length&&!append)addText(messagesNode,"div","empty","В этой переписке пока нет сохранённых сообщений.");
+  status("Сообщения загружены из локального хранилища.");
+ }catch(error){status(error instanceof Error?error.message:"Ошибка чтения сообщений",true);}
+}
+function openConversation(chat){
+ selectedId=chat.id;messageOffset=0;
+ document.getElementById("conversation-title").textContent=chat.listingExternalItemId?"Объявление №"+chat.listingExternalItemId:"Диалог Авито";
+ document.getElementById("history-status").textContent=chat.historyComplete?"Полная история":"История неполная или требует досинхронизации";
+ loadList();loadMessages(false);
+}
+document.getElementById("prev").addEventListener("click",()=>{listOffset=Math.max(0,listOffset-limit);loadList();});
+document.getElementById("next").addEventListener("click",()=>{listOffset+=limit;loadList();});
+document.getElementById("more").addEventListener("click",()=>loadMessages(true));
+loadList();
+</script></body></html>`;
+
 function sendJson(res: import("node:http").ServerResponse, status: number, value: unknown): void {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(JSON.stringify(value));
@@ -2517,6 +2598,11 @@ const server = createServer(async (req, res) => {
         "cache-control": "no-store",
       });
       res.end("Требуется авторизация");
+      return;
+    }
+    if (req.method === "GET" && req.url === "/conversations") {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.end(avitoConversationsHtml);
       return;
     }
     const avitoConversationUrl = new URL(req.url ?? "/", "http://content-studio.local");
