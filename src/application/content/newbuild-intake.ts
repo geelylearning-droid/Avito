@@ -122,9 +122,8 @@ export function validateLotPriceFreshness(
     const price = matches.length === 1 ? matches[0] : undefined;
     const age = ageInDays(price?.checkedAt, asOf);
     const fresh = age !== undefined && age >= 0 && age <= 1;
-    const numericValue = typeof price?.value === "number"
-      ? price.value
-      : Number(String(price?.value ?? "").replace(/[^\d.,-]/g, "").replace(/,/g, "."));
+    const normalizedPrice = String(price?.value ?? "").replace(/(?:₽|руб(?:лей|ля|ль)?)/giu, "").replace(/[\\s\\u00a0]/g, "").replace(/,/g, ".");
+    const numericValue = typeof price?.value === "number" ? price.value : Number(normalizedPrice);
     if (!price || price.scope !== "LOT" || price.appliesTo !== undefined ||
         !price.verified || !Number.isFinite(numericValue) || numericValue <= 0 ||
         !fresh || !price.checkedBy?.trim() || !price.checkEvidenceReference?.trim()) {
