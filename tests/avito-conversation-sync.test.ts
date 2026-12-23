@@ -144,7 +144,7 @@ test("sync reads Avito chat pages and persists encrypted history without CRM", a
   providerHistory = [
     ...Array.from({ length: 249 }, (_, index) => ({
       id: "backfill-message-" + (index + 2), direction: "in" as const, type: "text",
-      created: 1790000200 - index, content: { text: "Backfilled message " + index },
+      created: 1790000500 - index, content: { text: "Backfilled message " + index },
     })),
     { id: "sync-message-1", direction: "in", type: "text", created: 1790000100, content: { text: "Synthetic enquiry" } },
   ];

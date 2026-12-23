@@ -135,9 +135,9 @@ export class AvitoConversationSyncService {
           }
 
           try {
-            // The upstream messages endpoint is newest-first. Stop at the first
-            // previously persisted message, so each scheduled run only ingests
-            // the new head of the conversation instead of replaying its history.
+            // The upstream messages endpoint is newest-first. Complete histories stop
+            // at the first known message; incomplete histories continue past known
+            // overlap so older messages can be backfilled before completeness is restored.
             const chatRefHash = avitoConversationReferenceHash(chatRow.id, input.hmacKey);
             const conversationId = avitoConversationStorageId(input.avitoAccountId, chatRefHash);
             const historyWasComplete = await this.store.isConversationHistoryComplete(conversationId);
