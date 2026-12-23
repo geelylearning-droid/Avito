@@ -383,7 +383,7 @@ function fiveHundredLotPassport(): PropertyPassportVersion {
     const number = index + 1;
     return { id: `lot-${number}`, buildingId: "building-1", unitReference: String(100 + number) };
   });
-  const facts = lots.flatMap((lot, index) => {
+  const facts = lots.flatMap((lot) => {
     const number = index + 1;
     return [
       fact({ id: `availability-${number}`, key: "lot.availability", scope: "LOT", subjectId: lot.id, value: "в продаже", sourceId: "inventory", evidenceId: "inventory-evidence", checked: true }),
