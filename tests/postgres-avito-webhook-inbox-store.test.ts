@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PostgresAvitoWebhookInboxStore } from "../src/infrastructure/db/postgres-avito-webhook-inbox-store.js";
+import { normalizeAvitoWebhookEvent } from "../src/application/ingestion/avito-webhook-inbox.js";
 
 test("PostgreSQL webhook retry is fenced by claim attempt and unexpired lease",async()=>{
   let captured:{sql:string;values:unknown[]}|undefined;
@@ -73,4 +74,35 @@ test("PostgreSQL webhook claim rejects invalid configured Avito account IDs",asy
     limit:10,
     avitoAccountId:0,
   }),/claim input is invalid/);
+});
+
+test("PostgreSQL webhook acceptance treats simultaneous primary-key and event-key conflicts as duplicate delivery",async()=>{
+  const crypto={
+    referenceHmacKey:"synthetic-avito-webhook-reference-key-at-least-32-bytes",
+    encryptionKey:Buffer.from("0123456789abcdef0123456789abcdef","utf8"),
+    encryptionKeyVersion:"test-k1",
+  };
+  const payload={
+    id:"same-provider-event",version:"v1.1",timestamp:1790000200,
+    payload:{type:"message",value:{chat_id:"same-chat",chat_type:"u2i",user_id:321,
+      item_id:777,id:"same-message",type:"text",created:1790000190}},
+  };
+  const event=normalizeAvitoWebhookEvent(payload,crypto,"2026-12-23T10:00:00.000Z")!;
+  const statements:string[]=[];
+  let call=0;
+  const store=new PostgresAvitoWebhookInboxStore({
+    async query(sql:string){
+      statements.push(sql);
+      call++;
+      if(call===1)return {rows:[],rowCount:0};
+      return {rows:[{id:event.id,payload_fingerprint:event.payloadFingerprint}],rowCount:1};
+    },
+  } as never);
+
+  const result=await store.accept(event);
+
+  assert.equal(result,"DUPLICATE");
+  assert.match(statements[0]!,/ON CONFLICT\\s+DO NOTHING/);
+  assert.doesNotMatch(statements[0]!,/ON CONFLICT\\s*\\(/);
+  assert.equal(call,2);
 });
