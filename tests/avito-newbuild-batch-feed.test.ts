@@ -315,7 +315,7 @@ test("batch XML feed rejects a stale lot price even when the edited copy review 
     snapshot:{
       ...approvedPassport.snapshot,
       facts:approvedPassport.snapshot.facts.map((item)=>item.id==="price"
-        ?{...item,checkedAt:"2026-12-20T12:00:00.000Z"}
+        ?{...item,observedAt:"2026-12-20T12:00:00.000Z",checkedAt:"2026-12-20T12:00:00.000Z"}
         :item),
     },
   };
@@ -329,7 +329,7 @@ test("batch XML feed rejects a stale lot price even when the edited copy review 
   assert.equal(result.valid,false);
   assert.equal(result.complete,false);
   assert.equal(result.xml,undefined);
-  assert.ok(result.errors.some(issue=>issue.code==="lot_price_unconfirmed"));
+  assert.ok(result.errors.some(issue=>issue.code==="lot_price_unconfirmed"),JSON.stringify(result.errors));
 });
 
 test("exports the edited batch version only after its own fresh review is READY", () => {
