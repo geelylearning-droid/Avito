@@ -102,7 +102,7 @@ async function main():Promise<void> {
       async processBatch(input) {
         const result=await processor.processBatch(input);
         // Metrics only: no chat IDs, buyer data, message content or credentials.
-        process.stdout.write(JSON.stringify({event:"avito_webhook_batch",...result})+"\\n");
+        process.stdout.write(JSON.stringify({event:"avito_webhook_batch",...result})+"\n");
         return result;
       },
     },{intervalMs,batchSize});
@@ -111,7 +111,7 @@ async function main():Promise<void> {
     process.once("SIGINT",()=>{void shutdown(0);});
     monitor=setInterval(()=>{
       if(!sidecar.isRunning()) {
-        process.stderr.write(JSON.stringify({event:"avito_mcp_sidecar_unavailable",action:"worker_shutdown"})+"\\n");
+        process.stderr.write(JSON.stringify({event:"avito_mcp_sidecar_unavailable",action:"worker_shutdown"})+"\n");
         void shutdown(1);
       }
     },1_000);
@@ -123,7 +123,7 @@ async function main():Promise<void> {
       concurrency,
       intervalMs,
       accountConfigured:true,
-    })+"\\n");
+    })+"\n");
     scheduler.start();
     await stopped;
   } catch(error) {
@@ -134,6 +134,6 @@ async function main():Promise<void> {
 
 main().catch(error=>{
   const message=error instanceof Error?error.message:"unknown startup failure";
-  process.stderr.write(JSON.stringify({event:"avito_webhook_worker_start_failed",message})+"\\n");
+  process.stderr.write(JSON.stringify({event:"avito_webhook_worker_start_failed",message})+"\n");
   process.exitCode=1;
 });
