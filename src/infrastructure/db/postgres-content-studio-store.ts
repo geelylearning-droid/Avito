@@ -85,7 +85,7 @@ export class PostgresContentStudioStore {
           `INSERT INTO content_versions(id,property_id,listing_id,title,description,audience,selling_points,claims,generator,compliance_status,created_at)
            VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11) ON CONFLICT DO NOTHING`,
           [version.id,version.propertyId,version.listingId ?? null,version.title,version.description,version.audience ?? null,
-           JSON.stringify(version.sellingPoints),JSON.stringify(version.claims),JSON.stringify(version.generator ?? {}),
+           JSON.stringify(version.sellingPoints),JSON.stringify(version.claims),JSON.stringify({ ...(version.generator ?? {}), batchId: input.batchId }),
            version.complianceStatus,version.createdAt],
         );
       }
@@ -414,7 +414,7 @@ export class PostgresContentStudioStore {
     }));
   }
 
-  async updateVersion(id: string,title: string,description: string): Promise<string | undefined> {
+  async updateVersion(id: string,title: string,description: string,batchReference?: { batchId: string; idempotencyKey: string }): Promise<string | undefined> {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
@@ -439,6 +439,20 @@ export class PostgresContentStudioStore {
         [nextId,previous.property_id,previous.listing_id ?? null,title,description,previous.audience ?? null,
          JSON.stringify(previous.selling_points ?? []),JSON.stringify(previous.claims ?? []),JSON.stringify(generator)],
       );
+      if (batchReference) {
+        const checkpoint = await client.query(
+          `UPDATE newbuild_batch_lot_checkpoints
+           SET content_version_ids=(
+             SELECT jsonb_agg(CASE WHEN item.value=$3 THEN to_jsonb($4::text) ELSE to_jsonb(item.value) END ORDER BY item.ordinality)
+             FROM jsonb_array_elements_text(content_version_ids) WITH ORDINALITY AS item(value,ordinality)
+           ),updated_at=now()
+           WHERE batch_id=$1 AND idempotency_key=$2 AND content_version_ids @> jsonb_build_array($3::text)`,
+          [batchReference.batchId,batchReference.idempotencyKey,id,nextId],
+        );
+        if (checkpoint.rowCount !== 1) {
+          throw new Error("The original batch draft is no longer linked to its generation checkpoint.");
+        }
+      }
       await client.query("COMMIT");
       return nextId;
     } catch (error) {
