@@ -19,7 +19,7 @@ export interface AvitoNewBuildBatchFeedContentVersion {
   title: string;
   description: string;
   complianceStatus?: "PENDING" | "PASSED" | "REVIEW" | "BLOCKED";
-  newBuildAcceptance?: { status?: string };
+  newBuildAcceptance?: Record<string, unknown>;
 }
 
 export interface AvitoNewBuildBatchFeedInput {
@@ -100,12 +100,13 @@ export function buildAvitoNewBuildBatchXmlFeed(
       });
       continue;
     }
-    if (primary.newBuildAcceptance?.status !== "READY") {
+    const acceptanceStatus = primary.newBuildAcceptance?.status;
+    if (acceptanceStatus !== "READY") {
       errors.push({
         code: "NEWBUILD_COPY_NOT_READY",
         tag: "Description",
-        message: primary.newBuildAcceptance?.status
-          ? "The primary listing draft has editorial acceptance status " + primary.newBuildAcceptance.status + "; READY is required for an Avito XML feed"
+        message: typeof acceptanceStatus === "string"
+          ? "The primary listing draft has editorial acceptance status " + acceptanceStatus + "; READY is required for an Avito XML feed"
           : "The primary listing draft has no persisted editorial acceptance report; READY is required for an Avito XML feed",
         lotId: checkpoint.lotId,
       });
