@@ -110,3 +110,16 @@ test("Avito MCP Autoload adapter resolves an exact category path and parses fiel
     await sidecar.close();
   }
 });
+
+test("Avito MCP sidecar exposes liveness for a supervising background process", async () => {
+  const sidecar = new AvitoMcpSidecar({
+    command: process.execPath,
+    args: [fixture],
+    requestTimeoutMs: 2_000,
+  });
+  assert.equal(sidecar.isRunning(), false);
+  await sidecar.start();
+  assert.equal(sidecar.isRunning(), true);
+  await sidecar.close();
+  assert.equal(sidecar.isRunning(), false);
+});
