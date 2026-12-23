@@ -52,7 +52,7 @@ lines.on("line", (line) => {
         content: [{ type: "text", text: "Fictional category fields" }],
         structuredContent: {
           node: { name: "Продажа квартир", slug: message.params?.arguments?.node_slug },
-                    fields: [
+          fields: [
             { tag: "Title", feed_format: ["xml"], content: [{ field_type: "input", data_type: "string", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] },
             { tag: "Description", feed_format: ["xml"], content: [{ field_type: "input", data_type: "string", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] },
             { tag: "City", feed_format: ["xml"], content: [{ field_type: "input", data_type: "string", required: true, values: [], dependencies: [], dependencies_text: [], warnings: [] }], children: [] },

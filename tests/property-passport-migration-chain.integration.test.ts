@@ -1955,16 +1955,20 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(xmlPreview.published, false);
         assert.equal(xmlPreview.requestedCount, 2);
         assert.equal(xmlPreview.generatedCount, 2);
-        assert.equal(xmlPreview.recordsValidated, 2,
-          JSON.stringify({ errors: xmlPreview.errors, warnings: xmlPreview.warnings }));
-        assert.equal(xmlPreview.valid, true,
-          JSON.stringify({ errors: xmlPreview.errors, warnings: xmlPreview.warnings }));
-        assert.equal(xmlPreview.complete, true,
-          JSON.stringify({ errors: xmlPreview.errors, warnings: xmlPreview.warnings }));
-        assert.match(xmlPreview.xml ?? "", /<Ad>/);
-        assert.match(xmlPreview.xml ?? "", /<Title>/);
-        assert.match(xmlPreview.xml ?? "", new RegExp(lotOneId));
-        assert.match(xmlPreview.xml ?? "", new RegExp(lotTwoId));
+        assert.equal(xmlPreview.recordsValidated, 0,
+          "the endpoint must not validate drafts that have REVIEW compliance status");
+        assert.equal(xmlPreview.valid, false);
+        assert.equal(xmlPreview.complete, false);
+        assert.equal(xmlPreview.xml, undefined,
+          "the endpoint must not return a partial XML file when any lot is not publishable");
+        assert.deepEqual(
+          xmlPreview.errors.map((item) => [item.code, item.lotId]).sort(),
+          [
+            ["CONTENT_COMPLIANCE_NOT_PASSED", lotOneId],
+            ["CONTENT_COMPLIANCE_NOT_PASSED", lotTwoId],
+          ].sort(),
+          "each review-only lot must be reported independently",
+        );
 
         // Restart the actual Content Studio process against the same disposable
         // PostgreSQL database. A fresh process must recover the edited version,
@@ -1981,7 +1985,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             PORT: String(restartedPort),
             OPENAI_API_KEY: "",
             CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE: "1",
-          CONTENT_STUDIO_TEST_AVITO_MCP_FIXTURE: "1",
+            CONTENT_STUDIO_TEST_AVITO_MCP_FIXTURE: "1",
           },
           stdio: ["ignore", "pipe", "pipe"],
         });
