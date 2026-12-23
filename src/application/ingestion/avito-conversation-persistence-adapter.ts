@@ -69,6 +69,8 @@ export async function persistAvitoConversationPage(input: {
   chat: unknown;
   messages: readonly unknown[];
   listing?: { listingId?: string; externalItemId?: string };
+  /** Explicit completeness from a full sync; omitted for partial webhook refreshes. */
+  historyComplete?: boolean;
 }): Promise<{ conversationId: string; insertedMessages: number; existingMessages: number }> {
   const chat=object(input.chat);
   if (!chat || typeof chat.id!=="string" || !chat.id.trim()) throw new Error("Avito chat ID is required for persistence");
@@ -114,6 +116,7 @@ export async function persistAvitoConversationPage(input: {
     ...(chatCreated?{providerCreatedAt:chatCreated}:{}),
     ...(chatUpdated?{providerUpdatedAt:chatUpdated}:{}),
     ...(lastMessageAt?{lastMessageAt}:{}),
+    ...(input.historyComplete===undefined?{}:{historyComplete:input.historyComplete}),
   });
 
   let insertedMessages=0;
