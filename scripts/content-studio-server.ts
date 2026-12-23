@@ -49,6 +49,7 @@ import { loadAvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 import { AvitoMcpVasPriceSource } from "../src/integrations/avito/mcp-vas-price-source.js";
 import { AvitoMcpAutoloadSchemaSource } from "../src/integrations/avito/mcp-autoload-schema-source.js";
+import { validateAvitoAutoloadXmlRecord } from "../src/application/ingestion/avito-autoload-validation.js";
 import { startAvitoMcpReadRuntime, type AvitoMcpReadRuntime } from "../src/integrations/avito/mcp-read-runtime.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
 import { isValidBasicAuth, requiresContentStudioAuth } from "../src/integrations/content-studio/basic-auth.js";
@@ -3189,6 +3190,29 @@ const server = createServer(async (req, res) => {
         sendJson(res,200,{...result,source:"avito-mcp",readOnly:true});
       } catch {
         sendJson(res,502,{status:"UNAVAILABLE",error:"Avito Autoload category fields are unavailable for the requested exact path"});
+      }
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/avito/autoload/validate") {
+      const raw=await readBody(req,100_000);
+      if (!isObject(raw)||!Array.isArray(raw.categoryPath)||raw.categoryPath.length<1||raw.categoryPath.length>10||
+          raw.categoryPath.some((part:unknown)=>typeof part!=="string"||!part.trim()||part.length>120)||
+          !isObject(raw.values)||Object.keys(raw.values).length>200) {
+        sendJson(res,400,{status:"ERROR",error:"Укажите точный путь категории и объект значений полей"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpAutoloadSchemaSource) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload category metadata tools are unavailable"});
+        return;
+      }
+      try {
+        const schema=await avitoMcpAutoloadSchemaSource.autoloadCategoryFieldsByPath(raw.categoryPath as string[]);
+        const validation=validateAvitoAutoloadXmlRecord(schema.fields,raw.values);
+        sendJson(res,200,{...validation,category:schema.node,format:"xml",source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito category schema is temporarily unavailable for validation"});
       }
       return;
     }
