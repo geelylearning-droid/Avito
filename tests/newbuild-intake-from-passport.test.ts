@@ -105,6 +105,39 @@ test("builds a trusted new-build intake only from an approved passport and expli
   assert.equal(price?.checkEvidenceReference,"price check 2026-12-23");
 });
 
+test("warns when an applicable building or complex fact has an unsupported normalized value",()=>{
+  const base=makeVersion();
+  const buildingFact:PassportFactObservation={
+    id:"fact-building-elevator-boolean",factKey:"building.has_elevator",scope:"BUILDING",subjectId:"building-1",
+    rawValue:true,normalizedValue:true,sourceId:"developer",evidenceId:"evidence-developer",
+    status:"VERIFIED",extractionMethod:"MANUAL",confidence:1,observedAt:asOf,reviewedBy:"manager-1",reviewedAt:asOf,
+  };
+  const complexFact:PassportFactObservation={
+    id:"fact-complex-parking-boolean",factKey:"complex.has_parking",scope:"COMPLEX",subjectId:"complex-1",
+    rawValue:false,normalizedValue:false,sourceId:"developer",evidenceId:"evidence-developer",
+    status:"VERIFIED",extractionMethod:"MANUAL",confidence:1,observedAt:asOf,reviewedBy:"manager-1",reviewedAt:asOf,
+  };
+  const version:PropertyPassportVersion={
+    ...base,
+    snapshot:{
+      ...base.snapshot,
+      facts:[...base.snapshot.facts,buildingFact,complexFact],
+      applicability:[
+        ...base.snapshot.applicability,
+        {id:"app-building-boolean",factId:buildingFact.id,targetScope:"LOT",targetSubjectIds:["lot-1"],evidenceId:"evidence-developer",rationale:"Lift applies to selected lot",reviewedBy:"manager-1",reviewedAt:asOf},
+        {id:"app-complex-boolean",factId:complexFact.id,targetScope:"LOT",targetSubjectIds:["lot-1"],evidenceId:"evidence-developer",rationale:"Parking applies to selected lot",reviewedBy:"manager-1",reviewedAt:asOf},
+      ],
+    },
+  };
+  const result=buildNewBuildIntakeFromApprovedPassport(version,"lot-1",asOf);
+  assert.equal(result.valid,true,JSON.stringify(result.issues));
+  assert.equal(result.complete,false);
+  assert.ok(result.issues.some(item=>item.code==="PASSPORT_FACT_VALUE_UNSUPPORTED"&&item.subjectId==="lot-1"));
+  assert.equal(result.issues.filter(item=>item.code==="PASSPORT_FACT_VALUE_UNSUPPORTED").length,2);
+  assert.equal(result.profile?.buildingFacts?.[0]?.facts.some(item=>item.key===buildingFact.factKey),false);
+  assert.equal(result.profile?.complexFacts.some(item=>item.key===complexFact.factKey),false);
+});
+
 test("refuses draft passport versions and unknown lots",()=>{
   const draft=buildNewBuildIntakeFromApprovedPassport(makeVersion("DRAFT"),"lot-1",asOf);
   assert.equal(draft.valid,false);

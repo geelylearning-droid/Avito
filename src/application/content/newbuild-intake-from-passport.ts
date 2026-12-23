@@ -141,8 +141,17 @@ export function buildNewBuildIntakeFromApprovedPassport(
   for(const fact of snapshot.facts) {
     const value=factValue(fact);
     if(value===undefined) {
-      if(fact.scope==="LOT"&&fact.subjectId===lotId)issues.push({
-        code:"PASSPORT_FACT_VALUE_UNSUPPORTED",severity:"WARNING",message:"Факт без строкового или числового нормализованного значения не передан в объявление.",subjectId:lotId,
+      const appliesToSelectedLot = fact.scope==="LOT" && fact.subjectId===lotId ||
+        fact.scope==="BUILDING" && fact.subjectId===lot.buildingId &&
+          (relationsByFact.get(fact.id)??[]).some(relation=>
+            !!relationForLot(relation,lotId,asOf,evidence.get(relation.evidenceId)?.locator)) ||
+        fact.scope==="COMPLEX" && fact.subjectId===snapshot.complex.id &&
+          (relationsByFact.get(fact.id)??[]).some(relation=>
+            !!relationForLot(relation,lotId,asOf,evidence.get(relation.evidenceId)?.locator));
+      if(appliesToSelectedLot)issues.push({
+        code:"PASSPORT_FACT_VALUE_UNSUPPORTED",severity:"WARNING",
+        message:"Применимый к выбранной квартире факт без строкового или числового нормализованного значения не передан в объявление.",
+        subjectId:lotId,
       });
       continue;
     }
