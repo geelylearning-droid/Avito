@@ -98,6 +98,7 @@ async function main():Promise<void> {
       encryptionKeyVersion:crypto.encryptionKeyVersion,
     });
     const inboxWorker=new AvitoWebhookInboxWorker(inboxStore,crypto.encryptionKey,{
+      avitoAccountId:accountId,
       leaseMs:120_000,
       concurrency,
     });
