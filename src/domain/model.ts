@@ -191,6 +191,19 @@ export interface ContentVersion {
       hardBlockers: string[];
       managerQuestions: string[];
     };
+    automatedReview?: {
+      verdict: "PASS" | "REVIEW" | "BLOCK";
+      issues: Array<{
+        code: string;
+        severity: "INFO" | "REVIEW" | "BLOCK";
+        message: string;
+        reason: string;
+        suggestedAction: string;
+        route: "FACT" | "BUYER_STRATEGY" | "STRUCTURE" | "EXPRESSION" | "COMPLIANCE";
+        excerpt?: string;
+      }>;
+      reviewedAt: ISODateTime;
+    };
     strategyMap?: {
       buyerNeed: string | null;
       primaryArgument: string;
