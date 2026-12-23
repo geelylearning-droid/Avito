@@ -142,6 +142,7 @@ export class AvitoWebhookConversationHandler {
         chatId,limit:PAGE_SIZE,offset,userId:accountId,
       }));
       messagesReceived+=page.length;
+      // The pinned MCP contract caps offset at 1000; a full final page means older rows are unreachable.
       if(offset===MAX_OFFSET&&page.length===PAGE_SIZE)paginationLimitReached=true;
       let overlapFound=false;
       for(const rawMessage of page) {
