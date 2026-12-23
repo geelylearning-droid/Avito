@@ -9,7 +9,7 @@ function dependencies(overrides: {
   inventoryReadPage?: (page: number) => Promise<{ items: { externalItemId: string; status?: string; raw: Readonly<Record<string, unknown>> }[]; page: number; isLastPage: boolean }>;
   listTrackedListings?: () => Promise<{ id: string; externalItemId: string }[]>;
 } = {}) {
-  const calls = { inventoryPersisted: 0, statsStarted: 0, statsFinished: 0 };
+  const calls = { inventoryPersisted: 0, inventoryFailurePersisted: 0, statsStarted: 0, statsFinished: 0 };
   return {
     calls,
     inventorySource: {
@@ -30,6 +30,7 @@ function dependencies(overrides: {
           snapshotComplete: input.snapshot.completed,
         };
       },
+      async recordFailure() { calls.inventoryFailurePersisted++; return { syncRunId: "inventory-run-failed" }; },
     },
     statsSource: { async itemStats() { return []; } },
     statsStore: {
@@ -92,6 +93,7 @@ test("inventory failure does not suppress the independent statistics stage", asy
   assert.equal(result.status, "PARTIAL");
   assert.equal(result.inventory.status, "FAILED");
   assert.match(result.inventory.reason ?? "", /synthetic inventory read failure/);
+  assert.equal(deps.calls.inventoryFailurePersisted, 1);
   assert.equal(result.statistics.status, "SUCCEEDED");
   assert.equal(deps.calls.statsStarted, 1);
 });
