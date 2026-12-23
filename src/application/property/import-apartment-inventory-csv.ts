@@ -243,7 +243,7 @@ function importApartmentInventoryParsed(
   const sourceId = safeId(input, "source", usedIds);
   const artifactId = safeId(input, "artifact", usedIds);
   const source: PassportSource = {
-    id: sourceId, kind: "OPERATOR", authority: "OPERATOR_CONFIRMATION", evidenceClass: "D",
+    id: sourceId, kind: "OPERATOR", authority: "OPERATOR_CONFIRMATION", evidenceClass: "C",
     title: `Загруженный файл квартир: ${fileName.slice(0, 180)}`, accessStatus: "ALLOWED", registeredAt: input.capturedAt,
   };
   const buildings = [...input.passport.buildings];
