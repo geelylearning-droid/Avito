@@ -1,5 +1,16 @@
 # Project context — read this first
 
+## Active checkpoint — 2026-12-23 Avito MCP read integration
+
+- **Primary integration candidate:** [PR #380](https://github.com/geelylearning-droid/Avito/pull/380), branch `integration/mcp-runtime-vas-cutover-2026-12-23`, latest verified code HEAD `a1456eaa3f48134c86bf59bc59920d8179ab0ab1`, base `integration/content-studio-mvp-2026-12-22`. Draft/open, mergeable, not merged.
+- **CI:** [run #7171](https://github.com/geelylearning-droid/Avito/actions/runs/51329257374) passed on the exact HEAD: repository sanity, TypeScript, MCP offline health check and full test suite.
+- **Unified read workflow:** `npm run avito:read-sync` starts one read-only MCP sidecar and coordinates inventory + statistics ingestion. Stage statuses are independent; missing optional tools skip only their own stage, and one stage failure does not suppress the other.
+- **Concurrency:** a PostgreSQL session advisory lock is scoped to the Avito account. Existing `sync_runs/inventory_observations`, `metric_windows` and `avito_stats_sync_runs` persistence are reused; no new migration or duplicate data model was added.
+- **Tests:** both-stage success; inventory failure with stats continuing; stats failure with inventory preserved; missing-tool stage isolation. Full CI passed.
+- **Existing boundaries:** read-only only. No live account validation, publication, upload, messages, paid actions, CRM integration, production migration, deployment or merge. Autoload upload remains blocked.
+- **Next implementation priority:** connect the persisted inventory and stats observations to one read-only Content Studio analytics view/status surface, with freshness and partial-sync visibility. Do not start a second sync framework or duplicate canonical listing data.
+
+
 ## Active checkpoint — 2026-12-22
 
 - **Current main HEAD (documentation-only commits after the last code-bearing baseline):** 83f231f0fad8ca10ce502d927576864344b5dbd5.
