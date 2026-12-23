@@ -52,6 +52,7 @@ test("inventory import UI exposes CSV/XLSX upload and warns that rows do not pro
   assert.ok(server.includes("await passportGenerateBatch(changedIds)"));
   assert.ok(server.includes("passportPendingChangedLotIdsVersion=data.version.version"));
   assert.ok(server.includes("passportWorkspaceState.version!==passportPendingChangedLotIdsVersion"));
+  assert.ok(server.includes("if(passportPendingChangedLotIdsPassportId===passportId&&passportPendingChangedLotIdsVersion===expectedVersion)passportPendingChangedLotIdsVersion=data.version.version"), "approval advances the selective-generation token only for the exact imported passport version");
   assert.ok(server.includes("Array.isArray(lotIdsOverride)"));
   assert.ok(server.includes("selectedLotIds=Array.isArray(lotIdsOverride)"));
   assert.ok(server.includes("Введите публичную ссылку на страницу ЖК или проекта."));
