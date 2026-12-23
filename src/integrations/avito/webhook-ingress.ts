@@ -6,6 +6,12 @@ import {
   type AvitoWebhookInboxStore,
 } from "../../application/ingestion/avito-webhook-inbox.js";
 
+export function assertAvitoWebhookSecretStrength(secret:string):void {
+  if(Buffer.byteLength(secret,"utf8")<32) {
+    throw new Error("AVITO_WEBHOOK_SECRET must contain at least 32 UTF-8 bytes");
+  }
+}
+
 export interface AvitoWebhookIngressConfig {
   secret: string;
   path: string;
@@ -73,6 +79,7 @@ export async function handleAvitoWebhookIngress(
   config:AvitoWebhookIngressConfig,
   store:AvitoWebhookInboxStore,
 ):Promise<boolean> {
+  assertAvitoWebhookSecretStrength(config.secret);
   const prefix=config.path.replace(/\/+$/,"");
   const rawPath=(req.url??"").split("?",1)[0]??"";
   if(rawPath!==prefix&&!rawPath.startsWith(prefix+"/")) return false;
