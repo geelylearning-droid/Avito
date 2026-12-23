@@ -195,3 +195,22 @@ test("webhook worker retries handler failures without persisting exception text 
   assert.equal(saved.lastErrorCode,"WEBHOOK_HANDLER_FAILED");
   assert.equal(JSON.stringify(saved).includes("+7 900"),false);
 });
+
+test("stale worker attempt cannot renew, complete, or retry a reclaimed event",async()=>{
+  const store=new MemoryWebhookInbox();
+  const event=normalizeAvitoWebhookEvent({...payload,id:"webhook-fencing"},cryptoConfig,"2026-12-23T10:00:00.000Z")!;
+  await store.accept(event);
+  const [first]=await store.claimBatch({owner:"123e4567-e89b-42d3-a456-426614174000",now:"2026-12-23T10:00:01.000Z",leaseExpiresAt:"2026-12-23T10:00:02.000Z",limit:1});
+  assert.equal(first?.attempts,1);
+  // Simulate lease expiry and reclamation by another worker. The attempt counter
+  // is the fencing generation even if a worker process ID is reused.
+  const current=[...store.events.values()][0]!;
+  current.attempts=2;current.leaseOwner="223e4567-e89b-42d3-a456-426614174000";
+  current.leaseExpiresAt="2026-12-23T10:01:00.000Z";current.status="PROCESSING";
+  assert.equal(await store.renew({id:event.id,owner:"123e4567-e89b-42d3-a456-426614174000",attempt:1,now:"2026-12-23T10:00:03.000Z",leaseExpiresAt:"2026-12-23T10:00:10.000Z"}),false);
+  assert.equal(await store.complete({id:event.id,owner:"123e4567-e89b-42d3-a456-426614174000",attempt:1,processedAt:"2026-12-23T10:00:03.000Z"}),false);
+  assert.equal(await store.retry({id:event.id,owner:"123e4567-e89b-42d3-a456-426614174000",attempt:1,failedAt:"2026-12-23T10:00:03.000Z",nextAttemptAt:"2026-12-23T10:00:08.000Z",errorCode:"STALE_WORKER",deadLetter:false}),false);
+  assert.equal(current.status,"PROCESSING");
+  assert.equal(current.attempts,2);
+  assert.equal(current.leaseOwner,"223e4567-e89b-42d3-a456-426614174000");
+});
