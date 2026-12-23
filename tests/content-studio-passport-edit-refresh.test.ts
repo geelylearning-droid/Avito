@@ -532,3 +532,16 @@ test("older passport-backed drafts can be saved without a current-snapshot or re
   const editHandler = source.slice(editHandlerStart, editHandlerEnd);
   assert.ok(editHandler.includes("copy.disabled=false"), "a saved successor remains immediately exportable");
 });
+
+test("version history displays the persisted automated review and complete acceptance diagnostics", () => {
+  const renderStart=source.indexOf("function renderVersions(versions)");
+  const renderEnd=source.indexOf('cards.addEventListener("click",async(event)=>{',renderStart);
+  const renderer=source.slice(renderStart,renderEnd);
+  assert.ok(renderer.includes("generator.automatedReview"));
+  assert.ok(renderer.includes("generator.newBuildAcceptance"));
+  assert.ok(renderer.includes("reviewIssues.map"));
+  assert.ok(renderer.includes("review.reviewedAt"));
+  assert.ok(renderer.includes("issue.suggestedAction"));
+  assert.ok(renderer.includes("New Build Acceptance"));
+});
+
