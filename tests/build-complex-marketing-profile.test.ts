@@ -58,7 +58,7 @@ test("builds a marketing profile from supplied passport facts without re-auditin
     ...base,
     facts: [...base.facts, {
       id: "fact-park", factKey: "complex.park", scope: "COMPLEX", subjectId: "complex-1",
-      rawValue: "Парк Победы в 8 минутах пешком", normalizedValue: "Парк Победы в 8 минутах пешком",
+      rawValue: "Парк Победы находится в 8 минутах ходьбы", normalizedValue: "Парк Победы находится в 8 минутах ходьбы",
       sourceId: "source-owner", evidenceId: "evidence-3", status: "CANDIDATE",
       extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp,
     }],
