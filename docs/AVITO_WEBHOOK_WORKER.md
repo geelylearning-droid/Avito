@@ -108,3 +108,16 @@ The inventory covers **all four persisted encryption-envelope classes**:
 The report also emits a `<missing>` bucket for NULL or empty version values. Treat any row for a version in any envelope class as evidence that the version is still in use. A zero count for message bodies alone is not sufficient: chat IDs, message IDs and webhook inbox payloads have independently versioned envelopes.
 
 This is an inventory aid only. It does not decrypt or re-encrypt data, verify ciphertext integrity, delete records, or authorize key retirement. Do not remove a historical key until a separately reviewed backfill covers all four envelope classes, the inventory has no remaining rows for that version (including no `<missing>` entries requiring investigation), and restore/recovery procedures have been verified.
+
+
+## Read-only encryption key usage inventory
+
+Before planning historical-key retirement, run the aggregate inventory against the intended database:
+
+```sh
+npm run avito:encryption-key-audit
+```
+
+The command requires `DATABASE_URL`, opens a PostgreSQL `READ ONLY` transaction and reports row counts grouped by key version for conversation ID envelopes, message ID envelopes, encrypted message bodies and webhook inbox payloads. It does not select ciphertext, provider identifiers, account IDs, message content or key material; it does not decrypt, re-encrypt, delete or mutate records.
+
+A `<missing>` key-version group indicates legacy/incomplete envelope metadata and must be investigated before any key retirement. A zero count for an old version is only one prerequisite: verify schema coverage, backups and successful reads with the active keyring as part of a separately reviewed rotation procedure. The report never authorizes retirement by itself. Keep the HMAC key stable.
