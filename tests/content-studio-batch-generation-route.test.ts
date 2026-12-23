@@ -171,6 +171,10 @@ test("batch results provide a read-only XML category picker and download only a 
   const preview = source.slice(previewStart, previewEnd);
   assert.ok(categoryLoad.includes("previewButton.disabled=true;"), "preview remains disabled until a leaf category is selected");
   assert.ok(categoryLoad.includes("host.replaceChildren();"), "a category reload clears stale selectors");
+  assert.ok(source.includes("const passportBatchXmlCategoryPaths=new Map();"), "category selections are scoped and retained by batch ID across result rerenders");
+  assert.ok(categoryLoad.includes("passportBatchXmlCategoryPaths.get(batchId)||[]"), "category reload restores the saved path");
+  assert.ok(categoryLoad.includes("select.dispatchEvent(new Event(\"change\"))"), "saved category levels are replayed into the cascading selector");
+  assert.ok(categoryLoad.includes("passportBatchXmlCategoryPaths.set(batchId,[...selectedPath])"), "each category selection updates the batch-scoped path");
   assert.ok(categoryLoad.includes("catch(error){"), "category-fetch errors are shown without terminating the page workflow");
   assert.ok(categoryLoad.includes("status.textContent=error instanceof Error?error.message"), "category-fetch failures are visible to the operator");
   assert.ok(source.includes("await passportLoadBatchXmlCategories(container);return;"), "the delegated category button can invoke the loader again after a failure");
