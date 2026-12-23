@@ -51,7 +51,7 @@ test("saving a passport edit creates a new version without running editorial che
   assert.ok(handler.includes("Автоматическая диагностика не запускалась"), "saving edits must not trigger self-review");
   assert.ok(!handler.includes("passportRenderNewBuildAcceptance"), "saving must not rerun or require New Build Acceptance");
   const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
-  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/synthetic-demo")', routeStart);
+  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-version")', routeStart);
   const route = source.slice(routeStart, routeEnd);
   assert.ok(route.includes("contentStore.updateVersion"), "the edit route must create an immutable successor directly");
   assert.ok(!route.includes("preparePassportNewBuildCopywriterInput"), "saving an edit must not require current passport readiness");
@@ -64,7 +64,7 @@ test("saving a new edit version clears stale diagnostics from the previous versi
   const handlerStart = source.indexOf('const button=target?.closest("button[data-passport-edit-save]")');
   const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
   const handler = source.slice(handlerStart, handlerEnd);
-  assert.ok(handler.includes('card.querySelector("[data-passport-edit-review-result]");\n  if(reviewResult)reviewResult.replaceChildren()'),
+  assert.ok(handler.includes("reviewResult.replaceChildren()"),
     "old review details must not be presented as if they applied to the new version");
   assert.ok(handler.includes("Редакторская диагностика для этой версии не запускалась"),
     "the new version must clearly state that diagnostics were not rerun");
@@ -520,7 +520,7 @@ test("historical listing editor keeps its source apartment even when it is absen
 
 test("older passport-backed drafts can be saved without a current-snapshot or readiness gate", () => {
   const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
-  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/synthetic-demo")', routeStart);
+  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-version")', routeStart);
   const route = source.slice(routeStart, routeEnd);
   assert.ok(route.includes("Number(metadata.passportVersion) !== Number(raw.sourcePassportVersion)"), "the source snapshot must remain bound to its original version");
   assert.ok(route.includes("contentStore.updateVersion"), "the historical version must be saved as an immutable successor");
