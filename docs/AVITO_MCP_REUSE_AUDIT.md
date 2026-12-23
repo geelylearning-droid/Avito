@@ -339,7 +339,7 @@ Setting the webhook secret without PostgreSQL or either cryptographic key fails 
 ### Crash recovery after conversation persistence — 2026-12-23
 
 - Added an offline crash-window scenario: attempt 1 acquires the inbox event and persists the provider message, then stops before acknowledging the inbox row. After the lease expires, a second owner reclaims the event with the next attempt generation and refreshes the same conversation.
-- Stable conversation/message HMAC identities plus PostgreSQL uniqueness/idempotent upsert semantics make the second persistence return the already-present message rather than creating a duplicate. The new owner then completes only its own attempt; the durable inbox reaches PROCESSED with one stored message.
+- Stable conversation/message HMAC identities let incremental history sync detect the persisted message as its overlap and stop before attempting another insert. The new owner then completes only its own attempt; the durable inbox reaches PROCESSED with one stored message.
 - The test uses synthetic provider history and an in-memory store implementing lease expiry/reclaim; PostgreSQL retry SQL also has a focused contract test for the attempt fence and lease-expiry parameter positions.
 - Review found and fixed a real gap: the PostgreSQL retry transition had accepted the attempt in its method input but did not include it in the SQL predicate. It now requires `attempts=$3` and an unexpired lease at `$4`, matching renew and complete.
 - This validates recovery from the persistence-before-acknowledgement crash window and idempotent replay. It does not simulate an actual OS process kill or restart a production database; no live Avito, OpenAI, or production calls were made.
