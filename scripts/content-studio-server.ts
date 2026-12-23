@@ -3193,6 +3193,102 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && req.url === "/api/avito/autoload/profile") {
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_profile_v2")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload profile read tool is unavailable"});
+        return;
+      }
+      try {
+        const profile=await avitoMcpRuntime.client.autoloadProfile();
+        sendJson(res,200,{profile,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito Autoload profile is temporarily unavailable"});
+      }
+      return;
+    }
+    if (req.method === "GET" && req.url === "/api/avito/autoload/reports/last-completed") {
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_last_completed_report_v3")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload report tool is unavailable"});
+        return;
+      }
+      try {
+        const report=await avitoMcpRuntime.client.autoloadLastCompletedReport();
+        sendJson(res,200,{report,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Last completed Autoload report is temporarily unavailable"});
+      }
+      return;
+    }
+    if (req.method === "GET" && req.url === "/api/avito/autoload/reports") {
+      const url=new URL(req.url,"http://content-studio.local");
+      const page=Number(url.searchParams.get("page")??1);
+      const perPage=Number(url.searchParams.get("perPage")??50);
+      const dateFrom=url.searchParams.get("dateFrom")??undefined;
+      const dateTo=url.searchParams.get("dateTo")??undefined;
+      if (!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(perPage)||perPage<1||perPage>100||
+          (dateFrom!==undefined&&!Number.isFinite(Date.parse(dateFrom)))||
+          (dateTo!==undefined&&!Number.isFinite(Date.parse(dateTo)))||
+          (dateFrom!==undefined&&dateTo!==undefined&&Date.parse(dateFrom)>Date.parse(dateTo))) {
+        sendJson(res,400,{status:"ERROR",error:"Некорректные параметры пагинации или периода отчётов Autoload"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_reports_v2")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload reports tool is unavailable"});
+        return;
+      }
+      try {
+        const reports=await avitoMcpRuntime.client.autoloadReports({page,perPage,...(dateFrom?{dateFrom}:{}),...(dateTo?{dateTo}:{})});
+        sendJson(res,200,{reports,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito Autoload reports are temporarily unavailable"});
+      }
+      return;
+    }
+    const autoloadReportMatch=req.method==="GET"?/^\/api\/avito\/autoload\/reports\/(\d+)$/.exec(req.url??""):null;
+    if (autoloadReportMatch) {
+      const reportId=Number(autoloadReportMatch[1]);
+      if (!Number.isSafeInteger(reportId)||reportId<=0) {
+        sendJson(res,400,{status:"ERROR",error:"Некорректный идентификатор отчёта Autoload"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_report_by_id_v3")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload report details tool is unavailable"});
+        return;
+      }
+      try {
+        const report=await avitoMcpRuntime.client.autoloadReport(reportId);
+        sendJson(res,200,{report,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Requested Autoload report is unavailable"});
+      }
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/avito/autoload/items/status") {
+      const raw=await readBody(req,10_000);
+      if (!isObject(raw)||!Array.isArray(raw.ids)||raw.ids.length<1||raw.ids.length>100||
+          raw.ids.some((id:unknown)=>typeof id!=="string"||!id.trim()||id.length>128)||
+          new Set(raw.ids as string[]).size!==raw.ids.length) {
+        sendJson(res,400,{status:"ERROR",error:"Укажите от 1 до 100 уникальных ID объявлений из файла Autoload"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_autoload_items_info_v2")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload item status tool is unavailable"});
+        return;
+      }
+      try {
+        const items=await avitoMcpRuntime.client.autoloadItemsInfo(raw.ids as string[]);
+        sendJson(res,200,{items,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Autoload item status lookup is temporarily unavailable"});
+      }
+      return;
+    }
+
     if (req.method === "GET" && req.url === "/api/promotion-intelligence/listings") {
       if (!promotionRankStore) { sendJson(res,503,{error:"Для аналитики продвижения настройте DATABASE_URL и примените миграции"}); return; }
       sendJson(res,200,{items:await promotionRankStore.listEligibleListings()}); return;
