@@ -83,8 +83,8 @@ test("builds a complete XML feed from the exact approved passport version and pe
     configuredValues: { OperationType: "Продам" },
     asOf,
   });
-  assert.equal(result.valid, true);
-  assert.equal(result.complete, true);
+  assert.equal(result.valid, true, JSON.stringify({ errors: result.errors, warnings: result.warnings }));
+  assert.equal(result.complete, true, JSON.stringify({ errors: result.errors, warnings: result.warnings }));
   assert.equal(result.requestedCount, 1);
   assert.equal(result.generatedCount, 1);
   assert.equal(result.recordsValidated, 1);
