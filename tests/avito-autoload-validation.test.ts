@@ -137,8 +137,8 @@ test("Avito XML validator distinguishes no known errors from a complete validati
   assert.equal(result.valid, true);
   assert.equal(result.complete, false);
   assert.deepEqual(result.warnings.map(issue => issue.code), [
+    "UNKNOWN_FIELD_IGNORED",
     "AVITO_FIELD_WARNING",
     "FIELD_CATALOG_NOT_RESOLVED",
-    "UNKNOWN_FIELD_IGNORED",
   ]);
 });
