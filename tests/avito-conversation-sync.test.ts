@@ -261,3 +261,38 @@ test("history pagination cap remains durable across later incremental syncs", as
   assert.equal([...store.conversations.values()][0]?.historyComplete, false);
   assert.equal(store.messages.size, 1100);
 });
+
+test("sync stops before persisting a chat when its account lease expires during history retrieval", async () => {
+  const store = new MemoryConversationStore();
+  let renewals = 0;
+  store.renewSyncLease = async input => {
+    renewals++;
+    return renewals < 3 && store.leaseOwner === input.owner;
+  };
+  let messageReads = 0;
+  const service = new AvitoConversationSyncService({
+    async listChats() {
+      return { chats: [{ id: "lease-expiry-chat" }] };
+    },
+    async chatMessages() {
+      messageReads++;
+      return [{
+        id: "lease-expiry-message", direction: "in", type: "text",
+        created: 1790000100, content: { text: "Must not persist after lease loss" },
+      }];
+    },
+  }, store, { now: fixedNow });
+
+  const result = await service.syncAccount({
+    avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
+  });
+
+  assert.equal(result.status, "FAILED");
+  assert.equal(result.errorCode, "SYNC_LEASE_LOST");
+  assert.equal(renewals, 3);
+  assert.equal(messageReads, 1);
+  assert.equal(store.conversations.size, 0);
+  assert.equal(store.messages.size, 0);
+  assert.equal(store.leaseOwner, undefined);
+  assert.equal([...store.syncRuns.values()][0]?.status, "FAILED");
+});
