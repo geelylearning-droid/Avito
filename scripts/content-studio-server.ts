@@ -4598,7 +4598,10 @@ const server = createServer(async (req, res) => {
        try {
          const latest = await new PostgresPropertyPassportStore(pool).getLatestVersion(passportMarketingProfileMatch[1]!);
          if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
-         const profile = buildComplexMarketingProfile(latest.snapshot, {\n           passportVersion: latest.version,\n           nearbyDestinations: deriveNearbyDestinationsFromPassportFacts(latest.snapshot),\n         });
+         const profile = buildComplexMarketingProfile(latest.snapshot, {
+           passportVersion: latest.version,
+           nearbyDestinations: deriveNearbyDestinationsFromPassportFacts(latest.snapshot),
+         });
          sendJson(res, 200, { profile });
        } catch (error) {
          sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось построить маркетинговый профиль." });
