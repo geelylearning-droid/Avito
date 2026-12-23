@@ -79,6 +79,7 @@ async function main():Promise<void> {
 
     while(!stopping) {
       if(!runtime.sidecar.isRunning())throw new Error("Avito MCP Messenger sidecar is no longer running");
+      let nextDelayMs=intervalMs;
       try {
         const result=await service.syncAccount({
           avitoAccountId:accountId,
@@ -86,7 +87,7 @@ async function main():Promise<void> {
           encryptionKey:crypto.encryptionKey,
           encryptionKeyVersion:crypto.encryptionKeyVersion,
         });
-        const nextDelayMs=nextAvitoConversationSyncDelayMs(result.status,intervalMs,leaseMs);
+        nextDelayMs=nextAvitoConversationSyncDelayMs(result.status,intervalMs,leaseMs);
         process.stdout.write(JSON.stringify({
           event:"avito_conversation_sync_run",
           status:result.status,
@@ -96,9 +97,10 @@ async function main():Promise<void> {
           messagesAlreadyPresent:result.messagesAlreadyPresent,
           nextDelayMs,
           errorCode:result.errorCode??null,
-        })+"\n");
+        })+"\\n");
       } catch {
-        process.stderr.write(JSON.stringify({event:"avito_conversation_sync_run_failed",errorCode:"CONVERSATION_SYNC_RUN_FAILED"})+"\n");
+        nextDelayMs=Math.min(intervalMs,leaseMs);
+        process.stderr.write(JSON.stringify({event:"avito_conversation_sync_run_failed",errorCode:"CONVERSATION_SYNC_RUN_FAILED",nextDelayMs})+"\\n");
       }
       if(!stopping)await sleep(nextDelayMs);
     }
