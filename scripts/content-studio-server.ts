@@ -3422,6 +3422,10 @@ const server = createServer(async (req, res) => {
         }
         const passportStore = new PostgresPropertyPassportStore(pool);
         const passportVersion = await passportStore.getVersion(run.passportId, run.passportVersion);
+        const passportVersions = await passportStore.listVersions(run.passportId);
+        const latestApprovedPassportVersion = passportVersions
+          .filter((item) => item.status === "APPROVED")
+          .reduce((latest, item) => Math.max(latest, item.version), 0);
         if (!passportVersion || passportVersion.status !== "APPROVED") {
           sendJson(res, 409, {
             status: "PASSPORT_NOT_APPROVED",
@@ -3439,6 +3443,7 @@ const server = createServer(async (req, res) => {
         if (process.env.AVITO_AUTOLOAD_MARKET_TYPE?.trim()) configuredValues.MarketType = process.env.AVITO_AUTOLOAD_MARKET_TYPE.trim();
         const preview = buildAvitoNewBuildBatchXmlFeed({
           passport: passportVersion,
+          latestApprovedPassportVersion,
           checkpoints,
           contentVersions,
           category: schema.node.name,
