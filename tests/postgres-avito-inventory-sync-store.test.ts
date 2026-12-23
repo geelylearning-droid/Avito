@@ -106,3 +106,31 @@ test("Avito inventory snapshot rejects duplicate IDs before opening a database c
   }), /invalid or duplicate listing/);
   assert.equal(connected, false);
 });
+
+
+test("failed Avito inventory reads create a durable failed sync run without storing partial observations", async () => {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  let released = false;
+  const store = new PostgresAvitoInventorySyncStore({
+    async connect() {
+      return {
+        async query(sql: string, values: unknown[] = []) {
+          calls.push({ sql, values });
+          return { rows: [{ id: "sync-run-failed" }], rowCount: 1 };
+        },
+        release() { released = true; },
+      };
+    },
+  } as never);
+
+  const result = await store.recordFailure({
+    startedAt: "2026-12-23T11:59:00.000Z",
+    completedAt: "2026-12-23T12:00:01.000Z",
+  });
+  assert.deepEqual(result, { syncRunId: "sync-run-failed" });
+  assert.equal(calls.length, 1);
+  assert.match(calls[0]!.sql, /'FAILED'.*'INVENTORY_READ_FAILED'/s);
+  assert.match(calls[0]!.sql, /detailed error is available only in the worker output/);
+  assert.equal(calls[0]!.values[0], "2026-12-23T11:59:00.000Z");
+  assert.equal(released, true);
+});
