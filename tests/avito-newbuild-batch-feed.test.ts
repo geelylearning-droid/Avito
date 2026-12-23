@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildAvitoNewBuildBatchXmlFeed } from "../src/application/ingestion/avito-newbuild-batch-feed.js";
+import type { PropertyPassportVersion, PassportFactObservation } from "../src/domain/property-passport.js";
+import type { AvitoAutoloadField, AvitoAutoloadFieldContent } from "../src/integrations/avito/autoload-category-schema.js";
+
+const asOf = "2026-12-23T12:00:00.000Z";
+
+function fact(input: {
+  id: string; key: string; scope: "LOT" | "BUILDING" | "COMPLEX"; subjectId: string;
+  value: string | number; sourceId: string; evidenceId: string; checked?: boolean;
+}): PassportFactObservation {
+  return {
+    id: input.id, factKey: input.key, scope: input.scope, subjectId: input.subjectId,
+    rawValue: input.value, normalizedValue: input.value, sourceId: input.sourceId,
+    evidenceId: input.evidenceId, status: input.checked ? "OPERATOR_CONFIRMED" : "VERIFIED",
+    extractionMethod: "MANUAL", confidence: 1, observedAt: asOf,
+    reviewedBy: "operator-1", reviewedAt: asOf,
+    ...(input.checked ? { checkedAt: asOf, checkedBy: "operator-1", checkEvidenceId: "availability-check" } : {}),
+  };
+}
+
+function passport(status: "APPROVED" | "DRAFT" = "APPROVED"): PropertyPassportVersion {
+  const facts = [
+    fact({ id: "availability", key: "lot.availability", scope: "LOT", subjectId: "lot-1", value: "в продаже", sourceId: "inventory", evidenceId: "inventory-evidence", checked: true }),
+    fact({ id: "price", key: "lot.price", scope: "LOT", subjectId: "lot-1", value: 12_500_000, sourceId: "inventory", evidenceId: "inventory-evidence", checked: true }),
+    fact({ id: "area", key: "lot.total_area", scope: "LOT", subjectId: "lot-1", value: 65.5, sourceId: "inventory", evidenceId: "inventory-evidence" }),
+    fact({ id: "rooms", key: "lot.rooms", scope: "LOT", subjectId: "lot-1", value: 2, sourceId: "inventory", evidenceId: "inventory-evidence" }),
+    fact({ id: "floor", key: "lot.floor", scope: "LOT", subjectId: "lot-1", value: 10, sourceId: "inventory", evidenceId: "inventory-evidence" }),
+    fact({ id: "floors", key: "lot.floors_total", scope: "LOT", subjectId: "lot-1", value: 20, sourceId: "inventory", evidenceId: "inventory-evidence" }),
+  ];
+  return {
+    id: "version-1", passportId: "passport-1", version: 1, status,
+    createdAt: asOf, createdBy: "operator-1",
+    ...(status === "APPROVED" ? { approvedBy: "operator-1", approvedAt: asOf } : {}),
+    snapshot: {
+      schemaVersion: "1.1", passportId: "passport-1", createdAt: asOf,
+      complex: { id: "complex-1", name: "ЖК Северный", city: "Воронеж" },
+      buildings: [{ id: "building-1", complexId: "complex-1", name: "Корпус 1" }],
+      lots: [{ id: "lot-1", buildingId: "building-1", unitReference: "101" }],
+      sources: [
+        { id: "inventory", kind: "AUTHORIZED_INVENTORY", authority: "AUTHORIZED_INVENTORY", evidenceClass: "A", title: "Inventory", accessStatus: "ALLOWED", registeredAt: asOf },
+      ],
+      artifacts: [],
+      evidence: [
+        { id: "inventory-evidence", sourceId: "inventory", locatorKind: "MANUAL_CONFIRMATION", locator: "row 101", excerpt: "Lot 101" },
+        { id: "availability-check", sourceId: "inventory", locatorKind: "MANUAL_CONFIRMATION", locator: "availability checked", excerpt: "Available" },
+      ],
+      facts, applicability: [], media: [],
+    },
+  };
+}
+
+function rule(input: Partial<AvitoAutoloadFieldContent> = {}): AvitoAutoloadFieldContent {
+  return { values: [], dependencies: [], dependenciesText: [], warnings: [], raw: {}, ...input };
+}
+function field(tag: string, input: Partial<AvitoAutoloadFieldContent> = {}): AvitoAutoloadField {
+  return { tag, feedFormats: ["xml"], content: [rule(input)], children: [], raw: {} };
+}
+const fields: AvitoAutoloadField[] = [
+  field("Title", { fieldType: "input", dataType: "string", required: true }),
+  field("Description", { fieldType: "input", dataType: "string", required: true }),
+  field("City", { fieldType: "input", dataType: "string", required: true }),
+  field("NewDevelopmentName", { fieldType: "input", dataType: "string", required: true }),
+  field("Price", { fieldType: "input", dataType: "integer", required: true }),
+  field("Square", { fieldType: "input", dataType: "float", required: true }),
+  field("Rooms", { fieldType: "input", dataType: "integer", required: true }),
+  field("Floor", { fieldType: "input", dataType: "integer", required: true }),
+  field("Floors", { fieldType: "input", dataType: "integer", required: true }),
+  field("OperationType", { fieldType: "select", dataType: "string", required: true, values: [{ value: "Продам" }] }),
+];
+
+test("builds a complete XML feed from the exact approved passport version and persisted primary draft", () => {
+  const result = buildAvitoNewBuildBatchXmlFeed({
+    passport: passport(),
+    checkpoints: [{ lotId: "lot-1", status: "GENERATED", contentVersionIds: ["primary-1", "secondary-1"] }],
+    contentVersions: [
+      { id: "primary-1", title: "2-комнатная квартира 65,5 м²", description: "Квартира в ЖК Северный. Подробная презентация — в чате." },
+      { id: "secondary-1", title: "Secondary", description: "Not exported" },
+    ],
+    category: "Квартиры",
+    fields,
+    configuredValues: { OperationType: "Продам" },
+    asOf,
+  });
+  assert.equal(result.valid, true);
+  assert.equal(result.complete, true);
+  assert.equal(result.requestedCount, 1);
+  assert.equal(result.generatedCount, 1);
+  assert.equal(result.recordsValidated, 1);
+  assert.match(result.xml ?? "", /<Title>2-комнатная квартира 65,5 м²<\/Title>/);
+  assert.match(result.xml ?? "", /<Price>12500000<\/Price>/);
+  assert.doesNotMatch(result.xml ?? "", /Secondary/);
+});
+
+test("does not silently omit blocked, failed or pending lots from a batch feed", () => {
+  const result = buildAvitoNewBuildBatchXmlFeed({
+    passport: passport(),
+    checkpoints: [
+      { lotId: "lot-1", status: "GENERATED", contentVersionIds: ["primary-1"] },
+      { lotId: "lot-2", status: "FAILED", contentVersionIds: [] },
+    ],
+    contentVersions: [{ id: "primary-1", title: "Квартира", description: "Описание" }],
+    category: "Квартиры",
+    fields,
+    configuredValues: { OperationType: "Продам" },
+    asOf,
+  });
+  assert.equal(result.complete, false);
+  assert.equal(result.xml, undefined);
+  assert.ok(result.errors.some(issue => issue.code === "BATCH_LOT_NOT_GENERATED" && issue.lotId === "lot-2"));
+});
+
+test("requires the exact passport version used for feed generation to be approved", () => {
+  const result = buildAvitoNewBuildBatchXmlFeed({
+    passport: passport("DRAFT"),
+    checkpoints: [{ lotId: "lot-1", status: "GENERATED", contentVersionIds: ["primary-1"] }],
+    contentVersions: [{ id: "primary-1", title: "Квартира", description: "Описание" }],
+    category: "Квартиры",
+    fields,
+    configuredValues: { OperationType: "Продам" },
+    asOf,
+  });
+  assert.equal(result.valid, false);
+  assert.equal(result.xml, undefined);
+  assert.ok(result.errors.some(issue => issue.code === "PASSPORT_NOT_APPROVED"));
+});
+
+test("requires a persisted primary draft for every generated lot", () => {
+  const result = buildAvitoNewBuildBatchXmlFeed({
+    passport: passport(),
+    checkpoints: [{ lotId: "lot-1", status: "GENERATED", contentVersionIds: [] }],
+    contentVersions: [],
+    category: "Квартиры",
+    fields,
+    configuredValues: { OperationType: "Продам" },
+    asOf,
+  });
+  assert.equal(result.complete, false);
+  assert.equal(result.xml, undefined);
+  assert.ok(result.errors.some(issue => issue.code === "BATCH_PRIMARY_DRAFT_MISSING"));
+});
