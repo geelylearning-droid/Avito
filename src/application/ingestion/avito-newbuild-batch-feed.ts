@@ -18,6 +18,8 @@ export interface AvitoNewBuildBatchFeedContentVersion {
   id: string;
   title: string;
   description: string;
+  complianceStatus?: "PENDING" | "PASSED" | "REVIEW" | "BLOCKED";
+  newBuildAcceptance?: { status?: string };
 }
 
 export interface AvitoNewBuildBatchFeedInput {
@@ -83,6 +85,28 @@ export function buildAvitoNewBuildBatchXmlFeed(
         code: "BATCH_PRIMARY_DRAFT_MISSING",
         tag: "Title",
         message: "The generated lot has no persisted primary title and description",
+        lotId: checkpoint.lotId,
+      });
+      continue;
+    }
+    if (primary.complianceStatus !== "PASSED") {
+      errors.push({
+        code: "CONTENT_COMPLIANCE_NOT_PASSED",
+        tag: "Description",
+        message: primary.complianceStatus
+          ? "The primary listing draft has compliance status " + primary.complianceStatus + "; only PASSED content can enter an Avito XML feed"
+          : "The primary listing draft has no persisted compliance status; it cannot enter an Avito XML feed",
+        lotId: checkpoint.lotId,
+      });
+      continue;
+    }
+    if (primary.newBuildAcceptance?.status !== "READY") {
+      errors.push({
+        code: "NEWBUILD_COPY_NOT_READY",
+        tag: "Description",
+        message: primary.newBuildAcceptance?.status
+          ? "The primary listing draft has editorial acceptance status " + primary.newBuildAcceptance.status + "; READY is required for an Avito XML feed"
+          : "The primary listing draft has no persisted editorial acceptance report; READY is required for an Avito XML feed",
         lotId: checkpoint.lotId,
       });
       continue;
