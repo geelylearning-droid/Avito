@@ -137,7 +137,7 @@ test("batch CSV export includes every persisted generated draft regardless of ed
 
 
 test("batch XML preview uses the exact approved passport version and never publishes", () => {
-  const routeStart = source.indexOf('if (req.method === "POST" && requestUrl.pathname === "/api/avito/autoload/preview/batch")');
+  const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/avito/autoload/preview/batch")');
   const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/avito/autoload/preview/passport")', routeStart);
   const route = source.slice(routeStart, routeEnd);
   assert.ok(routeStart >= 0);
