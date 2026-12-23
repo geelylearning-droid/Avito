@@ -1941,23 +1941,33 @@ test("Case D runs finished-interior evidence, layered context and owner-selected
     verifiedAt: "2026-12-19T00:00:00Z",
   };
   const facts = [
-    { key: "finishType", value: "Чистовая отделка", provenance },
+    { key: "rooms", value: 2, provenance },
+    { key: "areaM2", value: 74.2, provenance },
+    { key: "renovation", value: "Чистовая отделка", provenance },
     { key: "finishMaterial", value: "Инженерная доска, окрашенные стены, керамогранит в санузле", provenance },
-    { key: "bedroomOneAreaM2", value: 15.4, provenance },
-    { key: "bedroomTwoAreaM2", value: 13.2, provenance },
-    { key: "kitchenLivingAreaM2", value: 25.6, provenance },
+    { key: "layout", value: "Две отдельные спальни и кухня-гостиная", provenance },
+    { key: "bedroomOneAreaM2", value: "15,4 м²", provenance },
+    { key: "bedroomTwoAreaM2", value: "13,2 м²", provenance },
+    { key: "kitchenLivingAreaM2", value: "25,6 м²", provenance },
     { key: "kitchenEquipment", value: "Встроенная кухня", provenance },
     { key: "appliancesIncluded", value: "Бытовая техника не входит в комплект", provenance },
     { key: "building.concierge", value: "Консьерж во входной группе", provenance },
     { key: "complex.courtyard", value: "Благоустроенный внутренний двор", provenance },
+    { key: "park", value: "8 минут пешком", provenance },
+    { key: "school", value: "11 минут пешком", provenance },
     { key: "complex.park", value: "Парк — 8 минут пешком", provenance },
     { key: "complex.school", value: "Школа — 11 минут пешком", provenance },
     { key: "unsupportedAppliance", value: "Холодильник и посудомоечная машина включены", provenance: { ...provenance, source: "ai" as const } },
   ];
+  const usedFactKeys = [
+    "rooms", "renovation", "finishMaterial", "layout", "kitchenEquipment",
+    "appliancesIncluded", "building.concierge", "complex.courtyard",
+    "park", "school", "complex.park", "complex.school",
+  ];
   const buyerBrief = {
     audienceContext: "Семья рассматривает переезд в квартиру с подтверждённой чистовой отделкой",
     situation: "Пара с ребёнком хочет переехать без самостоятельной организации ремонта",
-    primaryGoal: "Переехать в квартиру с подтверждённой чистовой отделкой, отдельными приватными комнатами и общей зоной",
+    primaryGoal: "Переехать в квартиру с чистовой отделкой, отдельными приватными комнатами и общей зоной",
     hardRequirements: ["Чистовая отделка", "Две отдельные спальни"],
     preferences: ["Встроенная кухня", "Благоустроенный внутренний двор"],
     concerns: ["Что входит в отделку и комплектацию кухни"],
@@ -1984,20 +1994,20 @@ test("Case D runs finished-interior evidence, layered context and owner-selected
         angle: "FACT_FIRST",
         title: "Чистовая отделка: инженерная доска и керамогранит",
         description: [
-          "В чистовой отделке — инженерная доска, окрашенные стены, керамогранит в санузле.",
-          "Две отдельные спальни 15,4 и 13,2 м² можно использовать как приватные комнаты, а кухня-гостиная 25,6 м² остаётся общей зоной семьи.",
+          "Чистовая отделка: инженерная доска, окрашенные стены и керамогранит в санузле.",
+          "В 2-комнатной квартире планировка позволяет разделить приватные комнаты и общую зону: две отдельные спальни и кухня-гостиная.",
           "Установлена встроенная кухня; бытовая техника не входит в комплект.",
           "Консьерж во входной группе. Благоустроенный внутренний двор.",
           "Парк — 8 минут пешком. Школа — 11 минут пешком.",
           "Напишите в чат Авито «ПЛАНИРОВКА» — отправлю «Планировка с размерами и состав отделки»: планировку с размерами и перечень материалов отделки.",
-        ].join("\n\n"),
-        usedFactKeys: facts.filter((fact) => fact.provenance.source !== "ai").map((fact) => fact.key),
+        ].join("\\n\\n"),
+        usedFactKeys,
         strategyMap: {
           buyerNeed: buyerBrief.primaryGoal,
-          primaryArgument: "Подтверждённый состав чистовой отделки вместе с отдельными спальнями и общей кухней-гостиной отвечает задаче переезда",
-          supportingFactKeys: ["finishMaterial", "bedroomOneAreaM2", "bedroomTwoAreaM2", "kitchenLivingAreaM2"],
+          primaryArgument: "Подтверждённая чистовая отделка и планировка с отдельными приватными комнатами отвечают задаче переезда",
+          supportingFactKeys: ["renovation", "finishMaterial", "layout"],
           objectionAddressed: buyerBrief.concerns[0] ?? null,
-          narrativeLogic: "Сначала показать точный состав отделки, затем объяснить разделение приватных и общих зон, комплектацию, дом и локацию",
+          narrativeLogic: "Сначала показать состав чистовой отделки, затем объяснить разделение приватных и общих зон, комплектацию, дом и локацию",
         },
       }];
     },
@@ -2032,9 +2042,11 @@ test("Case D runs finished-interior evidence, layered context and owner-selected
   assert.equal("brokerPersona" in (received ?? {}), false);
 
   assert.ok(reviewed);
-  assert.deepEqual(reviewed.content.claims.map((claim) => claim.claim), facts
-    .filter((fact) => fact.provenance.source !== "ai")
-    .map((fact) => `${fact.key}=${String(fact.value)}`));
+  assert.deepEqual(reviewed.content.claims.map((claim) => claim.claim), usedFactKeys.map((key) => {
+    const fact = facts.find((candidate) => candidate.key === key);
+    assert.ok(fact);
+    return `${key}=${String(fact.value)}`;
+  }));
   assert.match(reviewed.content.description, /бытовая техника не входит в комплект/i);
   assert.doesNotMatch(reviewed.content.description, /холодильник и посудомоечная машина включены/i);
   assert.match(reviewed.content.description, /Консьерж во входной группе/);
