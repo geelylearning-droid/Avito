@@ -1593,11 +1593,14 @@ async function passportWriteClipboardText(value){
  return copied;
 }
 
+const passportBatchXmlCategoryPaths=new Map();
 async function passportLoadBatchXmlCategories(container){
  const status=container.querySelector("[data-batch-xml-status]");
  const host=container.querySelector("[data-batch-xml-category-path]");
  const previewButton=container.querySelector("[data-batch-xml-preview]");
  if(!host||!previewButton)return;
+ const batchId=container.getAttribute("data-batch-id")||"";
+ const savedPath=passportBatchXmlCategoryPaths.get(batchId)||[];
  status.textContent="Загружаем дерево категорий Avito…";
  previewButton.disabled=true;
  host.replaceChildren();
@@ -1634,10 +1637,11 @@ async function passportLoadBatchXmlCategories(container){
     selectedPath.length=depth;
     container.dataset.categoryPath="";
     previewButton.disabled=true;
-    if(select.value==="")return;
+    if(select.value===""){passportBatchXmlCategoryPaths.delete(batchId);return;}
     const selected=nodes[Number(select.value)];
     if(!selected)return;
     selectedPath.push(selected.name);
+    passportBatchXmlCategoryPaths.set(batchId,[...selectedPath]);
     if(Array.isArray(selected.children)&&selected.children.length){
      appendLevel(selected.children,depth+1);
      return;
@@ -1650,6 +1654,11 @@ async function passportLoadBatchXmlCategories(container){
     previewButton.disabled=false;
     status.textContent="Категория выбрана: "+selectedPath.join(" / ")+". Можно проверить всю партию.";
    });
+   const savedName=savedPath[depth];
+   if(savedName){
+    const savedIndex=nodes.findIndex(node=>node.name===savedName);
+    if(savedIndex>=0){select.value=String(savedIndex);select.dispatchEvent(new Event("change"));}
+   }
   }
   appendLevel(categories,0);
   status.textContent="Выберите точную категорию Avito для всех квартир партии.";
