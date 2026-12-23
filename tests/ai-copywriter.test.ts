@@ -472,6 +472,42 @@ test("clean factual real estate title remains valid", async () => {
   assert.equal(validateContent(groundedContent, verifiedFacts).status, "PASSED");
 });
 
+test("trusted passport finish-material facts ground finished-interior language", async () => {
+  const { validateContent } = await import("../src/application/content/content-validator.js");
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-23T00:00:00Z",
+    verifiedAt: "2026-12-23T00:00:00Z",
+  };
+  const finishFact = {
+    key: "finishMaterial",
+    value: "Инженерная доска, окрашенные стены, керамогранит в санузле",
+    provenance,
+  };
+  const content = {
+    id: "finished-interior-evidence",
+    propertyId: "p1",
+    title: "Квартира с чистовой отделкой",
+    description: "В чистовой отделке — инженерная доска, окрашенные стены, керамогранит в санузле.",
+    sellingPoints: [],
+    claims: [{ claim: `finishMaterial=${finishFact.value}`, provenance }],
+    generator: { promptVersion: "test" },
+    complianceStatus: "PENDING" as const,
+    createdAt: "2026-12-23T00:00:00Z",
+  };
+  const result = validateContent(content, [finishFact]);
+  assert.equal(result.issues.includes("ungrounded_semantic_claim:renovation"), false);
+  assert.equal(result.status, "PASSED");
+
+  const aiFinishFact = {
+    ...finishFact,
+    provenance: { source: "ai" as const, observedAt: "2026-12-23T00:00:00Z" },
+  };
+  const untrusted = validateContent(content, [aiFinishFact]);
+  assert.ok(untrusted.issues.includes("ungrounded_semantic_claim:renovation"));
+  assert.equal(untrusted.status, "BLOCKED");
+});
+
 
 test("buyer search intent is passed to the copywriter without inventing keyword volume", async () => {
   let receivedSearchIntent: string | undefined;
