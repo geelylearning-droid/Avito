@@ -801,3 +801,31 @@ test("an ungrounded buyer-task hypothesis does not satisfy JTBD", () => {
   assert.equal(report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.passed, false);
   assert.equal(report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed, false);
 });
+
+
+test("Buyer Brief JTBD does not pass when practical-use explanation switches to an unrelated fact", () => {
+  const draft = content(
+    "Отдельная спальня 13,1 м². Двор без автомобилей позволяет организовать пространство для отдыха. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки.",
+    "Пара, которой нужна отдельная спальня",
+  );
+  const report = evaluateNewBuildCopyAcceptance({
+    content: draft,
+    facts: [
+      fact("bedroomAreaM2", 13.1),
+      fact("courtyard", "Двор без автомобилей"),
+    ],
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Найти квартиру с отдельной спальней",
+      concerns: ["Нужно отделить место для сна от общей зоны"],
+    },
+  });
+  assert.equal(report.checks.find((check) => check.id === "J1_SEGMENT_AND_JOB")?.passed, true);
+  assert.equal(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed, true);
+  assert.equal(
+    report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed,
+    false,
+    "a grounded courtyard explanation must not stand in for explaining the buyer-relevant bedroom fact",
+  );
+});
