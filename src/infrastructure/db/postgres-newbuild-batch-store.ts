@@ -249,6 +249,17 @@ export class PostgresNewBuildBatchStore {
     if (result.rowCount !== 1) throw new Error("Batch lot checkpoint was not found.");
   }
 
+  /** Mark only unclaimed work as failed when batch-level preflight aborts. Active leases remain untouched. */
+  async failPendingLots(batchId: string, error: string): Promise<number> {
+    const result = await this.pool.query(
+      `UPDATE newbuild_batch_lot_checkpoints
+       SET status='FAILED',error_message=$2,lease_token=NULL,lease_expires_at=NULL,completed_at=now(),updated_at=now()
+       WHERE batch_id=$1 AND status='PENDING'`,
+      [batchId, error.slice(0, 4000)],
+    );
+    return result.rowCount ?? 0;
+  }
+
   async finalizeRun(batchId: string): Promise<NewBuildBatchRun["status"]> {
     const result = await this.pool.query(
       `UPDATE newbuild_batch_runs run SET
