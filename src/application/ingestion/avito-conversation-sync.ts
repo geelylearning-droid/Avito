@@ -141,14 +141,11 @@ export class AvitoConversationSyncService {
             const chatRefHash = avitoConversationReferenceHash(chatRow.id, input.hmacKey);
             const conversationId = avitoConversationStorageId(input.avitoAccountId, chatRefHash);
             const historyWasComplete = await this.store.isConversationHistoryComplete(conversationId);
-            if (!historyWasComplete) {
-              partial = true;
-              partialErrorCode ??= "MESSAGE_HISTORY_INCOMPLETE";
-            }
             const knownMessages = await this.store.listMessages({ conversationId, limit: 100, offset: 0 });
             const knownMessageHashes = new Set(knownMessages.map(message => message.messageRefHash));
             const messages: unknown[] = [];
             let overlapFound = false;
+            let historyEndReached = false;
             let historyLimitReached = false;
             for (let messageOffset = 0; messageOffset <= MAX_OFFSET; messageOffset += PAGE_SIZE) {
               await renewLease();
@@ -168,18 +165,22 @@ export class AvitoConversationSyncService {
                 if (typeof message?.id === "string" && message.id.trim()) {
                   const messageHash = avitoMessageReferenceHash(chatRefHash, message.id, input.hmacKey);
                   if (knownMessageHashes.has(messageHash)) {
-                    overlapFound = true;
-                    break;
+                    if (historyWasComplete) {
+                      overlapFound = true;
+                      break;
+                    }
+                    // Incomplete histories must scan past known overlap to backfill older rows.
+                    continue;
                   }
                 }
                 messages.push(rawMessage);
               }
-              if (overlapFound || page.length < PAGE_SIZE) break;
-              if (messageOffset === MAX_OFFSET) {
-                historyLimitReached = true;
-                partial = true;
-                partialErrorCode ??= "MESSAGE_HISTORY_LIMIT_REACHED";
+              if (overlapFound) break;
+              if (page.length < PAGE_SIZE) {
+                historyEndReached = true;
+                break;
               }
+              if (messageOffset === MAX_OFFSET) historyLimitReached = true;
             }
             await renewLease();
             const context = asRow(asRow(chatRow.context)?.value);
@@ -190,6 +191,17 @@ export class AvitoConversationSyncService {
                 ? rawExternalId
                 : undefined;
             const listingId = externalItemId ? this.options.resolveListing?.(externalItemId) : undefined;
+            const historyComplete = historyWasComplete ? !historyLimitReached : historyEndReached;
+            if (!historyComplete) {
+              partial = true;
+              if (historyLimitReached) {
+                if (!partialErrorCode || partialErrorCode === "MESSAGE_HISTORY_INCOMPLETE") {
+                  partialErrorCode = "MESSAGE_HISTORY_LIMIT_REACHED";
+                }
+              } else {
+                partialErrorCode ??= "MESSAGE_HISTORY_INCOMPLETE";
+              }
+            }
             const persisted = await persistAvitoConversationPage({
               store: this.store,
               config: {
@@ -200,12 +212,12 @@ export class AvitoConversationSyncService {
               },
               chat,
               messages,
-              historyComplete: historyWasComplete && !historyLimitReached,
+              historyComplete,
               ...(externalItemId ? { listing: { externalItemId, ...(listingId ? { listingId } : {}) } } : {}),
             });
             messagesInserted += persisted.insertedMessages;
             messagesAlreadyPresent += persisted.existingMessages;
-            if (historyLimitReached) {
+            if (!historyComplete) {
               await this.store.markConversationHistoryIncomplete(persisted.conversationId);
             }
           } catch (error) {
