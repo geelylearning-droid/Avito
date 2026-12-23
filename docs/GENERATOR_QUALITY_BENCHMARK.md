@@ -176,7 +176,7 @@ The earlier draft opened with total area and a room-measurement list, then said 
 
 ### Executable layered-evidence regression
 
-A focused layered-evidence regression in \`tests/ai-copywriter.test.ts\` verifies that Copy Critic flags omitted verified complex/courtyard and nearby-park layers, and clears those diagnostics when the facts are expressed. This is only partial coverage of Case D: it does not yet execute the full finished-interior, Buyer Brief, equipment-exclusion and broker scenario. It does not prove live model persuasion or conversion.
+The executable regression in `tests/ai-copywriter.test.ts` now sends the full synthetic Case D through the existing `createReviewedVariants` pipeline with a deterministic fake model. It checks the clean-finish materials, separate bedrooms/shared kitchen-living area, built-in kitchen, explicit exclusion of household appliances, concierge, landscaped courtyard, exact park/school walking times, exact owner-selected floor-plan deliverable and one final Avito-chat CTA. It also verifies that AI-provenance appliance claims are excluded from model input, internal asset evidence is not sent to the model, no broker identity is invented, and every public claim retains its fact trace. The fixture has no bound passport version and is deliberately not READY; this is pipeline/diagnostic coverage, not live model persuasion, production readiness or conversion evidence.
 
 ## Angle differentiation rubric
 
