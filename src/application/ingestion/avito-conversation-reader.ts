@@ -23,6 +23,8 @@ export async function readAvitoConversationMessages(
     conversation: AvitoConversationRecord;
     encryptionKey: Buffer;
     encryptionKeyVersion: string;
+    /** Optional historical keyring. The active key remains the fallback for legacy callers. */
+    encryptionKeys?: ReadonlyMap<string, Buffer>;
     limit?: number;
     offset?: number;
   },
@@ -39,12 +41,14 @@ export async function readAvitoConversationMessages(
   return records.map(record => {
     let content: unknown;
     if (record.body) {
-      if (record.body.keyVersion !== input.encryptionKeyVersion) {
-        throw new Error("Stored Avito message requires a different encryption key version");
+      const key = input.encryptionKeys?.get(record.body.keyVersion)
+        ?? (record.body.keyVersion === input.encryptionKeyVersion ? input.encryptionKey : undefined);
+      if (!key) {
+        throw new Error("Stored Avito message requires an unavailable encryption key version");
       }
       const serialized = decryptAvitoValue(
         record.body,
-        input.encryptionKey,
+        key,
         `avito-message-body:${record.conversationId}:${record.messageRefHash}`,
       );
       try {
