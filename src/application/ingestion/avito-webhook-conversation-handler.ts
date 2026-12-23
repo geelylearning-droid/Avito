@@ -57,6 +57,8 @@ export interface AvitoWebhookConversationHandlerResult {
  * of exactly that conversation. No CRM/person identity or outbound action exists here.
  */
 export class AvitoWebhookConversationHandler {
+  private readonly conversationQueues=new Map<string,Promise<void>>();
+
   constructor(
     private readonly client:AvitoWebhookConversationClient,
     private readonly store:Pick<AvitoConversationStorage,"listMessages"|"saveConversation"|"saveMessage">,
@@ -65,6 +67,24 @@ export class AvitoWebhookConversationHandler {
   ) {}
 
   async handle(input:{
+    metadata:Pick<AvitoWebhookInboxEvent,"avitoAccountId"|"conversationRefHash">;
+    payload:unknown;
+  }):Promise<AvitoWebhookConversationHandlerResult> {
+    const queueKey=input.metadata.avitoAccountId+":"+input.metadata.conversationRefHash;
+    const previous=this.conversationQueues.get(queueKey);
+    let release!:()=>void;
+    const current=new Promise<void>(resolve=>{release=resolve;});
+    this.conversationQueues.set(queueKey,current);
+    if(previous)await previous;
+    try {
+      return await this.handleSerialized(input);
+    } finally {
+      release();
+      if(this.conversationQueues.get(queueKey)===current)this.conversationQueues.delete(queueKey);
+    }
+  }
+
+  private async handleSerialized(input:{
     metadata:Pick<AvitoWebhookInboxEvent,"avitoAccountId"|"conversationRefHash">;
     payload:unknown;
   }):Promise<AvitoWebhookConversationHandlerResult> {
