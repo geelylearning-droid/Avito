@@ -16,7 +16,7 @@ export interface AvitoAutoloadRecordValidation {
   warnings: AvitoAutoloadValidationIssue[];
 }
 
-interface ActiveRule {
+export interface ActiveRule {
   content: AvitoAutoloadFieldContent;
   hidden: boolean;
   required: boolean;
@@ -58,7 +58,7 @@ function dependencyMatches(dependency: Readonly<Record<string, unknown>>, values
   return dependency.clause === "or" ? matches.some(Boolean) : matches.every(Boolean);
 }
 
-function activeRule(field: AvitoAutoloadField, values: Readonly<Record<string, unknown>>): {
+export function resolveAvitoAutoloadXmlFieldRule(field: AvitoAutoloadField, values: Readonly<Record<string, unknown>>): {
   rule?: ActiveRule;
   ambiguous: boolean;
   dependencyConflict: boolean;
@@ -194,10 +194,10 @@ function validateAllowedValues(
   }
 }
 
-function flattenXmlFields(fields: readonly AvitoAutoloadField[]): AvitoAutoloadField[] {
+export function flattenAvitoAutoloadXmlFields(fields: readonly AvitoAutoloadField[]): AvitoAutoloadField[] {
   return fields.flatMap((field) => [
     ...(field.feedFormats.includes("xml") ? [field] : []),
-    ...flattenXmlFields(field.children),
+    ...flattenAvitoAutoloadXmlFields(field.children),
   ]);
 }
 
@@ -211,7 +211,7 @@ export function validateAvitoAutoloadXmlRecord(
 ): AvitoAutoloadRecordValidation {
   const errors: AvitoAutoloadValidationIssue[] = [];
   const warnings: AvitoAutoloadValidationIssue[] = [];
-  const xmlFields = flattenXmlFields(fields);
+  const xmlFields = flattenAvitoAutoloadXmlFields(fields);
   const byTag = new Map<string, AvitoAutoloadField>();
   for (const field of xmlFields) {
     if (byTag.has(field.tag)) {
@@ -221,15 +221,16 @@ export function validateAvitoAutoloadXmlRecord(
     }
   }
 
+  const builtInTags=new Set(["Id","Category","Images"]);
   for (const [tag, value] of Object.entries(values)) {
-    if (!byTag.has(tag) && !isEmpty(value)) {
+    if (!byTag.has(tag) && !builtInTags.has(tag) && !isEmpty(value)) {
       warnings.push({ code: "UNKNOWN_FIELD_IGNORED", tag, message: `Field ${tag} is not present in the selected Avito XML category schema` });
     }
   }
 
   for (const field of byTag.values()) {
     const value = values[field.tag];
-    const state = activeRule(field, values);
+    const state = resolveAvitoAutoloadXmlFieldRule(field, values);
     if (state.ambiguous) {
       errors.push({ code: "FIELD_RULE_AMBIGUOUS", tag: field.tag, message: `More than one Avito rule applies to ${field.tag}` });
       continue;
@@ -258,6 +259,24 @@ export function validateAvitoAutoloadXmlRecord(
     }
     if (active.required && isEmpty(value)) {
       errors.push({ code: "REQUIRED_FIELD_MISSING", tag: field.tag, message: `${field.tag} is required for the supplied category selections` });
+      continue;
+    }
+    if (field.tag==="Images") {
+      const images=Array.isArray(value)?value:[value];
+      for(const image of images) {
+        if(typeof image!=="string") {
+          errors.push({code:"IMAGE_URL_INVALID",tag:field.tag,message:"Images must contain direct HTTP(S) image URLs"});
+          continue;
+        }
+        try {
+          const parsed=new URL(image);
+          if((parsed.protocol!=="http:"&&parsed.protocol!=="https:")||!parsed.hostname||parsed.username||parsed.password) {
+            errors.push({code:"IMAGE_URL_INVALID",tag:field.tag,message:"Images must contain direct HTTP(S) image URLs"});
+          }
+        } catch {
+          errors.push({code:"IMAGE_URL_INVALID",tag:field.tag,message:"Images must contain direct HTTP(S) image URLs"});
+        }
+      }
       continue;
     }
     if (!isEmpty(value)) validateScalar(field, active.content, value, errors, warnings);
