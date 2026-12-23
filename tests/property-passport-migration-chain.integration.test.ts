@@ -1970,6 +1970,87 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           "each review-only lot must be reported independently",
         );
 
+        // Run the actual saved-version review path. Only a persisted PASSED + READY
+        // result may unlock a complete XML preview; the review never rewrites copy.
+        for (const item of batchResultsBody.results) {
+          const lotHistoryResponse = await fetch(studioUrl + "/api/objects/" + item.lotId + "/versions", {
+            cache: "no-store",
+          });
+          assert.equal(lotHistoryResponse.status, 200);
+          const lotHistory = await lotHistoryResponse.json() as {
+            versions: Array<{ id: string; generator?: Record<string, unknown> }>;
+          };
+          const primary = lotHistory.versions.find(version => version.id === item.variants[0]?.id);
+          assert.ok(primary, "the exact generated batch version must be reviewable");
+          const angle = primary?.generator?.angle;
+          assert.ok(["FACT_FIRST", "LIFESTYLE", "INVESTMENT"].includes(String(angle)),
+            "the saved version must retain its exact editorial angle");
+          const reviewResponse = await fetch(studioUrl + "/api/property-passport/review-version", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              passportId: multiPhasePassportId,
+              passportVersion: 10,
+              selectedLotId: item.lotId,
+              constructionStage: "UNDER_CONSTRUCTION",
+              versionId: item.variants[0]!.id,
+              angle,
+            }),
+          });
+          assert.equal(reviewResponse.status, 200,
+            "the real saved-version review route must accept the exact batch draft");
+          const review = await reviewResponse.json() as {
+            reviewed: boolean;
+            versionId: string;
+            complianceStatus: string;
+            newBuildAcceptance?: { status: string };
+            xmlEligible: boolean;
+          };
+          assert.equal(review.reviewed, true);
+          assert.equal(review.versionId, item.variants[0]!.id);
+          assert.equal(review.complianceStatus, "PASSED",
+            "the synthetic copy should pass the real automated content review");
+          assert.equal(review.newBuildAcceptance?.status, "READY",
+            "the synthetic copy should pass New Build Acceptance");
+          assert.equal(review.xmlEligible, true);
+        }
+
+        const readyXmlPreviewResponse = await fetch(studioUrl + "/api/avito/autoload/preview/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            batchId: batchStart.batchId,
+            categoryPath: ["Недвижимость", "Квартиры", "Продажа квартир"],
+          }),
+        });
+        assert.equal(readyXmlPreviewResponse.status, 200);
+        const readyXmlPreview = await readyXmlPreviewResponse.json() as {
+          complete: boolean;
+          valid: boolean;
+          published: boolean;
+          readOnly: boolean;
+          requestedCount: number;
+          generatedCount: number;
+          recordsValidated: number;
+          xml?: string;
+          errors: Array<{ code: string; lotId?: string }>;
+          warnings: Array<{ code: string; lotId?: string }>;
+        };
+        assert.equal(readyXmlPreview.readOnly, true);
+        assert.equal(readyXmlPreview.published, false);
+        assert.equal(readyXmlPreview.requestedCount, 2);
+        assert.equal(readyXmlPreview.generatedCount, 2);
+        assert.equal(readyXmlPreview.recordsValidated, 2,
+          JSON.stringify({ errors: readyXmlPreview.errors, warnings: readyXmlPreview.warnings }));
+        assert.equal(readyXmlPreview.valid, true,
+          JSON.stringify({ errors: readyXmlPreview.errors, warnings: readyXmlPreview.warnings }));
+        assert.equal(readyXmlPreview.complete, true,
+          JSON.stringify({ errors: readyXmlPreview.errors, warnings: readyXmlPreview.warnings }));
+        assert.match(readyXmlPreview.xml ?? "", /<Ad>/);
+        assert.match(readyXmlPreview.xml ?? "", /<Title>/);
+        assert.match(readyXmlPreview.xml ?? "", new RegExp(lotOneId));
+        assert.match(readyXmlPreview.xml ?? "", new RegExp(lotTwoId));
+
         // Restart the actual Content Studio process against the same disposable
         // PostgreSQL database. A fresh process must recover the edited version,
         // its exact passport-backed presentation and Avito export characteristics.
