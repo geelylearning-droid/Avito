@@ -32,24 +32,30 @@ class MemoryInbox implements AvitoWebhookInboxStore {
     this.events.set(event.id,event);return "ACCEPTED";
   }
   async claimBatch(input:{owner:string;now:string;leaseExpiresAt:string;limit:number}):Promise<AvitoWebhookInboxEvent[]>{
-    const rows=[...this.events.values()].filter(e=>e.status==="PENDING"||e.status==="RETRY").slice(0,input.limit);
+    const rows=[...this.events.values()].filter(e=>
+      ((e.status==="PENDING"||e.status==="RETRY")&&Date.parse(e.nextAttemptAt)<=Date.parse(input.now))||
+      (e.status==="PROCESSING"&&Date.parse(e.leaseExpiresAt??"")<=Date.parse(input.now))
+    ).slice(0,input.limit);
     for(const row of rows){row.status="PROCESSING";row.attempts++;row.leaseOwner=input.owner;row.leaseExpiresAt=input.leaseExpiresAt;}
-    return rows;
+    return rows.map(row=>({...row}));
   }
   async renew(input:{id:string;owner:string;attempt:number;now:string;leaseExpiresAt:string}):Promise<boolean>{
     const row=[...this.events.values()].find(e=>e.id===input.id);
-    if(!row||row.status!=="PROCESSING"||row.leaseOwner!==input.owner)return false;
+    if(!row||row.status!=="PROCESSING"||row.leaseOwner!==input.owner||row.attempts!==input.attempt||
+      Date.parse(row.leaseExpiresAt??"")<=Date.parse(input.now))return false;
     row.leaseExpiresAt=input.leaseExpiresAt;return true;
   }
   async complete(input:{id:string;owner:string;attempt:number;processedAt:string}):Promise<boolean>{
     const row=[...this.events.values()].find(e=>e.id===input.id);
-    if(!row||row.status!=="PROCESSING"||row.leaseOwner!==input.owner)return false;
+    if(!row||row.status!=="PROCESSING"||row.leaseOwner!==input.owner||row.attempts!==input.attempt||
+      Date.parse(row.leaseExpiresAt??"")<Date.parse(input.processedAt))return false;
     row.status="PROCESSED";row.processedAt=input.processedAt;delete row.leaseOwner;delete row.leaseExpiresAt;
     return true;
   }
   async retry(input:{id:string;owner:string;attempt:number;failedAt:string;nextAttemptAt:string;errorCode:string;deadLetter:boolean}):Promise<boolean>{
     const row=[...this.events.values()].find(e=>e.id===input.id);
-    if(!row||row.status!=="PROCESSING"||row.leaseOwner!==input.owner)return false;
+    if(!row||row.status!=="PROCESSING"||row.leaseOwner!==input.owner||row.attempts!==input.attempt||
+      Date.parse(row.leaseExpiresAt??"")<Date.parse(input.failedAt))return false;
     row.status=input.deadLetter?"DEAD_LETTER":"RETRY";row.nextAttemptAt=input.nextAttemptAt;
     row.lastErrorCode=input.errorCode;delete row.leaseOwner;delete row.leaseExpiresAt;return true;
   }
@@ -101,4 +107,38 @@ test("durable webhook batch worker routes decrypted events into the read-only co
   assert.equal([...inbox.events.values()][0]?.status,"PROCESSED");
   assert.equal(conversations.conversations.size,1);
   assert.equal(conversations.messages.size,1);
+});
+
+test("worker crash after message persistence is recovered by lease reclaim without duplicate messages",async()=>{
+  const inbox=new MemoryInbox();
+  const event=normalizeAvitoWebhookEvent({...payload,id:"worker-crash-after-persist"},cryptoConfig,"2026-12-23T10:00:00.000Z")!;
+  await inbox.accept(event);
+  const conversations=new MemoryConversationStore();
+  let providerReads=0;
+  const handler=new AvitoWebhookConversationHandler({
+    async chatMessages(){
+      providerReads++;
+      return [{id:"worker-message",direction:"in",type:"text",created:1790000190,content:{text:"Synthetic buyer enquiry"}}];
+    },
+  },conversations,{
+    avitoAccountId:321,referenceHmacKey:cryptoConfig.referenceHmacKey,
+    encryptionKey:cryptoConfig.encryptionKey,encryptionKeyVersion:cryptoConfig.encryptionKeyVersion,
+  });
+  // Attempt 1 persists successfully, then the process crashes before inbox acknowledgement.
+  const [firstClaim]=await inbox.claimBatch({owner:"123e4567-e89b-42d3-a456-426614174000",now:"2026-12-23T10:00:01.000Z",leaseExpiresAt:"2026-12-23T10:00:02.000Z",limit:1});
+  assert.equal(firstClaim?.attempts,1);
+  const firstResult=await handler.handle({metadata:firstClaim!,payload});
+  assert.equal(firstResult.messagesInserted,1);
+  assert.equal([...inbox.events.values()][0]?.status,"PROCESSING");
+  assert.equal(conversations.messages.size,1);
+  // A different process reclaims the event after lease expiry.
+  const [secondClaim]=await inbox.claimBatch({owner:"223e4567-e89b-42d3-a456-426614174000",now:"2026-12-23T10:00:03.000Z",leaseExpiresAt:"2026-12-23T10:00:13.000Z",limit:1});
+  assert.equal(secondClaim?.attempts,2);
+  const secondResult=await handler.handle({metadata:secondClaim!,payload});
+  assert.equal(secondResult.messagesInserted,0);
+  assert.equal(secondResult.messagesAlreadyPresent,1);
+  assert.equal(await inbox.complete({id:secondClaim!.id,owner:"223e4567-e89b-42d3-a456-426614174000",attempt:secondClaim!.attempts,processedAt:"2026-12-23T10:00:04.000Z"}),true);
+  assert.equal([...inbox.events.values()][0]?.status,"PROCESSED");
+  assert.equal(conversations.messages.size,1);
+  assert.equal(providerReads,2);
 });
