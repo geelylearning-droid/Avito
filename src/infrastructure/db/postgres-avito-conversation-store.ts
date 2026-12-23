@@ -76,7 +76,7 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
         provider_updated_at=GREATEST(avito_conversations.provider_updated_at,EXCLUDED.provider_updated_at),
         last_message_at=GREATEST(avito_conversations.last_message_at,EXCLUDED.last_message_at),
         history_complete=CASE WHEN $14::boolean IS NULL THEN avito_conversations.history_complete
-          ELSE avito_conversations.history_complete AND EXCLUDED.history_complete END,
+          ELSE EXCLUDED.history_complete END,
         updated_at=now()
       WHERE avito_conversations.id=EXCLUDED.id
         AND (avito_conversations.listing_id IS NULL OR EXCLUDED.listing_id IS NULL OR avito_conversations.listing_id=EXCLUDED.listing_id)
