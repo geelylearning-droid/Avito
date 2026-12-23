@@ -318,3 +318,8 @@ Setting the webhook secret without PostgreSQL or either cryptographic key fails 
 - Ingress now budgets its acknowledgement below the documented 2-second ceiling: bounded body read plus bounded durable inbox write. If persistence does not finish before the deadline, it returns 503 rather than falsely acknowledging acceptance. The insert may complete after the timeout; the stable event key and payload fingerprint make a provider retry safe.
 - The empty registration probe is acknowledged without inserting an inbox row. Invalid path secrets are acknowledged uniformly without accepting data.
 - No live subscription request or production callback test was performed.
+### Per-conversation webhook refresh serialization — 2026-12-23
+
+- `AvitoWebhookConversationHandler` now serializes refreshes by `accountId + conversationRefHash` within one process. Different conversations remain concurrent; simultaneous events for the same conversation no longer launch overlapping history reads in that process.
+- This is an in-process single-flight queue, not a distributed lock. If the webhook worker is deployed with multiple replicas or multiple independent worker instances, a PostgreSQL-backed conversation lease/advisory-lock layer is still required to guarantee cross-process serialization. Do not describe the current change as a global ordering guarantee.
+- Retries and out-of-order events remain safe through message HMAC identity, encrypted message storage, and idempotent upserts; the handler refreshes the addressed conversation from read-only provider history rather than applying webhook message bodies as canonical state.
