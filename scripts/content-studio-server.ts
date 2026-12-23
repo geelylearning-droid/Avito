@@ -51,6 +51,8 @@ import { AvitoMcpVasPriceSource } from "../src/integrations/avito/mcp-vas-price-
 import { AvitoMcpAutoloadSchemaSource } from "../src/integrations/avito/mcp-autoload-schema-source.js";
 import { validateAvitoAutoloadXmlRecord } from "../src/application/ingestion/avito-autoload-validation.js";
 import { buildAvitoAutoloadXmlFeed } from "../src/application/ingestion/avito-autoload-xml-feed.js";
+import { mapNewBuildLotToAvitoAutoloadRecord } from "../src/application/ingestion/avito-newbuild-autoload-mapper.js";
+import { buildNewBuildIntakeFromApprovedPassport } from "../src/application/content/newbuild-intake-from-passport.js";
 import { startAvitoMcpReadRuntime, type AvitoMcpReadRuntime } from "../src/integrations/avito/mcp-read-runtime.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
 import { isValidBasicAuth, requiresContentStudioAuth } from "../src/integrations/content-studio/basic-auth.js";
@@ -3197,6 +3199,89 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "POST" && req.url === "/api/avito/autoload/preview/passport") {
+      const raw=await readBody(req,500_000);
+      if(!isObject(raw)||typeof raw.passportId!=="string"||!raw.passportId.trim()||raw.passportId.length>128||
+        typeof raw.lotId!=="string"||!raw.lotId.trim()||raw.lotId.length>128||
+        typeof raw.title!=="string"||!raw.title.trim()||raw.title.length>200||
+        typeof raw.description!=="string"||!raw.description.trim()||raw.description.length>20_000||
+        !Array.isArray(raw.categoryPath)||raw.categoryPath.length<1||raw.categoryPath.length>10||
+        raw.categoryPath.some((part:unknown)=>typeof part!=="string"||!part.trim()||part.length>120)) {
+        sendJson(res,400,{status:"ERROR",error:"Передайте ID паспорта, лота, готовые заголовок и описание, а также точный путь категории Avito"});
+        return;
+      }
+      if(!pool) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Для загрузки утверждённого паспорта требуется DATABASE_URL"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if(!avitoMcpAutoloadSchemaSource) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload category metadata tools are unavailable"});
+        return;
+      }
+      try {
+        const passportStore=new PostgresPropertyPassportStore(pool);
+        const versions=await passportStore.listVersions(raw.passportId);
+        const approved=versions.find(item=>item.status==="APPROVED");
+        if(!approved) {
+          sendJson(res,409,{status:"PASSPORT_NOT_APPROVED",error:"Для подготовки XML нужна утверждённая версия паспорта ЖК"});
+          return;
+        }
+        const version=await passportStore.getVersion(raw.passportId,approved.version);
+        if(!version) {
+          sendJson(res,404,{status:"PASSPORT_VERSION_NOT_FOUND",error:"Утверждённая версия паспорта не найдена"});
+          return;
+        }
+        const intake=buildNewBuildIntakeFromApprovedPassport(version,raw.lotId);
+        if(!intake.valid||!intake.profile) {
+          sendJson(res,422,{status:"PASSPORT_NOT_READY",passportVersion:version.version,issues:intake.issues});
+          return;
+        }
+        const schema=await avitoMcpAutoloadSchemaSource.autoloadCategoryFieldsByPath(raw.categoryPath as string[]);
+        const configuredValues:Record<string,unknown>={};
+        if(process.env.AVITO_AUTOLOAD_OPERATION_TYPE?.trim())configuredValues.OperationType=process.env.AVITO_AUTOLOAD_OPERATION_TYPE.trim();
+        if(process.env.AVITO_AUTOLOAD_MARKET_TYPE?.trim())configuredValues.MarketType=process.env.AVITO_AUTOLOAD_MARKET_TYPE.trim();
+        const mapped=mapNewBuildLotToAvitoAutoloadRecord({
+          profile:intake.profile,
+          lotId:raw.lotId,
+          category:schema.node.name,
+          title:raw.title,
+          description:raw.description,
+          images:intake.imageUrls,
+          fields:schema.fields,
+          configuredValues,
+        });
+        const preview=mapped.record?buildAvitoAutoloadXmlFeed(schema.fields,[mapped.record]):undefined;
+        const categoryAlert=schema.alert;
+        const alertType=categoryAlert?.type;
+        const alertTitle=typeof categoryAlert?.title==="string"?categoryAlert.title:"Avito category alert";
+        const alertDetail=typeof categoryAlert?.description==="string"?categoryAlert.description:"";
+        const alertIssue=categoryAlert?{code:"AVITO_CATEGORY_ALERT",tag:"",message:alertDetail?alertTitle+": "+alertDetail:alertTitle}:undefined;
+        const errors=[...intake.issues.filter(item=>item.severity==="ERROR"),...mapped.errors,...(preview?.errors??[]),...(alertIssue&&alertType==="error"?[alertIssue]:[])];
+        const warnings=[...intake.issues.filter(item=>item.severity==="WARNING"),...mapped.warnings,...(preview?.warnings??[]),...(alertIssue&&alertType!=="error"?[alertIssue]:[])];
+        const complete=errors.length===0&&warnings.length===0&&preview?.complete===true;
+        sendJson(res,200,{
+          valid:errors.length===0,
+          complete,
+          passportId:version.passportId,
+          passportVersion:version.version,
+          lotId:raw.lotId,
+          category:schema.node,
+          record:mapped.record??null,
+          imageCount:intake.imageUrls.length,
+          ...(complete&&preview?.xml?{xml:preview.xml}:{}),
+          errors,
+          warnings,
+          categoryAlert:categoryAlert??null,
+          format:"avito-xml-v3",
+          readOnly:true,
+          published:false,
+        });
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Не удалось подготовить XML из утверждённого паспорта и схемы категории Avito"});
+      }
+      return;
+    }
     if (req.method === "POST" && req.url === "/api/avito/autoload/preview") {
       const raw=await readBody(req,2_000_000);
       if (!isObject(raw)||!Array.isArray(raw.categoryPath)||raw.categoryPath.length<1||raw.categoryPath.length>10||
