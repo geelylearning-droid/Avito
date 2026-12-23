@@ -52,7 +52,7 @@ test("current and reopened listing cards can export the visible draft as editabl
 
 test("passport copy actions copy visible fields without checking saved history or review status", () => {
   const handlerStart = source.indexOf('const copyButton=target?.closest("button[data-copy-passport]")');
-  const handlerEnd = source.indexOf('const reviewButton=target?.closest("button[data-passport-edit-review]")', handlerStart);
+  const handlerEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-save]")', handlerStart);
   const handler = source.slice(handlerStart, handlerEnd);
   assert.ok(source.includes("async function passportWriteClipboardText(value)"), "copy must provide a compatibility helper");
   assert.ok(source.includes('document.execCommand("copy")'), "copy must fall back when the Clipboard API is unavailable or denied");
