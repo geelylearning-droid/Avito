@@ -36,18 +36,18 @@ class MemoryInbox implements AvitoWebhookInboxStore {
     for(const row of rows){row.status="PROCESSING";row.attempts++;row.leaseOwner=input.owner;row.leaseExpiresAt=input.leaseExpiresAt;}
     return rows;
   }
-  async renew(input:{id:string;owner:string;now:string;leaseExpiresAt:string}):Promise<boolean>{
+  async renew(input:{id:string;owner:string;attempt:number;now:string;leaseExpiresAt:string}):Promise<boolean>{
     const row=[...this.events.values()].find(e=>e.id===input.id);
     if(!row||row.status!=="PROCESSING"||row.leaseOwner!==input.owner)return false;
     row.leaseExpiresAt=input.leaseExpiresAt;return true;
   }
-  async complete(input:{id:string;owner:string;processedAt:string}):Promise<boolean>{
+  async complete(input:{id:string;owner:string;attempt:number;processedAt:string}):Promise<boolean>{
     const row=[...this.events.values()].find(e=>e.id===input.id);
     if(!row||row.status!=="PROCESSING"||row.leaseOwner!==input.owner)return false;
     row.status="PROCESSED";row.processedAt=input.processedAt;delete row.leaseOwner;delete row.leaseExpiresAt;
     return true;
   }
-  async retry(input:{id:string;owner:string;failedAt:string;nextAttemptAt:string;errorCode:string;deadLetter:boolean}):Promise<boolean>{
+  async retry(input:{id:string;owner:string;attempt:number;failedAt:string;nextAttemptAt:string;errorCode:string;deadLetter:boolean}):Promise<boolean>{
     const row=[...this.events.values()].find(e=>e.id===input.id);
     if(!row||row.status!=="PROCESSING"||row.leaseOwner!==input.owner)return false;
     row.status=input.deadLetter?"DEAD_LETTER":"RETRY";row.nextAttemptAt=input.nextAttemptAt;
