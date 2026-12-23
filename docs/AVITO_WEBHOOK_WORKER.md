@@ -28,7 +28,8 @@ The command is deliberately fail-closed. It exits unless `AVITO_CONVERSATION_WOR
 | `AVITO_CLIENT_SECRET` | Avito OAuth client secret. |
 | `AVITO_CONVERSATION_HMAC_KEY` | Stable private HMAC key, at least 32 UTF-8 bytes. |
 | `AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64` | Stable canonical Base64 encoding of exactly 32 random bytes. |
-| `AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION` | Active key version used for new writes; defaults to `v1`. |\n| `AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS` | Optional JSON object mapping retained old key versions to canonical Base64 32-byte keys; used only to decrypt older rows during a controlled rotation. Never remove an old key while rows still use its version. |
+| `AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION` | Active key version used for new writes; defaults to `v1`. |
+| `AVITO_CONVERSATION_ENCRYPTION_PREVIOUS_KEYS` | Optional JSON object mapping retained old key versions to canonical Base64 32-byte keys; used only to decrypt older rows during a controlled rotation. Never remove an old key while rows still use its version. |
 
 `AVITO_MCP_PROFILE_ID` is optional and defaults to `AVITO_USER_ID`. Set it separately only when the MCP profile identifier for the configured credentials differs from the Avito user ID. The worker maps these values to the upstream sidecar's `Profile_id`, `Client_id`, and `Client_secret` environment contract.
 
@@ -52,7 +53,8 @@ The web service also needs `DATABASE_URL`, `AVITO_CONVERSATION_HMAC_KEY`, `AVITO
 
 - Startup checks that the required PostgreSQL tables exist, then performs local MCP stdio `initialize` and `tools/list` negotiation only. It does not apply migrations or call an Avito account endpoint.
 - After startup, the scheduler polls PostgreSQL. It calls only the read-only Messenger history operation when a queued event is claimed.
-- PostgreSQL inbox claims are filtered by `AVITO_USER_ID`; the handler independently verifies the same account ID before fetching history. A shared database can therefore host separate account workers without one account's process consuming another account's events.\n- The sidecar allowlist is enforced inside the application gateway and upstream MCP server. The worker has no message-send, mark-read, webhook-subscription, listing-mutation, or promotion tool.
+- PostgreSQL inbox claims are filtered by `AVITO_USER_ID`; the handler independently verifies the same account ID before fetching history. A shared database can therefore host separate account workers without one account's process consuming another account's events.
+- The sidecar allowlist is enforced inside the application gateway and upstream MCP server. The worker has no message-send, mark-read, webhook-subscription, listing-mutation, or promotion tool.
 - SIGTERM/SIGINT stops new scheduler batches, waits for the current batch, closes the MCP sidecar, and closes the database pool.
 - If the MCP child process exits unexpectedly, the worker shuts down with a non-zero exit code so the hosting platform can restart the process. The liveness monitor supervises the child independently of batch errors. Durable inbox leases and attempt fencing allow another process to reclaim unfinished events.
 - Logs contain batch counters and bounded error codes only. Do not add buyer names, chat IDs, message text, webhook payloads, or credentials to logs.
