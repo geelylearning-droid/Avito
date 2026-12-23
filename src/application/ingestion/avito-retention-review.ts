@@ -10,7 +10,7 @@ export interface AvitoRetentionReviewRow {
   rowCount: string;
 }
 export interface AvitoRetentionReviewQueryPort {
-  query(sql: string, values: readonly unknown[]): Promise<{ rows: AvitoRetentionReviewRow[] }>;
+  query(sql: string, values: unknown[]): Promise<{ rows: AvitoRetentionReviewRow[] }>;
 }
 function validIso(value: string): boolean {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value) &&
