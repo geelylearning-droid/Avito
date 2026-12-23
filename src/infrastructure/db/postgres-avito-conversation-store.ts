@@ -30,9 +30,9 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
     const result = await this.pool.query(
       `INSERT INTO avito_conversations(
         id,avito_account_id,provider_chat_ref_hash,provider_chat_id_ciphertext,
-        provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version,
-        listing_id,listing_external_item_id,chat_type,provider_created_at,provider_updated_at,last_message_at
-      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+        provider_chat_id_nonce,provider_chat_id_auth_tag,provider_chat_id_key_version,history_complete,
+        listing_id,listing_external_item_id,chat_type,provider_created_at,provider_updated_at,last_message_at,history_complete
+      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
       ON CONFLICT (avito_account_id,provider_chat_ref_hash) DO UPDATE SET
         listing_id=COALESCE(avito_conversations.listing_id,EXCLUDED.listing_id),
         listing_external_item_id=COALESCE(avito_conversations.listing_external_item_id,EXCLUDED.listing_external_item_id),
@@ -40,6 +40,7 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
         provider_created_at=COALESCE(avito_conversations.provider_created_at,EXCLUDED.provider_created_at),
         provider_updated_at=GREATEST(avito_conversations.provider_updated_at,EXCLUDED.provider_updated_at),
         last_message_at=GREATEST(avito_conversations.last_message_at,EXCLUDED.last_message_at),
+        history_complete=avito_conversations.history_complete AND EXCLUDED.history_complete,
         updated_at=now()
       WHERE avito_conversations.id=EXCLUDED.id
         AND (avito_conversations.listing_id IS NULL OR EXCLUDED.listing_id IS NULL OR avito_conversations.listing_id=EXCLUDED.listing_id)
@@ -49,7 +50,7 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
       [record.id,record.avitoAccountId,record.conversationRefHash,record.providerChatId.ciphertext,
         record.providerChatId.nonce,record.providerChatId.authTag,record.providerChatId.keyVersion,
         record.listingId??null,record.listingExternalItemId??null,record.chatType??null,
-        record.providerCreatedAt??null,record.providerUpdatedAt??null,record.lastMessageAt??null],
+        record.providerCreatedAt??null,record.providerUpdatedAt??null,record.lastMessageAt??null,record.historyComplete??true],
     );
     if ((result.rowCount ?? 0) !== 1) {
       throw new Error("Avito conversation identity or listing association conflicts with an existing stored conversation");
@@ -105,7 +106,7 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
       throw new Error("Avito conversation pagination is invalid");
     }
     const result = await this.pool.query<{
-      id:string; avito_account_id:string; provider_chat_ref_hash:string; provider_chat_id_ciphertext:Buffer;
+      id:string; avito_account_id:string; provider_chat_ref_hash:string; provider_chat_id_ciphertext:Buffer; history_complete:boolean;
       provider_chat_id_nonce:Buffer|null; provider_chat_id_auth_tag:Buffer|null; provider_chat_id_key_version:string|null;
       listing_id:string|null; listing_external_item_id:string|null; chat_type:string|null;
       provider_created_at:string|null; provider_updated_at:string|null; last_message_at:string|null;
@@ -133,6 +134,7 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
         ...(row.provider_created_at?{providerCreatedAt:row.provider_created_at}:{}),
         ...(row.provider_updated_at?{providerUpdatedAt:row.provider_updated_at}:{}),
         ...(row.last_message_at?{lastMessageAt:row.last_message_at}:{}),
+        historyComplete:row.history_complete,
       };
     });
   }
@@ -185,6 +187,25 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
         safeMetadata:row.safe_metadata??{},
       };
     });
+  }
+
+  async isConversationHistoryComplete(conversationId: string): Promise<boolean> {
+    if (!conversationId.trim()) throw new Error("Avito conversation ID is required");
+    const result = await this.pool.query<{ history_complete: boolean }>(
+      "SELECT history_complete FROM avito_conversations WHERE id=$1",
+      [conversationId],
+    );
+    if (!result.rows[0]) throw new Error("Avito conversation does not exist");
+    return result.rows[0].history_complete;
+  }
+
+  async markConversationHistoryIncomplete(conversationId: string): Promise<void> {
+    if (!conversationId.trim()) throw new Error("Avito conversation ID is required");
+    const result = await this.pool.query(
+      "UPDATE avito_conversations SET history_complete=false,updated_at=now() WHERE id=$1 RETURNING id",
+      [conversationId],
+    );
+    if ((result.rowCount ?? 0) !== 1) throw new Error("Avito conversation does not exist");
   }
 
   async startSyncRun(input: { id: string; avitoAccountId: number; startedAt: string }): Promise<void> {
