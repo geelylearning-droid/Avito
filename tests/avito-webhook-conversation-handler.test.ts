@@ -98,6 +98,18 @@ test("repeated webhook delivery is idempotent and only refreshes the same conver
   assert.equal(store.messages.size,1);
 });
 
+test("webhook refresh does not downgrade a conversation already verified complete by full sync",async()=>{
+  const store=new MemoryConversationStore();
+  const history=[{id:"synthetic-message-1",direction:"in",type:"text",created:1790000190,
+    content:{text:"Synthetic buyer enquiry"}}];
+  const {event,handler}=createHandler(store,history);
+  await handler.handle({metadata:event,payload:webhookPayload});
+  const conversation=[...store.conversations.values()][0]!;
+  store.conversations.set(conversation.id,{...conversation,historyComplete:true});
+  await handler.handle({metadata:event,payload:webhookPayload});
+  assert.equal(store.conversations.get(conversation.id)?.historyComplete,true);
+});
+
 test("webhook handler rejects account and conversation identity mismatches",async()=>{
   const store=new MemoryConversationStore();
   const {event,handler}=createHandler(store,[]);
