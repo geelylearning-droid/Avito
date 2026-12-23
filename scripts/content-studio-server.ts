@@ -2221,12 +2221,14 @@ async function loadMessages(append=false){
   const response=await fetch("/api/avito/conversations/"+encodeURIComponent(selectedId)+"/messages?limit="+limit+"&offset="+offset,{credentials:"same-origin"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить сообщения");
   if(!append)messagesNode.replaceChildren();
-  for(const message of data.messages){
+  const cards=[];
+  for(const message of data.messages.slice().reverse()){
    const card=document.createElement("article");card.className="message "+message.direction;
    addText(card,"small","",formatDate(message.occurredAt)+" · "+(message.direction==="in"?"Покупатель":"Исходящее"));
    const content=message.content===undefined?"[Содержимое сообщения не сохранено]":typeof message.content==="string"?message.content:JSON.stringify(message.content,null,2);
-   addText(card,"div","",content);messagesNode.append(card);
+   addText(card,"div","",content);cards.push(card);
   }
+  if(append)messagesNode.prepend(...cards);else messagesNode.append(...cards);
   messageOffset=offset+data.messages.length;
   selectedHistoryComplete=data.conversation.historyComplete;
   document.getElementById("history-status").textContent=selectedHistoryComplete?"Полная история":"История неполная или требует досинхронизации";
