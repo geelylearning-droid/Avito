@@ -326,7 +326,7 @@ test("batch XML feed rejects a stale lot price even when the edited copy review 
     contentVersions:[{id:"primary-1",complianceStatus:"PASSED",newBuildAcceptance:{status:"READY"},title:"Квартира",description:"Подробная презентация — в чате."}],
     category:"Квартиры",fields,configuredValues:{OperationType:"Продам"},asOf,
   });
-  assert.equal(result.valid,false);
+  assert.equal(result.valid,false,JSON.stringify({valid:result.valid,complete:result.complete,errors:result.errors,warnings:result.warnings}));
   assert.equal(result.complete,false);
   assert.equal(result.xml,undefined);
   assert.ok(result.errors.some(issue=>issue.code==="lot_price_unconfirmed"),JSON.stringify(result.errors));
