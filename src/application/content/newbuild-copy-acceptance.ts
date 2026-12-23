@@ -148,7 +148,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const asOf = input.asOf ?? new Date().toISOString();
   const description = content.description;
   // The first visible sentence is the hook; later text cannot rescue a weak opener.
-  const opening = (description.split(/(?<=[.!?])\\s+|\\n+/u).map((sentence) => sentence.trim()).find(Boolean) ?? description).slice(0, 200);
+  const opening = (description.split(/(?<=[.!?])\s+|\n+/u).map((sentence) => sentence.trim()).find(Boolean) ?? description).slice(0, 200);
   const blockers: string[] = [];
   const questions: string[] = [];
   const required = new Map(REQUIRED_FIELDS.map((field) => {
