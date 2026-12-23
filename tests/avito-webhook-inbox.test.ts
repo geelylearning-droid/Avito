@@ -41,6 +41,7 @@ class MemoryWebhookInbox implements AvitoWebhookInboxStore {
   async claimBatch(input:{owner:string;now:string;leaseExpiresAt:string;limit:number;avitoAccountId?:number}):Promise<AvitoWebhookInboxEvent[]> {
     this.claimedAccountId=input.avitoAccountId;
     const ready=[...this.events.values()].filter(e=>
+      (input.avitoAccountId===undefined||e.avitoAccountId===input.avitoAccountId)&&
       (e.status==="PENDING"||e.status==="RETRY")&&Date.parse(e.nextAttemptAt)<=Date.parse(input.now)
     ).slice(0,input.limit);
     for(const event of ready){
@@ -146,6 +147,24 @@ test("webhook worker decrypts and processes accepted events, then acknowledges t
   assert.equal(store.claimedAccountId,321);
   assert.deepEqual(result,{claimed:1,processed:1,retried:0,deadLettered:0,leaseLost:0});
   assert.equal([...store.events.values()][0]?.status,"PROCESSED");
+});
+
+test("webhook worker never claims another Avito account's events",async()=>{
+  const store=new MemoryWebhookInbox();
+  const own=normalizeAvitoWebhookEvent(payload,cryptoConfig,"2026-12-23T10:00:00.000Z")!;
+  const otherPayload={...payload,id:"webhook-other-account",payload:{...payload.payload,value:{...payload.payload.value,user_id:654}}};
+  const other=normalizeAvitoWebhookEvent(otherPayload,cryptoConfig,"2026-12-23T10:00:00.000Z")!;
+  await store.accept(own);await store.accept(other);
+  const worker=new AvitoWebhookInboxWorker(store,cryptoConfig.encryptionKey,{
+    now:()=>new Date("2026-12-23T10:00:01.000Z"),avitoAccountId:321,
+  });
+  const result=await worker.processBatch({
+    owner:"123e4567-e89b-42d3-a456-426614174000",limit:10,
+    async handle(){},
+  });
+  assert.deepEqual(result,{claimed:1,processed:1,retried:0,deadLettered:0,leaseLost:0});
+  assert.equal(store.events.get("321:"+own.eventRefHash)?.status,"PROCESSED");
+  assert.equal(store.events.get("654:"+other.eventRefHash)?.status,"PENDING");
 });
 
 test("webhook worker moves exhausted events to dead letter",async()=>{
