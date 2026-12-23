@@ -37,6 +37,7 @@ async function main():Promise<void> {
   });
   let runtime:Awaited<ReturnType<typeof startAvitoMcpMessengerRuntime>>|undefined;
   let stopping=false;
+  let monitor:ReturnType<typeof setInterval>|undefined;
   let wakeWait:(()=>void)|undefined;
   const stop=()=>{stopping=true;wakeWait?.();};
   const sleep=(ms:number)=>new Promise<void>(resolve=>{
@@ -55,6 +56,13 @@ async function main():Promise<void> {
 
     // Local MCP initialize/tools/list only; account endpoints are called by syncAccount below.
     runtime=await startAvitoMcpMessengerRuntime(process.env,["messenger_get_chats_v2","messenger_get_messages_v3"]);
+    monitor=setInterval(()=>{
+      if(!runtime?.sidecar.isRunning()) {
+        process.stderr.write(JSON.stringify({event:"avito_mcp_messenger_sidecar_unavailable",action:"worker_shutdown"})+"\\n");
+        process.exitCode=1;
+        stop();
+      }
+    },1_000);
     const service=new AvitoConversationSyncService(
       runtime.client,
       new PostgresAvitoConversationStore(pool),
@@ -94,6 +102,7 @@ async function main():Promise<void> {
       if(!stopping)await sleep(intervalMs);
     }
   } finally {
+    if(monitor)clearInterval(monitor);
     try{await runtime?.close();}finally{await pool.end();}
   }
 }
