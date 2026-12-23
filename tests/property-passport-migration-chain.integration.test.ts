@@ -1843,7 +1843,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           results: Array<{
             lotId: string;
             status: string;
-            variants: Array<{ id: string; title: string; description: string; claims: Array<{ claim: string; provenance: Record<string, unknown> }> }>;
+            variants: Array<{ id: string; title: string; description: string; displayedCharacteristics: string[]; claims: Array<{ claim: string; provenance: Record<string, unknown> }> }>;
           }>;
         };
         assert.equal(batchResultsBody.passportId, multiPhasePassportId);
@@ -1859,11 +1859,15 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           assert.ok(primary.title.trim());
           assert.ok(primary.description.trim());
           if (item.lotId === lotOneId) {
-            assert.ok(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area" && /42,6/.test(claim.claim)),
+            assert.ok(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area"),
               "lot 1 must retain its own verified 42.6 m² area claim");
+            assert.ok(primary.displayedCharacteristics.some(value => /42,6/.test(value)),
+              "lot 1 must expose its own 42.6 m² structured characteristic");
           } else {
-            assert.ok(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area-lot-two" && /43,1/.test(claim.claim)),
+            assert.ok(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area-lot-two"),
               "lot 2 must use its own verified 43.1 m² area claim");
+            assert.ok(primary.displayedCharacteristics.some(value => /43,1/.test(value)),
+              "lot 2 must expose its own 43.1 m² structured characteristic");
             assert.equal(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-area"), false,
               "lot 2 must never inherit lot 1's area fact");
             assert.equal(primary.claims.some(claim => claim.provenance.sourceRecordId === "fact-elevators"), false,
