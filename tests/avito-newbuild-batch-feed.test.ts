@@ -256,13 +256,20 @@ test("isolates an unsupported applicable complex fact to its lot and withholds t
   const base=twoLotPassport();
   const unsupported:PassportFactObservation={
     id:"complex-boolean-feature",factKey:"complex.has_parking",scope:"COMPLEX",subjectId:"complex-1",
-    rawValue:true,normalizedValue:true,sourceId:"inventory",evidenceId:"inventory-evidence",
+    rawValue:true,normalizedValue:true,sourceId:"developer",evidenceId:"developer-evidence",
     status:"VERIFIED",extractionMethod:"MANUAL",confidence:1,observedAt:asOf,reviewedBy:"operator-1",reviewedAt:asOf,
   };
   const passportWithUnsupportedFact:PropertyPassportVersion={
     ...base,
     snapshot:{
       ...base.snapshot,
+      sources:[...base.snapshot.sources,{
+        id:"developer",kind:"DEVELOPER_WEBSITE",authority:"OFFICIAL_DEVELOPER",evidenceClass:"A",
+        title:"Official developer source",url:"https://developer.example.test",accessStatus:"ALLOWED",registeredAt:asOf,
+      }],
+      evidence:[...base.snapshot.evidence,{
+        id:"developer-evidence",sourceId:"developer",locatorKind:"TEXT_EXCERPT",locator:"parking feature",excerpt:"Developer-confirmed parking feature",
+      }],
       facts:[...base.snapshot.facts,unsupported],
       applicability:[
         ...(base.snapshot.applicability??[]),
