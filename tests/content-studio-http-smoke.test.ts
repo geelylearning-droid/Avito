@@ -53,6 +53,15 @@ test("Content Studio serves the synthetic generation and edit/re-review flow ove
   try {
     await waitForServer(baseUrl, child);
 
+    const conversationsPage = await fetch(baseUrl + "/conversations");
+    assert.equal(conversationsPage.status, 200);
+    const conversationsHtml = await conversationsPage.text();
+    assert.match(conversationsHtml, /Переписки с покупателями/);
+    assert.match(conversationsHtml, /только чтение/);
+    assert.match(conversationsHtml, /История из защищённого хранилища/);
+    const unavailableConversations = await fetch(baseUrl + "/api/avito/conversations");
+    assert.equal(unavailableConversations.status, 503, "conversation API must fail closed without database/account configuration");
+
     const page = await fetch(baseUrl + "/");
     assert.equal(page.status, 200);
     const html = await page.text();
