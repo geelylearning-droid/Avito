@@ -140,10 +140,16 @@ export class AvitoConversationSyncService {
             // the new head of the conversation instead of replaying its history.
             const chatRefHash = avitoConversationReferenceHash(chatRow.id, input.hmacKey);
             const conversationId = avitoConversationStorageId(input.avitoAccountId, chatRefHash);
+            const historyWasComplete = await this.store.isConversationHistoryComplete(conversationId);
+            if (!historyWasComplete) {
+              partial = true;
+              partialErrorCode ??= "MESSAGE_HISTORY_INCOMPLETE";
+            }
             const knownMessages = await this.store.listMessages({ conversationId, limit: 100, offset: 0 });
             const knownMessageHashes = new Set(knownMessages.map(message => message.messageRefHash));
             const messages: unknown[] = [];
             let overlapFound = false;
+            let historyLimitReached = false;
             for (let messageOffset = 0; messageOffset <= MAX_OFFSET; messageOffset += PAGE_SIZE) {
               await renewLease();
               const page = extractMessages(await this.client.chatMessages({
@@ -170,6 +176,7 @@ export class AvitoConversationSyncService {
               }
               if (overlapFound || page.length < PAGE_SIZE) break;
               if (messageOffset === MAX_OFFSET) {
+                historyLimitReached = true;
                 partial = true;
                 partialErrorCode ??= "MESSAGE_HISTORY_LIMIT_REACHED";
               }
@@ -197,6 +204,9 @@ export class AvitoConversationSyncService {
             });
             messagesInserted += persisted.insertedMessages;
             messagesAlreadyPresent += persisted.existingMessages;
+            if (historyLimitReached) {
+              await this.store.markConversationHistoryIncomplete(persisted.conversationId);
+            }
           } catch (error) {
             if (error instanceof Error && error.message.toLowerCase().includes("lease")) throw error;
             partial = true;
