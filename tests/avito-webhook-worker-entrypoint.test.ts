@@ -33,3 +33,11 @@ test("dedicated webhook worker supervises idle PostgreSQL pool errors without le
   assert.match(source,/avito_webhook_database_pool_error/);
   assert.match(source,/DATABASE_POOL_CLIENT_ERROR/);
 });
+
+test("dedicated webhook worker validates the MCP profile ID before starting the sidecar",async()=>{
+  const entry=fileURLToPath(new URL("../scripts/avito-webhook-worker.ts",import.meta.url));
+  const source=await readFile(entry,"utf8");
+  assert.ok(source.includes("AVITO_MCP_PROFILE_ID must be a positive safe integer"));
+  assert.ok(source.includes('if(!/^\\d+$/.test(profileId)'));
+  assert.ok(source.includes("Number.isSafeInteger(Number(profileId))"));
+});
