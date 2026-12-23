@@ -113,6 +113,7 @@ test("sync reads Avito chat pages and persists encrypted history without CRM", a
   const conversations = await store.listConversations({ avitoAccountId: 321, limit: 10, offset: 0 });
   assert.equal(conversations.length, 1);
   assert.equal(conversations[0]?.listingId, "listing-sync-1");
+  assert.equal(conversations[0]?.historyComplete, true);
   const readable = await readAvitoConversationMessages(store, {
     conversation: conversations[0]!, encryptionKey, encryptionKeyVersion: "test-k1", limit: 10,
   });
@@ -221,6 +222,7 @@ test("history pagination cap remains durable across later incremental syncs", as
   });
   assert.equal(first.status, "PARTIAL");
   assert.equal(first.errorCode, "MESSAGE_HISTORY_LIMIT_REACHED");
+  assert.equal([...store.conversations.values()][0]?.historyComplete, false);
   assert.equal(store.messages.size, 1100);
 
   const second = await service.syncAccount({
