@@ -124,7 +124,7 @@ test("PostgreSQL Avito inventory snapshots persist observations and only reconci
       { status: "SUCCEEDED", snapshot_complete: true, records_seen: 2 },
     ]);
     const observations = await scoped.query("SELECT COUNT(*)::int AS count FROM inventory_observations");
-    assert.equal(observations.rows[0]?.count, 5);
+    assert.equal(observations.rows[0]?.count, 6);
   } finally {
     await scoped?.end();
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
