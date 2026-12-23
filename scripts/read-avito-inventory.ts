@@ -12,7 +12,7 @@ async function main(): Promise<void> {
 
   const startedAt = new Date().toISOString();
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 10_000 });
-  let runtime: Awaited<ReturnType<typeof startAvitoMcpReadRuntime>>;
+  let runtime: Awaited<ReturnType<typeof startAvitoMcpReadRuntime>> = undefined;
   try {
     runtime = await startAvitoMcpReadRuntime();
     if (!runtime) {
