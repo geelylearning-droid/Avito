@@ -310,3 +310,11 @@ When the owner later authorizes webhook activation, the Content Studio process e
 - `AVITO_CONVERSATION_ENCRYPTION_KEY_VERSION`: optional non-secret key version label; default `v1`.
 
 Setting the webhook secret without PostgreSQL or either cryptographic key fails startup. No values are committed to the repository. Before activation, the public HTTPS route and reverse-proxy access-log redaction must be verified; Avito subscription registration remains a separate, owner-approved operation.
+
+### Webhook acknowledgement and authentication boundary — 2026-12-23
+
+- The Avito Messenger webhook OpenAPI description requires the receiver to answer HTTP 200 within 2 seconds and documents a registration verification request with an empty JSON body. It documents the callback URL and payload envelope, but does not document a callback signature header or a provider-issued callback authentication mechanism. Reference: Avito API catalog specification, POST /messenger/v3/webhook: https://gist.github.com/dialapus/7949225cfd406cd8250762de524c151b (lines 8769–8859).
+- The configured path secret is therefore an application-owned shared-secret guard, not an Avito-defined authentication scheme. Keep this distinction explicit in code and operational documentation. Do not claim cryptographic sender authentication from the webhook payload alone.
+- Ingress now budgets its acknowledgement below the documented 2-second ceiling: bounded body read plus bounded durable inbox write. If persistence does not finish before the deadline, it returns 503 rather than falsely acknowledging acceptance. The insert may complete after the timeout; the stable event key and payload fingerprint make a provider retry safe.
+- The empty registration probe is acknowledged without inserting an inbox row. Invalid path secrets are acknowledged uniformly without accepting data.
+- No live subscription request or production callback test was performed.
