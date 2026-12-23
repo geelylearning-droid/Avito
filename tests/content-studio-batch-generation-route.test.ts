@@ -174,7 +174,7 @@ test("batch results provide a read-only XML category picker and download only a 
   assert.ok(source.includes("await passportLoadBatchXmlCategories(container);return;"), "the delegated category button can invoke the loader again after a failure");
   assert.ok(preview.includes("if(!data.complete||typeof data.xml!==\"string\")"), "incomplete previews never reach the download path");
   assert.ok(preview.includes("details.textContent=issues.slice(0,12)"), "per-lot validation errors and warnings remain visible");
-  assert.ok(preview.includes("finally{button.disabled=false;}"), "preview can be retried after a network or validation error");
+  assert.match(preview, /finally\\s*\\{\\s*button\\.disabled=false;/, "preview can be retried after a network or validation error");
   assert.ok(preview.includes("link.click();"), "a file is downloaded only on the complete-preview branch");
   assert.ok(!categoryLoad.includes("innerHTML")&&!preview.includes("innerHTML"), "untrusted category names and validation messages are rendered as text");
 });
