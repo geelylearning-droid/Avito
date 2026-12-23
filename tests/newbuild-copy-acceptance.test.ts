@@ -887,3 +887,29 @@ test("new-build hook does not prioritize a preference over a grounded primary bu
     "practical storage copy must not be treated as fulfilling the separate-bedroom job",
   );
 });
+
+
+test("new-build hook does not count a primary-need fact hidden in the second sentence", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content(
+        "Кладовая предусмотрена и позволяет хранить сезонные вещи. Отдельная спальня 13,1 м² позволяет отделить место для сна от общей зоны. Напишите в чат «ПРЕЗЕНТАЦИЯ».",
+        "Покупатель ищет квартиру с отдельной спальней",
+      ),
+      title: "Отдельная спальня 13,1 м²",
+    },
+    facts: [...completeFacts, fact("storage", "Кладовая предусмотрена")],
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Покупатель ищет квартиру с отдельной спальней",
+      primaryGoal: "Найти квартиру с отдельной спальней",
+      hardRequirements: ["Отдельная спальня"],
+      preferences: ["Наличие кладовой"],
+    },
+  });
+  assert.equal(
+    report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed,
+    false,
+    "the first visible sentence must carry the primary buyer need; a later sentence cannot rescue a secondary-feature opener",
+  );
+});
