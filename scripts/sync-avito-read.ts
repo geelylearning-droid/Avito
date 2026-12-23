@@ -43,8 +43,8 @@ async function main(): Promise<void> {
   let lockAcquired = false;
   try {
     const lock = await lockClient.query<{ locked: boolean }>(
-      "SELECT pg_try_advisory_lock(730002, $1) AS locked",
-      [accountId],
+      "SELECT pg_try_advisory_lock($1::bigint) AS locked",
+      [String(730002n * 1_000_000_000_000n + BigInt(accountId))],
     );
     lockAcquired = lock.rows[0]?.locked === true;
     if (!lockAcquired) {
