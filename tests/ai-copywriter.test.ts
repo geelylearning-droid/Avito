@@ -1905,6 +1905,7 @@ test("Case D runs finished-interior evidence, layered context and owner-selected
     verifiedAt: "2026-12-19T00:00:00Z",
   };
   const facts = [
+    { key: "finishType", value: "Чистовая отделка", provenance },
     { key: "finishMaterial", value: "Инженерная доска, окрашенные стены, керамогранит в санузле", provenance },
     { key: "bedroomOneAreaM2", value: 15.4, provenance },
     { key: "bedroomTwoAreaM2", value: 13.2, provenance },
@@ -2012,7 +2013,7 @@ test("Case D runs finished-interior evidence, layered context and owner-selected
     issue.code.startsWith("claim_not_mentioned:") ||
     issue.code === "external_contact_or_url" ||
     issue.code === "multiple_cta",
-  ), false);
+  ), false, JSON.stringify(reviewed.critique.issues.map((issue) => issue.code)));
   // No passport version is attached to this synthetic fixture, so this test
   // deliberately cannot claim production readiness or publication approval.
   assert.notEqual(reviewed.newBuildAcceptance?.status, "READY");
