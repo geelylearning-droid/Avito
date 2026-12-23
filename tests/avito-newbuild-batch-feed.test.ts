@@ -375,3 +375,68 @@ test("exports the edited batch version only after its own fresh review is READY"
   assert.match(reviewed.xml ?? "", /Обновлённый текст/);
   assert.doesNotMatch(reviewed.xml ?? "", /Исходный заголовок/);
 });
+
+
+function fiveHundredLotPassport(): PropertyPassportVersion {
+  const base = passport();
+  const lots = Array.from({ length: 500 }, (_, index) => {
+    const number = index + 1;
+    return { id: `lot-${number}`, buildingId: "building-1", unitReference: String(100 + number) };
+  });
+  const facts = lots.flatMap((lot, index) => {
+    const number = index + 1;
+    return [
+      fact({ id: `availability-${number}`, key: "lot.availability", scope: "LOT", subjectId: lot.id, value: "в продаже", sourceId: "inventory", evidenceId: "inventory-evidence", checked: true }),
+      fact({ id: `price-${number}`, key: "lot.price", scope: "LOT", subjectId: lot.id, value: 10_000_000 + number * 10_000, sourceId: "inventory", evidenceId: "inventory-evidence", checked: true }),
+      fact({ id: `area-${number}`, key: "lot.total_area", scope: "LOT", subjectId: lot.id, value: 40 + number / 100, sourceId: "inventory", evidenceId: "inventory-evidence" }),
+      fact({ id: `rooms-${number}`, key: "lot.rooms", scope: "LOT", subjectId: lot.id, value: number % 3 + 1, sourceId: "inventory", evidenceId: "inventory-evidence" }),
+      fact({ id: `floor-${number}`, key: "lot.floor", scope: "LOT", subjectId: lot.id, value: number % 20 + 1, sourceId: "inventory", evidenceId: "inventory-evidence" }),
+      fact({ id: `floors-${number}`, key: "lot.floors_total", scope: "LOT", subjectId: lot.id, value: 20, sourceId: "inventory", evidenceId: "inventory-evidence" }),
+    ];
+  });
+  return {
+    ...base,
+    snapshot: { ...base.snapshot, lots, facts },
+  };
+}
+
+test("builds a complete 500-lot XML preview with unique lot-scoped records", () => {
+  const checkpoints = Array.from({ length: 500 }, (_, index) => {
+    const number = index + 1;
+    return { lotId: `lot-${number}`, status: "GENERATED" as const, contentVersionIds: [`primary-${number}`] };
+  });
+  const contentVersions = Array.from({ length: 500 }, (_, index) => {
+    const number = index + 1;
+    return {
+      id: `primary-${number}`,
+      complianceStatus: "PASSED" as const,
+      newBuildAcceptance: { status: "READY" },
+      title: `Квартира ${number} — ${40 + number / 100} м²`,
+      description: `Объявление для квартиры ${number}. Подробная презентация — в чате.`,
+    };
+  });
+
+  const result = buildAvitoNewBuildBatchXmlFeed({
+    passport: fiveHundredLotPassport(),
+    latestApprovedPassportVersion: 1,
+    checkpoints,
+    contentVersions,
+    category: "Квартиры",
+    fields,
+    configuredValues: { OperationType: "Продам" },
+    asOf,
+  });
+
+  assert.equal(result.valid, true, JSON.stringify(result.errors.slice(0, 10)));
+  assert.equal(result.complete, true, JSON.stringify(result.errors.slice(0, 10)));
+  assert.equal(result.requestedCount, 500);
+  assert.equal(result.generatedCount, 500);
+  assert.equal(result.recordsValidated, 500);
+  const ads = (result.xml ?? "").match(/<Ad>/g) ?? [];
+  assert.equal(ads.length, 500);
+  for (const number of [1, 2, 250, 499, 500]) {
+    assert.match(result.xml ?? "", new RegExp(`<Id>lot-${number}<\\/Id>`));
+    assert.match(result.xml ?? "", new RegExp(`<Title>Квартира ${number} — ${40 + number / 100} м²<\\/Title>`));
+  }
+  assert.doesNotMatch(result.xml ?? "", /<Id>lot-0<\\/Id>/);
+});
