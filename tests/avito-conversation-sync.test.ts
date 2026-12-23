@@ -5,7 +5,7 @@ import {
   type AvitoConversationRecord,
   type AvitoConversationStorage,
 } from "../src/application/ingestion/avito-conversation-storage.js";
-import { AvitoConversationSyncService } from "../src/application/ingestion/avito-conversation-sync.js";
+import { AvitoConversationSyncService, nextAvitoConversationSyncDelayMs } from "../src/application/ingestion/avito-conversation-sync.js";
 import { readAvitoConversationMessages } from "../src/application/ingestion/avito-conversation-reader.js";
 
 const hmacKey = "synthetic-conversation-hmac-key-with-at-least-32-characters";
@@ -92,6 +92,14 @@ class MemoryConversationStore implements AvitoConversationStorage {
 }
 
 const fixedNow = () => new Date("2026-12-23T10:00:00.000Z");
+
+test("a busy account retries after its lease window instead of sleeping for the full sync interval", () => {
+  assert.equal(nextAvitoConversationSyncDelayMs("BUSY", 86_400_000, 120_000), 120_000);
+  assert.equal(nextAvitoConversationSyncDelayMs("BUSY", 60_000, 120_000), 60_000);
+  assert.equal(nextAvitoConversationSyncDelayMs("SUCCEEDED", 86_400_000, 120_000), 86_400_000);
+  assert.equal(nextAvitoConversationSyncDelayMs("PARTIAL", 86_400_000, 120_000), 86_400_000);
+  assert.throws(() => nextAvitoConversationSyncDelayMs("BUSY", 0, 120_000), /positive integers/);
+});
 
 test("sync reads Avito chat pages and persists encrypted history without CRM", async () => {
   const store = new MemoryConversationStore();
