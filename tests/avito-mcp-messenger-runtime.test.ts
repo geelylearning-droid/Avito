@@ -21,3 +21,8 @@ test("Messenger MCP runtime rejects invalid profile IDs and timeouts",()=>{
   assert.throws(()=>resolveAvitoMcpMessengerRuntimeSettings({AVITO_USER_ID:"not-numeric"}),/positive numeric profile ID/);
   assert.throws(()=>resolveAvitoMcpMessengerRuntimeSettings({AVITO_USER_ID:"321",AVITO_MCP_REQUEST_TIMEOUT_MS:"999"}),/between 1000 and 60000/);
 });
+
+test("Messenger MCP runtime fails before spawning a sidecar when credentials are absent", async () => {
+  const { startAvitoMcpMessengerRuntime } = await import("../src/integrations/avito/mcp-messenger-runtime.js");
+  await assert.rejects(startAvitoMcpMessengerRuntime({}), /AVITO_CLIENT_ID/);
+});
