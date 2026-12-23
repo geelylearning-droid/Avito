@@ -102,7 +102,7 @@ export async function persistAvitoConversationPage(input: {
   const chatLast=object(chat.last_message);
   const lastMessageAt=providerTimestamp(chatLast?.created,"last message created");
 
-  await input.store.saveConversation({
+  const conversationRecord = {
     id:conversationId,
     avitoAccountId:config.avitoAccountId,
     conversationRefHash,
@@ -117,8 +117,11 @@ export async function persistAvitoConversationPage(input: {
     ...(chatUpdated?{providerUpdatedAt:chatUpdated}:{}),
     ...(lastMessageAt?{lastMessageAt}:{}),
     ...(input.historyComplete===undefined?{}:{historyComplete:input.historyComplete}),
+  };
+  await input.store.saveConversation({
+    ...conversationRecord,
+    ...(input.historyComplete===true?{historyComplete:false}:{}),
   });
-
   let insertedMessages=0;
   let existingMessages=0;
   for (const raw of input.messages) {
@@ -153,5 +156,7 @@ export async function persistAvitoConversationPage(input: {
     if(result==="INSERTED") insertedMessages++;
     else existingMessages++;
   }
+  // Mark a full history complete only after every message in the page is durable.
+  if(input.historyComplete===true) await input.store.saveConversation(conversationRecord);
   return {conversationId,insertedMessages,existingMessages};
 }
