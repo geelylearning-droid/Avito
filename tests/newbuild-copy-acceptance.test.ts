@@ -828,4 +828,26 @@ test("Buyer Brief JTBD does not pass when practical-use explanation switches to 
     false,
     "a grounded courtyard explanation must not stand in for explaining the buyer-relevant bedroom fact",
   );
+
+  const aligned = evaluateNewBuildCopyAcceptance({
+    content: content(
+      "Отдельная спальня 13,1 м² позволяет отделить место для сна от общей зоны. Двор без автомобилей. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки.",
+      "Пара, которой нужна отдельная спальня",
+    ),
+    facts: [
+      fact("bedroomAreaM2", 13.1),
+      fact("courtyard", "Двор без автомобилей"),
+    ],
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Найти квартиру с отдельной спальней",
+      concerns: ["Нужно отделить место для сна от общей зоны"],
+    },
+  });
+  assert.equal(
+    aligned.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed,
+    true,
+    "the practical-use explanation should pass when it develops the same buyer-relevant bedroom fact",
+  );
 });
