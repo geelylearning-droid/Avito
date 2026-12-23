@@ -1,6 +1,6 @@
 # Roadmap — Content Studio MVP
 
-> **Current-state authority — 2026-12-24:** the active integration path is **#379 → #380 → #392**. PR #392 head `269afd2625fa9a42469124766dc452ce5a8bb695` passed CI run [51448339106](https://github.com/geelylearning-droid/Avito/actions/runs/51448339106): 1,646 passed, 1 skipped, 0 failed. The latest checkpoint, base relationships, scope boundaries and next acceptance target are recorded at the top of [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md). Older dated checkpoints and PR tables retained below are historical records; do not use their SHAs, CI counts or dispositions as current state without refreshing GitHub.
+> **Current-state authority — 2026-12-24:** the active integration path is **#379 → #380 → #392**. PR #392 head `269afd2625fa9a42469124766dc452ce5a8bb695` passed CI run [51448339106](https://github.com/geelylearning-droid/Avito/actions/runs/51448339106): 1,646 passed, 1 skipped, 0 failed. Documentation PR #397 head `2bc8ddd7b7dad46ae011672ac3979ad21681e9a6` passed rerun CI [51448829040](https://github.com/geelylearning-droid/Avito/actions/runs/51448829040): 1,561 passed, 1 skipped, 0 failed. The latest checkpoint, base relationships, scope boundaries and next acceptance target are recorded at the top of [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md). Older dated checkpoints and PR tables retained below are historical records; do not use their SHAs, CI counts or dispositions as current state without refreshing GitHub.
 
 ## Current product priority
 
