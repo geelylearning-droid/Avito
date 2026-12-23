@@ -103,10 +103,34 @@ export const AVITO_OPERATIONS = {
     evidence: "CONFIRMED_EXACT", method: "POST", path: "/autoload/v1/upload",
     mutation: true, financial: false, executable: false,
   },
+  // v4 operation IDs and response contracts are documented in the audit.
+  // The endpoint mirror shows Bearer auth but no explicit OAuth scope.
+  // Keep reads disabled until the Avito-hosted spec and account entitlement
+  // are confirmed with an authorized account.
+  autoloadUploads: {
+    capability: "autoload_uploads", operationId: "getUploads", evidence: "CONFIRMED_EXACT",
+    method: "GET", path: "/autoload/v4/uploads",
+    mutation: false, financial: false, executable: false,
+  },
   autoloadCurrent: {
     capability: "autoload_current", operationId: "getCurrentUpload",
     evidence: "CONFIRMED_EXACT", method: "GET", path: "/autoload/v4/uploads/current",
-    mutation: false, financial: false, executable: true,
+    mutation: false, financial: false, executable: false,
+  },
+  autoloadCurrentItems: {
+    capability: "autoload_current_items", operationId: "getCurrentUploadItems", evidence: "CONFIRMED_EXACT",
+    method: "GET", path: "/autoload/v4/uploads/current/items",
+    mutation: false, financial: false, executable: false,
+  },
+  autoloadLastSuccessful: {
+    capability: "autoload_last_successful", operationId: "getLastSuccessfulUpload", evidence: "CONFIRMED_EXACT",
+    method: "GET", path: "/autoload/v4/uploads/last_successful",
+    mutation: false, financial: false, executable: false,
+  },
+  autoloadLastSuccessfulItems: {
+    capability: "autoload_last_successful_items", operationId: "getLastSuccessfulUploadItems", evidence: "CONFIRMED_EXACT",
+    method: "GET", path: "/autoload/v4/uploads/last_successful/items",
+    mutation: false, financial: false, executable: false,
   },
 } as const satisfies Record<string, AvitoOperation>;
 
