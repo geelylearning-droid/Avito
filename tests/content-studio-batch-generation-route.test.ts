@@ -134,3 +134,19 @@ test("batch CSV export includes every persisted generated draft regardless of ed
   const exportRoute = source.slice(exportStart, exportEnd);
   assert.ok(!exportRoute.includes('newBuildAcceptance?.status === "READY"'), "editorial acceptance must not block export");
 });
+
+
+test("batch XML preview uses the exact approved passport version and never publishes", () => {
+  const routeStart = source.indexOf('if (req.method === "POST" && requestUrl.pathname === "/api/avito/autoload/preview/batch")');
+  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/avito/autoload/preview/passport")', routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(routeStart >= 0);
+  assert.ok(route.includes("getVersion(run.passportId, run.passportVersion)"));
+  assert.ok(route.includes('passportVersion.status !== "APPROVED"'));
+  assert.ok(route.includes("loadCheckpoints(batchId)"));
+  assert.ok(route.includes("listBatchLotContentVersions(contentVersionIds)"));
+  assert.ok(route.includes("buildAvitoNewBuildBatchXmlFeed"));
+  assert.ok(route.includes("published: false"));
+  assert.ok(route.includes("readOnly: true"));
+  assert.ok(!route.includes("upload"));
+});
