@@ -5698,7 +5698,10 @@ const server = createServer(async (req, res) => {
             metadata.angle !== raw.angle) {
           sendJson(res, 409, { error: "Исходная версия не связана с указанными паспортом, квартирой, версией паспорта, стадией строительства и редакционным углом.", status: "CONTENT_SOURCE_LINEAGE_MISMATCH" }); return;
         }
-        const versionId = await contentStore.updateVersion(original.id, raw.title.trim(), raw.description.trim());
+        const batchReference = typeof metadata.batchId === "string" && typeof metadata.batchLotIdempotencyKey === "string"
+          ? { batchId: metadata.batchId, idempotencyKey: metadata.batchLotIdempotencyKey }
+          : undefined;
+        const versionId = await contentStore.updateVersion(original.id, raw.title.trim(), raw.description.trim(), batchReference);
         if (!versionId) {
           sendJson(res, 404, { error: "Исходная версия объявления больше не найдена." }); return;
         }
