@@ -3,6 +3,7 @@ import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 import {
+  assertAvitoWebhookSecretStrength,
   handleAvitoWebhookIngress,
   avitoWebhookSecretsMatch,
   type AvitoWebhookIngressConfig,
@@ -70,6 +71,11 @@ function post(url:string,path:string,body:string):Promise<{status:number;body:st
   });
 }
 
+test("Avito webhook route secret must contain at least 32 UTF-8 bytes",()=>{
+  assert.doesNotThrow(()=>assertAvitoWebhookSecretStrength(secret));
+  assert.throws(()=>assertAvitoWebhookSecretStrength("too-short-secret"),/at least 32 UTF-8 bytes/);
+});
+
 test("Avito webhook path secret comparison accepts only exact configured secret",()=>{
   assert.equal(avitoWebhookSecretsMatch(secret,secret),true);
   assert.equal(avitoWebhookSecretsMatch(secret+"x",secret),false);
@@ -85,6 +91,18 @@ test("valid webhook is durably accepted before HTTP 200 and duplicate deliveries
     assert.equal(first.status,200);assert.equal(second.status,200);
     assert.equal(inbox.events.length,1);
     assert.equal(inbox.events[0]?.avitoAccountId,321);
+  });
+});
+
+test("oversized webhook body is bounded and never reaches the durable inbox",async()=>{
+  const inbox=new Inbox();
+  const boundedConfig={...config,maxBodyBytes:64};
+  await withServer(async(req,res)=>handleAvitoWebhookIngress(req,res,boundedConfig,inbox),async url=>{
+    const oversizedBody=JSON.stringify(payload)+" ".repeat(256);
+    const response=await post(url,"/avito/webhook/"+secret,oversizedBody);
+    assert.equal(response.status,200);
+    assert.deepEqual(JSON.parse(response.body),{ok:true});
+    assert.equal(inbox.events.length,0,"oversized payload must never be persisted");
   });
 });
 

@@ -32,6 +32,7 @@ function extractMessages(value: unknown): unknown[] {
 function errorCode(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
   if (message.includes("lease")) return "SYNC_LEASE_LOST";
+  if (message.includes("cancelled")) return "SYNC_CANCELLED";
   if (message.includes("message history response")) return "INVALID_MESSAGE_PAGE";
   if (message.includes("chat list response")) return "INVALID_CHAT_PAGE";
   return "SYNC_FAILED";
@@ -51,6 +52,17 @@ export interface AvitoConversationSyncResult {
   messagesAlreadyPresent: number;
   errorCode?: string;
 }
+
+/** Retry a busy account after its current lease should have expired; normal cycles keep their configured cadence. */
+export function nextAvitoConversationSyncDelayMs(
+  status: AvitoConversationSyncResult["status"], intervalMs: number, leaseMs: number,
+): number {
+  if (!Number.isSafeInteger(intervalMs) || intervalMs < 1 || !Number.isSafeInteger(leaseMs) || leaseMs < 1) {
+    throw new Error("Avito conversation sync schedule values must be positive integers");
+  }
+  return status === "BUSY" ? Math.min(intervalMs, leaseMs) : intervalMs;
+}
+
 
 /**
  * Offline-testable account sync coordinator. It only calls the injected read
@@ -74,6 +86,7 @@ export class AvitoConversationSyncService {
     encryptionKeyVersion: string;
     userId?: number;
     leaseOwner?: string;
+    signal?: AbortSignal;
   }): Promise<AvitoConversationSyncResult> {
     const now = this.options.now ?? (() => new Date());
     const leaseMs = this.options.leaseMs ?? 120_000;
@@ -85,6 +98,9 @@ export class AvitoConversationSyncService {
       throw new Error("Avito conversation sync lease owner must be a UUID");
     }
     const syncRunId = input.leaseOwner ?? randomUUID();
+    if (input.signal?.aborted) {
+      return { status:"FAILED", chatsReceived:0, messagesReceived:0, messagesInserted:0, messagesAlreadyPresent:0, errorCode:"SYNC_CANCELLED" };
+    }
     const startedAt = now().toISOString();
     const initialExpiry = new Date(Date.parse(startedAt) + leaseMs).toISOString();
     const claimed = await this.store.claimSyncLease({
@@ -114,19 +130,28 @@ export class AvitoConversationSyncService {
       if (!renewed) throw new Error("Avito conversation sync lease was lost");
     };
 
+    const assertNotAborted = ():void => {
+      if(input.signal?.aborted) throw new Error("Avito conversation sync was cancelled");
+    };
+
     try {
+      assertNotAborted();
       await this.store.startSyncRun({ id: syncRunId, avitoAccountId: input.avitoAccountId, startedAt });
+      assertNotAborted();
       runStarted = true;
 
       for (let chatOffset = 0; chatOffset <= MAX_OFFSET; chatOffset += PAGE_SIZE) {
+        assertNotAborted();
         await renewLease();
         chatsRequested += PAGE_SIZE;
         const chats = extractChats(await this.client.listChats({
           limit: PAGE_SIZE, offset: chatOffset, ...(input.userId === undefined ? {} : { userId: input.userId }),
         }));
+        assertNotAborted();
         chatsReceived += chats.length;
 
         for (const chat of chats) {
+          assertNotAborted();
           const chatRow = asRow(chat);
           if (!chatRow || typeof chatRow.id !== "string" || !chatRow.id.trim()) {
             partial = true;
@@ -139,7 +164,9 @@ export class AvitoConversationSyncService {
             // at the first known message; incomplete histories continue past known
             // overlap so older messages can be backfilled before completeness is restored.
             const chatRefHash = avitoConversationReferenceHash(chatRow.id, input.hmacKey);
+            const chatId = chatRow.id;
             const conversationId = avitoConversationStorageId(input.avitoAccountId, chatRefHash);
+            await this.store.withConversationLock(`${input.avitoAccountId}:${chatRefHash}`, async () => {
             const historyWasComplete = await this.store.isConversationHistoryComplete(conversationId);
             const knownMessages = await this.store.listMessages({ conversationId, limit: 100, offset: 0 });
             const knownMessageHashes = new Set(knownMessages.map(message => message.messageRefHash));
@@ -150,9 +177,10 @@ export class AvitoConversationSyncService {
             for (let messageOffset = 0; messageOffset <= MAX_OFFSET; messageOffset += PAGE_SIZE) {
               await renewLease();
               const page = extractMessages(await this.client.chatMessages({
-                chatId: chatRow.id, limit: PAGE_SIZE, offset: messageOffset,
+                chatId, limit: PAGE_SIZE, offset: messageOffset,
                 ...(input.userId === undefined ? {} : { userId: input.userId }),
               }));
+              assertNotAborted();
               messagesReceived += page.length;
               for (const rawMessage of page) {
                 const message = asRow(rawMessage);
@@ -182,6 +210,7 @@ export class AvitoConversationSyncService {
               }
               if (messageOffset === MAX_OFFSET) historyLimitReached = true;
             }
+            assertNotAborted();
             await renewLease();
             const context = asRow(asRow(chatRow.context)?.value);
             const rawExternalId = context?.id;
@@ -217,11 +246,13 @@ export class AvitoConversationSyncService {
             });
             messagesInserted += persisted.insertedMessages;
             messagesAlreadyPresent += persisted.existingMessages;
+            assertNotAborted();
             if (!historyComplete) {
               await this.store.markConversationHistoryIncomplete(persisted.conversationId);
             }
+            });
           } catch (error) {
-            if (error instanceof Error && error.message.toLowerCase().includes("lease")) throw error;
+            if (input.signal?.aborted || error instanceof Error && error.message.toLowerCase().includes("lease")) throw error;
             partial = true;
             partialErrorCode ??= "CHAT_HISTORY_FAILED";
           }
@@ -234,6 +265,7 @@ export class AvitoConversationSyncService {
         }
       }
 
+      assertNotAborted();
       const completedAt = now().toISOString();
       const status = partial ? "PARTIAL" : "SUCCEEDED";
       if (partial) {

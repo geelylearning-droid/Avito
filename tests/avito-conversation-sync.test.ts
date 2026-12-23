@@ -5,7 +5,7 @@ import {
   type AvitoConversationRecord,
   type AvitoConversationStorage,
 } from "../src/application/ingestion/avito-conversation-storage.js";
-import { AvitoConversationSyncService } from "../src/application/ingestion/avito-conversation-sync.js";
+import { AvitoConversationSyncService, nextAvitoConversationSyncDelayMs } from "../src/application/ingestion/avito-conversation-sync.js";
 import { readAvitoConversationMessages } from "../src/application/ingestion/avito-conversation-reader.js";
 
 const hmacKey = "synthetic-conversation-hmac-key-with-at-least-32-characters";
@@ -18,6 +18,19 @@ class MemoryConversationStore implements AvitoConversationStorage {
   syncRuns = new Map<string, Record<string, unknown>>();
   incompleteHistory = new Set<string>();
 
+  private conversationLocks = new Map<string, Promise<void>>();
+  lockKeys: string[] = [];
+
+  async withConversationLock<T>(key: string, work: () => Promise<T>): Promise<T> {
+    this.lockKeys.push(key);
+    const previous=this.conversationLocks.get(key);
+    let release!:()=>void;
+    const current=new Promise<void>(resolve=>{release=resolve;});
+    this.conversationLocks.set(key,current);
+    if(previous) await previous;
+    try { return await work(); }
+    finally { release(); if(this.conversationLocks.get(key)===current) this.conversationLocks.delete(key); }
+  }
   async saveConversation(record: AvitoConversationRecord): Promise<void> {
     const key = record.avitoAccountId + ":" + record.conversationRefHash;
     const existing = this.conversations.get(key);
@@ -80,6 +93,14 @@ class MemoryConversationStore implements AvitoConversationStorage {
 
 const fixedNow = () => new Date("2026-12-23T10:00:00.000Z");
 
+test("a busy account retries after its lease window instead of sleeping for the full sync interval", () => {
+  assert.equal(nextAvitoConversationSyncDelayMs("BUSY", 86_400_000, 120_000), 120_000);
+  assert.equal(nextAvitoConversationSyncDelayMs("BUSY", 60_000, 120_000), 60_000);
+  assert.equal(nextAvitoConversationSyncDelayMs("SUCCEEDED", 86_400_000, 120_000), 86_400_000);
+  assert.equal(nextAvitoConversationSyncDelayMs("PARTIAL", 86_400_000, 120_000), 86_400_000);
+  assert.throws(() => nextAvitoConversationSyncDelayMs("BUSY", 0, 120_000), /positive integers/);
+});
+
 test("sync reads Avito chat pages and persists encrypted history without CRM", async () => {
   const store = new MemoryConversationStore();
   const calls: string[] = [];
@@ -115,6 +136,7 @@ test("sync reads Avito chat pages and persists encrypted history without CRM", a
   assert.equal(result.messagesInserted, 1);
   assert.deepEqual(calls, ["chats:0", "messages:0"]);
   const conversations = await store.listConversations({ avitoAccountId: 321, limit: 10, offset: 0 });
+  assert.deepEqual(store.lockKeys,[`321:${conversations[0]!.conversationRefHash}`]);
   assert.equal(conversations.length, 1);
   assert.equal(conversations[0]?.listingId, "listing-sync-1");
   assert.equal(conversations[0]?.historyComplete, true);
@@ -247,3 +269,76 @@ test("history pagination cap remains durable across later incremental syncs", as
   assert.equal([...store.conversations.values()][0]?.historyComplete, false);
   assert.equal(store.messages.size, 1100);
 });
+
+test("sync stops before persisting a chat when its account lease expires during history retrieval", async () => {
+  const store = new MemoryConversationStore();
+  let renewals = 0;
+  store.renewSyncLease = async input => {
+    renewals++;
+    return renewals < 3 && store.leaseOwner === input.owner;
+  };
+  let messageReads = 0;
+  const service = new AvitoConversationSyncService({
+    async listChats() {
+      return { chats: [{ id: "lease-expiry-chat" }] };
+    },
+    async chatMessages() {
+      messageReads++;
+      return [{
+        id: "lease-expiry-message", direction: "in", type: "text",
+        created: 1790000100, content: { text: "Must not persist after lease loss" },
+      }];
+    },
+  }, store, { now: fixedNow });
+
+  const result = await service.syncAccount({
+    avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
+  });
+
+  assert.equal(result.status, "FAILED");
+  assert.equal(result.errorCode, "SYNC_LEASE_LOST");
+  assert.equal(renewals, 3);
+  assert.equal(messageReads, 1);
+  assert.equal(store.conversations.size, 0);
+  assert.equal(store.messages.size, 0);
+  assert.equal(store.leaseOwner, undefined);
+  assert.equal([...store.syncRuns.values()][0]?.status, "FAILED");
+});
+
+test("sync aborts at a provider page boundary and leaves no partially complete history", async () => {
+  const store = new MemoryConversationStore();
+  const controller = new AbortController();
+  let releaseHistory!: (value: unknown) => void;
+  let notifyHistoryRequested!: () => void;
+  const historyRequested = new Promise<void>(resolve => { notifyHistoryRequested = resolve; });
+  const historyResponse = new Promise<unknown>(resolve => { releaseHistory = resolve; });
+  const service = new AvitoConversationSyncService({
+    async listChats() {
+      return { chats: [{ id: "shutdown-chat" }] };
+    },
+    async chatMessages() {
+      notifyHistoryRequested();
+      return historyResponse;
+    },
+  }, store, { now: fixedNow });
+
+  const syncing = service.syncAccount({
+    avitoAccountId: 321, hmacKey, encryptionKey, encryptionKeyVersion: "test-k1",
+    signal: controller.signal,
+  });
+  await historyRequested;
+  controller.abort();
+  releaseHistory([{
+    id: "shutdown-message", direction: "in", type: "text",
+    created: 1790000100, content: { text: "Must not persist after shutdown" },
+  }]);
+
+  const result = await syncing;
+  assert.equal(result.status, "FAILED");
+  assert.equal(result.errorCode, "SYNC_CANCELLED");
+  assert.equal(store.conversations.size, 0);
+  assert.equal(store.messages.size, 0);
+  assert.equal(store.leaseOwner, undefined);
+  assert.equal([...store.syncRuns.values()][0]?.status, "FAILED");
+});
+

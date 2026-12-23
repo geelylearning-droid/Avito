@@ -47,7 +47,13 @@ The effective claim batch is `min(AVITO_WEBHOOK_WORKER_BATCH_SIZE, AVITO_WEBHOOK
 
 The web service also needs `DATABASE_URL`, `AVITO_CONVERSATION_HMAC_KEY`, `AVITO_CONVERSATION_ENCRYPTION_KEY_BASE64`, and the same key version. It separately requires `AVITO_WEBHOOK_SECRET` and may set `AVITO_WEBHOOK_PATH` (default `/avito/webhook`) to expose the guarded ingress route.
 
-`AVITO_WEBHOOK_SECRET` is an application-owned route guard; it is not an Avito-defined cryptographic sender signature. Do not describe it as provider-authenticated webhook signing.
+`AVITO_WEBHOOK_SECRET` is an application-owned route guard; it is not an Avito-defined cryptographic sender signature. Do not describe it as provider-authenticated webhook signing. It must contain at least 32 UTF-8 bytes; use a cryptographically random value (for example, 32 random bytes encoded as hex), keep it private, and expose the endpoint only over HTTPS. Because it is carried in the callback URL path, configure proxy/access logs to redact that path segment.
+
+## Provider callback contract and delivery recovery
+
+The publicly available Messenger webhook specification documents a successful `200 OK` callback response within a 2-second timeout for endpoint verification. It does **not** specify delivery retry behavior, retry count, backoff, or a guaranteed response-code policy for failed deliveries. Do not rely on a `503` response to cause redelivery; it prevents the application from falsely acknowledging a failed durable write, while periodic read-only conversation reconciliation is the recovery fallback.
+
+The ingress currently returns a uniform `200` for an invalid path secret, malformed JSON, oversized body, or body-read timeout, and does not persist those requests. This avoids distinguishing the configured route secret at the HTTP response layer, but means a wrong callback URL/secret or invalid delivery can be silently acknowledged. Keep the configured URL exact, redact its secret segment from logs, monitor the ingress/worker, and keep periodic history reconciliation enabled when operating the integration.
 
 ## Lifecycle and failure behavior
 
@@ -121,3 +127,20 @@ npm run avito:encryption-key-audit
 The command requires `DATABASE_URL`, opens a PostgreSQL `READ ONLY` transaction and reports row counts grouped by key version for conversation ID envelopes, message ID envelopes, encrypted message bodies and webhook inbox payloads. It does not select ciphertext, provider identifiers, account IDs, message content or key material; it does not decrypt, re-encrypt, delete or mutate records.
 
 A `<missing>` key-version group indicates legacy/incomplete envelope metadata and must be investigated before any key retirement. A zero count for an old version is only one prerequisite: verify schema coverage, backups and successful reads with the active keyring as part of a separately reviewed rotation procedure. The report never authorizes retirement by itself. Keep the HMAC key stable.
+
+
+## Optional conversation history reconciliation worker
+
+A separate, optional read-only worker can periodically reconcile conversations that were created from webhook events or whose provider history was previously truncated:
+
+```sh
+npm run avito:conversation-sync-worker
+```
+
+It is disabled unless `AVITO_CONVERSATION_SYNC_WORKER_ENABLED=true`. Configure it with the same `DATABASE_URL`, `AVITO_USER_ID`, Avito credentials, and exact same HMAC/encryption key material as the webhook worker. It requires the conversation and sync-state migrations to be applied before startup. It does not run migrations.
+
+The worker performs an account-wide read-only conversation sync immediately at startup and then repeats at `AVITO_CONVERSATION_SYNC_INTERVAL_MS` (default 24 hours; accepted range 60 seconds–7 days). Webhooks remain the primary near-real-time path; the periodic sync is a recovery/backfill safety net. Incomplete conversations are scanned past known message overlap and become complete only when the provider returns a short final page. If the final supported offset is still full, the conversation remains incomplete and the sync reports `MESSAGE_HISTORY_LIMIT_REACHED`.
+
+The worker uses a PostgreSQL account-level lease so only one sync process owns an account at a time. `AVITO_CONVERSATION_SYNC_LEASE_MS` defaults to 120 seconds and is renewed during pagination. Logs contain aggregate counts and bounded status/error codes only. No chat IDs, message content, buyer identities or credentials are logged.
+
+This worker is not enabled or deployed by this PR. Starting it with the enable flag causes read-only Avito Messenger list/history calls; no message-send, mark-read, webhook-subscription, listing-write, Autoload upload, CRM or paid operation is exposed.

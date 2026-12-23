@@ -6,6 +6,12 @@ import {
   type AvitoWebhookInboxStore,
 } from "../../application/ingestion/avito-webhook-inbox.js";
 
+export function assertAvitoWebhookSecretStrength(secret:string):void {
+  if(Buffer.byteLength(secret,"utf8")<32) {
+    throw new Error("AVITO_WEBHOOK_SECRET must contain at least 32 UTF-8 bytes");
+  }
+}
+
 export interface AvitoWebhookIngressConfig {
   secret: string;
   path: string;
@@ -73,6 +79,7 @@ export async function handleAvitoWebhookIngress(
   config:AvitoWebhookIngressConfig,
   store:AvitoWebhookInboxStore,
 ):Promise<boolean> {
+  assertAvitoWebhookSecretStrength(config.secret);
   const prefix=config.path.replace(/\/+$/,"");
   const rawPath=(req.url??"").split("?",1)[0]??"";
   if(rawPath!==prefix&&!rawPath.startsWith(prefix+"/")) return false;
@@ -111,8 +118,9 @@ export async function handleAvitoWebhookIngress(
     }
     await uniformOk(res,startedAt);
   } catch {
-    // A durable-commit failure must not be acknowledged as accepted. The
-    // provider can retry; scheduled read-only reconciliation remains the fallback.
+    // A durable-commit failure must not be acknowledged as accepted.
+    // Avito's public callback docs do not specify delivery retry semantics;
+    // scheduled read-only reconciliation is the recovery fallback.
     await uniformOk(res,startedAt,503);
   }
   return true;

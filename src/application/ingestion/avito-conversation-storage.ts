@@ -39,6 +39,8 @@ export interface StoredAvitoConversation extends AvitoConversationRecord {}
 export interface StoredAvitoConversationMessage extends AvitoConversationMessageRecord {}
 
 export interface AvitoConversationStorage {
+  /** Serialize webhook and periodic refreshes of the same account conversation across processes. */
+  withConversationLock<T>(key: string, work: () => Promise<T>): Promise<T>;
   saveConversation(record: AvitoConversationRecord): Promise<void>;
   saveMessage(record: AvitoConversationMessageRecord): Promise<"INSERTED" | "ALREADY_EXISTS">;
   listConversations(input: { avitoAccountId: number; limit: number; offset: number }): Promise<StoredAvitoConversation[]>;

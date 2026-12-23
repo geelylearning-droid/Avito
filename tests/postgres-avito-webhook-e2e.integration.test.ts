@@ -21,7 +21,7 @@ const cryptoConfig={
   encryptionKeyVersion:"e2e-k1",
 };
 const accountId=731246;
-const nowMs=Date.parse("2026-12-23T12:00:00.000Z");
+const nowMs=Date.now();
 const messageCreated=Math.floor((nowMs-10_000)/1000);
 const providerMessageId="synthetic-provider-message-9001";
 const providerChatId="synthetic-private-chat-9001";
@@ -65,15 +65,22 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
     await admin.query('CREATE DATABASE "'+database+'"');
     const migrated=await migrate(url);
     assert.equal(migrated.code,0,"fresh PostgreSQL migration failed:\n"+migrated.output);
-    const pool=new pg.Pool({connectionString:url,max:5});
+    const pool=new pg.Pool({connectionString:url,max:10});
     try {
       const inboxStore=new PostgresAvitoWebhookInboxStore(pool);
+      const ingressFailures:string[]=[];
+      const acceptOriginal=inboxStore.accept.bind(inboxStore);
+      inboxStore.accept=async event=>{
+        try{return await acceptOriginal(event);}
+        catch(error){ingressFailures.push(error instanceof Error?error.message:"unknown persistence error");throw error;}
+      };
       const conversationStore=new PostgresAvitoConversationStore(pool);
       const event=normalizeAvitoWebhookEvent(rawWebhook,cryptoConfig,new Date(nowMs).toISOString())!;
       const ingressConfig={
-        secret:"synthetic-webhook-path-secret",
+        secret:"synthetic-webhook-path-secret-at-least-32-bytes",
         path:"/avito/webhook",
         crypto:cryptoConfig,
+        persistenceDeadlineMs:1_500,
       };
       const server=createServer((req,res)=>{
         void handleAvitoWebhookIngress(req,res,ingressConfig,inboxStore).then(handled=>{
@@ -87,14 +94,12 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
       assert.ok(address&&typeof address==="object","HTTP ingress must bind an ephemeral localhost port");
       const webhookUrl="http://127.0.0.1:"+address.port+"/avito/webhook/"+ingressConfig.secret;
       try {
-        const firstDelivery=await fetch(webhookUrl,{
+        const concurrentDeliveries=await Promise.all(Array.from({length:4},()=>fetch(webhookUrl,{
           method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(rawWebhook),
-        });
-        assert.equal(firstDelivery.status,200,"valid webhook must be acknowledged after durable inbox commit");
-        const duplicateDelivery=await fetch(webhookUrl,{
-          method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(rawWebhook),
-        });
-        assert.equal(duplicateDelivery.status,200,"duplicate provider delivery remains safely acknowledged");
+        })));
+        assert.equal(concurrentDeliveries.length,4);
+        assert.ok(concurrentDeliveries.every(response=>response.status===200),
+          "concurrent duplicate deliveries must all be acknowledged after durable deduplication; statuses: "+concurrentDeliveries.map(response=>response.status).join(",")+"; persistence errors: "+ingressFailures.join(" | "));
       } finally {
         await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
       }
@@ -135,7 +140,7 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
         encryptionKeyVersion:cryptoConfig.encryptionKeyVersion,
       });
 
-      let clock=nowMs+1_000;
+      let clock=Date.now()+1_000;
       const firstWorker=new AvitoWebhookInboxWorker(inboxStore,cryptoConfig.encryptionKey,{
         now:()=>new Date(clock),avitoAccountId:accountId,concurrency:1,
       });
@@ -174,7 +179,7 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
       });
       assert.equal(afterFirstMessageWrite.length,1);
 
-      clock=nowMs+7_000;
+      clock+=7_000;
       const secondWorker=new AvitoWebhookInboxWorker(inboxStore,cryptoConfig.encryptionKey,{
         now:()=>new Date(clock),avitoAccountId:accountId,concurrency:1,
       });
@@ -204,6 +209,53 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
         "retries must remain scoped to the configured Avito account");
       assert.equal(otherAccountFinal.rows[0]?.attempts,0);
       assert.equal(clientCalls,2);
+
+      // Exercise lease expiry and fencing against real PostgreSQL state, not
+      // only the in-memory worker fake.
+      const leaseEvent=normalizeAvitoWebhookEvent({
+        ...rawWebhook,
+        id:"synthetic-webhook-event-lease-expiry",
+        payload:{type:"message",value:{
+          ...rawWebhook.payload.value,
+          chat_id:"synthetic-private-chat-lease-expiry",
+          id:"synthetic-provider-message-lease-expiry",
+        }},
+      },cryptoConfig,new Date().toISOString())!;
+      assert.equal(await inboxStore.accept(leaseEvent),"ACCEPTED");
+      const leaseNowMs=Date.now()+1_000;
+      const leaseNow=new Date(leaseNowMs).toISOString();
+      const oldLeaseExpiry=new Date(leaseNowMs+1_000).toISOString();
+      const [oldClaim]=await inboxStore.claimBatch({
+        owner:"323e4567-e89b-42d3-a456-426614174003",
+        now:leaseNow,leaseExpiresAt:oldLeaseExpiry,limit:1,avitoAccountId:accountId,
+      });
+      assert.equal(oldClaim?.id,leaseEvent.id);
+      assert.equal(oldClaim?.attempts,1);
+      const reclaimedAt=new Date(leaseNowMs+1_001).toISOString();
+      const newLeaseExpiry=new Date(leaseNowMs+10_000).toISOString();
+      const [newClaim]=await inboxStore.claimBatch({
+        owner:"423e4567-e89b-42d3-a456-426614174004",
+        now:reclaimedAt,leaseExpiresAt:newLeaseExpiry,limit:1,avitoAccountId:accountId,
+      });
+      assert.equal(newClaim?.id,leaseEvent.id);
+      assert.equal(newClaim?.attempts,2);
+      assert.equal(await inboxStore.renew({
+        id:leaseEvent.id,owner:"323e4567-e89b-42d3-a456-426614174003",
+        attempt:1,now:reclaimedAt,leaseExpiresAt:new Date(leaseNowMs+5_000).toISOString(),
+      }),false,"expired worker must not renew a reclaimed lease");
+      assert.equal(await inboxStore.complete({
+        id:leaseEvent.id,owner:"323e4567-e89b-42d3-a456-426614174003",
+        attempt:1,processedAt:reclaimedAt,
+      }),false,"expired worker must not complete a reclaimed lease");
+      assert.equal(await inboxStore.retry({
+        id:leaseEvent.id,owner:"323e4567-e89b-42d3-a456-426614174003",
+        attempt:1,failedAt:reclaimedAt,nextAttemptAt:new Date(leaseNowMs+6_000).toISOString(),
+        errorCode:"STALE_WORKER",deadLetter:false,
+      }),false,"expired worker must not retry a reclaimed lease");
+      assert.equal(await inboxStore.complete({
+        id:leaseEvent.id,owner:"423e4567-e89b-42d3-a456-426614174004",
+        attempt:2,processedAt:reclaimedAt,
+      }),true,"current lease owner must be able to complete the reclaimed event");
     } finally {
       await pool.end();
     }
