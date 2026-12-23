@@ -18,19 +18,19 @@ try {
       rows,
       retirementAllowed: false,
       note: "Counts only. This report does not decrypt, re-encrypt, delete data, or authorize key retirement.",
-    }, null, 2) + "\\n");
-  } catch (error) {
-    try { await client.query("ROLLBACK"); } catch { /* preserve original failure */ }
-    throw error;
+    }, null, 2) + String.fromCharCode(10));
+  } catch {
+    try { await client.query("ROLLBACK"); } catch { /* preserve safe failure */ }
+    throw new Error("Avito encryption key usage audit failed");
   } finally {
     client.release();
   }
-} catch (error) {
+} catch {
   exitCode = 1;
   process.stderr.write(JSON.stringify({
     event: "avito_encryption_key_usage_audit_failed",
     errorCode: "KEY_USAGE_AUDIT_FAILED",
-  }) + "\\n");
+  }) + String.fromCharCode(10));
 } finally {
   await pool.end();
 }
