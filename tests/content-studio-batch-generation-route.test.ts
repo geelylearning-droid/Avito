@@ -12,6 +12,20 @@ test("Content Studio exposes an authenticated 1–500 lot batch generation route
   assert.ok(source.includes("newBuildBatchStore.loadCheckpoints"));
 });
 
+test("batch generation requires an approved passport both at request time and on worker recovery", () => {
+  const routeStart = source.indexOf('if (req.method === "POST" && requestUrl.pathname === "/api/property-passport/batch-draft")');
+  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/draft")', routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(route.includes('latestPassport.status !== "APPROVED"'));
+  assert.ok(route.includes('status: "PASSPORT_NOT_APPROVED"'));
+  assert.ok(route.includes("Генерация из DRAFT запрещена."));
+  const workerStart = source.indexOf("async function executeNewBuildBatch");
+  const workerEnd = source.indexOf("function startNewBuildBatchWorker", workerStart);
+  const worker = source.slice(workerStart, workerEnd);
+  assert.ok(worker.includes('pinnedPassport.status !== "APPROVED"'));
+  assert.ok(worker.includes("Массовая генерация разрешена только из утверждённой версии паспорта."));
+});
+
 test("batch generation reuses the passport-backed single-lot copywriter and pins the passport version", () => {
   assert.ok(source.includes("generateNewBuildBatch({"));
   assert.ok(source.includes("generateNewBuildVariantsFromLatestPassport(pinnedPassportStore, model"));
