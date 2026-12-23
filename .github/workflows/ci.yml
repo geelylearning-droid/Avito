@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/avito-conversation-sync-worker-2026-12-23]
   pull_request:
     branches: [main, integration/content-studio-mvp-2026-12-22, fix/avito-conversation-history-completeness-preservation-2026-12-23]
 
