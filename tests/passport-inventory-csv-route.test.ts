@@ -57,6 +57,10 @@ test("inventory import UI exposes CSV/XLSX upload and warns that rows do not pro
   assert.ok(server.includes("passportRestorePendingChangedLots(passportId,data.version.version,data.passport.lots||[])"), "the exact changed-lot selection is restored when a passport is reopened");
   assert.ok(server.includes("passportPersistPendingChangedLots();"));
   assert.ok(server.includes("passportClearPendingChangedLots(requestedPassportId)"), "completed selective generation clears the durable selection");
+  assert.ok(server.includes("passportPersistLastBatch(batchId,requestedPassportId,expectedPassportVersion)"), "the current batch reference survives page reloads");
+  assert.ok(server.includes("await passportRestoreLastBatch(passportId,data.version.version)"), "reopening the exact passport version restores its saved batch results");
+  assert.ok(server.includes("data-batch-refresh"), "restored batch results can be refreshed without starting a new generation");
+  assert.ok(server.includes('fetch("/api/property-passport/batch-draft/"+encodeURIComponent(saved.batchId)'), "restoration verifies the persisted batch against the server before displaying it");
   assert.ok(server.includes("const restoredChangedIds=passportRestorePendingChangedLots(passportId,passportWorkspaceState.version,passportWorkspaceState.passport?.lots||[])"), "duplicate imports recover a still-valid saved selection");
   assert.ok(server.includes("if(passportPendingChangedLotIdsPassportId===passportId&&passportPendingChangedLotIdsVersion===expectedVersion){passportPendingChangedLotIdsVersion=data.version.version;passportPersistPendingChangedLots();}"), "approval advances and persists the selection token only for the exact imported passport version");
   assert.ok(server.includes("Array.isArray(lotIdsOverride)"));

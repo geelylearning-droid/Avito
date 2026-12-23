@@ -1021,6 +1021,26 @@ function passportRestorePendingChangedLots(passportId,version,lots){
   return [...passportPendingChangedLotIds];
  }catch{return [];}
 }
+const passportLastBatchStoragePrefix="avito2:passport-last-batch:";
+function passportPersistLastBatch(batchId,passportId,passportVersion){
+ try{window.localStorage.setItem(passportLastBatchStoragePrefix+encodeURIComponent(passportId),JSON.stringify({batchId,passportId,passportVersion}));}catch{}
+}
+async function passportRestoreLastBatch(passportId,passportVersion){
+ const key=passportLastBatchStoragePrefix+encodeURIComponent(passportId);
+ try{
+  const raw=window.localStorage.getItem(key);if(!raw)return;
+  const saved=JSON.parse(raw);
+  if(saved?.passportId!==passportId||saved.passportVersion!==passportVersion||typeof saved.batchId!=="string"||! /^[0-9a-f-]{36}$/i.test(saved.batchId)){window.localStorage.removeItem(key);return;}
+  const response=await fetch("/api/property-passport/batch-draft/"+encodeURIComponent(saved.batchId),{cache:"no-store"});
+  const data=await response.json();if(!response.ok||data.passportId!==passportId||data.passportVersion!==passportVersion){window.localStorage.removeItem(key);return;}
+  if(passportWorkspaceState?.passportId!==passportId||passportWorkspaceState?.version!==passportVersion)return;
+  const labels={RUNNING:"выполняется",COMPLETED:"завершена",PARTIAL:"завершена частично",FAILED:"завершилась с ошибкой"};
+  document.getElementById("passport-copy-status").textContent="Восстановлена партия "+saved.batchId+" · "+(labels[data.status]||data.status)+" · готово "+(data.counts?.GENERATED||0)+" из "+data.uniqueCount+".";
+  await passportLoadBatchResults(saved.batchId,0);
+ }catch(error){
+  if(passportWorkspaceState?.passportId===passportId&&passportWorkspaceState?.version===passportVersion)document.getElementById("passport-copy-status").textContent="Не удалось восстановить последнюю партию: "+(error instanceof Error?error.message:"ошибка чтения");
+ }
+}
 function passportRenderPendingChangedLotAction(message){
  if(!passportPendingChangedLotIds.length){passportInventoryReport.textContent=message;return;}
  passportInventoryReport.innerHTML="<strong>"+esc(message)+"</strong><p><strong>Квартиры с изменениями:</strong> "+esc(passportPendingChangedLotIds.join(", "))+"</p><button class='copy' type='button' data-generate-changed-lots>Сгенерировать объявления только для изменившихся квартир ("+esc(passportPendingChangedLotIds.length)+")</button>";
@@ -1413,7 +1433,7 @@ async function passportLoadBatchResults(batchId,offset=0){
    return '<section class="result" style="margin:14px 0"><div class="result-top"><strong>'+esc(label)+'</strong><span class="verdict">'+esc(item.status)+'</span></div>'+issue+similarityIssue+resultContent+'</section>';
   }).join("");
   const pager='<div class="result-actions" style="display:flex;align-items:center;justify-content:space-between;margin:16px 0"><button class="copy" type="button" data-batch-page="'+Math.max(0,data.offset-data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage===0?"disabled":"")+'>Назад</button><span class="hint">Страница '+(currentPage+1)+' из '+pages+' · квартир: '+data.totalCount+'</span><button class="copy" type="button" data-batch-page="'+(data.offset+data.limit)+'" data-batch-id="'+esc(batchId)+'" '+(currentPage+1>=pages?"disabled":"")+'>Далее</button></div>';
-  const exportAction='<div class="result-actions" style="align-items:center;margin:14px 0"><button class="copy" type="button" data-batch-export data-batch-id="'+esc(batchId)+'">Скачать CSV черновиков</button><span class="hint" data-batch-export-status>Выгружаются все сохранённые основные черновики. Редакторские замечания сохраняются в отдельной колонке и не блокируют экспорт.</span></div>'+
+  const exportAction='<div class="result-actions" style="align-items:center;margin:14px 0"><button class="copy" type="button" data-batch-refresh data-batch-id="'+esc(batchId)+'">Обновить результаты партии</button><button class="copy" type="button" data-batch-export data-batch-id="'+esc(batchId)+'">Скачать CSV черновиков</button><span class="hint" data-batch-export-status>Выгружаются все сохранённые основные черновики. Редакторские замечания сохраняются в отдельной колонке и не блокируют экспорт.</span></div>'+
    '<section class="result" data-batch-xml-tools data-batch-id="'+esc(batchId)+'"><h3>XML предпросмотр для Avito</h3><p class="hint">Выберите точную категорию. XML появится только если все квартиры партии пройдут проверку. Файл не загружается и не публикуется.</p><button class="copy" type="button" data-batch-xml-load-category>Загрузить категории Avito</button><div data-batch-xml-category-path style="margin-top:10px"></div><button class="copy" type="button" data-batch-xml-preview disabled>Проверить и скачать XML</button><p class="hint" data-batch-xml-status>XML предпросмотр доступен после завершения генерации.</p><pre data-batch-xml-details style="white-space:pre-wrap"></pre></section>';
   results.innerHTML=similaritySummary+exportAction+(cards||'<p class="hint">На этой странице пока нет результатов.</p>');
   if(data.totalCount>data.limit)results.insertAdjacentHTML("beforeend",pager);
@@ -1469,7 +1489,7 @@ async function passportGenerateBatch(lotIdsOverride){
   const start=await fetch("/api/property-passport/batch-draft",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
   const started=await start.json();
   if(!start.ok)throw new Error(started.error||"Не удалось запустить массовую генерацию.");
-  const batchId=started.batchId;
+  const batchId=started.batchId;passportPersistLastBatch(batchId,requestedPassportId,expectedPassportVersion);
   status.textContent="Партия запущена · "+selectedLotIds.length+" квартир · паспорт v"+expectedPassportVersion;
   let terminal=null,pollCycles=0;
   while(requestSequence===passportGenerationRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedPassportVersion){
@@ -1765,6 +1785,8 @@ passportCopyResults.addEventListener("click",async(event)=>{
  if(categoryButton){const container=categoryButton.closest("[data-batch-xml-tools]");if(container)await passportLoadBatchXmlCategories(container);return;}
  const xmlPreviewButton=target?.closest("button[data-batch-xml-preview]");
  if(xmlPreviewButton){await passportPreviewBatchXml(xmlPreviewButton);return;}
+ const refreshButton=target?.closest("button[data-batch-refresh]");
+ if(refreshButton){if(!refreshButton.disabled)await passportLoadBatchResults(refreshButton.getAttribute("data-batch-id"),0);return;}
  const exportButton=target?.closest("button[data-batch-export]");
  if(exportButton){
   const batchId=exportButton.getAttribute("data-batch-id");
@@ -2061,6 +2083,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+" · фактов "+(data.passport.facts||[]).length+".";
   if(passportArtifactId){try{await passportLoadStoredDocxExtraction(passportArtifactId);}catch(error){passportStatus.textContent="Паспорт открыт, но структуру документа восстановить не удалось: "+(error instanceof Error?error.message:"ошибка чтения документа");}}
   await passportRefreshVersions();await passportRefreshFactRegistry();
+  await passportRestoreLastBatch(passportId,data.version.version);
  }catch(error){passportStatus.textContent=error.message;}
  finally{button.disabled=false;}
 });
