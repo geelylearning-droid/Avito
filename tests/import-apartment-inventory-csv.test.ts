@@ -98,6 +98,7 @@ test("identical file hash is idempotent and does not append another artifact", (
 test("owner-uploaded inventory facts are operator-confirmed without asserting agency ownership", () => {
   const result = run("building,unit,price\nA,1,10000000");
   assert.equal(result.passport.sources[0]?.authority, "OPERATOR_CONFIRMATION");
+  assert.equal(result.passport.sources[0]?.evidenceClass, "C");
   assert.equal(result.passport.facts[0]?.status, "OPERATOR_CONFIRMED");
   assert.equal(result.passport.facts[0]?.reviewedBy, "operator");
   assert.equal(result.passport.facts[0]?.checkedBy, "operator");
