@@ -102,8 +102,13 @@ export function mapNewBuildLotToAvitoAutoloadRecord(input:MapNewBuildLotToAvitoI
 
   const facts:Array<{fact:NewBuildFact;sourceScope:"LOT"|"BUILDING"|"COMPLEX"}>=[];
   for(const fact of lot.facts) {
-    if(fact.scope==="LOT"&&fact.appliesTo===undefined)facts.push({fact,sourceScope:"LOT"});
-    else if(fact.scope==="LOT")warnings.push(issue("LOT_FACT_APPLICABILITY_INVALID",fact.key,"A lot fact with an applicability link is not treated as a direct lot fact"));
+    if(fact.scope!=="LOT")continue;
+    if(fact.subjectId!==undefined&&fact.subjectId!==lot.id) {
+      warnings.push(issue("LOT_FACT_SUBJECT_MISMATCH",fact.key,"A lot fact whose subject ID does not match the selected lot was excluded"));
+      continue;
+    }
+    if(fact.appliesTo===undefined)facts.push({fact,sourceScope:"LOT"});
+    else warnings.push(issue("LOT_FACT_APPLICABILITY_INVALID",fact.key,"A lot fact with an applicability link is not treated as a direct lot fact"));
   }
   if(lot.buildingId) {
     for(const group of input.profile.buildingFacts??[]) {

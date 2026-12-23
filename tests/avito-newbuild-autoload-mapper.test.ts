@@ -326,3 +326,21 @@ test("does not export a reviewed Avito development directory ID linked to anothe
   assert.deepEqual(result.warnings,[]);
 });
 
+
+
+test("does not leak a direct lot fact whose explicit subject ID belongs to another lot",()=> {
+  const profile=makeProfile();
+  const lot=profile.lots[0]!;
+  const changed:NewBuildIntakeProfile={
+    ...profile,
+    lots:[{...lot,facts:lot.facts.map(item=>item.key==="lot.total_area"?{...item,subjectId:"another-lot"}:item)}],
+  };
+  const result=mapNewBuildLotToAvitoAutoloadRecord({
+    profile:changed,lotId:"lot-1",category:"Квартиры",title:"Заголовок",description:"Описание",
+    fields:["Title","Description","Price","Square","Rooms","Floor","Floors"].map(field),asOf,
+  });
+  assert.equal(result.valid,true);
+  assert.equal(result.record?.values.Square,undefined);
+  assert.ok(result.warnings.some(item=>item.code==="LOT_FACT_SUBJECT_MISMATCH"&&item.tag==="lot.total_area"));
+  assert.ok(!result.factKeysUsed.includes("lot.total_area"));
+});
