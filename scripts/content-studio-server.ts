@@ -2636,11 +2636,19 @@ function startNewBuildBatchWorker(batchId: string): void {
   void executeNewBuildBatch(batchId).catch(async (error) => {
     const message = error instanceof Error ? error.message : String(error);
     try {
+      // A batch-level preflight failure must terminate unclaimed work so the UI
+      // does not poll RUNNING forever. Lots with active leases belong to their
+      // current workers and are deliberately left untouched.
+      await newBuildBatchStore!.failPendingLots(batchId, message);
+    } catch (checkpointError) {
+      console.error("New-build batch pending-lot failure checkpoint failed:", checkpointError);
+    }
+    try {
       // Do not mark arbitrary RUNNING lots failed here: this process may no
       // longer own their leases. Expired leases are reclaimed by recovery.
       await newBuildBatchStore!.finalizeRun(batchId);
     } catch (checkpointError) {
-      console.error("New-build batch checkpoint failure:", checkpointError);
+      console.error("New-build batch finalization failure:", checkpointError);
     }
     console.error("New-build batch failed:", error);
   }).finally(() => activeNewBuildBatches.delete(batchId));
