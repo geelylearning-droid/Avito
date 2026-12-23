@@ -22,6 +22,7 @@ export async function readAvitoConversationMessages(
   input: {
     conversation: AvitoConversationRecord;
     encryptionKey: Buffer;
+    encryptionKeyVersion: string;
     limit?: number;
     offset?: number;
   },
@@ -33,10 +34,14 @@ export async function readAvitoConversationMessages(
     throw new Error("Avito conversation read pagination is invalid");
   }
   if (input.encryptionKey.length !== 32) throw new Error("Avito conversation encryption key must be 32 bytes");
+  if (!input.encryptionKeyVersion.trim()) throw new Error("Avito conversation encryption key version is required");
   const records = await store.listMessages({ conversationId: input.conversation.id, limit, offset });
   return records.map(record => {
     let content: unknown;
     if (record.body) {
+      if (record.body.keyVersion !== input.encryptionKeyVersion) {
+        throw new Error("Stored Avito message requires a different encryption key version");
+      }
       const serialized = decryptAvitoValue(
         record.body,
         input.encryptionKey,
