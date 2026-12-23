@@ -30,16 +30,33 @@ export class PostgresAvitoConversationStore implements AvitoConversationStorage 
     if(!key.trim()||key.length>512) throw new Error("Avito conversation lock key is invalid");
     const client=await this.pool.connect();
     let acquired=false;
+    let released=false;
     try {
-      await client.query("SELECT pg_advisory_lock(hashtextextended($1,0))",[key]);
-      acquired=true;
-      return await work();
-    } finally {
       try {
-        if(acquired) await client.query("SELECT pg_advisory_unlock(hashtextextended($1,0))",[key]);
-      } finally {
-        client.release();
+        await client.query("SELECT pg_advisory_lock(hashtextextended($1,0))",[key]);
+        acquired=true;
+      } catch(error) {
+        // The server may have acquired the session lock even if its response was lost.
+        client.release(error instanceof Error?error:new Error("PostgreSQL advisory lock acquisition failed"));
+        released=true;
+        throw error;
       }
+      try {
+        return await work();
+      } finally {
+        if(acquired) {
+          try {
+            await client.query("SELECT pg_advisory_unlock(hashtextextended($1,0))",[key]);
+          } catch(error) {
+            // Never return a possibly still-locked session to the pool.
+            client.release(error instanceof Error?error:new Error("PostgreSQL advisory lock release failed"));
+            released=true;
+            throw error;
+          }
+        }
+      }
+    } finally {
+      if(!released)client.release();
     }
   }
 
