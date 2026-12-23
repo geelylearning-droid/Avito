@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildNewBuildIntakeFromApprovedPassport } from "../src/application/content/newbuild-intake-from-passport.js";
-import type { PropertyPassportVersion, PassportFactObservation } from "../src/domain/property-passport.js";
+import { addPassportFact } from "../src/application/property/add-passport-fact.js";
+import { reviewPassportFact } from "../src/application/property/review-passport-fact.js";
+import { updatePassportFactApplicability } from "../src/application/property/update-passport-fact-applicability.js";
+import type { PropertyPassportDraft, PropertyPassportVersion, PassportFactObservation } from "../src/domain/property-passport.js";
 
 const asOf="2026-12-23T12:00:00.000Z";
 
@@ -104,4 +107,46 @@ test("refuses draft passport versions and unknown lots",()=>{
   const missing=buildNewBuildIntakeFromApprovedPassport(makeVersion(),"lot-missing",asOf);
   assert.equal(missing.valid,false);
   assert.ok(missing.issues.some(item=>item.code==="PASSPORT_LOT_NOT_FOUND"));
+});
+
+
+test("manual Avito directory ID must pass candidate review and exact-lot applicability before reaching trusted intake",()=>{
+  const base=makeVersion();
+  const draft=structuredClone(base.snapshot) as unknown as PropertyPassportDraft;
+  draft.sources.push({
+    id:"operator-source",kind:"OPERATOR",authority:"OPERATOR_CONFIRMATION",evidenceClass:"C",
+    title:"Подтверждение менеджера",accessStatus:"ALLOWED",registeredAt:asOf,
+  });
+  const added=addPassportFact({
+    passport:draft,scope:"COMPLEX",factKey:"avito.NewDevelopmentId",
+    subjectId:"complex-1",value:"directory-123",
+    rationale:"ID получен из справочника Avito для ЖК Северный.",
+    reviewerId:"manager-1",observedAt:asOf,createId:(kind)=>"manual-"+kind,
+  });
+  assert.equal(added.fact.status,"CANDIDATE");
+
+  const reviewed=reviewPassportFact({
+    passport:added.passport,factId:added.fact.id,decision:{action:"APPROVE"},
+    reviewerId:"manager-1",reviewedAt:asOf,createId:(kind)=>"review-"+kind,
+  });
+  assert.equal(reviewed.reviewedFact.status,"OPERATOR_CONFIRMED");
+
+  const linked=updatePassportFactApplicability({
+    passport:reviewed.passport,
+    decision:{
+      action:"CREATE",factId:added.fact.id,targetScope:"LOT",targetSubjectIds:["lot-1"],
+      rationale:"ID справочника подтверждён для квартиры 101 в корпусе 1.",
+    },
+    reviewerId:"manager-1",reviewedAt:asOf,createId:()=>"applicability-evidence",
+  });
+  const approvedVersion:PropertyPassportVersion={
+    ...base,status:"APPROVED",approvedBy:"manager-1",approvedAt:asOf,snapshot:linked.passport,
+  };
+  const intake=buildNewBuildIntakeFromApprovedPassport(approvedVersion,"lot-1",asOf);
+  assert.equal(intake.valid,true,JSON.stringify(intake.issues));
+  const mapped=intake.profile?.complexFacts.find(item=>item.key==="avito.NewDevelopmentId");
+  assert.equal(mapped?.value,"directory-123");
+  assert.equal(mapped?.verified,true);
+  assert.equal(mapped?.appliesTo?.targetScope,"LOT");
+  assert.equal(mapped?.appliesTo?.targetSubjectId,"lot-1");
 });
