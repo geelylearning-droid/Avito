@@ -106,3 +106,22 @@ test("Avito MCP read facade maps VAS price lookup to the documented item tool", 
     args: { itemIds: [11, 12], userId: 123 },
   }]);
 });
+
+test("Avito MCP read facade maps Autoload profile, reports and listing status to read-only contracts", async () => {
+  const { client, calls } = clientWith({
+    content: [{ type: "text", text: 'status=200\n{"items":[]}' }],
+  });
+  await client.autoloadProfile();
+  await client.autoloadReports({ page: 2, perPage: 25, dateFrom: "2026-12-01", dateTo: "2026-12-23" });
+  await client.autoloadReport(1234);
+  await client.autoloadLastCompletedReport();
+  await client.autoloadItemsInfo(["listing-1", "listing-2"]);
+  assert.deepEqual(calls, [
+    { name: "autoload_get_profile_v2", args: {} },
+    { name: "autoload_get_reports_v2", args: { page: 2, per_page: 25, date_from: "2026-12-01", date_to: "2026-12-23" } },
+    { name: "autoload_get_report_by_id_v3", args: { report_id: 1234 } },
+    { name: "autoload_get_last_completed_report_v3", args: {} },
+    { name: "autoload_get_autoload_items_info_v2", args: { query: "listing-1,listing-2" } },
+  ]);
+  assert.equal(calls.some(call => /create|upload|send|delete/i.test(call.name)), false);
+});
