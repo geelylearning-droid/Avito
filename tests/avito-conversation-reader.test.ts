@@ -34,7 +34,7 @@ test("refuses to decrypt stored message bodies with a different configured key v
       {async listMessages(){return [message];}},
       {conversation,encryptionKey:key,encryptionKeyVersion:"v2"},
     ),
-    /different encryption key version/,
+    /unavailable encryption key version/,
   );
 });
 
