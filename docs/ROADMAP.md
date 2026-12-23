@@ -462,3 +462,12 @@ Latest branch head `4564c2d7a46c00e79e7846b49eb67b4290814d7c` passes CI and secu
 The loopback HTTP smoke test verifies the page is served, and the Basic Auth integration test verifies both the workspace and API reject unauthenticated requests when credentials are configured. Browser-script checks cover safe text-node rendering (no `innerHTML`) and chronological rendering of newest-first API pages. Conversation list/read endpoints now return generic fail-closed storage/decryption errors rather than exposing internal exception details.
 
 No retention duration or deletion behavior has been selected. Do not implement an automatic purge until the owner defines the retention rule, scope, legal/operational exceptions, and recovery requirements. Before production activation, separately verify a real PostgreSQL deployment, operational key backup/rotation, and the authorized retention/deletion process. No live Avito, OpenAI, CRM, merge or deployment actions were performed.
+
+
+## Avito conversation retention — decision draft (2026-12-23)
+
+- Added [AVITO_CONVERSATION_RETENTION_POLICY.md](AVITO_CONVERSATION_RETENTION_POLICY.md) as a decision draft. No retention durations or clock-start events are invented or enabled.
+- It separates conversation metadata, message bodies/identifiers, webhook inbox states, sync diagnostics, audit records and backup copies into distinct lifecycle classes.
+- Pending/retry events, active leases, unresolved dead letters, legal/privacy holds and restore reconciliation are explicit deletion safeguards.
+- Actual cleanup remains out of scope until owner-approved periods, provider retry/replay horizons, privacy/legal review, deletion-ledger/restore behavior, dry-run evidence and a separately approved execution path are in place.
+- No TTL, purge endpoint, cleanup worker, deletion ledger, legal-hold store, automated re-encryption or key destruction was added. Existing encryption-key inventory remains read-only.
