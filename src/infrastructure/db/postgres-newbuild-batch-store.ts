@@ -204,7 +204,8 @@ export class PostgresNewBuildBatchStore {
        SET status='RUNNING',lease_token=$3,attempt_count=attempt_count+1,started_at=now(),lease_expires_at=now()+interval '30 minutes',completed_at=NULL,
            error_message=NULL,updated_at=now()
        WHERE batch_id=$1 AND lot_id=$2
-         AND (status IN ('PENDING','FAILED') OR
+         AND (status='PENDING' OR
+              (status='FAILED' AND attempt_count < 3) OR
               (status='RUNNING' AND (lease_expires_at IS NULL OR lease_expires_at < now())))
        RETURNING lot_id`,
       [batchId, lotId, leaseToken],

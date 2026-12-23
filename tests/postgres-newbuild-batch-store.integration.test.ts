@@ -350,6 +350,7 @@ test("partial and failed runs automatically recover failed lots up to three atte
         assert.deepEqual(recoverable.map((item) => item.batchId), [run.batchId]);
       } else {
         assert.deepEqual(recoverable, [], "automatic recovery stops after the third attempt");
+        assert.equal(await store.claimLot(run.batchId, "lot-retry"), null, "an exhausted lot cannot be claimed again automatically");
       }
     }
 
