@@ -44,11 +44,11 @@ export class PostgresAvitoWebhookInboxStore implements AvitoWebhookInboxStore {
     return "DUPLICATE";
   }
 
-  async claimBatch(input:{owner:string;now:string;leaseExpiresAt:string;limit:number}):Promise<AvitoWebhookInboxEvent[]> {
+  async claimBatch(input:{owner:string;now:string;leaseExpiresAt:string;limit:number;avitoAccountId?:number}):Promise<AvitoWebhookInboxEvent[]> {
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.owner)||
         !Number.isFinite(Date.parse(input.now))||!Number.isFinite(Date.parse(input.leaseExpiresAt))||
         Date.parse(input.leaseExpiresAt)<=Date.parse(input.now)||
-        !Number.isSafeInteger(input.limit)||input.limit<1||input.limit>100) {
+        !Number.isSafeInteger(input.limit)||input.limit<1||input.limit>100||\n        (input.avitoAccountId!==undefined&&(!Number.isSafeInteger(input.avitoAccountId)||input.avitoAccountId<=0))) {
       throw new Error("Avito webhook inbox claim input is invalid");
     }
     const result=await this.pool.query<{
@@ -78,7 +78,7 @@ export class PostgresAvitoWebhookInboxStore implements AvitoWebhookInboxStore {
         inbox.payload_ciphertext,inbox.payload_nonce,inbox.payload_auth_tag,inbox.encryption_key_version,
         inbox.status,inbox.attempts,inbox.next_attempt_at::text,inbox.lease_owner,
         inbox.lease_expires_at::text,inbox.processed_at::text,inbox.last_error_code`,
-      [input.now,input.owner,input.limit,input.leaseExpiresAt],
+      [input.now,input.owner,input.limit,input.leaseExpiresAt,input.avitoAccountId??null],
     );
     return result.rows.map(row=>({
       id:row.id,avitoAccountId:Number(row.avito_account_id),eventRefHash:row.event_ref_hash,
