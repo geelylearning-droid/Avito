@@ -13,7 +13,7 @@ export interface AvitoRetentionReviewQueryPort {
   query(sql: string, values: unknown[]): Promise<{ rows: AvitoRetentionReviewRow[] }>;
 }
 function validIso(value: string): boolean {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value) &&
+  return typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value) &&
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
 }
 /**
@@ -38,18 +38,26 @@ export async function readAvitoRetentionReview(
   const result = await client.query(`
     SELECT data_class AS "dataClass", status, COUNT(*)::text AS "rowCount"
     FROM (
-      SELECT 'messages'::text AS data_class, 'older_than_cutoff'::text AS status
+      SELECT 'message_bodies'::text AS data_class, 'older_than_cutoff'::text AS status
+      FROM avito_conversation_messages
+      WHERE body_ciphertext IS NOT NULL AND occurred_at < $1::timestamptz
+      UNION ALL
+      SELECT 'message_identifiers', 'older_than_cutoff'
       FROM avito_conversation_messages WHERE occurred_at < $1::timestamptz
       UNION ALL
-      SELECT 'conversations', 'older_than_cutoff'
+      SELECT 'conversation_metadata', 'older_than_cutoff'
       FROM avito_conversations
       WHERE last_message_at IS NOT NULL AND last_message_at < $2::timestamptz
       UNION ALL
-      SELECT 'webhook_processed', 'older_than_cutoff'
+      SELECT 'conversation_identifiers', 'older_than_cutoff'
+      FROM avito_conversations
+      WHERE last_message_at IS NOT NULL AND last_message_at < $2::timestamptz
+      UNION ALL
+      SELECT 'webhook_processed_payloads', 'older_than_cutoff'
       FROM avito_webhook_inbox
       WHERE status='PROCESSED' AND processed_at < $3::timestamptz
       UNION ALL
-      SELECT 'webhook_pending', status
+      SELECT 'webhook_operational', status
       FROM avito_webhook_inbox WHERE status IN ('PENDING','RETRY','PROCESSING','DEAD_LETTER')
       UNION ALL
       SELECT 'sync_runs', status
