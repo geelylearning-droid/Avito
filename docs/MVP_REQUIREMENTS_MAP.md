@@ -23,8 +23,8 @@ Offline implementation must continue without Avito credentials. Until authorized
 
 - Durable batch generation is consolidated in [PR #369](https://github.com/geelylearning-droid/Avito/pull/369); its current head and CI status are tracked in [ROADMAP.md](ROADMAP.md). It is not merged or deployed.
 - Earlier batch PRs #364 and #368 and roadmap PR #366 were closed unmerged after their changes were consolidated or superseded.
-- Inventory CSV/XLSX intake is not yet established as implemented; DOCX/RTF passport intake is not a substitute for apartment inventory import.
-- XML generation and category-specific validation are not implemented; the official applicable Avito contract still needs verification.
+- Inventory CSV/XLSX intake is implemented as a candidate in [PR #371](https://github.com/geelylearning-droid/Avito/pull/371) (open/draft/unmerged): bounded 500-lot import, row validation, stable source keys and evidence retention. It is not shipped until merged and deployed.
+- A pure evidence-based feed-prerequisite diagnostic is implemented as a candidate in [PR #375](https://github.com/geelylearning-droid/Avito/pull/375) (open/draft/unmerged). It checks lot identity, Avito directory mapping, agency relationship evidence, seller contact profile and pinned schema metadata. It explicitly does not claim publication readiness. XML generation and category-specific validation remain unimplemented; the official applicable Avito contract still needs verification.
 - Feed hosting and authorized publication are not implemented. No Avito agency-account/API authorization has been verified.
 
 ### Acceptance gates
