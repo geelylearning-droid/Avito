@@ -149,7 +149,7 @@ test("does not inherit a complex fact unless its applicability targets this exac
   });
   const result=mapNewBuildLotToAvitoAutoloadRecord({
     profile,lotId:"lot-1",category:"Квартиры",title:"Заголовок",description:"Описание",
-    fields:["Title","Description","MarketType"].map(field),asOf,
+    fields:["Title","Description","MarketType","Price","Square","Rooms","Floor","Floors"].map(field),asOf,
   });
   assert.equal(result.valid,true);
   assert.equal(result.record?.values.MarketType,undefined);
