@@ -1690,8 +1690,8 @@ async function passportPreviewBatchXml(button){
   link.click();
   link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
-  if(status)status.textContent="XML проверен и скачан · объявлений: "+data.recordsValidated+". Только предпросмотр: не опубликовано.";
-  if(details)details.textContent="Все квартиры прошли проверку категории и XML. Файл готов для отдельной ручной проверки.";
+  if(status)status.textContent="XML предпросмотр скачан · объявлений: "+data.recordsValidated+". Локальная проверка пройдена; официальный валидатор Авито не запускался. Только предпросмотр: не опубликовано.";
+  if(details)details.textContent="Внутренняя проверка категории и XML пройдена. Официальным валидатором Авито не проверено; это не подтверждает принятие фида площадкой.";
  }catch(error){
   if(status)status.textContent=error instanceof Error?error.message:"Не удалось проверить XML партии.";
  }finally{

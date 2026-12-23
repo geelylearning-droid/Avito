@@ -161,6 +161,8 @@ test("batch results provide a read-only XML category picker and download only a 
   assert.ok(source.includes('if(!data.complete||typeof data.xml!=="string")'));
   assert.ok(source.includes('link.download="avito-batch-"+batchId+".xml"'));
   assert.ok(source.includes("Только предпросмотр: не опубликовано."));
+  assert.ok(source.includes("официальный валидатор Авито не запускался"));
+  assert.ok(source.includes("не подтверждает принятие фида площадкой"));
 
   const categoryLoadStart = source.indexOf("async function passportLoadBatchXmlCategories(container)");
   const previewStart = source.indexOf("async function passportPreviewBatchXml(button)", categoryLoadStart);
