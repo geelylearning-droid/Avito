@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+test("dedicated webhook worker refuses to start without explicit enablement",()=>{
+  const entry=fileURLToPath(new URL("../scripts/avito-webhook-worker.ts",import.meta.url));
+  const result=spawnSync(process.execPath,["--import","tsx",entry],{
+    cwd:process.cwd(),
+    encoding:"utf8",
+    env:{PATH:process.env.PATH??"",NODE_ENV:"test"},
+    timeout:10_000,
+  });
+  assert.equal(result.error,undefined);
+  assert.equal(result.status,1);
+  assert.match(result.stderr,/AVITO_CONVERSATION_WORKER_ENABLED=true/);
+  assert.doesNotMatch(result.stderr,/DATABASE_URL is required|AVITO_CLIENT_SECRET is required/);
+});
