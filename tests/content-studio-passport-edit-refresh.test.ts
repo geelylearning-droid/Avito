@@ -64,7 +64,7 @@ test("saving a new edit version clears stale diagnostics from the previous versi
   const handlerStart = source.indexOf('const button=target?.closest("button[data-passport-edit-save]")');
   const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
   const handler = source.slice(handlerStart, handlerEnd);
-  assert.ok(handler.includes('card.querySelector("[data-passport-edit-review-result]")?.remove()'),
+  assert.ok(handler.includes('card.querySelector("[data-passport-edit-review-result]");\n  if(reviewResult)reviewResult.replaceChildren()'),
     "old review details must not be presented as if they applied to the new version");
   assert.ok(handler.includes("Редакторская диагностика для этой версии не запускалась"),
     "the new version must clearly state that diagnostics were not rerun");
