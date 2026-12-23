@@ -42,7 +42,9 @@ function makeProfile(overrides:Partial<NewBuildIntakeProfile>={}):NewBuildIntake
         fact("availability","в продаже","LOT",{
           checkedAt:asOf,checkedBy:"manager-1",checkEvidenceReference:"availability-check-1",
         }),
-        fact("lot.price",12_500_000,"LOT"),
+        fact("lot.price",12_500_000,"LOT",{
+          checkedAt:asOf,checkedBy:"manager-1",checkEvidenceReference:"price-check-1",
+        }),
         fact("lot.total_area",65.5,"LOT"),
         fact("lot.rooms",2,"LOT"),
         fact("lot.floor",10,"LOT"),
@@ -109,11 +111,38 @@ test("excludes unverified facts and does not invent missing Avito values",()=>{
     profile:changed,lotId:"lot-1",category:"Квартиры",title:"Заголовок",description:"Описание",
     fields:["Title","Description","Price","Square"].map(field),asOf,
   });
-  assert.equal(result.valid,true);
+  assert.equal(result.valid,false,"an unverified price cannot be published even when other fields map");
   assert.equal(result.complete,false);
-  assert.equal(result.record?.values.Price,undefined);
+  assert.equal(result.record,undefined);
+  assert.ok(result.errors.some(item=>item.code==="lot_price_unconfirmed"));
   assert.ok(result.warnings.some(item=>item.code==="FACT_NOT_VERIFIED"));
   assert.equal(result.record?.values.OperationType,undefined);
+});
+
+test("blocks a lot when its price check is stale, future-dated or lacks evidence",()=>{
+  const profile=makeProfile();
+  const lot=profile.lots[0]!;
+  const stale:NewBuildIntakeProfile={
+    ...profile,
+    lots:[{...lot,facts:lot.facts.map(item=>item.key==="lot.price"?{...item,checkedAt:"2026-12-20T10:00:00.000Z"}:item)}],
+  };
+  const staleResult=mapNewBuildLotToAvitoAutoloadRecord({
+    profile:stale,lotId:"lot-1",category:"Квартиры",title:"Заголовок",description:"Описание",
+    fields:["Title","Description","Price"].map(field),asOf,
+  });
+  assert.equal(staleResult.valid,false);
+  assert.ok(staleResult.errors.some(item=>item.code==="lot_price_unconfirmed"));
+
+  const future:NewBuildIntakeProfile={
+    ...profile,
+    lots:[{...lot,facts:lot.facts.map(item=>item.key==="lot.price"?{...item,checkedAt:"2026-12-23T13:00:00.000Z"}:item)}],
+  };
+  const futureResult=mapNewBuildLotToAvitoAutoloadRecord({
+    profile:future,lotId:"lot-1",category:"Квартиры",title:"Заголовок",description:"Описание",
+    fields:["Title","Description","Price"].map(field),asOf,
+  });
+  assert.equal(futureResult.valid,false);
+  assert.ok(futureResult.errors.some(item=>item.code==="lot_price_unconfirmed"));
 });
 
 test("blocks a lot without fresh, confirmed availability",()=>{
