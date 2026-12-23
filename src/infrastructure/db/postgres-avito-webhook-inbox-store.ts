@@ -98,47 +98,47 @@ export class PostgresAvitoWebhookInboxStore implements AvitoWebhookInboxStore {
     }));
   }
 
-  async renew(input:{id:string;owner:string;now:string;leaseExpiresAt:string}):Promise<boolean> {
-    if(!input.id.trim()||!input.owner.trim()||!Number.isFinite(Date.parse(input.now))||
+  async renew(input:{id:string;owner:string;attempt:number;now:string;leaseExpiresAt:string}):Promise<boolean> {
+    if(!input.id.trim()||!input.owner.trim()||!Number.isSafeInteger(input.attempt)||input.attempt<1||!Number.isFinite(Date.parse(input.now))||
         !Number.isFinite(Date.parse(input.leaseExpiresAt))||
         Date.parse(input.leaseExpiresAt)<=Date.parse(input.now)) {
       throw new Error("Avito webhook lease renewal input is invalid");
     }
     const result=await this.pool.query(
       `UPDATE avito_webhook_inbox SET lease_expires_at=$4,updated_at=$3
-       WHERE id=$1 AND lease_owner=$2 AND status='PROCESSING' AND lease_expires_at > $3
+       WHERE id=$1 AND lease_owner=$2 AND attempts=$3 AND status='PROCESSING' AND lease_expires_at > $4
        RETURNING id`,
-      [input.id,input.owner,input.now,input.leaseExpiresAt],
+      [input.id,input.owner,input.attempt,input.now,input.leaseExpiresAt],
     );
     return (result.rowCount??0)===1;
   }
 
-  async complete(input:{id:string;owner:string;processedAt:string}):Promise<boolean> {
-    if(!input.id.trim()||!input.owner.trim()||!Number.isFinite(Date.parse(input.processedAt))) {
+  async complete(input:{id:string;owner:string;attempt:number;processedAt:string}):Promise<boolean> {
+    if(!input.id.trim()||!input.owner.trim()||!Number.isSafeInteger(input.attempt)||input.attempt<1||!Number.isFinite(Date.parse(input.processedAt))) {
       throw new Error("Avito webhook completion input is invalid");
     }
     const result=await this.pool.query(
       `UPDATE avito_webhook_inbox SET status='PROCESSED',processed_at=$3,
         lease_owner=NULL,lease_expires_at=NULL,last_error_code=NULL,updated_at=$3
-       WHERE id=$1 AND lease_owner=$2 AND status='PROCESSING' AND lease_expires_at >= $3
+       WHERE id=$1 AND lease_owner=$2 AND attempts=$3 AND status='PROCESSING' AND lease_expires_at >= $4
        RETURNING id`,
-      [input.id,input.owner,input.processedAt],
+      [input.id,input.owner,input.attempt,input.processedAt],
     );
     return (result.rowCount??0)===1;
   }
 
-  async retry(input:{id:string;owner:string;failedAt:string;nextAttemptAt:string;errorCode:string;deadLetter:boolean}):Promise<boolean> {
-    if(!input.id.trim()||!input.owner.trim()||!Number.isFinite(Date.parse(input.failedAt))||
+  async retry(input:{id:string;owner:string;attempt:number;failedAt:string;nextAttemptAt:string;errorCode:string;deadLetter:boolean}):Promise<boolean> {
+    if(!input.id.trim()||!input.owner.trim()||!Number.isSafeInteger(input.attempt)||input.attempt<1||!Number.isFinite(Date.parse(input.failedAt))||
         !Number.isFinite(Date.parse(input.nextAttemptAt))||!/^[A-Z0-9_]{1,64}$/.test(input.errorCode)||
         (!input.deadLetter&&Date.parse(input.nextAttemptAt)<=Date.parse(input.failedAt))) {
       throw new Error("Avito webhook retry input is invalid");
     }
     const result=await this.pool.query(
-      `UPDATE avito_webhook_inbox SET status=$5,next_attempt_at=$4,
-        lease_owner=NULL,lease_expires_at=NULL,last_error_code=$6,updated_at=$3
+      `UPDATE avito_webhook_inbox SET status=$6,next_attempt_at=$5,
+        lease_owner=NULL,lease_expires_at=NULL,last_error_code=$7,updated_at=$4
        WHERE id=$1 AND lease_owner=$2 AND status='PROCESSING' AND lease_expires_at >= $3
        RETURNING id`,
-      [input.id,input.owner,input.failedAt,input.nextAttemptAt,input.deadLetter?"DEAD_LETTER":"RETRY",input.errorCode],
+      [input.id,input.owner,input.attempt,input.failedAt,input.nextAttemptAt,input.deadLetter?"DEAD_LETTER":"RETRY",input.errorCode],
     );
     return (result.rowCount??0)===1;
   }
