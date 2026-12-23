@@ -135,7 +135,8 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
         encryptionKeyVersion:cryptoConfig.encryptionKeyVersion,
       });
 
-      let clock=Date.now()+1_000;
+      const firstAttemptClock=Date.now()+60_000;
+      let clock=firstAttemptClock;
       const firstWorker=new AvitoWebhookInboxWorker(inboxStore,cryptoConfig.encryptionKey,{
         now:()=>new Date(clock),avitoAccountId:accountId,concurrency:1,
       });
@@ -174,7 +175,7 @@ test("PostgreSQL webhook inbox survives duplicate delivery and worker crash afte
       });
       assert.equal(afterFirstMessageWrite.length,1);
 
-      clock=nowMs+7_000;
+      clock=firstAttemptClock+60_000;
       const secondWorker=new AvitoWebhookInboxWorker(inboxStore,cryptoConfig.encryptionKey,{
         now:()=>new Date(clock),avitoAccountId:accountId,concurrency:1,
       });
