@@ -76,3 +76,57 @@ Provider webhook replay and incremental Avito sync must not re-create tombstoned
 ## Explicit non-goals at this stage
 
 No migration, ledger database/table, external provider, HMAC/signing key, deletion endpoint, deletion worker, automatic restore gate, tombstone enforcement, retention period or destructive operation is added by this design. It is an architecture contract for a later separately approved implementation.
+
+
+## Runtime enforcement map (verified against current integration branch)
+
+The following are the concrete enforcement boundaries. They are integration points, not currently active gates.
+
+### 1. Dedicated webhook worker
+
+File: `scripts/avito-webhook-worker.ts`.
+
+- The worker currently validates its enable flag, database/account configuration and required tables, then starts the local MCP sidecar, constructs the inbox processor and starts the scheduler.
+- The future independent restore verifier must run after configuration/schema connectivity checks but **before** sidecar startup, inbox claims or scheduler startup.
+- A missing verifier, unavailable ledger, invalid checkpoint, sequence gap or non-verified result must terminate startup non-zero. Do not rely on an environment boolean as proof.
+- Re-check the verified ledger watermark before each processing batch or use a short-lived signed readiness lease bound to the exact database restore identity and ledger high-water mark. A startup-only check can become stale if a restore or ledger rollback occurs while the worker remains alive.
+- The scheduler must not be constructed/started in an operational state until the verifier grants readiness.
+
+### 2. HTTP webhook ingress
+
+File: `scripts/content-studio-server.ts`, route dispatch immediately before `handleAvitoWebhookIngress`.
+
+- When the conversation subsystem is not verified, return a retryable service-unavailable response before accepting/persisting a provider event. Never acknowledge a webhook as durably accepted while restore reconciliation is pending.
+- Keep the rest of Content Studio available where safe; this is a conversation-subsystem gate, not necessarily a whole-site outage.
+- After readiness is verified, continue using the existing durable inbox acknowledgement path. Provider retries must be safe and deduplicated.
+
+### 3. Conversation read surface
+
+File: `scripts/content-studio-server.ts`, `GET /conversations` and `/api/avito/conversations...` routes.
+
+- The UI shell may be served with a clear unavailable state, but conversation list and message APIs must fail closed until the restored database has passed reconciliation.
+- Do not decrypt or return message bodies before readiness.
+- The gate must be checked server-side for every API request; hiding the UI is not a security boundary.
+
+### 4. General Content Studio startup
+
+The main HTTP server also serves unrelated passport, copywriting and analytics functions. Do not automatically block those functions solely because the Avito conversation ledger is unavailable unless a wider recovery incident requires full-site quarantine. Gate the Avito conversation ingress, read APIs and worker independently.
+
+The package `start` script currently runs migrations before starting the HTTP server. A future recovery runbook must define the restore/migration/verifier order explicitly. The verifier must validate the post-restore schema version it expects, and no webhook worker or conversation API may become available before verification. Do not silently add migrations or change startup behavior as part of this design-only step.
+
+### 5. Readiness contract and cache invalidation
+
+The future application contract should expose a typed state such as `UNCONFIGURED`, `VERIFYING`, `READY`, `QUARANTINED`, and `FAILED`, plus verified database restore identity, ledger sequence/watermark, checkpoint digest, verification timestamp and expiry. It must not expose raw subject identifiers.
+
+Readiness must be bound to the current database restore identity (for example, an operator-supplied restore operation ID persisted in protected database metadata) and a verified ledger checkpoint. Re-restore, point-in-time rewind, ledger checkpoint change, verification lease expiry or verifier error invalidates readiness. A manually set status string is not sufficient.
+
+### 6. Safe rollout sequence
+
+1. Implement and independently test the external ledger provider and cryptographic verifier.
+2. Implement a read-only verifier and readiness contract; no deletion execution.
+3. Add fail-closed worker and HTTP gates with fake verifier tests.
+4. Add restore identity/watermark persistence and stale-readiness invalidation.
+5. Add PostgreSQL restore E2E and replay/sync anti-resurrection tests.
+6. Only after owner-approved retention policy and separate authorization, implement deletion execution and tombstone enforcement.
+
+Until these steps are complete, operational recovery must keep Avito conversation worker disabled and conversation ingress/read APIs unavailable after any restore whose reconciliation status is unknown. This is a runbook requirement, not an automated control currently present.
