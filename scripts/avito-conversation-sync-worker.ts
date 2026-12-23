@@ -39,7 +39,8 @@ async function main():Promise<void> {
   let stopping=false;
   let monitor:ReturnType<typeof setInterval>|undefined;
   let wakeWait:(()=>void)|undefined;
-  const stop=()=>{stopping=true;wakeWait?.();};
+  const abortController=new AbortController();
+  const stop=()=>{stopping=true;abortController.abort();wakeWait?.();};
   const sleep=(ms:number)=>new Promise<void>(resolve=>{
     const timer=setTimeout(()=>{wakeWait=undefined;resolve();},ms);
     wakeWait=()=>{clearTimeout(timer);wakeWait=undefined;resolve();};
@@ -86,6 +87,7 @@ async function main():Promise<void> {
           hmacKey:crypto.hmacKey,
           encryptionKey:crypto.encryptionKey,
           encryptionKeyVersion:crypto.encryptionKeyVersion,
+          signal:abortController.signal,
         });
         nextDelayMs=nextAvitoConversationSyncDelayMs(result.status,intervalMs,leaseMs);
         process.stdout.write(JSON.stringify({
