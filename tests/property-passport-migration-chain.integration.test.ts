@@ -2117,6 +2117,61 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.match(readyXmlPreview.xml ?? "", new RegExp(lotOneId));
         assert.match(readyXmlPreview.xml ?? "", new RegExp(lotTwoId));
 
+        // Mixed HTTP acceptance: lot 1 remains PASSED/READY while lot 2 is
+        // deliberately moved back to REVIEW. The endpoint must report only
+        // lot 2 and withhold the whole XML rather than silently dropping it.
+        const lotTwoPrimaryId = batchResultsBody.results.find(item => item.lotId === lotTwoId)?.variants[0]?.id;
+        assert.ok(lotTwoPrimaryId, "lot 2 must have a persisted primary version");
+        const savedLotTwoReview = await acceptanceStore.recordAutomatedReview({
+          versionId: lotTwoPrimaryId!,
+          complianceStatus: "REVIEW",
+          automatedReview: { verdict: "REVIEW", issues: [], reviewedAt: new Date().toISOString() },
+          newBuildAcceptance: {
+            status: "READY",
+            score: 10,
+            maximumScore: 10,
+            threshold: 9,
+            hardBlockers: [],
+            managerQuestions: [],
+          },
+        });
+        assert.equal(savedLotTwoReview, true, "the mixed-lot review fixture must be persisted against lot 2 only");
+        const mixedXmlPreviewResponse = await fetch(studioUrl + "/api/avito/autoload/preview/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            batchId: batchStart.batchId,
+            categoryPath: ["Недвижимость", "Квартиры", "Продажа квартир"],
+          }),
+        });
+        assert.equal(mixedXmlPreviewResponse.status, 200);
+        const mixedXmlPreview = await mixedXmlPreviewResponse.json() as {
+          complete: boolean;
+          valid: boolean;
+          published: boolean;
+          readOnly: boolean;
+          requestedCount: number;
+          generatedCount: number;
+          recordsValidated: number;
+          xml?: string;
+          errors: Array<{ code: string; lotId?: string }>;
+        };
+        assert.equal(mixedXmlPreview.readOnly, true);
+        assert.equal(mixedXmlPreview.published, false);
+        assert.equal(mixedXmlPreview.requestedCount, 2);
+        assert.equal(mixedXmlPreview.generatedCount, 2);
+        assert.equal(mixedXmlPreview.recordsValidated, 1,
+          "the still-approved lot must be validated independently of the REVIEW lot");
+        assert.equal(mixedXmlPreview.valid, false);
+        assert.equal(mixedXmlPreview.complete, false);
+        assert.equal(mixedXmlPreview.xml, undefined,
+          "a mixed batch must not emit a partial XML file containing only the passing lot");
+        assert.deepEqual(
+          mixedXmlPreview.errors.map(item => [item.code, item.lotId]),
+          [["CONTENT_COMPLIANCE_NOT_PASSED", lotTwoId]],
+          "only the deliberately downgraded lot must be reported; lot 1 stays clean",
+        );
+
         // Restart the actual Content Studio process against the same disposable
         // PostgreSQL database. A fresh process must recover the edited version,
         // its exact passport-backed presentation and Avito export characteristics.
