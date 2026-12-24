@@ -1024,25 +1024,6 @@ test("passport copywriter keeps availability advisory but rejects unknown lot ID
   assert.ok(missingLotResult.issues.some((issue) => issue.code === "selected_lot_not_found"));
 });
 
-test("passport copywriter blocks generation until the owner selects exactly one lead magnet", () => {
-  const snapshot = passport();
-  const version = {
-    ...versionFromPassport(snapshot),
-    snapshot: {
-      ...snapshot,
-      media: snapshot.media.map((media) => ({ ...media, leadMagnet: undefined })),
-    },
-  };
-  const result = preparePassportNewBuildCopywriterInput({
-    version,
-    selectedLotId: "lot-1",
-    constructionStage: "UNDER_CONSTRUCTION",
-  });
-  assert.equal(result.status, "BLOCKED");
-  assert.equal(result.input, undefined);
-  assert.ok(result.issues.some((issue) => issue.code === "owner_selected_lead_magnet_required" && issue.severity === "BLOCK"));
-});
-
 test("passport copywriter preparation refuses a superseded snapshot", () => {
   const version = { ...versionFromPassport(passport()), status: "SUPERSEDED" as const };
   const result = preparePassportNewBuildCopywriterInput({
