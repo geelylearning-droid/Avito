@@ -188,9 +188,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
   ]);
   const distinctiveLotFactInOpening = firstScreenFacts.some((fact) => !baselineOpeningKeys.has(fact.key));
   const openingHasCoreFacts = (hasBasicUnitIdentifier || distinctiveLotFactInOpening) && !/[?？]/u.test(opening);
-  const passportVersionApproved = input.passportVersion?.status === "APPROVED";
+  // This is editorial review; approved-passport intake is the separate preparation gate.
   const readyAssets = (input.leadMagnetAssets ?? []).filter((asset) =>
-    passportVersionApproved &&
     isOperationallyReadyLeadMagnet(asset, asOf) &&
     isLeadMagnetBoundToPassportVersion(asset, input.passportVersion) &&
     ["PRESENTATION", "PAYMENT_CALCULATION", "VIDEO", "FLOOR_PLAN", "NEIGHBORHOOD_GUIDE", "OTHER"].includes(asset.kind));
@@ -478,9 +477,6 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (genericHeading) blockers.push("generic_section_heading");
   if (!titleHasDistinctiveProof) blockers.push("title_missing_buyer_relevant_distinction");
   if (!ctaExactlyOne) blockers.push("cta_count_must_equal_one");
-  if (input.passportVersion && !passportVersionApproved) {
-    blockers.push("passport_version_not_approved");
-  }
   if (multipleSelectedAssets) {
     blockers.push("multiple_owner_selected_lead_magnets");
   } else if (!selectedAsset) {

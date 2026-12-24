@@ -250,7 +250,7 @@ test("new-build acceptance rejects a CTA that does not name the exact owner-sele
   assert.ok(report.hardBlockers.includes("cta_not_specific"));
 });
 
-test("the selected offer must be bound to the exact passport artifact and version", () => {
+test("the selected offer must match its passport artifact; editorial review may inspect a draft version", () => {
   const description = "ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки.";
   const withoutSnapshot = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets });
   assert.equal(withoutSnapshot.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
@@ -259,11 +259,10 @@ test("the selected offer must be bound to the exact passport artifact and versio
   const wrongHash = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion: wrongHashVersion });
   assert.equal(wrongHash.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
   assert.ok(wrongHash.hardBlockers.includes("owner_selected_lead_magnet_missing"));
+  // Editorial readiness is not publication permission; the approved-passport intake enforces status.
   const pendingVersion = { ...passportVersion, status: "DRAFT" as const };
   const unapproved = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion: pendingVersion });
-  assert.equal(unapproved.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
-  assert.ok(unapproved.hardBlockers.includes("passport_version_not_approved"));
-  assert.ok(unapproved.hardBlockers.includes("owner_selected_lead_magnet_missing"));
+  assert.equal(unapproved.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, true);
 });
 test("new-build acceptance counts only CTA actions, not ordinary body wording", () => {
   const description = "ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня и кухня-гостиная. Получить ключи можно после подписания акта. Напишите в чат, чтобы договориться о просмотре.";
