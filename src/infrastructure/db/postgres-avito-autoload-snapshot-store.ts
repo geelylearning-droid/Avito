@@ -10,9 +10,8 @@ export interface AvitoAutoloadSnapshotSummary {
 }
 
 /**
- * Persist only the normalized allow-listed fields.
- * Raw Avito payloads and feed/item URLs may contain private feed credentials;
- * they must never enter durable storage, even if a future API parser changes.
+ * Persist only normalized allow-listed fields.
+ * Raw payloads and feed/item URLs may contain private feed credentials.
  */
 export class PostgresAvitoAutoloadSnapshotStore {
   constructor(private readonly pool:Pick<Pool,"connect"|"query">) {}
@@ -40,14 +39,14 @@ export class PostgresAvitoAutoloadSnapshotStore {
       if(!snapshotId) throw new Error("Autoload snapshot insert did not return an ID");
       if(input.items.length){
         const payload=input.items.map(item=>({ad_id:item.adId,avito_id:item.avitoId,avito_status:item.avitoStatus,
-          section_slug:item.section.slug,section_title:item.section.title,feed_name:item.feedName,item_url:null,
-          messages:item.messages,raw_payload:{}}));
+          section_slug:item.section.slug,section_title:item.section.title,feed_name:item.feedName,
+          messages:item.messages}));
         await client.query(`INSERT INTO avito_autoload_upload_items
           (snapshot_id,ad_id,avito_id,avito_status,section_slug,section_title,feed_name,item_url,messages,raw_payload)
           SELECT $1::uuid,item.ad_id,item.avito_id,item.avito_status,item.section_slug,item.section_title,
-            item.feed_name,item.item_url,item.messages,item.raw_payload
+            item.feed_name,NULL,item.messages,'{}'::jsonb
           FROM jsonb_to_recordset($2::jsonb) AS item(ad_id text,avito_id bigint,avito_status text,
-            section_slug text,section_title text,feed_name text,item_url text,messages jsonb,raw_payload jsonb)`,
+            section_slug text,section_title text,feed_name text,messages jsonb)`,
           [snapshotId,JSON.stringify(payload)]);
       }
       await client.query("COMMIT");

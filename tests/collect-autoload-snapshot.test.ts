@@ -20,7 +20,7 @@ test("collector never persists a partial or inconsistent report",async()=>{
  let persisted=false;
  const writer={async recordSnapshot(){persisted=true;return {snapshotId:"snap",itemsSaved:0};}};
  await assert.rejects(()=>collectAndPersistAutoloadSnapshot({accountId:7,upload,pageSize:2,
-  reader:{async autoloadCurrentUploadItems(){return page(1,2,3,[item("a")]);}},writer}),/incomplete/);
+  reader:{async autoloadCurrentUploadItems(){return page(1,1,2,[item("a")]);}},writer}),/incomplete/);
  assert.equal(persisted,false);
  await assert.rejects(()=>collectAndPersistAutoloadSnapshot({accountId:7,upload,pageSize:2,
   reader:{async autoloadCurrentUploadItems({page:n}){return n===1?page(1,2,2,[item("a"),item("b")]):page(2,3,2,[item("c")]);}},writer}),/changed/);
