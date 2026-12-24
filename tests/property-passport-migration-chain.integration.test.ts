@@ -1895,6 +1895,102 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           rawArtifacts: [],
         });
         assert.equal(persistedApprovedBatchPassport.validation.status, "VALID");
+ 
+        // Re-review one manually edited listing through the real HTTP route. The
+        // approved version 10 retains the owner-selected presentation from version 8.
+        const reReviewDraftResponse = await fetch(studioUrl + "/api/property-passport/draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: multiPhasePassportId,
+            expectedPassportVersion: 10,
+            selectedLotId: lotOneId,
+            constructionStage: "UNDER_CONSTRUCTION",
+          }),
+        });
+        assert.equal(reReviewDraftResponse.status, 200,
+          "an approved passport with the owner-selected presentation must generate a draft for re-review");
+        const reReviewDraftBody = await reReviewDraftResponse.json() as {
+          variants: Array<{ id: string; angle: string }>;
+        };
+        const reReviewSource = reReviewDraftBody.variants[0];
+        assert.ok(reReviewSource, "the approved passport must produce a source listing");
+        assert.ok(["FACT_FIRST", "LIFESTYLE", "INVESTMENT"].includes(reReviewSource.angle));
+
+        const reReviewEditedDescription =
+          "Квартира по утверждённому паспорту. Напишите в чат, чтобы получить подробную презентацию ЖК: Планировки, инфраструктура и условия покупки.";
+        const reReviewEditResponse = await fetch(studioUrl + "/api/property-passport/review-edit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: multiPhasePassportId,
+            passportVersion: 10,
+            sourcePassportVersion: 10,
+            selectedLotId: lotOneId,
+            constructionStage: "UNDER_CONSTRUCTION",
+            originalVersionId: reReviewSource.id,
+            angle: reReviewSource.angle,
+            title: "Квартира — сохранённая редакция для повторной проверки",
+            description: reReviewEditedDescription,
+          }),
+        });
+        assert.equal(reReviewEditResponse.status, 200,
+          "the source listing must save as a new immutable edited version");
+        const reReviewEditBody = await reReviewEditResponse.json() as {
+          saved: boolean;
+          versionId: string;
+        };
+        assert.equal(reReviewEditBody.saved, true);
+        assert.notEqual(reReviewEditBody.versionId, reReviewSource.id);
+
+        const reReviewResponse = await fetch(studioUrl + "/api/property-passport/review-version", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: multiPhasePassportId,
+            passportVersion: 10,
+            selectedLotId: lotOneId,
+            constructionStage: "UNDER_CONSTRUCTION",
+            versionId: reReviewEditBody.versionId,
+            angle: reReviewSource.angle,
+          }),
+        });
+        assert.equal(reReviewResponse.status, 200,
+          "the saved edit must be re-reviewed against its exact approved passport version");
+        const reReviewBody = await reReviewResponse.json() as {
+          reviewed: boolean;
+          versionId: string;
+          newBuildAcceptance?: {
+            checks: Array<{ id: string; passed: boolean; evidence: string[] }>;
+          };
+        };
+        assert.equal(reReviewBody.reviewed, true);
+        assert.equal(reReviewBody.versionId, reReviewEditBody.versionId);
+        const selectedOfferNameCheck = reReviewBody.newBuildAcceptance?.checks.find(
+          check => check.id === "L1_READY_LEAD_MAGNET",
+        );
+        assert.equal(selectedOfferNameCheck?.passed, true,
+          "re-review must reconstruct the owner-selected presentation from the passport and find its exact name in the edited CTA");
+        assert.ok(selectedOfferNameCheck?.evidence.includes("owner_selected_offer_named_in_final_cta:PRESENTATION"));
+        const selectedOfferValueCheck = reReviewBody.newBuildAcceptance?.checks.find(
+          check => check.id === "L2_VALUE_AND_SLA",
+        );
+        assert.equal(selectedOfferValueCheck?.passed, true,
+          "re-review must verify the configured buyer deliverable in the edited CTA");
+        assert.ok(selectedOfferValueCheck?.evidence.includes("owner_selected_offer:Подробная презентация ЖК"));
+        assert.ok(selectedOfferValueCheck?.evidence.includes("configured_buyer_deliverable_in_final_cta"));
+
+        const reReviewedHistory = await store.listVersions(lotOneId);
+        const persistedReReviewedEdit = reReviewedHistory.find(item => item.id === reReviewEditBody.versionId);
+        assert.equal(persistedReReviewedEdit?.title, "Квартира — сохранённая редакция для повторной проверки");
+        assert.equal(persistedReReviewedEdit?.description, reReviewEditedDescription,
+          "re-review must not regenerate or mutate the owner's edited text");
+        assert.equal(
+          (persistedReReviewedEdit?.generator?.automatedReview as { verdict?: string } | undefined)?.verdict !== undefined,
+          true,
+          "the review result must persist on the exact edited version",
+        );
+
 
         const batchStartResponse = await fetch(studioUrl + "/api/property-passport/batch-draft", {
           method: "POST",
