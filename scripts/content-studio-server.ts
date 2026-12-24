@@ -277,7 +277,7 @@ details>summary:focus-visible{border-radius:6px}
 <section id="newbuild-workflow-intro" class="photo-panel" style="margin:0 0 16px">
   <h1 style="margin:0 0 8px">Подготовка объявления о новостройке</h1>
   <p class="sub" style="margin:0 0 8px">Создайте или откройте паспорт ЖК, выберите квартиру и получите объявление. Система использует подтверждённые сведения и не добавляет неподтверждённые факты.</p>
-  <p class="hint" style="margin:0 0 14px">Начните с паспорта по ссылке на сайт застройщика. Документы и дополнительные настройки можно добавить позже — они не нужны для первого шага.</p>
+  <p class="hint" style="margin:0 0 14px">Начните с паспорта по ссылке на сайт застройщика ниже. Документы и дополнительные настройки можно добавить позже — они не нужны для первого шага.</p>
   <p class="hint" style="margin:0 0 12px">Сбор с сайта застройщика, ручное добавление фактов и профиль покупателя — дополнительные инструменты. Основной путь состоит из пяти понятных этапов.</p>
   <nav aria-label="Этапы подготовки объявления" style="display:flex;flex-wrap:wrap;gap:8px">
     <a class="copy" href="#passport-workspace">1. Паспорт ЖК</a>
@@ -291,7 +291,7 @@ details>summary:focus-visible{border-radius:6px}
 <section id="passport-workspace" style="margin:24px 0 0">
   <div class="results-head"><h2>1. Паспорт ЖК</h2><span class="muted">Создание и открытие объекта</span></div>
   <div class="panel" style="position:static;max-width:none">
-    <p class="hint" style="margin-top:0">Основной сценарий — автоматический сбор по одной ссылке выше. Документы можно добавить позже для обогащения паспорта. Ручное создание оставлено только как резервный вариант.</p>
+    <p class="hint" style="margin-top:0">Основной сценарий — автоматический сбор по одной ссылке ниже. Документы можно добавить позже для обогащения паспорта. Ручное создание оставлено только как резервный вариант.</p>
     <details class="result" style="margin-bottom:16px;padding:12px 16px">
       <summary style="cursor:pointer;font-size:12px;color:#66705f">Открыть паспорт по ID — ручной способ</summary>
       <div class="twocol" style="margin-top:12px">
