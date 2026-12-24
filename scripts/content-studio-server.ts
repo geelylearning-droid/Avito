@@ -112,6 +112,7 @@ const avitoWebhookInboxStore = pool ? new PostgresAvitoWebhookInboxStore(pool) :
 const avitoConversationStore = pool ? new PostgresAvitoConversationStore(pool) : undefined;
 const avitoReadSyncStatusStore = pool ? new PostgresAvitoReadSyncStatusStore(pool) : undefined;
 const avitoAutoloadSnapshotStore = pool ? new PostgresAvitoAutoloadSnapshotStore(pool) : undefined;
+const avitoAutoloadSyncEnabled = process.env.AVITO_AUTOLOAD_READ_SYNC_ENABLED === "true";
 let avitoAutoloadSyncInFlight = false;
 if (avitoWebhookSecret) {
   const crypto = loadAvitoConversationCryptoConfig(process.env);
@@ -392,7 +393,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <section class="photo-panel" id="avito-autoload-status-panel" style="margin:0 0 16px">
   <h2>Авито Автозагрузка · результаты обработки</h2>
   <p>Показываем только сохранённый снимок последней загрузки и диагностику по каждому объявлению. Этот блок не запускает загрузку и не раскрывает приватный URL фида.</p>
-  <div class="photo-upload"><button class="copy" id="avito-autoload-sync" type="button">Синхронизировать статусы с Авито</button><button class="copy" id="avito-autoload-status-refresh" type="button">Обновить сохранённый статус</button><span id="avito-autoload-status-updated" class="muted" aria-live="polite">Статус ещё не загружен.</span></div>
+  <div class="photo-upload"><button class="copy" id="avito-autoload-sync" type="button" ${avitoAutoloadSyncEnabled ? "" : 'disabled title="Синхронизация выключена. Для включения задайте AVITO_AUTOLOAD_READ_SYNC_ENABLED=true."' }>Синхронизировать статусы с Авито</button><button class="copy" id="avito-autoload-status-refresh" type="button">Обновить сохранённый статус</button><span id="avito-autoload-status-updated" class="muted" aria-live="polite">Статус ещё не загружен.</span></div>
   <div id="avito-autoload-status-summary" class="analytics-grid" style="margin-bottom:0" aria-live="polite"></div>
   <div id="avito-autoload-status-items" style="margin-top:12px"></div>
   <p id="avito-autoload-status-error" class="analytics-error" role="alert"></p>
@@ -3048,6 +3049,8 @@ const server = createServer(async (req, res) => {
 
     const avitoAutoloadStatusUrl = new URL(req.url ?? "/", "http://content-studio.local");
     if (req.method === "POST" && avitoAutoloadStatusUrl.pathname === "/api/avito/autoload/sync") {
+      if (!avitoAutoloadSyncEnabled) { sendJson(res,503,{error:"Ручная синхронизация отключена. Включите AVITO_AUTOLOAD_READ_SYNC_ENABLED=true после проверки прав доступа Авито."}); return; }
+      if (typeof req.headers["content-type"] !== "string" || !/^application\/json(?:\s*;|\s*$)/i.test(req.headers["content-type"])) { sendJson(res,415,{error:"Ожидается Content-Type: application/json."}); return; }
       try {
         const body=await readBody(req,1024);
         if(!isObject(body)||Object.keys(body).length!==0){sendJson(res,400,{error:"Синхронизация Autoload не принимает параметры запроса."});return;}
