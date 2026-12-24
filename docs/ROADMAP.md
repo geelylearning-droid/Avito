@@ -9,6 +9,21 @@ The architecture audit and adoption plan are in [Avito MCP reuse audit](AVITO_MC
 
 First adoption slice is offline/read-only: prove the gateway with fake MCP fixtures/demo, then connect listing inventory/statistics, Autoload schema/report reads and buyer-chat reads. No live Avito API calls, mutation, publishing, OpenAI API calls, merge or deployment without explicit owner approval. Do not treat the existence of an MCP tool as proof that the agency account has the corresponding permission.
 
+## Active Avito MCP integration checkpoint — 2026-12-23
+
+**Unified inventory + statistics read sync:** implemented in [PR #380](https://github.com/geelylearning-droid/Avito/pull/380), branch `integration/mcp-runtime-vas-cutover-2026-12-23`. The candidate adds `npm run avito:read-sync`, a single read-only MCP runtime coordinating existing inventory snapshot and statistics sync pipelines. Inventory and stats retain their existing persistence; no duplicate store or migration was introduced. Stage failures are isolated, optional tool absence skips only the affected stage, and an account-scoped PostgreSQL session advisory lock prevents overlapping runs.
+
+**Read-only status:** `GET /api/avito/read-sync/status` and a collapsed Content Studio panel show the latest inventory and stats attempts, freshness, pagination completeness, requested/received/saved counts and exact-window metric totals. Missing metric values remain unknown/null, not zero. Failed inventory reads now persist a sanitized `FAILED` run record without saving partial observations. This is operational observability only; it does not feed synthetic or live metrics into content-version analysis and makes no causal claims.
+
+Latest verified code HEAD: `785473bf9054f5416f1a4f3b4af08806e4e43abb`. CI [#7209](https://github.com/geelylearning-droid/Avito/actions/runs/51335702559) passed on that exact SHA: repository sanity, TypeScript and full tests (1,595 passed, 1 skipped, 0 failed). PR remains Draft/open, mergeable, not merged or deployed.
+
+
+
+**E/F JTBD scoring correction:** the existing New Build Acceptance diagnostic now accepts the Buyer Brief's own audience context without requiring a duplicated `content.audience` value. When Buyer Brief is absent, it can score JTBD only from a provisional strategy-map hypothesis that references a trusted fact also declared as supporting evidence and expressed in both the first-screen hook and practical-use explanation. An ungrounded hypothesis remains REVIEW/failed; missing production evidence still blocks READY. Regression tests cover both paths. This improves the autonomous copy workflow without adding a generator, score engine, data model or live model call.
+
+**Next gate:** keep performance learning expansion behind source-backed real-LOT/passport-to-listing operator acceptance. Reuse existing metric windows, content assignments and conversion intelligence; do not build a parallel analytics engine or canonical listing store. No live Avito account calls, publication/upload, outbound messages, paid operations, CRM dependency, production migrations or deployment without separate authorization.
+
+
 ## Active execution checkpoint — 2026-12-22
 
 **Last verified code-bearing main baseline (before documentation-only checkpoint commits):** 71c8fa482b2f11d26ae790804b29b145150795e1. Its CI [50798753037](https://github.com/geelylearning-droid/Avito/actions/runs/50798753037) and Security scan [50798752983](https://github.com/geelylearning-droid/Avito/actions/runs/50798752983) both completed successfully on this exact SHA. This is the latest verified main checkpoint; it is not the latest feature implementation.

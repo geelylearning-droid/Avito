@@ -273,7 +273,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   ].filter(Boolean).length;
   const descriptionSentences = description.split(/[.!?]+/u).map((sentence) => sentence.trim()).filter(Boolean);
   const practicalUseIndex = descriptionSentences.findIndex((sentence) =>
-    /(?:могут\s+(?:спать|готовить|работать|учиться|отдыхать|хранить|проводить)|(?:можно|позволяет|помогает)\s+(?:разделить|организовать|разместить|хранить|готовить|работать|учиться|отдыхать|проводить)|оста[её]тся\s+(?:общей|семейной|рабочей|личной|отдельной)\s+(?:зоной|комнатой|пространством)|для\s+(?:приготовления|работы|уч[её]бы|отдыха|хранения|совместного времени)|(?:спать|готовить|работать|учиться|отдыхать)\s+(?:в|по|на))/iu.test(sentence),
+    /(?:могут\s+(?:спать|готовить|работать|учиться|отдыхать|хранить|проводить)|(?:можно|позволяет|помогает)\s+(?:разделить|отделить|организовать|разместить|хранить|готовить|работать|учиться|отдыхать|проводить)|оста[её]тся\s+(?:общей|семейной|рабочей|личной|отдельной)\s+(?:зоной|комнатой|пространством)|для\s+(?:приготовления|работы|уч[её]бы|отдыха|хранения|совместного времени)|(?:спать|готовить|работать|учиться|отдыхать)\s+(?:в|по|на))/iu.test(sentence),
   );
   // The practical-use sentence may naturally follow the fact it explains.
   // Evaluate it together with the immediately preceding sentence; do not
@@ -283,6 +283,29 @@ export function evaluateNewBuildCopyAcceptance(input: {
     : "";
   const fitSentenceGrounded = !!practicalUseContext &&
     facts.some((fact) => trusted(fact) && factExpressed(fact, practicalUseContext));
+  const strategyMap = content.generator?.strategyMap;
+  const buyerHypothesis = strategyMap?.buyerHypothesis;
+  const hypothesisSupportingFactKeys = strategyMap?.supportingFactKeys ?? [];
+  const hypothesisEvidenceFactKeys = (buyerHypothesis?.evidenceReferences ?? []).filter((key) =>
+    facts.some((fact) => fact.key === key && trusted(fact)) &&
+    hypothesisSupportingFactKeys.includes(key),
+  );
+  const buyerHypothesisGrounded = !!buyerHypothesis?.statement.trim() &&
+    hypothesisEvidenceFactKeys.some((key) => {
+      const supportingFact = facts.find((fact) => fact.key === key && trusted(fact));
+      return factExpressed(supportingFact, opening);
+    });
+  const buyerHypothesisPracticalUseGrounded = !!practicalUseContext &&
+    hypothesisEvidenceFactKeys.some((key) => {
+      const supportingFact = facts.find((fact) => fact.key === key && trusted(fact));
+      return factExpressed(supportingFact, practicalUseContext);
+    });
+  // Buyer Brief is optional enrichment. Its audience context is sufficient when
+  // supplied; without it, only a source-linked, fact-expressed strategy hypothesis
+  // may support the JTBD diagnostic. A hypothesis is never promoted to a reported need.
+  const buyerContextAvailable = !!(content.audience?.trim() || input.buyerBrief?.audienceContext?.trim());
+  const explicitBuyerJobAvailable = !!input.buyerBrief?.primaryGoal?.trim();
+  const inferredBuyerJobAvailable = !input.buyerBrief && buyerHypothesisGrounded;
   const factIntegrityPass = intelligence.factIntegrity.status === "PASS";
 
   const checks: NewBuildCopyCheck[] = [
@@ -336,16 +359,33 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "J1_SEGMENT_AND_JOB",
       criterion: "JTBD",
-      passed: !!content.audience?.trim() && !!input.buyerBrief?.audienceContext?.trim() && !!input.buyerBrief?.primaryGoal?.trim(),
-      evidence: [content.audience, input.buyerBrief?.audienceContext, input.buyerBrief?.primaryGoal].filter((value): value is string => !!value?.trim()),
-      failure: "Укажите один сегмент, контекст покупателя и основную задачу покупки (JTBD).",
+      passed: (buyerContextAvailable && explicitBuyerJobAvailable) || inferredBuyerJobAvailable,
+      evidence: [
+        ...(content.audience?.trim() ? ["configured_audience:" + content.audience.trim()] : []),
+        ...(input.buyerBrief?.audienceContext?.trim() ? ["buyer_brief_context:" + input.buyerBrief.audienceContext.trim()] : []),
+        ...(input.buyerBrief?.primaryGoal?.trim() ? ["buyer_brief_goal:" + input.buyerBrief.primaryGoal.trim()] : []),
+        ...(buyerHypothesisGrounded && buyerHypothesis ? [
+          "provisional_buyer_hypothesis:" + buyerHypothesis.statement,
+          "hypothesis_evidence_facts:" + hypothesisEvidenceFactKeys.join(","),
+          "hypothesis_confidence:" + buyerHypothesis.confidence,
+        ] : []),
+      ],
+      failure: "Укажите контекст покупателя и его задачу либо используйте отдельную осторожную гипотезу, связанную с подтверждённым фактом.",
     },
     {
       id: "J2_COPY_ALIGNS_WITH_JOB",
       criterion: "JTBD",
-      passed: !!content.audience?.trim() && !!input.buyerBrief?.primaryGoal?.trim() && painFactInOpening && fitSentenceGrounded,
-      evidence: [...(painFactInOpening ? ["opening supports the stated buyer job"] : []), ...(fitSentenceGrounded ? ["fact-grounded for-whom sentence"] : [])],
-      failure: "Текст не связывает выбранный сценарий с главным подтверждённым аргументом.",
+      passed: input.buyerBrief
+        ? buyerContextAvailable && explicitBuyerJobAvailable && painFactInOpening && fitSentenceGrounded
+        : inferredBuyerJobAvailable && buyerHypothesisPracticalUseGrounded,
+      evidence: [
+        ...(painFactInOpening ? ["opening supports the stated buyer job"] : []),
+        ...(fitSentenceGrounded ? ["fact-grounded for-whom sentence"] : []),
+        ...(inferredBuyerJobAvailable && buyerHypothesisPracticalUseGrounded
+          ? ["provisional buyer hypothesis is linked to a trusted fact expressed in the practical-use explanation"]
+          : []),
+      ],
+      failure: "Текст не связывает задачу покупателя или осторожную гипотезу с практическим объяснением на основе подтверждённого факта.",
     },
     {
       id: "L1_READY_LEAD_MAGNET",

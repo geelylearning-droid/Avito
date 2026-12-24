@@ -113,10 +113,31 @@ export const AVITO_OPERATIONS = {
     evidence: "CONFIRMED_SCHEMA_AUDIT", method: "GET", path: "/autoload/v1/user-docs/node/{node_slug}/fields",
     mutation: false, financial: false, executable: true,
   },
+  // v4 status reads remain fail-closed until authorized-account acceptance verifies entitlement.
+  autoloadUploads: {
+    capability: "autoload_uploads", operationId: "getUploads",
+    evidence: "CONFIRMED_EXACT", method: "GET", path: "/autoload/v4/uploads",
+    mutation: false, financial: false, executable: false,
+  },
   autoloadCurrent: {
     capability: "autoload_current", operationId: "getCurrentUpload",
     evidence: "CONFIRMED_EXACT", method: "GET", path: "/autoload/v4/uploads/current",
-    mutation: false, financial: false, executable: true,
+    mutation: false, financial: false, executable: false,
+  },
+  autoloadCurrentItems: {
+    capability: "autoload_current_items", operationId: "getCurrentUploadItems",
+    evidence: "CONFIRMED_EXACT", method: "GET", path: "/autoload/v4/uploads/current/items",
+    mutation: false, financial: false, executable: false,
+  },
+  autoloadLastSuccessful: {
+    capability: "autoload_last_successful", operationId: "getLastSuccessfulUpload",
+    evidence: "CONFIRMED_EXACT", method: "GET", path: "/autoload/v4/uploads/last_successful",
+    mutation: false, financial: false, executable: false,
+  },
+  autoloadLastSuccessfulItems: {
+    capability: "autoload_last_successful_items", operationId: "getLastSuccessfulUploadItems",
+    evidence: "CONFIRMED_EXACT", method: "GET", path: "/autoload/v4/uploads/last_successful/items",
+    mutation: false, financial: false, executable: false,
   },
 } as const satisfies Record<string, AvitoOperation>;
 

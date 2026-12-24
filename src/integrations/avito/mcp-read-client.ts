@@ -162,4 +162,23 @@ export class AvitoMcpReadClient {
       ...(input.dateTo === undefined ? {} : { date_to: input.dateTo }),
     });
   }
+
+  autoloadReport(reportId: number): Promise<unknown> {
+    return this.read("autoload_get_report_by_id_v3", { report_id: reportId });
+  }
+
+  autoloadLastCompletedReport(): Promise<unknown> {
+    return this.read("autoload_get_last_completed_report_v3");
+  }
+
+  autoloadItemsInfo(ids: readonly string[]): Promise<unknown> {
+    return this.read("autoload_get_autoload_items_info_v2", { query: ids.join(",") });
+  }
+  autoloadAdIdsByAvitoIds(avitoIds: readonly number[]): Promise<unknown> {
+    return this.read("autoload_get_ad_ids_by_avito_ids", { query: avitoIds.join("|") });
+  }
+
+  autoloadAvitoIdsByAdIds(feedIds: readonly string[]): Promise<unknown> {
+    return this.read("autoload_get_avito_ids_by_ad_ids", { query: feedIds.join("|") });
+  }
 }

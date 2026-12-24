@@ -1,5 +1,18 @@
 # Project context — read this first
 
+## Active checkpoint — 2026-12-23 Avito MCP read integration
+
+- **Primary integration candidate:** [PR #380](https://github.com/geelylearning-droid/Avito/pull/380), branch `integration/mcp-runtime-vas-cutover-2026-12-23`, latest verified code HEAD `785473bf9054f5416f1a4f3b4af08806e4e43abb`, base `integration/content-studio-mvp-2026-12-22`. Draft/open, mergeable, not merged.
+- **CI:** [run #7209](https://github.com/geelylearning-droid/Avito/actions/runs/51335702559) passed on the exact HEAD: repository sanity, TypeScript and full test suite (1,595 passed, 1 skipped, 0 failed).
+- **Unified read workflow:** `npm run avito:read-sync` starts one read-only MCP sidecar and coordinates inventory + statistics ingestion. Stage statuses are independent; missing optional tools skip only their own stage, and one stage failure does not suppress the other.
+- **Concurrency:** a PostgreSQL session advisory lock is scoped to the Avito account. Existing `sync_runs/inventory_observations`, `metric_windows` and `avito_stats_sync_runs` persistence is reused; no new migration or duplicate data model was added.
+- **Read-only status surface:** `GET /api/avito/read-sync/status` and the collapsed Content Studio panel expose latest inventory/statistics attempts, freshness, completeness, requested/received/saved counts and exact-window aggregate metrics. Unknown metrics remain null rather than zero. This is a status/coverage view, not a causal analytics or winner-selection engine.
+- **Failure visibility:** failed inventory reads now create a durable `sync_runs` FAILED record with a sanitized generic error code; no partial inventory observations or raw provider error details are persisted.
+- **Tests:** status account scoping, exact metric-window selection, unknown-value preservation, invalid account rejection, durable failed inventory attempts and stage isolation. Full CI passed.
+- **E/F generator-quality correction:** the NEW_BUILD JTBD diagnostic now accepts either the explicit Buyer Brief's own audience context (without requiring a duplicate `audience` field) or a low/medium-confidence buyer-task hypothesis linked to a trusted fact that is actually expressed in the opening and practical-use explanation. Unsupported hypothesis references do not pass. This does not convert a hypothesis into a reported buyer need or publication approval. Regression coverage added in `tests/newbuild-copy-acceptance.test.ts`.
+- **Existing boundaries:** read-only only. No live account validation, publication, upload, messages, paid actions, CRM integration, production migration, deployment or merge. Autoload upload remains blocked.
+- **Next gate:** validate the real LOT/passport-to-listing workflow and source-backed operator acceptance before expanding learning/causal analytics. Do not create a second analytics engine, canonical listing store or duplicate content-version attribution.
+
 ## Active checkpoint — 2026-12-22
 
 - **Current main HEAD (documentation-only commits after the last code-bearing baseline):** 83f231f0fad8ca10ce502d927576864344b5dbd5.

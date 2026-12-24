@@ -47,6 +47,13 @@ import { PostgresLearningStore } from "../src/infrastructure/db/postgres-learnin
 import { buildPromotionDoseLearningReport } from "../src/application/experiments/promotion-dose-learning-report.js";
 import { loadAvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
+import { AvitoMcpVasPriceSource } from "../src/integrations/avito/mcp-vas-price-source.js";
+import { AvitoMcpAutoloadSchemaSource } from "../src/integrations/avito/mcp-autoload-schema-source.js";
+import { validateAvitoAutoloadXmlRecord } from "../src/application/ingestion/avito-autoload-validation.js";
+import { buildAvitoAutoloadXmlFeed } from "../src/application/ingestion/avito-autoload-xml-feed.js";
+import { mapNewBuildLotToAvitoAutoloadRecord } from "../src/application/ingestion/avito-newbuild-autoload-mapper.js";
+import { buildNewBuildIntakeFromApprovedPassport } from "../src/application/content/newbuild-intake-from-passport.js";
+import { startAvitoMcpReadRuntime, type AvitoMcpReadRuntime } from "../src/integrations/avito/mcp-read-runtime.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
 import { isValidBasicAuth, requiresContentStudioAuth } from "../src/integrations/content-studio/basic-auth.js";
 import { buildNewBuildStudioReview } from "../src/application/content/newbuild-content-studio.js";
@@ -80,6 +87,9 @@ import { PostgresAvitoWebhookInboxStore } from "../src/infrastructure/db/postgre
 import { loadAvitoConversationCryptoConfig } from "../src/application/ingestion/avito-conversation-crypto-config.js";
 import { readAvitoConversationPage } from "../src/application/ingestion/avito-conversation-query.js";
 import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
+import { PostgresAvitoReadSyncStatusStore } from "../src/infrastructure/db/postgres-avito-read-sync-status-store.js";
+import { PostgresAvitoAutoloadSnapshotStore } from "../src/infrastructure/db/postgres-avito-autoload-snapshot-store.js";
+import { collectAndPersistAutoloadSnapshot } from "../src/application/avito/collect-autoload-snapshot.js";
 import { handleAvitoWebhookIngress, type AvitoWebhookIngressConfig } from "../src/integrations/avito/webhook-ingress.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
@@ -100,6 +110,10 @@ const avitoWebhookPath = process.env.AVITO_WEBHOOK_PATH?.trim() || "/avito/webho
 let avitoWebhookIngressConfig: AvitoWebhookIngressConfig | undefined;
 const avitoWebhookInboxStore = pool ? new PostgresAvitoWebhookInboxStore(pool) : undefined;
 const avitoConversationStore = pool ? new PostgresAvitoConversationStore(pool) : undefined;
+const avitoReadSyncStatusStore = pool ? new PostgresAvitoReadSyncStatusStore(pool) : undefined;
+const avitoAutoloadSnapshotStore = pool ? new PostgresAvitoAutoloadSnapshotStore(pool) : undefined;
+const avitoAutoloadSyncEnabled = process.env.AVITO_AUTOLOAD_READ_SYNC_ENABLED === "true";
+let avitoAutoloadSyncInFlight = false;
 if (avitoWebhookSecret) {
   const crypto = loadAvitoConversationCryptoConfig(process.env);
   if (!pool || !avitoWebhookInboxStore) {
@@ -135,7 +149,26 @@ const economicSnapshotStore = pool ? new PostgresEconomicSnapshotStore(pool) : u
 const learningStore = pool ? new PostgresLearningStore(pool) : undefined;
 const propertyResearchStore = pool ? new PostgresPropertyResearchStore(pool) : undefined;
 let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
-try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Optional until Avito credentials are configured. */ }
+try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Retained for CPX until that read path is migrated. */ }
+let avitoMcpRuntime: AvitoMcpReadRuntime | undefined;
+let avitoMcpVasPriceSource: AvitoMcpVasPriceSource | undefined;
+let avitoMcpAutoloadSchemaSource: AvitoMcpAutoloadSchemaSource | undefined;
+const avitoMcpRuntimeReady = startAvitoMcpReadRuntime()
+  .then((runtime) => {
+    avitoMcpRuntime = runtime;
+    if (runtime) {
+      if (runtime.availableTools.includes("user_get_user_info_self") && runtime.availableTools.includes("items_post_vas_prices")) {
+        avitoMcpVasPriceSource = new AvitoMcpVasPriceSource(runtime.client);
+      }
+      if (runtime.availableTools.includes("autoload_user_docs_tree") && runtime.availableTools.includes("autoload_user_docs_node_fields")) {
+        avitoMcpAutoloadSchemaSource = new AvitoMcpAutoloadSchemaSource(runtime.client);
+      }
+      process.stdout.write("Avito MCP read-only runtime: ready\n");
+    }
+  })
+  .catch((error) => {
+    console.error("Avito MCP read-only runtime unavailable:", error instanceof Error ? error.message : "unknown error");
+  });
 
 const html = String.raw`<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -350,6 +383,21 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </section>
 <details class="photo-panel advanced-tools" id="advanced-tools"><summary>Дополнительные инструменты и общая история объявлений</summary><div class="advanced-tools-content" style="padding-top:16px">
 <section id="listing-analytics" style="margin-top:24px">
+<section class="photo-panel" id="avito-read-sync-panel" style="margin:0 0 16px">
+  <h2>Данные Avito · состояние синхронизации</h2>
+  <p>Показываем последние сохранённые попытки чтения и метрики из PostgreSQL. Этот блок не запускает запросы к Avito и не подменяет отсутствующие данные нулями.</p>
+  <div class="photo-upload"><button class="copy" id="avito-read-sync-refresh" type="button">Обновить статус</button><span id="avito-read-sync-updated" class="muted" aria-live="polite">Статус ещё не загружен.</span></div>
+  <div id="avito-read-sync-output" class="analytics-grid" style="margin-bottom:0" aria-live="polite"></div>
+  <p id="avito-read-sync-error" class="analytics-error" role="alert"></p>
+</section>
+<section class="photo-panel" id="avito-autoload-status-panel" style="margin:0 0 16px">
+  <h2>Авито Автозагрузка · результаты обработки</h2>
+  <p>Показываем сохранённый снимок и диагностику по объявлениям. Ручная синхронизация только читает отчёт Авито: она не запускает загрузку объявлений и не раскрывает приватный URL фида.</p>
+  <div class="photo-upload"><button class="copy" id="avito-autoload-sync" type="button" ${avitoAutoloadSyncEnabled ? "" : 'disabled title="Синхронизация выключена. Для включения задайте AVITO_AUTOLOAD_READ_SYNC_ENABLED=true."' }>Синхронизировать статусы с Авито</button><button class="copy" id="avito-autoload-status-refresh" type="button">Обновить сохранённый статус</button><span id="avito-autoload-status-updated" class="muted" aria-live="polite">Статус ещё не загружен.</span></div>
+  <div id="avito-autoload-status-summary" class="analytics-grid" style="margin-bottom:0" aria-live="polite"></div>
+  <div id="avito-autoload-status-items" style="margin-top:12px"></div>
+  <p id="avito-autoload-status-error" class="analytics-error" role="alert"></p>
+</section>
   <details class="analytics-panel">
     <summary>Аналитика объявлений — сравнение сопоставимых объектов</summary>
     <p class="hint">Выберите сегмент, чтобы система сравнила контентные признаки только среди близких по характеристикам объектов. Аналитика не объявляет победителя, если нет достаточного числа сопоставимых объявлений.</p>
@@ -2154,6 +2202,81 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
 
 
 
+const avitoReadSyncRefresh=document.getElementById("avito-read-sync-refresh");
+if(avitoReadSyncRefresh){
+ const output=document.getElementById("avito-read-sync-output");
+ const statusText=document.getElementById("avito-read-sync-updated");
+ const errorText=document.getElementById("avito-read-sync-error");
+ const safe=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+ const count=value=>value===null||value===undefined?"нет данных":Number(value).toLocaleString("ru-RU");
+ const date=value=>value?new Date(value).toLocaleString("ru-RU"):"нет данных";
+ const rubles=value=>value===null||value===undefined?"нет данных":(Number(value)/100).toLocaleString("ru-RU",{maximumFractionDigits:2})+" ₽";
+ const stageLabel=value=>({SUCCEEDED:"Успешно",INCOMPLETE:"Неполный снимок",FAILED:"Ошибка",RUNNING:"Выполняется"}[value]||"Нет сохранённого запуска");
+ const card=(title,status,details)=>'<article class="analytics-kpi" style="grid-column:span 1"><strong style="font-size:15px">'+safe(title)+'</strong><span style="display:block;margin:6px 0;font-weight:750;color:#354634">'+safe(stageLabel(status))+'</span><span>'+details+'</span></article>';
+ const refresh=async()=>{
+  avitoReadSyncRefresh.disabled=true;errorText.textContent="";statusText.textContent="Читаем сохранённое состояние…";
+  try{
+   const response=await fetch("/api/avito/read-sync/status",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin"});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось прочитать статус.");
+   const inventory=data.inventory;
+   const stats=data.statistics;
+   const inventoryDetails=inventory
+    ?'Последняя попытка: '+safe(date(inventory.completedAt||inventory.startedAt))+'<br>Страниц: '+count(inventory.pagesRead)+' · объявлений: '+count(inventory.recordsSeen)+' · сохранено наблюдений: '+count(inventory.observationsSaved)+'<br>'+(inventory.snapshotComplete?"Снимок полный.":"Отсутствие объявлений не подтверждено.")+(inventory.errorCode?"<br>Код: "+safe(inventory.errorCode):"")
+    :"Попыток синхронизации пока нет.";
+   const statsMetrics=stats?.metrics;
+   const statsDetails=stats
+    ?'Последняя попытка: '+safe(date(stats.completedAt||stats.startedAt))+'<br>Окно: '+safe(date(stats.windowFrom))+' — '+safe(date(stats.windowTo))+'<br>Получено: '+count(stats.received)+' / '+count(stats.requested)+' · сохранено: '+count(stats.saved)+'<br>Окон метрик: '+count(statsMetrics?.windows)+' · показы: '+count(statsMetrics?.impressions)+' · просмотры: '+count(statsMetrics?.views)+' · контакты: '+count(statsMetrics?.contacts)+'<br>Расход: '+rubles(statsMetrics?.spendKopecks)+' · продвижение: '+rubles(statsMetrics?.promoSpendKopecks)+(stats.errorCode?"<br>Код: "+safe(stats.errorCode):"")
+    :"Попыток синхронизации статистики для этого аккаунта пока нет.";
+   output.innerHTML=card("Инвентарь",inventory?.status,inventoryDetails)+card("Статистика",stats?.status,statsDetails);
+   statusText.textContent="Обновлено: "+new Date().toLocaleString("ru-RU")+". Источники: сохранённые записи PostgreSQL.";
+  }catch(error){output.innerHTML="";statusText.textContent="Состояние не загружено.";errorText.textContent=error instanceof Error?error.message:"Ошибка чтения статуса.";}
+  finally{avitoReadSyncRefresh.disabled=false;}
+ };
+ avitoReadSyncRefresh.addEventListener("click",refresh);
+}
+const avitoAutoloadSync=document.getElementById("avito-autoload-sync");
+if(avitoAutoloadSync){
+ const status=document.getElementById("avito-autoload-status-updated"),error=document.getElementById("avito-autoload-status-error");
+ avitoAutoloadSync.addEventListener("click",async()=>{
+  avitoAutoloadSync.disabled=true;error.textContent="";status.textContent="Запрашиваем только чтение текущего отчёта Авито…";
+  try{
+   const response=await fetch("/api/avito/autoload/sync",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:"{}",cache:"no-store",credentials:"same-origin"});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Синхронизация Autoload не выполнена.");
+   status.textContent="Снимок загрузки "+data.uploadId+" сохранён. Объявлений: "+data.itemsSaved+"; страниц: "+data.pagesRead+".";
+   document.getElementById("avito-autoload-status-refresh")?.click();
+  }catch(e){status.textContent="Синхронизация не выполнена.";error.textContent=e instanceof Error?e.message:"Ошибка чтения Autoload.";}
+  finally{avitoAutoloadSync.disabled=false;}
+ });
+}
+const avitoAutoloadStatusRefresh=document.getElementById("avito-autoload-status-refresh");
+if(avitoAutoloadStatusRefresh){
+ const summary=document.getElementById("avito-autoload-status-summary"),items=document.getElementById("avito-autoload-status-items");
+ const updated=document.getElementById("avito-autoload-status-updated"),error=document.getElementById("avito-autoload-status-error");
+ const safe=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+ const labels={processing:"Обрабатывается",success:"Успешно",success_warning:"Завершено с предупреждениями",error:"Ошибка"};
+ const refresh=async()=>{
+  avitoAutoloadStatusRefresh.disabled=true;error.textContent="";updated.textContent="Читаем сохранённый снимок…";
+  try{
+   const response=await fetch("/api/avito/autoload/status",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin"});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить статус.");
+   const snapshot=data.snapshot;
+   if(!snapshot){summary.innerHTML='<article class="analytics-kpi"><strong>Нет сохранённых данных</strong><span>История появится после подключения разрешённого чтения Autoload.</span></article>';items.innerHTML="";updated.textContent="Снимков пока нет.";return;}
+   const sectionCount=Object.entries(snapshot.sections||{}).map(([key,value])=>safe(key)+": "+Number(value).toLocaleString("ru-RU")).join(" · ")||"Нет данных по объявлениям";
+   const cards=[["Загрузка",labels[snapshot.status]||"Неизвестный статус"],["Объявлений",Number(snapshot.totalItems).toLocaleString("ru-RU")],["ID загрузки",safe(snapshot.uploadId)],["Получено",safe(new Date(snapshot.capturedAt).toLocaleString("ru-RU"))]];
+   summary.innerHTML=cards.map(([title,value])=>'<article class="analytics-kpi"><strong style="font-size:15px">'+title+'</strong><span>'+value+'</span></article>').join("");
+   const events=(snapshot.events||[]).map(event=>'<li>'+safe(event.type)+' · '+safe(event.code)+': '+safe(event.description)+'</li>').join("");
+   const rows=(snapshot.items||[]).map(item=>{
+    const messages=(item.messages||[]).map(message=>'<li><strong>'+safe(message.type)+' '+safe(message.code)+': '+safe(message.title)+'</strong><br>'+safe(message.description)+'</li>').join("");
+    return '<article class="analytics-listing"><div class="analytics-listing-head"><strong>'+safe(item.adId)+'</strong><span>'+safe(item.section.title)+'</span></div><p>Avito ID: '+safe(item.avitoId??"ещё не присвоен")+' · Статус: '+safe(item.avitoStatus??"нет")+'</p>'+(messages?'<ul>'+messages+'</ul>':'<small>Сообщений об ошибках нет.</small>')+'</article>';
+   }).join("");
+   summary.innerHTML+='<article class="analytics-kpi" style="grid-column:1/-1"><strong style="font-size:13px">Разбивка по разделам</strong><span>'+sectionCount+'</span></article>';
+   items.innerHTML=(events?'<div class="analytics-note"><strong>События загрузки</strong><ul>'+events+'</ul></div>':"")+(rows||'<p class="hint">В сохранённом снимке нет данных по отдельным объявлениям.</p>');
+   updated.textContent="Последний сохранённый снимок. Обновлено в интерфейсе: "+new Date().toLocaleString("ru-RU");
+  }catch(e){summary.innerHTML="";items.innerHTML="";updated.textContent="Состояние не загружено.";error.textContent=e instanceof Error?e.message:"Ошибка чтения сохранённого статуса.";}
+  finally{avitoAutoloadStatusRefresh.disabled=false;}
+ };
+ avitoAutoloadStatusRefresh.addEventListener("click",refresh);
+}
 const analyticsForm=document.getElementById("listing-analytics-form");
 if(analyticsForm){
  const analyticsStatus=document.getElementById("analytics-status");
@@ -2904,6 +3027,91 @@ const server = createServer(async (req, res) => {
       sendJson(res,200,{experimentId:id,history});return;
     }
 
+    const avitoReadSyncStatusUrl = new URL(req.url ?? "/", "http://content-studio.local");
+    if (req.method === "GET" && avitoReadSyncStatusUrl.pathname === "/api/avito/read-sync/status") {
+      if (!avitoReadSyncStatusStore) {
+        sendJson(res, 503, { error: "Для статуса синхронизации Avito настройте DATABASE_URL и примените миграции." });
+        return;
+      }
+      const accountValue = process.env.AVITO_USER_ID?.trim() || process.env.AVITO_PROFILE_ID?.trim();
+      const accountId = Number(accountValue);
+      if (!accountValue || !Number.isSafeInteger(accountId) || accountId <= 0) {
+        sendJson(res, 503, { error: "Для статуса статистики Avito настройте AVITO_USER_ID или AVITO_PROFILE_ID." });
+        return;
+      }
+      try {
+        sendJson(res, 200, await avitoReadSyncStatusStore.getLatest(accountId));
+      } catch {
+        sendJson(res, 503, { error: "Не удалось прочитать историю синхронизации Avito. Проверьте применённые миграции и доступность БД." });
+      }
+      return;
+    }
+
+    const avitoAutoloadStatusUrl = new URL(req.url ?? "/", "http://content-studio.local");
+    if (req.method === "POST" && avitoAutoloadStatusUrl.pathname === "/api/avito/autoload/sync") {
+      if (!avitoAutoloadSyncEnabled) { sendJson(res,503,{error:"Ручная синхронизация отключена. Включите AVITO_AUTOLOAD_READ_SYNC_ENABLED=true после проверки прав доступа Авито."}); return; }
+      if (typeof req.headers["content-type"] !== "string" || !/^application\/json(?:\s*;|\s*$)/i.test(req.headers["content-type"])) { sendJson(res,415,{error:"Ожидается Content-Type: application/json."}); return; }
+      try {
+        const body=await readBody(req,1024);
+        if(!isObject(body)||Object.keys(body).length!==0){sendJson(res,400,{error:"Синхронизация Autoload не принимает параметры запроса."});return;}
+      } catch {
+        sendJson(res,400,{error:"Ожидается пустой JSON-объект запроса."});return;
+      }
+      const originHeader = req.headers.origin;
+      const requestHost = req.headers.host;
+      const fetchSite = req.headers["sec-fetch-site"];
+      let sameOrigin = false;
+      try {
+        const origin = typeof originHeader === "string" ? new URL(originHeader) : null;
+        sameOrigin = !!origin && !!requestHost &&
+          (origin.protocol === "https:" || origin.protocol === "http:") &&
+          origin.host.toLowerCase() === requestHost.toLowerCase() &&
+          (fetchSite === undefined || fetchSite === "same-origin");
+      } catch { sameOrigin = false; }
+      if (!sameOrigin) { sendJson(res,403,{error:"Синхронизация разрешена только из интерфейса Content Studio."}); return; }
+      if (avitoAutoloadSyncInFlight) { sendJson(res,409,{error:"Синхронизация Autoload уже выполняется."}); return; }
+      if (!avitoAutoloadSnapshotStore) { sendJson(res,503,{error:"Для сохранения истории Autoload настройте DATABASE_URL и примените миграцию 0073."}); return; }
+      if (!avitoReadOnlyApi) { sendJson(res,503,{error:"Настройте AVITO_CLIENT_ID и AVITO_CLIENT_SECRET на сервере."}); return; }
+      const accountValue=process.env.AVITO_USER_ID?.trim()||process.env.AVITO_PROFILE_ID?.trim();
+      const accountId=Number(accountValue);
+      if(!accountValue||!Number.isSafeInteger(accountId)||accountId<=0){sendJson(res,503,{error:"Для синхронизации Autoload настройте AVITO_USER_ID или AVITO_PROFILE_ID."});return;}
+      avitoAutoloadSyncInFlight=true;
+      try {
+        const upload=await avitoReadOnlyApi.autoloadCurrentUpload();
+        const result=await collectAndPersistAutoloadSnapshot({
+          accountId,upload,reader:{
+            autoloadCurrentUpload:()=>avitoReadOnlyApi!.autoloadCurrentUpload(),
+            autoloadCurrentUploadItems:input=>avitoReadOnlyApi!.autoloadCurrentUploadItems(input),
+          },writer:avitoAutoloadSnapshotStore,capturedAt:new Date().toISOString(),
+        });
+        sendJson(res,200,{status:"SAVED",uploadId:upload.uploadId,...result});
+      } catch(error) {
+        if(error instanceof AvitoIntegrationError && error.status===404) {
+          sendJson(res,404,{error:"Авито не вернуло текущую загрузку Autoload. Возможно, ещё нет обработанных объявлений."}); return;
+        }
+        if(error instanceof AvitoIntegrationError && error.status===403) {
+          sendJson(res,403,{error:"Авито отказало в доступе к Autoload для настроенного аккаунта."}); return;
+        }
+        if(error instanceof AvitoIntegrationError && error.status===429) {
+          sendJson(res,429,{error:"Авито ограничило частоту запросов. Повторите синхронизацию позже."}); return;
+        }
+        if(error instanceof Error && /Autoload current upload changed|Autoload pagination changed/.test(error.message)) {
+          sendJson(res,409,{error:"Текущая загрузка изменилась во время чтения. Снимок не сохранён; повторите синхронизацию."}); return;
+        }
+        sendJson(res,502,{error:"Не удалось получить полный отчёт Autoload. Снимок не сохранён."});
+      } finally { avitoAutoloadSyncInFlight=false; }
+      return;
+    }
+    if (req.method === "GET" && avitoAutoloadStatusUrl.pathname === "/api/avito/autoload/status") {
+      if (!avitoAutoloadSnapshotStore) { sendJson(res,503,{error:"Для истории Autoload настройте DATABASE_URL и примените миграцию 0073."}); return; }
+      const accountValue=process.env.AVITO_USER_ID?.trim()||process.env.AVITO_PROFILE_ID?.trim();
+      const accountId=Number(accountValue);
+      if(!accountValue||!Number.isSafeInteger(accountId)||accountId<=0){sendJson(res,503,{error:"Для истории Autoload настройте AVITO_USER_ID или AVITO_PROFILE_ID."});return;}
+      try { sendJson(res,200,{snapshot:await avitoAutoloadSnapshotStore.getLatest(accountId)}); }
+      catch { sendJson(res,503,{error:"Не удалось прочитать сохранённую историю Autoload."}); }
+      return;
+    }
+
     const listingConversionUrl=new URL(req.url??"/","http://content-studio.local");
     if(req.method==="GET"&&listingConversionUrl.pathname==="/api/listing-conversion-intelligence"){
       if(!listingConversionIntelligenceStore){sendJson(res,503,{error:"Для аналитики конверсии настройте DATABASE_URL и примените миграции."});return;}
@@ -3194,6 +3402,357 @@ const server = createServer(async (req, res) => {
       sendJson(res, 200, { saved: true, versionId, complianceStatus: "REVIEW", historyPreserved: true }); return;
     }
 
+    if (req.method === "GET" && req.url === "/api/avito/autoload/category-tree") {
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpAutoloadSchemaSource) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload category metadata tools are unavailable"});
+        return;
+      }
+      try {
+        const categories=await avitoMcpAutoloadSchemaSource.autoloadCategoryTree();
+        sendJson(res,200,{categories,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito Autoload category tree is temporarily unavailable"});
+      }
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/avito/autoload/category-fields") {
+      const raw=await readBody(req,5_000);
+      if (!isObject(raw)||!Array.isArray(raw.categoryPath)||raw.categoryPath.length<1||raw.categoryPath.length>10||
+          raw.categoryPath.some((part:unknown)=>typeof part!=="string"||!part.trim()||part.length>120)) {
+        sendJson(res,400,{status:"ERROR",error:"Укажите точный путь категории: массив из 1–10 названий"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpAutoloadSchemaSource) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload category metadata tools are unavailable"});
+        return;
+      }
+      try {
+        const result=await avitoMcpAutoloadSchemaSource.autoloadCategoryFieldsByPath(raw.categoryPath as string[]);
+        sendJson(res,200,{...result,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito Autoload category fields are unavailable for the requested exact path"});
+      }
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/avito/autoload/preview/passport") {
+      const raw=await readBody(req,500_000);
+      if(!isObject(raw)||typeof raw.passportId!=="string"||!raw.passportId.trim()||raw.passportId.length>128||
+        typeof raw.lotId!=="string"||!raw.lotId.trim()||raw.lotId.length>128||
+        typeof raw.title!=="string"||!raw.title.trim()||raw.title.length>200||
+        typeof raw.description!=="string"||!raw.description.trim()||raw.description.length>20_000||
+        !Array.isArray(raw.categoryPath)||raw.categoryPath.length<1||raw.categoryPath.length>10||
+        raw.categoryPath.some((part:unknown)=>typeof part!=="string"||!part.trim()||part.length>120)) {
+        sendJson(res,400,{status:"ERROR",error:"Передайте ID паспорта, лота, готовые заголовок и описание, а также точный путь категории Avito"});
+        return;
+      }
+      if(!pool) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Для загрузки утверждённого паспорта требуется DATABASE_URL"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if(!avitoMcpAutoloadSchemaSource) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload category metadata tools are unavailable"});
+        return;
+      }
+      try {
+        const passportStore=new PostgresPropertyPassportStore(pool);
+        const versions=await passportStore.listVersions(raw.passportId);
+        const approved=versions.find(item=>item.status==="APPROVED");
+        if(!approved) {
+          sendJson(res,409,{status:"PASSPORT_NOT_APPROVED",error:"Для подготовки XML нужна утверждённая версия паспорта ЖК"});
+          return;
+        }
+        const version=await passportStore.getVersion(raw.passportId,approved.version);
+        if(!version) {
+          sendJson(res,404,{status:"PASSPORT_VERSION_NOT_FOUND",error:"Утверждённая версия паспорта не найдена"});
+          return;
+        }
+        const intake=buildNewBuildIntakeFromApprovedPassport(version,raw.lotId);
+        if(!intake.valid||!intake.profile) {
+          sendJson(res,422,{status:"PASSPORT_NOT_READY",passportVersion:version.version,issues:intake.issues});
+          return;
+        }
+        const schema=await avitoMcpAutoloadSchemaSource.autoloadCategoryFieldsByPath(raw.categoryPath as string[]);
+        const configuredValues:Record<string,unknown>={};
+        if(process.env.AVITO_AUTOLOAD_OPERATION_TYPE?.trim())configuredValues.OperationType=process.env.AVITO_AUTOLOAD_OPERATION_TYPE.trim();
+        if(process.env.AVITO_AUTOLOAD_MARKET_TYPE?.trim())configuredValues.MarketType=process.env.AVITO_AUTOLOAD_MARKET_TYPE.trim();
+        const mapped=mapNewBuildLotToAvitoAutoloadRecord({
+          profile:intake.profile,
+          lotId:raw.lotId,
+          category:schema.node.name,
+          title:raw.title,
+          description:raw.description,
+          images:intake.imageUrls,
+          fields:schema.fields,
+          configuredValues,
+        });
+        const preview=mapped.record?buildAvitoAutoloadXmlFeed(schema.fields,[mapped.record]):undefined;
+        const categoryAlert=schema.alert;
+        const alertType=categoryAlert?.type;
+        const alertTitle=typeof categoryAlert?.title==="string"?categoryAlert.title:"Avito category alert";
+        const alertDetail=typeof categoryAlert?.description==="string"?categoryAlert.description:"";
+        const alertIssue=categoryAlert?{code:"AVITO_CATEGORY_ALERT",tag:"",message:alertDetail?alertTitle+": "+alertDetail:alertTitle}:undefined;
+        const errors=[...intake.issues.filter(item=>item.severity==="ERROR"),...mapped.errors,...(preview?.errors??[]),...(alertIssue&&alertType==="error"?[alertIssue]:[])];
+        const warnings=[...intake.issues.filter(item=>item.severity==="WARNING"),...mapped.warnings,...(preview?.warnings??[]),...(alertIssue&&alertType!=="error"?[alertIssue]:[])];
+        const complete=errors.length===0&&warnings.length===0&&preview?.complete===true;
+        sendJson(res,200,{
+          valid:errors.length===0,
+          complete,
+          passportId:version.passportId,
+          passportVersion:version.version,
+          lotId:raw.lotId,
+          category:schema.node,
+          record:mapped.record??null,
+          imageCount:intake.imageUrls.length,
+          ...(complete&&preview?.xml?{xml:preview.xml}:{}),
+          errors,
+          warnings,
+          categoryAlert:categoryAlert??null,
+          format:"avito-xml-v3",
+          readOnly:true,
+          published:false,
+        });
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Не удалось подготовить XML из утверждённого паспорта и схемы категории Avito"});
+      }
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/avito/autoload/preview") {
+      const raw=await readBody(req,2_000_000);
+      if (!isObject(raw)||!Array.isArray(raw.categoryPath)||raw.categoryPath.length<1||raw.categoryPath.length>10||
+          raw.categoryPath.some((part:unknown)=>typeof part!=="string"||!part.trim()||part.length>120)||
+          !Array.isArray(raw.records)||raw.records.length<1||raw.records.length>100||
+          raw.records.some((record:unknown)=>!isObject(record)||typeof record.id!=="string"||!record.id.trim()||record.id.length>100||
+            !isObject(record.values)||(record.images!==undefined&&(!Array.isArray(record.images)||record.images.length>100||record.images.some((url:unknown)=>typeof url!=="string"||url.length>2048)))||
+            Object.keys(record.values).length>200)) {
+        sendJson(res,400,{status:"ERROR",error:"Передайте точный путь категории и от 1 до 100 записей с ID, значениями и ссылками на фото"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpAutoloadSchemaSource) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload category metadata tools are unavailable"});
+        return;
+      }
+      try {
+        const schema=await avitoMcpAutoloadSchemaSource.autoloadCategoryFieldsByPath(raw.categoryPath as string[]);
+        const records=(raw.records as Array<Record<string,unknown>>).map(record=>({
+          id:record.id as string,
+          category:schema.node.name,
+          values:record.values as Record<string,unknown>,
+          ...(Array.isArray(record.images)?{images:record.images as string[]}:{}),
+        }));
+        const preview=buildAvitoAutoloadXmlFeed(schema.fields,records);
+        const categoryAlert=schema.alert;
+        const alertType=categoryAlert?.type;
+        const alertTitle=typeof categoryAlert?.title==="string"?categoryAlert.title:"Avito category alert";
+        const alertDetail=typeof categoryAlert?.description==="string"?categoryAlert.description:"";
+        const alertIssue=categoryAlert?{code:"AVITO_CATEGORY_ALERT",tag:"",message:alertDetail?alertTitle+": "+alertDetail:alertTitle}:undefined;
+        const errors=[...preview.errors,...(alertIssue&&alertType==="error"?[alertIssue]:[])];
+        const warnings=[...preview.warnings,...(alertIssue&&alertType!=="error"?[alertIssue]:[])];
+        const complete=errors.length===0&&warnings.length===0;
+        sendJson(res,200,{
+          valid:errors.length===0,
+          complete,
+          recordsValidated:preview.recordsValidated,
+          ...(complete&&preview.xml?{xml:preview.xml}:{}),
+          errors,
+          warnings,
+          category:schema.node,
+          categoryAlert:categoryAlert??null,
+          format:"avito-xml-v3",
+          readOnly:true,
+          published:false,
+        });
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito category schema is temporarily unavailable for feed preview"});
+      }
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/avito/autoload/validate") {
+      const raw=await readBody(req,100_000);
+      if (!isObject(raw)||!Array.isArray(raw.categoryPath)||raw.categoryPath.length<1||raw.categoryPath.length>10||
+          raw.categoryPath.some((part:unknown)=>typeof part!=="string"||!part.trim()||part.length>120)||
+          !isObject(raw.values)||Object.keys(raw.values).length>200) {
+        sendJson(res,400,{status:"ERROR",error:"Укажите точный путь категории и объект значений полей"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpAutoloadSchemaSource) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload category metadata tools are unavailable"});
+        return;
+      }
+      try {
+        const schema=await avitoMcpAutoloadSchemaSource.autoloadCategoryFieldsByPath(raw.categoryPath as string[]);
+        const validation=validateAvitoAutoloadXmlRecord(schema.fields,raw.values);
+        const categoryAlert=schema.alert;
+        const alertType=categoryAlert?.type;
+        const alertTitle=typeof categoryAlert?.title==="string"?categoryAlert.title:"Avito category alert";
+        const alertDetail=typeof categoryAlert?.description==="string"?categoryAlert.description:"";
+        const alertIssue=categoryAlert?{
+          code:"AVITO_CATEGORY_ALERT",
+          tag:"",
+          message:alertDetail?alertTitle+": "+alertDetail:alertTitle,
+        }:undefined;
+        const errors=[...validation.errors,...(alertIssue&&alertType==="error"?[alertIssue]:[])];
+        const warnings=[...validation.warnings,...(alertIssue&&alertType!=="error"?[alertIssue]:[])];
+        sendJson(res,200,{
+          valid:errors.length===0,
+          complete:errors.length===0&&warnings.length===0,
+          errors,
+          warnings,
+          category:schema.node,
+          categoryAlert:categoryAlert??null,
+          format:"xml",
+          source:"avito-mcp",
+          readOnly:true,
+        });
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito category schema is temporarily unavailable for validation"});
+      }
+      return;
+    }
+
+    if (req.method === "GET" && req.url === "/api/avito/autoload/profile") {
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_profile_v2")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload profile read tool is unavailable"});
+        return;
+      }
+      try {
+        const profile=await avitoMcpRuntime.client.autoloadProfile();
+        sendJson(res,200,{profile,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito Autoload profile is temporarily unavailable"});
+      }
+      return;
+    }
+    if (req.method === "GET" && req.url === "/api/avito/autoload/reports/last-completed") {
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_last_completed_report_v3")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload report tool is unavailable"});
+        return;
+      }
+      try {
+        const report=await avitoMcpRuntime.client.autoloadLastCompletedReport();
+        sendJson(res,200,{report,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Last completed Autoload report is temporarily unavailable"});
+      }
+      return;
+    }
+    if (req.method === "GET" && avitoConversationUrl.pathname === "/api/avito/autoload/reports") {
+      const url=new URL(req.url??"/","http://content-studio.local");
+      const page=Number(url.searchParams.get("page")??1);
+      const perPage=Number(url.searchParams.get("perPage")??50);
+      const dateFrom=url.searchParams.get("dateFrom")??undefined;
+      const dateTo=url.searchParams.get("dateTo")??undefined;
+      if (!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(perPage)||perPage<1||perPage>100||
+          (dateFrom!==undefined&&!Number.isFinite(Date.parse(dateFrom)))||
+          (dateTo!==undefined&&!Number.isFinite(Date.parse(dateTo)))||
+          (dateFrom!==undefined&&dateTo!==undefined&&Date.parse(dateFrom)>Date.parse(dateTo))) {
+        sendJson(res,400,{status:"ERROR",error:"Некорректные параметры пагинации или периода отчётов Autoload"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_reports_v2")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload reports tool is unavailable"});
+        return;
+      }
+      try {
+        const reports=await avitoMcpRuntime.client.autoloadReports({page,perPage,...(dateFrom?{dateFrom}:{}),...(dateTo?{dateTo}:{})});
+        sendJson(res,200,{reports,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito Autoload reports are temporarily unavailable"});
+      }
+      return;
+    }
+    const autoloadReportMatch=req.method==="GET"?/^\/api\/avito\/autoload\/reports\/(\d+)$/.exec(avitoConversationUrl.pathname):null;
+    if (autoloadReportMatch) {
+      const reportId=Number(autoloadReportMatch[1]);
+      if (!Number.isSafeInteger(reportId)||reportId<=0) {
+        sendJson(res,400,{status:"ERROR",error:"Некорректный идентификатор отчёта Autoload"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_report_by_id_v3")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload report details tool is unavailable"});
+        return;
+      }
+      try {
+        const report=await avitoMcpRuntime.client.autoloadReport(reportId);
+        sendJson(res,200,{report,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Requested Autoload report is unavailable"});
+      }
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/avito/autoload/items/status") {
+      const raw=await readBody(req,10_000);
+      if (!isObject(raw)||!Array.isArray(raw.ids)||raw.ids.length<1||raw.ids.length>100||
+          raw.ids.some((id:unknown)=>typeof id!=="string"||id.trim()!==id||!/^[A-Za-z0-9_-]{1,128}$/.test(id))||
+          new Set(raw.ids as string[]).size!==raw.ids.length) {
+        sendJson(res,400,{status:"ERROR",error:"Укажите от 1 до 100 уникальных ID объявлений из файла Autoload"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_autoload_items_info_v2")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Autoload item status tool is unavailable"});
+        return;
+      }
+      try {
+        const items=await avitoMcpRuntime.client.autoloadItemsInfo(raw.ids as string[]);
+        sendJson(res,200,{items,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Autoload item status lookup is temporarily unavailable"});
+      }
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/avito/autoload/id-mapping/by-avito-ids") {
+      const raw=await readBody(req,10_000);
+      if (!isObject(raw)||!Array.isArray(raw.avitoIds)||raw.avitoIds.length<1||raw.avitoIds.length>100||
+          raw.avitoIds.some((id:unknown)=>typeof id!=="number"||!Number.isSafeInteger(id)||id<=0)||
+          new Set(raw.avitoIds as number[]).size!==raw.avitoIds.length) {
+        sendJson(res,400,{status:"ERROR",error:"Укажите от 1 до 100 уникальных положительных Avito ID"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_ad_ids_by_avito_ids")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP feed ID mapping tool is unavailable"});
+        return;
+      }
+      try {
+        const items=await avitoMcpRuntime.client.autoloadAdIdsByAvitoIds(raw.avitoIds as number[]);
+        sendJson(res,200,{items,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Autoload feed ID mapping is temporarily unavailable"});
+      }
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/avito/autoload/id-mapping/by-feed-ids") {
+      const raw=await readBody(req,20_000);
+      if (!isObject(raw)||!Array.isArray(raw.feedIds)||raw.feedIds.length<1||raw.feedIds.length>100||
+          raw.feedIds.some((id:unknown)=>typeof id!=="string"||id.trim()!==id||!id.length||id.length>100||id.includes("|"))||
+          new Set(raw.feedIds as string[]).size!==raw.feedIds.length) {
+        sendJson(res,400,{status:"ERROR",error:"Укажите от 1 до 100 уникальных ID из файла без разделителя |"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpRuntime?.availableTools.includes("autoload_get_avito_ids_by_ad_ids")) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito MCP Avito ID mapping tool is unavailable"});
+        return;
+      }
+      try {
+        const items=await avitoMcpRuntime.client.autoloadAvitoIdsByAdIds(raw.feedIds as string[]);
+        sendJson(res,200,{items,source:"avito-mcp",readOnly:true});
+      } catch {
+        sendJson(res,502,{status:"UNAVAILABLE",error:"Avito ID mapping is temporarily unavailable"});
+      }
+      return;
+    }
     if (req.method === "GET" && req.url === "/api/promotion-intelligence/listings") {
       if (!promotionRankStore) { sendJson(res,503,{error:"Для аналитики продвижения настройте DATABASE_URL и примените миграции"}); return; }
       sendJson(res,200,{items:await promotionRankStore.listEligibleListings()}); return;
@@ -3234,9 +3793,10 @@ const server = createServer(async (req, res) => {
       if(!listing){sendJson(res,404,{status:"ERROR",error:"Выбранное объявление не найдено среди собственных активных объявлений"});return;}
       const itemId=Number(listing.externalItemId);
       if(!Number.isSafeInteger(itemId)||itemId<=0){sendJson(res,400,{status:"ERROR",error:"У объявления некорректный Avito ID"});return;}
-      if(!avitoReadOnlyApi){sendJson(res,503,{status:"NOT_CONFIGURED",error:"Настройте AVITO_CLIENT_ID и AVITO_CLIENT_SECRET на сервере"});return;}
+      await avitoMcpRuntimeReady;
+      if(!avitoMcpVasPriceSource){sendJson(res,503,{status:"NOT_CONFIGURED",error:"Настройте AVITO_CLIENT_ID, AVITO_CLIENT_SECRET и AVITO_PROFILE_ID (или AVITO_USER_ID) для Avito MCP"});return;}
       try{
-        const result=await avitoReadOnlyApi.vasPrices([itemId]);
+        const result=await avitoMcpVasPriceSource.vasPrices([itemId]);
         const item=result.items.find(x=>x.itemId===itemId);
         if(!item){sendJson(res,200,{status:"UNAVAILABLE",httpStatus:404});return;}
         const fetchedAt=new Date().toISOString();
@@ -5309,6 +5869,20 @@ const server = createServer(async (req, res) => {
     sendJson(res, 400, { error: error instanceof Error ? error.message : "Неизвестная ошибка" });
   }
 });
+let shutdownStarted = false;
+const shutdown = (): void => {
+  if (shutdownStarted) return;
+  shutdownStarted = true;
+  server.close(() => {
+    void (async () => {
+      await avitoMcpRuntimeReady;
+      await avitoMcpRuntime?.close();
+      await pool?.end();
+    })();
+  });
+};
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);
 server.listen(port, host, () => {
   process.stdout.write("Content Studio: http://" + host + ":" + port + "\n");
   const batchGenerationAvailable = !!apiKey ||
