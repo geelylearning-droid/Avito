@@ -1269,8 +1269,9 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             constructionStage: "UNDER_CONSTRUCTION",
           }),
         });
+        const httpGenerationFailureBody = await httpGenerationResponse.clone().text();
         assert.equal(httpGenerationResponse.status, 200,
-          "the real passport generation route must work with the deterministic fixture model");
+          "the real passport generation route must work with the deterministic fixture model: " + httpGenerationFailureBody);
         const httpGenerationBody = await httpGenerationResponse.json() as {
           passportId: string; passportVersion: number; selectedLotId: string;
           constructionStage: string; saved: boolean; displayedCharacteristics: string[];
