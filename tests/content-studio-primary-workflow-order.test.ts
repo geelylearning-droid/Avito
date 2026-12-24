@@ -56,7 +56,7 @@ test("single-apartment generation is the primary action and batch generation is 
   const resultsStart = source.indexOf('id="passport-copy-results"', generationStart);
   const generation = source.slice(generationStart, resultsStart);
   assert.ok(generationStart >= 0 && resultsStart > generationStart, "the passport-backed generation stage must exist");
-  assert.match(generation, /class="primary" id="passport-copy-generate"[^>]*>Создать объявление для выбранной квартиры/);
+  assert.match(generation, /class="primary" id="passport-copy-generate"[^>]*>Создать основной черновик/);
   const batchStart = generation.indexOf('<details class="result batch-generation"');
   const batchButton = generation.indexOf('id="passport-copy-generate-batch"', batchStart);
   const batchSummary = generation.indexOf("Массовая генерация — все квартиры паспорта", batchStart);
