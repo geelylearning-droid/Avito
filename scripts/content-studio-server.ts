@@ -3048,6 +3048,12 @@ const server = createServer(async (req, res) => {
 
     const avitoAutoloadStatusUrl = new URL(req.url ?? "/", "http://content-studio.local");
     if (req.method === "POST" && avitoAutoloadStatusUrl.pathname === "/api/avito/autoload/sync") {
+      try {
+        const body=await readBody(req,1024);
+        if(!isObject(body)||Object.keys(body).length!==0){sendJson(res,400,{error:"Синхронизация Autoload не принимает параметры запроса."});return;}
+      } catch {
+        sendJson(res,400,{error:"Ожидается пустой JSON-объект запроса."});return;
+      }
       const originHeader = req.headers.origin;
       const requestHost = req.headers.host;
       const fetchSite = req.headers["sec-fetch-site"];
