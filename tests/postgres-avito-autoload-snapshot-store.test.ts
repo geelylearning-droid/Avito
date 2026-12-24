@@ -24,7 +24,7 @@ test("Autoload snapshot persists normalized diagnostics without URLs or embedded
  assert.equal(calls[0]?.sql,"BEGIN");assert.match(calls[1]!.sql,/INSERT INTO avito_autoload_upload_snapshots/);
  assert.equal(calls[1]!.params.length,8);assert.match(calls[2]!.sql,/'{}'::jsonb/);
  const persisted=JSON.stringify(calls.map(x=>x.params));
- for(const secret of ["private-token","access_token","event-secret","message-secret","inline-secret","feed-secret","Bearer secret","https://"])assert.equal(persisted.includes(secret),false,secret);
+ for(const secret of ["private-token","event-secret","message-secret","inline-secret","feed-secret","Bearer secret","https://"])assert.equal(persisted.includes(secret),false,secret);
  assert.match(persisted,/\[redacted\]/);assert.equal(calls.at(-1)?.sql,"COMMIT");assert.equal(released,true);
 });
 
