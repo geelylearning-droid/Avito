@@ -99,7 +99,7 @@ function factExpressed(fact: VerifiedPropertyFact | undefined, text: string): bo
   const normalizedText = text.replace(/[\s\u00a0]/g, "").replace(/,/g, ".");
   const expectedNumber = Number(normalizedValue);
   if (!Number.isFinite(expectedNumber)) return false;
-  return [...normalizedText.matchAll(/(?<!\\d)\\d+(?:\\.\\d+)?(?!\\d)/gu)]
+  return [...normalizedText.matchAll(/(?<!\d)\d+(?:\.\d+)?(?!\d)/gu)]
     .some(([token]) => Number(token) === expectedNumber);
 }
 function complexNameRepeatedInDescription(fact: VerifiedPropertyFact | undefined, description: string): boolean {
