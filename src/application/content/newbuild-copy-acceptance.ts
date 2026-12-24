@@ -52,7 +52,7 @@ const REQUIRED_FIELDS: ReadonlyArray<{
   { id: "price", label: "цена лота", keys: ["priceRubles", "price"] },
   { id: "priceDate", label: "дата актуальности цены", keys: ["priceValidityDate", "priceCheckedAt"], valid: (value) => Number.isFinite(Date.parse(value)), requiresFreshCheck: true },
   { id: "delivery", label: "срок сдачи", keys: ["delivery", "deliveryDate", "handoverDate"] },
-  { id: "deal", label: "схема сделки (ДДУ/эскроу)", keys: ["dealScheme", "transactionScheme", "contractType"], valid: (value) => /(?:дду|эскроу|договор\\s+долевого\\s+участия)/i.test(value) },
+  { id: "deal", label: "схема сделки (ДДУ/эскроу)", keys: ["dealScheme", "transactionScheme", "contractType"], valid: (value) => /(?:дду|эскроу|договор\s+долевого\s+участия)/i.test(value) },
   { id: "finish", label: "состав отделки", keys: ["finishComposition", "finishDetails"] },
   {
     id: "school",

@@ -935,3 +935,20 @@ test("new-build hook does not count a primary-need fact hidden in the second sen
     "the first visible sentence must carry the primary buyer need; a later sentence cannot rescue a secondary-feature opener",
   );
 });
+
+test("acceptance recognizes the full legal name Договор долевого участия", () => {
+  const facts = completeFacts.map((item) => item.key === "dealScheme"
+    ? { ...item, value: "Договор долевого участия" }
+    : item);
+  const description = "Квартира с отдельной спальней 13,1 м² и кухней-гостиной 18,2 м². Договор долевого участия. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content(description),
+    facts,
+    asOf: at,
+    buyerBrief,
+    leadMagnetAssets,
+    passportVersion,
+  });
+  assert.ok(!report.hardBlockers.includes("mandatory_field_missing:deal"));
+  assert.ok(!report.managerQuestions.some((question) => question.includes("схема сделки")));
+});
