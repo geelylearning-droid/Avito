@@ -640,24 +640,12 @@ test("does not export stale confirmed price observations as trusted", () => {
 });
 
 function versionFromPassport(snapshot: PropertyPassportDraft): PropertyPassportVersion {
-  const hasOwnerSelectedLeadMagnet = snapshot.media.some((media) => media.leadMagnet?.primary === true);
-  const copywriterSnapshot = hasOwnerSelectedLeadMagnet ? snapshot : {
-    ...snapshot,
-    media: snapshot.media.map((media) => media.id === "plan-lot-1" ? {
-      ...media,
-      displayLabel: "План квартиры",
-      leadMagnet: {
-        primary: true,
-        deliverableSummary: "планировку квартиры с размерами",
-      },
-    } : media),
-  };
   return {
     id: "version-1",
     passportId: snapshot.passportId,
     version: 3,
     status: "DRAFT",
-    snapshot: copywriterSnapshot,
+    snapshot,
     createdAt: timestamp,
     createdBy: "manager-1",
   };
@@ -1038,10 +1026,13 @@ test("passport copywriter keeps availability advisory but rejects unknown lot ID
 
 test("passport copywriter blocks generation until the owner selects exactly one lead magnet", () => {
   const snapshot = passport();
-  const version = versionFromPassport({
-    ...snapshot,
-    media: snapshot.media.map((media) => ({ ...media, leadMagnet: undefined })),
-  });
+  const version = {
+    ...versionFromPassport(snapshot),
+    snapshot: {
+      ...snapshot,
+      media: snapshot.media.map((media) => ({ ...media, leadMagnet: undefined })),
+    },
+  };
   const result = preparePassportNewBuildCopywriterInput({
     version,
     selectedLotId: "lot-1",
