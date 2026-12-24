@@ -381,7 +381,9 @@ export class AvitoReadOnlyApi implements InventorySource {
       throw new AvitoIntegrationError("Avito Autoload JSON catalog URL is outside the allowed endpoint", "CONTRACT");
     }
     try {
-      const categorySlug = decodeURIComponent(pathMatch[1]);
+      const encodedCategorySlug = pathMatch[1];
+      if (typeof encodedCategorySlug !== "string") throw new Error("missing category slug");
+      const categorySlug = decodeURIComponent(encodedCategorySlug);
       if (!categorySlug || categorySlug.length > 200 || categorySlug.includes("/") || categorySlug.includes("\\")) {
         throw new Error("invalid category slug");
       }
