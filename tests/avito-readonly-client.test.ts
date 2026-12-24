@@ -196,3 +196,70 @@ test("read-only Avito API retries transient 503 responses, without stats throttl
   assert.equal(page.items[0]?.externalItemId, "77");
   assert.equal(accountCalls, 3);
 });
+
+
+test("Autoload JSON catalogs use only the configured HTTPS endpoint and return bounded unknown JSON", async () => {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const fakeFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    calls.push({ url, init });
+    if (url.endsWith("/token")) {
+      return new Response(JSON.stringify({ access_token: "test-token", expires_in: 3600 }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify({ values: [{ value: "fixture-value" }] }), {
+      status: 200, headers: { "content-type": "application/json" },
+    });
+  };
+  const api = new AvitoReadOnlyApi(config, fakeFetch);
+  const result = await api.autoloadJsonCatalog(
+    "https://api.avito.ru/autoload/v1/user-docs/node/realty/field/123/values-json",
+  );
+  assert.deepEqual(result, { values: [{ value: "fixture-value" }] });
+  const catalogCall = calls.find((call) => call.url.includes("/values-json"));
+  assert.ok(catalogCall);
+  assert.equal(catalogCall.init?.redirect, "error");
+  assert.equal(catalogCall.init?.cache, "no-store");
+  assert.equal(new Headers(catalogCall.init?.headers).get("authorization"), "Bearer test-token");
+});
+
+test("Autoload JSON catalog rejects untrusted origins and paths before OAuth", async () => {
+  let calls = 0;
+  const fakeFetch: typeof fetch = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ access_token: "test-token", expires_in: 3600 }), {
+      status: 200, headers: { "content-type": "application/json" },
+    });
+  };
+  const api = new AvitoReadOnlyApi(config, fakeFetch);
+  await assert.rejects(
+    api.autoloadJsonCatalog("https://attacker.example/autoload/v1/user-docs/node/x/field/1/values-json"),
+    /outside the allowed endpoint/,
+  );
+  await assert.rejects(
+    api.autoloadJsonCatalog("https://api.avito.ru/autoload/v1/user-docs/node/x/field/1/values-json?redirect=https://attacker.example"),
+    /outside the allowed endpoint/,
+  );
+  assert.equal(calls, 0);
+});
+
+test("Autoload JSON catalog rejects responses larger than 1 MiB", async () => {
+  const fakeFetch: typeof fetch = async (input) => {
+    const url = String(input);
+    if (url.endsWith("/token")) {
+      return new Response(JSON.stringify({ access_token: "test-token", expires_in: 3600 }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    }
+    return new Response("{}", {
+      status: 200,
+      headers: { "content-type": "application/json", "content-length": String(1_048_577) },
+    });
+  };
+  const api = new AvitoReadOnlyApi(config, fakeFetch);
+  await assert.rejects(
+    api.autoloadJsonCatalog("https://api.avito.ru/autoload/v1/user-docs/node/x/field/1/values-json"),
+    /exceeds the 1 MiB limit/,
+  );
+});

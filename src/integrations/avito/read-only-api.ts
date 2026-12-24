@@ -359,6 +359,96 @@ export class AvitoReadOnlyApi implements InventorySource {
     return parseAvitoAutoloadCategoryFields(raw, slug);
   }
 
+  /**
+   * Fetches an Avito JSON value catalog through the existing OAuth client.
+   * The URL is treated as untrusted schema data: only the configured Avito
+   * origin and the documented user-docs catalog route are accepted.
+   * The response is bounded and returned as unknown until its payload
+   * contract is confirmed by a real Avito response.
+   */
+  async autoloadJsonCatalog(catalogUrl: string): Promise<unknown> {
+    let url: URL;
+    let base: URL;
+    try {
+      url = new URL(catalogUrl);
+      base = new URL(this.config.baseUrl);
+    } catch {
+      throw new AvitoIntegrationError("Invalid Avito Autoload JSON catalog URL", "CONTRACT");
+    }
+    const pathMatch = /^\\/autoload\\/v1\\/user-docs\\/node\\/([^/]+)\\/field\\/([A-Za-z0-9_-]+)\\/values-json$/.exec(url.pathname);
+    if (url.protocol !== "https:" || base.protocol !== "https:" || url.origin !== base.origin ||
+        url.username || url.password || url.search || url.hash || !pathMatch) {
+      throw new AvitoIntegrationError("Avito Autoload JSON catalog URL is outside the allowed endpoint", "CONTRACT");
+    }
+    try {
+      const categorySlug = decodeURIComponent(pathMatch[1]);
+      if (!categorySlug || categorySlug.length > 200 || /[\\/\\\\]/.test(categorySlug)) {
+        throw new Error("invalid category slug");
+      }
+    } catch {
+      throw new AvitoIntegrationError("Invalid Avito Autoload JSON catalog category path", "CONTRACT");
+    }
+
+    const maxBytes = 1_048_576;
+    for (let authAttempt = 0; authAttempt < 2; authAttempt += 1) {
+      const token = await this.oauth.accessToken(authAttempt === 1);
+      let response: Response;
+      try {
+        response = await this.fetchImpl(url.toString(), {
+          method: "GET",
+          headers: { authorization: "Bearer " + token, accept: "application/json" },
+          signal: AbortSignal.timeout(this.config.timeoutMs),
+          redirect: "error",
+          cache: "no-store",
+        });
+      } catch {
+        throw new AvitoIntegrationError("Avito Autoload catalog request failed", "HTTP");
+      }
+      if (response.status === 401 && authAttempt === 0) {
+        this.oauth.invalidate();
+        continue;
+      }
+      if (!response.ok) {
+        throw new AvitoIntegrationError("Avito Autoload catalog read failed with HTTP " + response.status, "HTTP", response.status);
+      }
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!/^application\\/(?:[a-z0-9.+-]+\\+)?json(?:\\s*;|$)/i.test(contentType)) {
+        throw new AvitoIntegrationError("Avito Autoload catalog response is not JSON", "CONTRACT");
+      }
+      const declaredLength = Number(response.headers.get("content-length") ?? "");
+      if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+        throw new AvitoIntegrationError("Avito Autoload catalog response exceeds the 1 MiB limit", "CONTRACT");
+      }
+      if (!response.body) throw new AvitoIntegrationError("Avito Autoload catalog response has no body", "CONTRACT");
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      try {
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          total += part.value.byteLength;
+          if (total > maxBytes) {
+            await reader.cancel();
+            throw new AvitoIntegrationError("Avito Autoload catalog response exceeds the 1 MiB limit", "CONTRACT");
+          }
+          chunks.push(part.value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      const bytes = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+      try {
+        return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
+      } catch {
+        throw new AvitoIntegrationError("Avito Autoload catalog returned invalid JSON", "CONTRACT");
+      }
+    }
+    throw new AvitoIntegrationError("Avito Autoload catalog authorization retry exhausted", "AUTH");
+  }
+
   async autoloadCategoryFieldsByPath(exactPath: readonly string[]): Promise<AvitoAutoloadCategoryFields> {
     const categories = await this.autoloadCategoryTree();
     const slug = resolveAvitoAutoloadCategorySlug(categories, exactPath);
