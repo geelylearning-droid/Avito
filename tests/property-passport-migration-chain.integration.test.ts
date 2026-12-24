@@ -2349,7 +2349,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           assert.equal(duplicateInventory.duplicateFile, true);
           assert.equal(duplicateInventory.version, 11);
           assert.equal(duplicateInventory.sha256, inventoryV1.sha256);
-          assert.equal((await passportStore.listVersions(multiPhasePassportId)).length, 12,
+          assert.equal((await passportStore.listVersions(multiPhasePassportId)).length, 11,
             "an identical file retry must not append another immutable passport version");
 
           const inventoryCsvV2 = [
