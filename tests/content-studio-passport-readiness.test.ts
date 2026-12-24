@@ -294,7 +294,7 @@ test("Avito export has no approval state and exposes separate characteristics co
   const acceptanceStart = source.indexOf("function passportRenderNewBuildAcceptance");
   const acceptanceEnd = source.indexOf("function passportRenderCopyVariant", acceptanceStart);
   const acceptanceRenderer = source.slice(acceptanceStart, acceptanceEnd);
-  assert.ok(acceptanceRenderer.includes("Редакторская оценка и что улучшить"));
+  assert.ok(acceptanceRenderer.includes("Редакторская готовность: "));
   assert.ok(acceptanceRenderer.includes("hasGuidance?"), "non-passing editorial guidance is expanded automatically");
   assert.ok(!acceptanceRenderer.includes("Блокирующие пробелы"));
   assert.ok(!acceptanceRenderer.includes("report.status"));
