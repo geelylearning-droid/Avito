@@ -203,7 +203,16 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <a class="copy" href="#passport-copy-generation">3. Создание объявления</a>
     <a class="copy" href="#passport-copy-results">4. Редактура и экспорт</a>
     <a class="copy" href="#passport-version-history">5. История версий и экспорт</a>
+    <a class="copy" href="#avito-read-diagnostic">6. Диагностика Avito</a>
   </nav>
+</section>
+<section id="avito-read-diagnostic" class="photo-panel" style="margin:20px 0 0">
+  <div class="results-head"><h2>Диагностика Avito — только чтение</h2><span class="muted">Без загрузки и публикации</span></div>
+  <p class="hint">Выберите конечную категорию недвижимости. Content Studio прочитает её поля и получит один пример JSON-каталога, если он предусмотрен Avito.</p>
+  <div id="avito-diagnostic-category" style="margin:12px 0"></div>
+  <div class="result-actions"><button class="copy" id="avito-diagnostic-run" type="button" disabled>Получить пример JSON-каталога</button><span class="muted" id="avito-diagnostic-status" aria-live="polite">Нажмите «Загрузить дерево категорий».</span></div>
+  <button class="copy" id="avito-diagnostic-load" type="button">Загрузить дерево категорий</button>
+  <pre id="avito-diagnostic-output" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;padding:12px;background:#f4f5f2;border-radius:8px;font-size:12px"></pre>
 </section>
 <section id="passport-workspace" style="margin:24px 0 0">
   <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
@@ -1666,6 +1675,57 @@ async function passportWriteClipboardText(value){
 }
 
 const passportBatchXmlCategoryPaths=new Map();
+const avitoDiagnosticHost=document.getElementById("avito-diagnostic-category");
+const avitoDiagnosticLoad=document.getElementById("avito-diagnostic-load");
+const avitoDiagnosticRun=document.getElementById("avito-diagnostic-run");
+const avitoDiagnosticStatus=document.getElementById("avito-diagnostic-status");
+const avitoDiagnosticOutput=document.getElementById("avito-diagnostic-output");
+let avitoDiagnosticTree=[];
+let avitoDiagnosticPath=[];
+function avitoDiagnosticRenderLevel(nodes,depth){
+ const wrapper=document.createElement("label");
+ wrapper.className="hint";
+ wrapper.style.display="block";
+ wrapper.textContent=depth===0?"Раздел Avito":"Подкатегория";
+ const select=document.createElement("select");
+ select.style.display="block";select.style.maxWidth="100%";select.style.margin="6px 0 10px";
+ const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Выберите категорию…";select.appendChild(placeholder);
+ nodes.forEach((node,index)=>{const option=document.createElement("option");option.value=String(index);option.textContent=node.name;select.appendChild(option);});
+ wrapper.appendChild(select);avitoDiagnosticHost.appendChild(wrapper);
+ select.addEventListener("change",()=>{
+  while(avitoDiagnosticHost.children.length>depth+1)avitoDiagnosticHost.lastElementChild.remove();
+  avitoDiagnosticPath.length=depth;avitoDiagnosticRun.disabled=true;avitoDiagnosticOutput.hidden=true;
+  if(select.value===""){avitoDiagnosticStatus.textContent="Выберите категорию.";return;}
+  const selected=nodes[Number(select.value)];if(!selected)return;
+  avitoDiagnosticPath.push(selected.name);
+  if(Array.isArray(selected.children)&&selected.children.length){avitoDiagnosticRenderLevel(selected.children,depth+1);avitoDiagnosticStatus.textContent="Уточните конечную категорию.";return;}
+  if(typeof selected.slug!=="string"||!selected.slug.trim()){avitoDiagnosticStatus.textContent="У этой конечной категории отсутствует идентификатор Avito.";return;}
+  avitoDiagnosticRun.disabled=false;
+  avitoDiagnosticStatus.textContent="Выбрано: "+avitoDiagnosticPath.join(" / ")+". Можно получить один JSON-каталог.";
+ });
+}
+avitoDiagnosticLoad.addEventListener("click",async()=>{
+ avitoDiagnosticLoad.disabled=true;avitoDiagnosticRun.disabled=true;avitoDiagnosticStatus.textContent="Загружаем дерево категорий Avito…";avitoDiagnosticOutput.hidden=true;
+ try{
+  const response=await fetch("/api/avito/autoload/category-tree",{cache:"no-store"});const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Не удалось загрузить категории Avito.");
+  if(!Array.isArray(data.categories))throw new Error("Avito вернул некорректное дерево категорий.");
+  avitoDiagnosticTree=data.categories;avitoDiagnosticPath=[];avitoDiagnosticHost.replaceChildren();
+  avitoDiagnosticRenderLevel(avitoDiagnosticTree,0);avitoDiagnosticStatus.textContent="Дерево категорий загружено. Выберите конечную категорию.";
+ }catch(error){avitoDiagnosticStatus.textContent=error instanceof Error?error.message:"Не удалось загрузить категории Avito.";}
+ finally{avitoDiagnosticLoad.disabled=false;}
+});
+avitoDiagnosticRun.addEventListener("click",async()=>{
+ if(!avitoDiagnosticPath.length)return;
+ avitoDiagnosticRun.disabled=true;avitoDiagnosticOutput.hidden=false;avitoDiagnosticOutput.textContent="Выполняется запрос только на чтение…";
+ try{
+  const response=await fetch("/api/avito/autoload/catalog-diagnostic",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categoryPath:avitoDiagnosticPath})});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось получить пример каталога.");
+  avitoDiagnosticOutput.textContent=JSON.stringify(result,null,2);avitoDiagnosticStatus.textContent=result.status==="AVAILABLE"?"Диагностика завершена. Получен один JSON-каталог.":"Ответ Avito получен.";
+ }catch(error){avitoDiagnosticOutput.textContent=error instanceof Error?error.message:"Не удалось получить пример каталога.";avitoDiagnosticStatus.textContent="Диагностика не завершена.";}
+ finally{avitoDiagnosticRun.disabled=false;}
+});
+
 async function passportLoadBatchXmlCategories(container){
  const status=container.querySelector("[data-batch-xml-status]");
  const host=container.querySelector("[data-batch-xml-category-path]");
@@ -1726,30 +1786,6 @@ async function passportLoadBatchXmlCategories(container){
     container.dataset.categoryPath=JSON.stringify(selectedPath);
     previewButton.disabled=false;
     status.textContent="Категория выбрана: "+selectedPath.join(" / ")+". Можно проверить всю партию.";
-    host.querySelector("[data-catalog-diagnostic]")?.remove();
-    const diagnosticButton=document.createElement("button");
-    diagnosticButton.type="button";
-    diagnosticButton.textContent="Получить пример JSON-каталога";
-    diagnosticButton.dataset.catalogDiagnostic="true";
-    diagnosticButton.style.margin="4px 0 10px";
-    const diagnosticOutput=document.createElement("pre");
-    diagnosticOutput.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;padding:10px;background:#f4f5f2;border-radius:8px;font-size:12px";
-    diagnosticOutput.hidden=true;
-    diagnosticButton.addEventListener("click",async()=>{
-     diagnosticButton.disabled=true;
-     diagnosticOutput.hidden=false;
-     diagnosticOutput.textContent="Запрашиваем один каталог значений Avito в режиме чтения…";
-     try{
-      const response=await fetch("/api/avito/autoload/catalog-diagnostic",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categoryPath:selectedPath})});
-      const result=await response.json();
-      if(!response.ok)throw new Error(result.error||"Не удалось получить пример каталога.");
-      diagnosticOutput.textContent=JSON.stringify(result,null,2);
-     }catch(error){
-      diagnosticOutput.textContent=error instanceof Error?error.message:"Не удалось получить пример каталога.";
-     }finally{diagnosticButton.disabled=false;}
-    });
-    host.appendChild(diagnosticButton);
-    host.appendChild(diagnosticOutput);
    });
    const savedName=restoringSavedPath?savedPath[depth]:undefined;
    if(savedName){
