@@ -89,6 +89,7 @@ import { readAvitoConversationPage } from "../src/application/ingestion/avito-co
 import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
 import { PostgresAvitoReadSyncStatusStore } from "../src/infrastructure/db/postgres-avito-read-sync-status-store.js";
 import { PostgresAvitoAutoloadSnapshotStore } from "../src/infrastructure/db/postgres-avito-autoload-snapshot-store.js";
+import { collectAndPersistAutoloadSnapshot } from "../src/application/avito/collect-autoload-snapshot.js";
 import { handleAvitoWebhookIngress, type AvitoWebhookIngressConfig } from "../src/integrations/avito/webhook-ingress.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
@@ -111,6 +112,7 @@ const avitoWebhookInboxStore = pool ? new PostgresAvitoWebhookInboxStore(pool) :
 const avitoConversationStore = pool ? new PostgresAvitoConversationStore(pool) : undefined;
 const avitoReadSyncStatusStore = pool ? new PostgresAvitoReadSyncStatusStore(pool) : undefined;
 const avitoAutoloadSnapshotStore = pool ? new PostgresAvitoAutoloadSnapshotStore(pool) : undefined;
+let avitoAutoloadSyncInFlight = false;
 if (avitoWebhookSecret) {
   const crypto = loadAvitoConversationCryptoConfig(process.env);
   if (!pool || !avitoWebhookInboxStore) {
@@ -390,7 +392,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <section class="photo-panel" id="avito-autoload-status-panel" style="margin:0 0 16px">
   <h2>Авито Автозагрузка · результаты обработки</h2>
   <p>Показываем только сохранённый снимок последней загрузки и диагностику по каждому объявлению. Этот блок не запускает загрузку и не раскрывает приватный URL фида.</p>
-  <div class="photo-upload"><button class="copy" id="avito-autoload-status-refresh" type="button">Обновить сохранённый статус</button><span id="avito-autoload-status-updated" class="muted" aria-live="polite">Статус ещё не загружен.</span></div>
+  <div class="photo-upload"><button class="copy" id="avito-autoload-sync" type="button">Синхронизировать статусы с Авито</button><button class="copy" id="avito-autoload-status-refresh" type="button">Обновить сохранённый статус</button><span id="avito-autoload-status-updated" class="muted" aria-live="polite">Статус ещё не загружен.</span></div>
   <div id="avito-autoload-status-summary" class="analytics-grid" style="margin-bottom:0" aria-live="polite"></div>
   <div id="avito-autoload-status-items" style="margin-top:12px"></div>
   <p id="avito-autoload-status-error" class="analytics-error" role="alert"></p>
@@ -2231,6 +2233,20 @@ if(avitoReadSyncRefresh){
  };
  avitoReadSyncRefresh.addEventListener("click",refresh);
 }
+const avitoAutoloadSync=document.getElementById("avito-autoload-sync");
+if(avitoAutoloadSync){
+ const status=document.getElementById("avito-autoload-status-updated"),error=document.getElementById("avito-autoload-status-error");
+ avitoAutoloadSync.addEventListener("click",async()=>{
+  avitoAutoloadSync.disabled=true;error.textContent="";status.textContent="Запрашиваем только чтение текущего отчёта Авито…";
+  try{
+   const response=await fetch("/api/avito/autoload/sync",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:"{}",cache:"no-store",credentials:"same-origin"});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Синхронизация Autoload не выполнена.");
+   status.textContent="Снимок загрузки "+data.uploadId+" сохранён. Объявлений: "+data.itemsSaved+"; страниц: "+data.pagesRead+".";
+   document.getElementById("avito-autoload-status-refresh")?.click();
+  }catch(e){status.textContent="Синхронизация не выполнена.";error.textContent=e instanceof Error?e.message:"Ошибка чтения Autoload.";}
+  finally{avitoAutoloadSync.disabled=false;}
+ });
+}
 const avitoAutoloadStatusRefresh=document.getElementById("avito-autoload-status-refresh");
 if(avitoAutoloadStatusRefresh){
  const summary=document.getElementById("avito-autoload-status-summary"),items=document.getElementById("avito-autoload-status-items");
@@ -3031,6 +3047,52 @@ const server = createServer(async (req, res) => {
     }
 
     const avitoAutoloadStatusUrl = new URL(req.url ?? "/", "http://content-studio.local");
+    if (req.method === "POST" && avitoAutoloadStatusUrl.pathname === "/api/avito/autoload/sync") {
+      const originHeader = req.headers.origin;
+      const requestHost = req.headers.host;
+      const fetchSite = req.headers["sec-fetch-site"];
+      let sameOrigin = false;
+      try {
+        const origin = typeof originHeader === "string" ? new URL(originHeader) : null;
+        sameOrigin = !!origin && !!requestHost &&
+          (origin.protocol === "https:" || origin.protocol === "http:") &&
+          origin.host.toLowerCase() === requestHost.toLowerCase() &&
+          (fetchSite === undefined || fetchSite === "same-origin");
+      } catch { sameOrigin = false; }
+      if (!sameOrigin) { sendJson(res,403,{error:"Синхронизация разрешена только из интерфейса Content Studio."}); return; }
+      if (avitoAutoloadSyncInFlight) { sendJson(res,409,{error:"Синхронизация Autoload уже выполняется."}); return; }
+      if (!avitoAutoloadSnapshotStore) { sendJson(res,503,{error:"Для сохранения истории Autoload настройте DATABASE_URL и примените миграцию 0073."}); return; }
+      if (!avitoReadOnlyApi) { sendJson(res,503,{error:"Настройте AVITO_CLIENT_ID и AVITO_CLIENT_SECRET на сервере."}); return; }
+      const accountValue=process.env.AVITO_USER_ID?.trim()||process.env.AVITO_PROFILE_ID?.trim();
+      const accountId=Number(accountValue);
+      if(!accountValue||!Number.isSafeInteger(accountId)||accountId<=0){sendJson(res,503,{error:"Для синхронизации Autoload настройте AVITO_USER_ID или AVITO_PROFILE_ID."});return;}
+      avitoAutoloadSyncInFlight=true;
+      try {
+        const upload=await avitoReadOnlyApi.autoloadCurrentUpload();
+        const result=await collectAndPersistAutoloadSnapshot({
+          accountId,upload,reader:{
+            autoloadCurrentUpload:()=>avitoReadOnlyApi!.autoloadCurrentUpload(),
+            autoloadCurrentUploadItems:input=>avitoReadOnlyApi!.autoloadCurrentUploadItems(input),
+          },writer:avitoAutoloadSnapshotStore,capturedAt:new Date().toISOString(),
+        });
+        sendJson(res,200,{status:"SAVED",uploadId:upload.uploadId,...result});
+      } catch(error) {
+        if(error instanceof AvitoIntegrationError && error.status===404) {
+          sendJson(res,404,{error:"Авито не вернуло текущую загрузку Autoload. Возможно, ещё нет обработанных объявлений."}); return;
+        }
+        if(error instanceof AvitoIntegrationError && error.status===403) {
+          sendJson(res,403,{error:"Авито отказало в доступе к Autoload для настроенного аккаунта."}); return;
+        }
+        if(error instanceof AvitoIntegrationError && error.status===429) {
+          sendJson(res,429,{error:"Авито ограничило частоту запросов. Повторите синхронизацию позже."}); return;
+        }
+        if(error instanceof Error && /Autoload current upload changed|Autoload pagination changed/.test(error.message)) {
+          sendJson(res,409,{error:"Текущая загрузка изменилась во время чтения. Снимок не сохранён; повторите синхронизацию."}); return;
+        }
+        sendJson(res,502,{error:"Не удалось получить полный отчёт Autoload. Снимок не сохранён."});
+      } finally { avitoAutoloadSyncInFlight=false; }
+      return;
+    }
     if (req.method === "GET" && avitoAutoloadStatusUrl.pathname === "/api/avito/autoload/status") {
       if (!avitoAutoloadSnapshotStore) { sendJson(res,503,{error:"Для истории Autoload настройте DATABASE_URL и примените миграцию 0073."}); return; }
       const accountValue=process.env.AVITO_USER_ID?.trim()||process.env.AVITO_PROFILE_ID?.trim();

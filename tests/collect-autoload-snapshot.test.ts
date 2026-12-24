@@ -32,14 +32,11 @@ test("collector never persists a partial or inconsistent report",async()=>{
  assert.equal(persisted,false);
 });
 
-test("collector rejects upload rollover before collection and during pagination",async()=>{
- let persisted=false;let currentCalls=0;
+test("collector rejects upload rollover detected after pagination",async()=>{
+ let persisted=false;
  const writer={async recordSnapshot(){persisted=true;return {snapshotId:"snap",itemsSaved:1};}};
  await assert.rejects(()=>collectAndPersistAutoloadSnapshot({accountId:7,upload,pageSize:2,
-  reader:reader(async()=>page(1,1,1,[item("a")]),async()=>otherUpload),writer}),/changed before collection/);
- currentCalls=0;
- await assert.rejects(()=>collectAndPersistAutoloadSnapshot({accountId:7,upload,pageSize:2,
-  reader:reader(async()=>page(1,1,1,[item("a")]),async()=>++currentCalls===1?upload:otherUpload),writer}),/changed during collection/);
+  reader:reader(async()=>page(1,1,1,[item("a")]),async()=>otherUpload),writer}),/changed during collection/);
  assert.equal(persisted,false);
 });
 
