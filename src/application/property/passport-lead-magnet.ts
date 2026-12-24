@@ -16,7 +16,6 @@ export function ownerSelectedLeadMagnetsFromPassportVersion(
   selectedLotId: string,
   asOf = new Date().toISOString(),
 ): ReadyLeadMagnet[] {
-  void asOf;
   if (version.status === "SUPERSEDED") return [];
   const selectedLot = version.snapshot.lots.find((lot) => lot.id === selectedLotId);
   if (!selectedLot) return [];

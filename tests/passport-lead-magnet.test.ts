@@ -177,3 +177,17 @@ test("explicit owner selection overrides legacy and less-specific presentation c
   assert.equal(assets[0]?.title, "Выбранная владельцем презентация");
   assert.equal(assets[0]?.deliverableSummary, "Подробная презентация с выбранными владельцем условиями покупки");
 });
+
+test("owner-selected offer reaches copy generation when its file is not attached yet", () => {
+  const selected = ownerSelectedLeadMagnetsFromPassportVersion(passport("DRAFT", {
+    artifactId: undefined,
+    leadMagnet: { deliverableSummary: "Презентация ЖК с планировками и условиями покупки", primary: true },
+  }), "lot-1", at);
+  assert.equal(selected.length, 1);
+  assert.equal(selected[0]?.title, "Подробная презентация ЖК");
+  assert.equal(selected[0]?.deliverableSummary, "Презентация ЖК с планировками и условиями покупки");
+  assert.equal(selected[0]?.ready, false);
+  assert.equal(selected[0]?.approved, false);
+  assert.equal(selected[0]?.deliverable, false);
+  assert.equal(selected[0]?.operationalEvidence, undefined);
+});
