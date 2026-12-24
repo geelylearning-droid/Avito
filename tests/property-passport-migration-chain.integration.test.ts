@@ -2541,8 +2541,11 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             JSON.stringify({ errors: inventoryXml.errors, warnings: inventoryXml.warnings }));
           assert.equal(inventoryXml.valid, true,
             JSON.stringify({ errors: inventoryXml.errors, warnings: inventoryXml.warnings }));
-          assert.equal(inventoryXml.complete, true,
-            JSON.stringify({ errors: inventoryXml.errors, warnings: inventoryXml.warnings }));
+          assert.equal(inventoryXml.complete, false,
+            "the preview must remain explicitly incomplete while imported operator-confirmed attributes are excluded: " +
+              JSON.stringify({ errors: inventoryXml.errors, warnings: inventoryXml.warnings }));
+          assert.ok(inventoryXml.warnings.some(item => item.code === "FACT_NOT_VERIFIED"),
+            "operator-confirmed CSV attributes must not be silently promoted to verified Avito facts");
           assert.match(inventoryXml.xml ?? "", /<Ad>/);
           assert.match(inventoryXml.xml ?? "", new RegExp(lotTwoId));
         } finally {
