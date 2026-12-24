@@ -2267,7 +2267,254 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             "the exact presentation attestation must survive application restart");
           assert.equal(restartedSuccessor?.generator?.passportId, multiPhasePassportId);
           assert.equal(restartedSuccessor?.generator?.selectedLotId, lotOneId);
+
           assert.equal(restartedSuccessor?.generator?.constructionStage, "UNDER_CONSTRUCTION");
+
+          // Vertical CSV -> persisted passport -> approval -> batch generation -> XML preview.
+          // This deliberately reuses the same disposable PostgreSQL database and restarted HTTP process.
+          const inventoryCsvV1 = [
+            "building;unit;property_type;rooms;area;floor;floors_total;price;availability",
+            "Корпус 1;1-101;Квартира;1;42,6;4;12;8500000;В продаже",
+            "Корпус 2;2-202;Квартира;1;43,1;5;12;8700000;В продаже",
+          ].join("\n");
+          const inventoryBytesV1 = Buffer.from(inventoryCsvV1, "utf8");
+          const inventoryUploadV1 = await fetch(
+            restartedUrl + "/api/property-passport/" + multiPhasePassportId + "/inventory-file",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                fileName: "acceptance-inventory-v1.csv",
+                contentBase64: inventoryBytesV1.toString("base64"),
+                expectedVersion: 10,
+              }),
+            },
+          );
+          assert.equal(inventoryUploadV1.status, 201, "CSV inventory must persist through the real HTTP route");
+          const inventoryV1 = await inventoryUploadV1.json() as {
+            passportId: string;
+            version: { id: string; version: number; status: string };
+            artifactId: string;
+            sha256: string;
+            importedRows: number;
+            changedLotIds: string[];
+            unchangedLotIds: string[];
+          };
+          assert.equal(inventoryV1.passportId, multiPhasePassportId);
+          assert.equal(inventoryV1.version.version, 11);
+          assert.equal(inventoryV1.version.status, "DRAFT");
+          assert.equal(inventoryV1.importedRows, 2);
+          assert.deepEqual(inventoryV1.changedLotIds.slice().sort(), [lotOneId, lotTwoId].sort());
+          assert.deepEqual(inventoryV1.unchangedLotIds, []);
+          assert.match(inventoryV1.sha256, /^[a-f0-9]{64}$/);
+
+          const storedInventoryArtifact = await pool.query<{
+            passport_version: number;
+            file_name: string;
+            media_type: string;
+            sha256: string;
+            byte_size: number;
+            content: Buffer;
+          }>(
+            "SELECT passport_version,file_name,media_type,sha256,byte_size,content FROM property_passport_upload_artifacts WHERE artifact_id=$1",
+            [inventoryV1.artifactId],
+          );
+          assert.equal(storedInventoryArtifact.rowCount, 1);
+          assert.equal(Number(storedInventoryArtifact.rows[0]?.passport_version), 11);
+          assert.equal(storedInventoryArtifact.rows[0]?.file_name, "acceptance-inventory-v1.csv");
+          assert.equal(storedInventoryArtifact.rows[0]?.media_type, "text/csv");
+          assert.equal(storedInventoryArtifact.rows[0]?.sha256.trim(), inventoryV1.sha256);
+          assert.equal(Number(storedInventoryArtifact.rows[0]?.byte_size), inventoryBytesV1.byteLength);
+          assert.ok(storedInventoryArtifact.rows[0]?.content.equals(inventoryBytesV1),
+            "the exact uploaded CSV bytes must survive durable storage");
+
+          const duplicateInventoryUpload = await fetch(
+            restartedUrl + "/api/property-passport/" + multiPhasePassportId + "/inventory-file",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                fileName: "acceptance-inventory-v1.csv",
+                contentBase64: inventoryBytesV1.toString("base64"),
+                expectedVersion: 11,
+              }),
+            },
+          );
+          assert.equal(duplicateInventoryUpload.status, 200);
+          const duplicateInventory = await duplicateInventoryUpload.json() as {
+            duplicateFile: boolean;
+            version: number;
+            sha256: string;
+          };
+          assert.equal(duplicateInventory.duplicateFile, true);
+          assert.equal(duplicateInventory.version, 11);
+          assert.equal(duplicateInventory.sha256, inventoryV1.sha256);
+          assert.equal((await passportStore.listVersions(multiPhasePassportId)).length, 12,
+            "an identical file retry must not append another immutable passport version");
+
+          const inventoryCsvV2 = [
+            "building;unit;property_type;rooms;area;floor;floors_total;price;availability",
+            "Корпус 1;1-101;Квартира;1;42,6;4;12;8500000;В продаже",
+            "Корпус 2;2-202;Квартира;1;44,1;5;12;8700000;В продаже",
+          ].join("\n");
+          const inventoryBytesV2 = Buffer.from(inventoryCsvV2, "utf8");
+          const inventoryUploadV2 = await fetch(
+            restartedUrl + "/api/property-passport/" + multiPhasePassportId + "/inventory-file",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                fileName: "acceptance-inventory-v2.csv",
+                contentBase64: inventoryBytesV2.toString("base64"),
+                expectedVersion: 11,
+              }),
+            },
+          );
+          assert.equal(inventoryUploadV2.status, 201,
+            "a changed inventory file must append one new immutable passport version");
+          const inventoryV2 = await inventoryUploadV2.json() as {
+            version: { id: string; version: number; status: string };
+            importedRows: number;
+            updatedLots: number;
+            unchangedLots: number;
+            changedLotIds: string[];
+            unchangedLotIds: string[];
+          };
+          assert.equal(inventoryV2.version.version, 12);
+          assert.equal(inventoryV2.version.status, "DRAFT");
+          assert.equal(inventoryV2.importedRows, 2);
+          assert.equal(inventoryV2.updatedLots, 1);
+          assert.equal(inventoryV2.unchangedLots, 1);
+          assert.deepEqual(inventoryV2.changedLotIds, [lotTwoId],
+            "only the apartment whose area changed may be selected for regeneration");
+          assert.deepEqual(inventoryV2.unchangedLotIds, [lotOneId]);
+
+          const inventoryApprovalResponse = await fetch(
+            restartedUrl + "/api/property-passport/" + multiPhasePassportId + "/approve",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ confirmApproval: true, expectedVersion: 12 }),
+            },
+          );
+          assert.equal(inventoryApprovalResponse.status, 201,
+            "the imported DRAFT passport must be approved through the real version-bound HTTP route");
+          const inventoryApproval = await inventoryApprovalResponse.json() as {
+            version: { version: number; status: string };
+          };
+          assert.equal(inventoryApproval.version.version, 13);
+          assert.equal(inventoryApproval.version.status, "APPROVED");
+
+          const inventoryBatchResponse = await fetch(restartedUrl + "/api/property-passport/batch-draft", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              passportId: multiPhasePassportId,
+              expectedPassportVersion: 13,
+              selectedLotIds: inventoryV2.changedLotIds,
+              constructionStage: "UNDER_CONSTRUCTION",
+              buyerBrief: { primaryGoal: "Подобрать квартиру с подтверждёнными характеристиками." },
+            }),
+          });
+          assert.equal(inventoryBatchResponse.status, 202,
+            "the approved CSV-derived snapshot must enter the existing batch generator");
+          const inventoryBatch = await inventoryBatchResponse.json() as {
+            batchId: string;
+            requestedCount: number;
+            uniqueCount: number;
+          };
+          assert.ok(inventoryBatch.batchId);
+          assert.equal(inventoryBatch.requestedCount, 1);
+          assert.equal(inventoryBatch.uniqueCount, 1);
+
+          let inventoryBatchStatus: {
+            passportVersion: number;
+            counts: { PENDING: number; RUNNING: number; GENERATED: number; BLOCKED: number; FAILED: number };
+          } | undefined;
+          for (let attempt = 0; attempt < 120; attempt++) {
+            const statusResponse = await fetch(
+              restartedUrl + "/api/property-passport/batch-draft/" + inventoryBatch.batchId,
+              { cache: "no-store" },
+            );
+            assert.equal(statusResponse.status, 200);
+            inventoryBatchStatus = await statusResponse.json() as NonNullable<typeof inventoryBatchStatus>;
+            if (inventoryBatchStatus.counts.PENDING === 0 && inventoryBatchStatus.counts.RUNNING === 0) break;
+            await new Promise(resolve => setTimeout(resolve, 50));
+          }
+          assert.ok(inventoryBatchStatus, "CSV-derived batch must expose durable status");
+          assert.equal(inventoryBatchStatus.passportVersion, 13);
+          assert.deepEqual(inventoryBatchStatus.counts, {
+            PENDING: 0, RUNNING: 0, GENERATED: 1, BLOCKED: 0, FAILED: 0,
+          }, "only the changed apartment must be generated from the approved imported snapshot");
+
+          const inventoryBatchResultsResponse = await fetch(
+            restartedUrl + "/api/property-passport/batch-draft/" + inventoryBatch.batchId + "/results?offset=0&limit=20",
+            { cache: "no-store" },
+          );
+          assert.equal(inventoryBatchResultsResponse.status, 200);
+          const inventoryBatchResults = await inventoryBatchResultsResponse.json() as {
+            passportId: string;
+            passportVersion: number;
+            totalCount: number;
+            results: Array<{ lotId: string; status: string; variants: Array<{ id: string }> }>;
+          };
+          assert.equal(inventoryBatchResults.passportId, multiPhasePassportId);
+          assert.equal(inventoryBatchResults.passportVersion, 13);
+          assert.equal(inventoryBatchResults.totalCount, 1);
+          assert.deepEqual(inventoryBatchResults.results.map(item => item.lotId), [lotTwoId]);
+          assert.equal(inventoryBatchResults.results[0]?.status, "GENERATED");
+          const inventoryPrimaryId = inventoryBatchResults.results[0]?.variants[0]?.id;
+          assert.ok(inventoryPrimaryId, "the changed apartment must have a persisted primary draft");
+
+          // As in the existing XML acceptance, seed a synthetic review outcome only
+          // to exercise the read-only preview contract; this is not editorial approval.
+          const inventoryAcceptanceStore = new PostgresContentStudioStore(pool);
+          assert.equal(await inventoryAcceptanceStore.recordAutomatedReview({
+            versionId: inventoryPrimaryId!,
+            complianceStatus: "PASSED",
+            automatedReview: { verdict: "PASS", issues: [], reviewedAt: new Date().toISOString() },
+            newBuildAcceptance: {
+              status: "READY",
+              score: 10,
+              maximumScore: 10,
+              threshold: 9,
+              hardBlockers: [],
+              managerQuestions: [],
+            },
+          }), true);
+          const inventoryXmlResponse = await fetch(restartedUrl + "/api/avito/autoload/preview/batch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              batchId: inventoryBatch.batchId,
+              categoryPath: ["Недвижимость", "Квартиры", "Продажа квартир"],
+            }),
+          });
+          assert.equal(inventoryXmlResponse.status, 200);
+          const inventoryXml = await inventoryXmlResponse.json() as {
+            valid: boolean;
+            complete: boolean;
+            published: boolean;
+            readOnly: boolean;
+            requestedCount: number;
+            generatedCount: number;
+            recordsValidated: number;
+            xml?: string;
+            errors: Array<{ code: string; lotId?: string }>;
+            warnings: Array<{ code: string; lotId?: string }>;
+          };
+          assert.equal(inventoryXml.readOnly, true);
+          assert.equal(inventoryXml.published, false);
+          assert.equal(inventoryXml.requestedCount, 1);
+          assert.equal(inventoryXml.generatedCount, 1);
+          assert.equal(inventoryXml.recordsValidated, 1,
+            JSON.stringify({ errors: inventoryXml.errors, warnings: inventoryXml.warnings }));
+          assert.equal(inventoryXml.valid, true,
+            JSON.stringify({ errors: inventoryXml.errors, warnings: inventoryXml.warnings }));
+          assert.equal(inventoryXml.complete, true,
+            JSON.stringify({ errors: inventoryXml.errors, warnings: inventoryXml.warnings }));
+          assert.match(inventoryXml.xml ?? "", /<Ad>/);
+          assert.match(inventoryXml.xml ?? "", new RegExp(lotTwoId));
         } finally {
           await stopChild(restartedStudio);
         }
