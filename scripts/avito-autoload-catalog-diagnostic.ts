@@ -21,7 +21,7 @@ async function main(): Promise<void> {
 
   if (!rawPath) {
     const categories = await api.autoloadCategoryTree();
-    const simplify = (nodes: typeof categories): unknown[] => nodes.map((node) => ({
+    const simplify = (nodes: readonly (typeof categories)[number][]): unknown[] => nodes.map((node) => ({
       name: node.name,
       ...(node.slug ? { slug: node.slug } : {}),
       children: simplify(node.children),
