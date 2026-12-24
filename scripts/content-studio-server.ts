@@ -392,7 +392,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </section>
 <section class="photo-panel" id="avito-autoload-status-panel" style="margin:0 0 16px">
   <h2>Авито Автозагрузка · результаты обработки</h2>
-  <p>Показываем только сохранённый снимок последней загрузки и диагностику по каждому объявлению. Этот блок не запускает загрузку и не раскрывает приватный URL фида.</p>
+  <p>Показываем сохранённый снимок и диагностику по объявлениям. Ручная синхронизация только читает отчёт Авито: она не запускает загрузку объявлений и не раскрывает приватный URL фида.</p>
   <div class="photo-upload"><button class="copy" id="avito-autoload-sync" type="button" ${avitoAutoloadSyncEnabled ? "" : 'disabled title="Синхронизация выключена. Для включения задайте AVITO_AUTOLOAD_READ_SYNC_ENABLED=true."' }>Синхронизировать статусы с Авито</button><button class="copy" id="avito-autoload-status-refresh" type="button">Обновить сохранённый статус</button><span id="avito-autoload-status-updated" class="muted" aria-live="polite">Статус ещё не загружен.</span></div>
   <div id="avito-autoload-status-summary" class="analytics-grid" style="margin-bottom:0" aria-live="polite"></div>
   <div id="avito-autoload-status-items" style="margin-top:12px"></div>
