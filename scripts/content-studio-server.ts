@@ -278,11 +278,13 @@ details>summary:focus-visible{border-radius:6px}
   <h1 style="margin:0 0 8px">Подготовка объявления о новостройке</h1>
   <p class="sub" style="margin:0 0 8px">Создайте или откройте паспорт ЖК, выберите квартиру и получите объявление. Система использует подтверждённые сведения и не добавляет неподтверждённые факты.</p>
   <p class="hint" style="margin:0 0 14px">Начните с паспорта по ссылке на сайт застройщика. Документы и дополнительные настройки можно добавить позже — они не нужны для первого шага.</p>
+  <p class="hint" style="margin:0 0 12px">Сбор с сайта застройщика, ручное добавление фактов и профиль покупателя — дополнительные инструменты. Основной путь состоит из пяти понятных этапов.</p>
   <nav aria-label="Этапы подготовки объявления" style="display:flex;flex-wrap:wrap;gap:8px">
     <a class="copy" href="#passport-workspace">1. Паспорт ЖК</a>
     <a class="copy" href="#passport-fact-registry">2. Факты</a>
     <a class="copy" href="#passport-copy-generation">3. Квартира и объявление</a>
     <a class="copy" href="#passport-copy-results">4. Редактура и экспорт</a>
+    <a class="copy" href="#passport-version-history">5. История версий и экспорт</a>
   </nav>
 </section>
 
@@ -450,11 +452,11 @@ details>summary:focus-visible{border-radius:6px}
             <p class="hint">Слова покупателя, реальные действия, выводы менеджера и гипотезы хранятся раздельно. Не записывайте лишние персональные или финансовые данные.</p>
           </details>
         </details>
-        <button class="primary" id="passport-copy-generate" type="button" disabled>Создать объявление для выбранной квартиры</button>
+        <button class="primary" id="passport-copy-generate" type="button" disabled>Создать основной черновик</button>
         <details class="result batch-generation" style="margin-top:12px;padding:14px 18px">
           <summary style="cursor:pointer;font-weight:700">Массовая генерация — все квартиры паспорта</summary>
           <p class="hint">Используйте этот режим, когда нужно подготовить объявления сразу для всех квартир паспорта. Выбранная стадия строительства применяется ко всей партии — перед запуском убедитесь, что она верна для каждого корпуса.</p>
-          <button class="copy" id="passport-copy-generate-batch" type="button" disabled style="width:100%;margin-top:8px">Создать объявления для всех квартир</button>
+          <button class="copy" id="passport-copy-generate-batch" type="button" disabled style="width:100%;margin-top:8px">Сгенерировать объявления для всех квартир</button>
         </details>
         <p class="hint" id="passport-copy-status" aria-live="polite">Система подготовит основной черновик и сохранит дополнительные редакционные варианты для внутренней оценки. Сравнивать их или выбирать победителя не нужно.</p>
         <div id="passport-copy-results" class="facts"></div>
