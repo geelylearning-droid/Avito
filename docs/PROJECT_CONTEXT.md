@@ -1,3 +1,55 @@
+## Current verified checkpoint — 2026-12-24
+
+**Authority:** this section supersedes older dated snapshots below. GitHub is authoritative for live PR state; refresh heads and CI before each new implementation cycle. Open PRs are candidates, not merged or shipped code.
+
+### Active MVP integration chain
+
+| PR | Branch | Current head | Base | Latest verified workflow |
+|---|---|---|---|---|
+| [#379](https://github.com/geelylearning-droid/Avito/pull/379) | `integration/content-studio-mvp-2026-12-22` | `a41afbebaece2c7c80e980b249132328591afaea` | `main` at `83f231f0fad8ca10ce502d927576864344b5dbd5` | CI [51406872233](https://github.com/geelylearning-droid/Avito/actions/runs/51406872233) success; Security [51406872213](https://github.com/geelylearning-droid/Avito/actions/runs/51406872213) success |
+| [#380](https://github.com/geelylearning-droid/Avito/pull/380) | `integration/mcp-runtime-vas-cutover-2026-12-23` | `b5468e2a5a2425b0e4618c74a5d507967e67df3e` | #379 branch at `a41afbebaece2c7c80e980b249132328591afaea` | CI [51409052328](https://github.com/geelylearning-droid/Avito/actions/runs/51409052328) success |
+| [#392](https://github.com/geelylearning-droid/Avito/pull/392) | `feature/avito-autoload-batch-preview-2026-12-23` | `3351c10837a6f38746e46cedcd2c6e28e947ae33` | #380 branch at `b5468e2a5a2425b0e4618c74a5d507967e67df3e` | CI [51536682614](https://github.com/geelylearning-droid/Avito/actions/runs/51536682614) success; 1,648 passed, 1 skipped, 0 failed |
+
+**Previous documentation checkpoint:** [PR #397](https://github.com/geelylearning-droid/Avito/pull/397) head `cee923003b0b2355dec19dc075e6b33258d9887d` passed CI [51451917275](https://github.com/geelylearning-droid/Avito/actions/runs/51451917275): TypeScript, offline MCP sidecar health check, repository sanity and 1,561 tests passed; 1 skipped, 0 failed. The current documentation branch has since been refreshed with the latest #392 acceptance result. A prior CI attempt hit the intermittent Conversations webhook integration test; rerun passed without changing the frozen Conversations code.
+
+All three PRs are open Draft candidates, not merged and not deployed. Green CI proves only the checks run; browser/operator acceptance, live database behavior, live model quality, Avito authorization and actual publication remain unverified.
+
+### Scope and architecture decisions
+
+- Keep #379 → #380 → #392 as the sole active integration path for the current bulk MVP. Do not start a competing publication architecture from #228.
+- #379 includes inventory intake, passport/lot and copywriting handoff, durable batch generation, and also Conversations migrations `0068–0072`. Conversations is frozen as a feature stream; preserve existing code and migrations, but do not extend it or make CRM depend on it. Do not remove/revert existing schema in this documentation update.
+- #380 is retained only for the read-only MCP runtime and Autoload/category-schema foundation needed by feed preparation. Avoid expanding unrelated VAS/statistics scope.
+- #392 provides deterministic batch XML preview. Preview is not feed hosting, upload, or publication.
+- #369 and #371 are historical/source PRs whose relevant work is represented in the #379 integration line; do not re-port their changes without proving a missing delta.
+- #352/#353/#361 are overlapping buyer-intelligence/profile candidates, not parallel active MVP work. #228 is a competing architecture candidate. #365/#375 are supporting Autoload research/adapters; reuse only where the current chain demonstrably lacks a required capability.
+- Conversations PRs #381–#386 remain frozen; CRM, automated replies/messaging, advanced analytics/CPQL, A/B testing, autonomous promotion/budget optimization, and new discovery-source expansion remain deferred.
+
+### Latest implementation evidence
+
+The latest #392 HEAD `3351c10837a6f38746e46cedcd2c6e28e947ae33` passed CI [51536682614](https://github.com/geelylearning-droid/Avito/actions/runs/51536682614): TypeScript, repository sanity and offline MCP sidecar health check passed; 1,648 tests passed, 1 skipped, 0 failed. A mixed HTTP batch-preview acceptance case now proves that when lot 2 is deliberately downgraded to REVIEW, lot 1 is still validated independently, only lot 2 is reported, and no partial XML is returned. The PostgreSQL-backed HTTP acceptance test now also restarts the Content Studio process and verifies the completed batch's exact passport version, zero pending/running/blocked/failed counts, both per-lot results and persisted generated draft IDs after restart. The bounded retry implementation is in #392: `PARTIAL`/`FAILED` runs with retryable failed lots are recovered by the existing background scan; each lot is capped at three attempts, and successful/blocked checkpoints are preserved. The preceding #392 checkpoint `b85bef3699ec0428fb7eb5401a376061d5af8443` passed CI [51448339106](https://github.com/geelylearning-droid/Avito/actions/runs/51448339106): TypeScript and repository sanity passed; 1,648 tests passed, 1 skipped, 0 failed. The XML serializer now enforces the XML 1.0 allowed code-point range (including rejecting U+FFFE/U+FFFF and lone surrogates while preserving valid supplementary-plane characters). The lot mapper excludes a LOT-scoped fact with an explicit `subjectId` belonging to another lot and reports `LOT_FACT_SUBJECT_MISMATCH`; this closes a concrete cross-lot fact-leakage path and is covered by a regression test. The passport-to-intake adapter now also emits `PASSPORT_FACT_VALUE_UNSUPPORTED` for unsupported normalized values on direct selected-lot facts and explicitly applicable building/complex facts; a focused regression covers both inherited scopes. The existing `tests/property-passport-migration-chain.integration.test.ts` exercises real HTTP batch start/status/results routes against disposable PostgreSQL, approved immutable passport pinning, duplicate-lot handling, per-lot fact isolation, persisted draft retrieval and a real application-process restart. The XML preview HTTP endpoint is now covered for both fail-closed REVIEW drafts (no XML returned) and a successful XML response using explicitly seeded synthetic PASSED/READY review records persisted against the generated versions, with an offline MCP category-schema fixture. This proves the HTTP serializer path and gate behavior only; it does not prove genuine editorial approval, live Avito category metadata/validator acceptance, or publication. Browser/WebView acceptance also remains unverified.
+
+### Immediate product acceptance target
+
+Prove one deterministic offline path using synthetic fixtures:
+1. import a representative inventory file and preserve source evidence/stable lot identity;
+2. create/use the correct approved immutable passport and exact lot/building lineage;
+3. generate a listing using the existing copywriter, buyer context and owner-selected lead magnet/CTA;
+4. persist drafts and per-lot outcomes with idempotent restart recovery; failed lots now receive bounded automatic retries (maximum three attempts per lot);
+5. create a deterministic, fail-closed XML preview tied to the exact passport and draft versions;
+6. include one invalid lot and prove it is isolated without corrupting successful lots; retry safely.
+
+Do not claim end-to-end acceptance until the same integrated path is exercised. The passport copywriter already emits a REVIEW diagnostic (`passport_fact_key_not_mapped`) for verified passport facts outside its supported fact dictionary. The XML mapper separately maps known canonical lot keys and explicit `avito.*` keys, and warns when an explicit target tag is absent from the selected category. However, the full handoff is not yet proven loss-aware: narrative facts intentionally used in Description must be distinguished from facts that should become structured XML fields, and the persisted copywriter `usedFactKeys`/diagnostics must be reconciled with feed mapping before claiming no silent loss. Do not add a blanket warning for every unmapped `complex.*` or `lot.*` fact; that would misclassify legitimate narrative-only facts. Next, define and test this narrow traceability contract, then run the full synthetic HTTP operator scenario with one deliberately mismatched/invalid lot and prove successful-lot isolation. The official XML contract (root/envelope, category-specific required fields/enums, image representation, IDs and update/removal semantics) remains a separate external verification gate; current XML output is provisional and must not be uploaded or described as Avito-accepted. Do not use live OpenAI, live Avito, browser automation, paid services, Render, CRM, or deployment to close repository-level gaps.
+
+### Repository operating controls
+
+- No new branches or PRs during this inventory/reconciliation phase.
+- No merge, close, delete, rebase, force-push, push to `main`, deployment, production migration, live Avito action, paid resource, or CRM integration without the required explicit authorization.
+- Continue only in an already-authorized existing branch when its live head/base are refreshed and the change is safe. Use expected-head protection for branch updates.
+- Preserve superseded and frozen PRs as historical evidence; do not tidy them by destructive action.
+- At cycle start, refresh the three active PR heads/bases and CI once, then work from this checkpoint and the canonical Roadmap/Requirements Map. Do not repeat broad audits unless new evidence changes a decision.
+
+---
+
 # Project context — read this first
 
 ## Active checkpoint — 2026-12-22

@@ -1,5 +1,29 @@
 # Roadmap — Content Studio MVP
 
+> **Current-state authority — 2026-12-24:** the active integration path is **#379 → #380 → #392**. PR #392 head `3351c10837a6f38746e46cedcd2c6e28e947ae33` passed CI run [51536682614](https://github.com/geelylearning-droid/Avito/actions/runs/51536682614): 1,648 passed, 1 skipped, 0 failed. The PostgreSQL-backed HTTP acceptance test verifies completed batch checkpoints and per-lot draft IDs survive process restart; mixed approval acceptance verifies the passing lot is validated independently, only the REVIEW lot is reported, and no partial XML is emitted. Previous documentation checkpoint PR #397 head `cee923003b0b2355dec19dc075e6b33258d9887d` passed CI [51451917275](https://github.com/geelylearning-droid/Avito/actions/runs/51451917275): 1,561 passed, 1 skipped, 0 failed. The latest checkpoint, base relationships, scope boundaries and next acceptance target are recorded at the top of [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md). Older dated checkpoints and PR tables retained below are historical records; do not use their SHAs, CI counts or dispositions as current state without refreshing GitHub.
+
+## Current product priority
+
+Complete one offline, synthetic-data, end-to-end bulk workflow: inventory intake → immutable approved passport and exact lot lineage → existing copywriter with buyer context and owner-selected lead magnet/CTA → durable per-lot drafts/checkpoints → deterministic fail-closed XML preview. Include an invalid/mismatched lot and safe retry/recovery. Failed lots receive bounded automatic retries (maximum three attempts per lot). The #392 mapper excludes a LOT-scoped fact when its explicit `subjectId` differs from the selected lot and emits `LOT_FACT_SUBJECT_MISMATCH`. The passport intake adapter also warns when a direct-lot or explicitly applicable building/complex fact has an unsupported normalized value (`PASSPORT_FACT_VALUE_UNSUPPORTED`); both inherited scopes have regression coverage. A mixed two-lot feed-builder test confirms the warning is lot-scoped, evaluates both records, leaves the other lot unaffected and withholds the overall XML. The full browser/HTTP operator journey remains unverified. The current implementation path is #379 → #380 → #392; no competing architecture or parallel PR stream.
+
+The HTTP integration suite covers approved-passport batch generation, per-lot persistence and process restart against disposable PostgreSQL. The latest #392 test also verifies that batch status/checkpoints and both generated lot results remain available after restarting the application process. The XML preview HTTP endpoint is integration-tested with an offline read-only category-schema fixture for both REVIEW-only drafts (fail closed, no XML) and a successful XML response after explicitly seeding synthetic PASSED/READY review records against the generated versions. This proves the HTTP serialization path and enforcement gate, not genuine editorial approval or real Avito schema acceptance. Live category metadata, official Avito validator, hosting and publication remain outstanding. XML preview is not publication. Feed hosting, account authorization, Autoload mutation/upload and item-level live reconciliation remain gated by verified platform contract, account permission and explicit owner authorization. No Render, CRM, paid infrastructure, live Avito/OpenAI calls, browser automation or deployment.
+
+## Scope decisions
+
+- Preserve the existing Conversations code/migrations in #379, but freeze further Conversations feature work and all #381–#386 development. No CRM dependency.
+- Do not independently develop #228 as a second publication architecture.
+- Treat #352/#353/#361 as overlapping buyer-intelligence candidates, not active parallel MVP streams.
+- Reuse #365/#375 only where a concrete missing requirement in #380/#392 is demonstrated.
+- Defer CRM, messaging automation, advanced analytics/CPQL, A/B testing, autonomous creative/promotion/budget optimization and discovery-source expansion.
+- Do not close, delete, merge, rebase or rewrite any PR/branch as part of documentation reconciliation.
+
+## Evidence and completion standard
+
+Green CI on a PR head is repository-check evidence, not proof of integrated operator acceptance. Completion requires a single deterministic path across import, passport/lot lineage, generation, durable persistence/recovery and XML preview, including isolation/retry for an invalid lot. Browser usability, live database operations, live-model output quality, Avito acceptance/publication and commercial impact must remain explicitly unverified until separately validated.
+
+---
+
+
 > **Requirements map:** [MVP requirements, implementation inventory and research decisions](MVP_REQUIREMENTS_MAP.md) is the working decomposition for the owner journey. It separates required outcomes from existing code, GitHub research candidates and deferred scope. Update it when a requirement or implementation status materially changes.
 ## Owner direction — reuse Avito MCP as the integration reference
 
