@@ -185,37 +185,28 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 @media(max-width:850px){.layout{grid-template-columns:1fr}.panel{position:static}.shell{padding:22px 14px 50px}h1{font-size:28px}header{margin-bottom:24px}}
 </style></head><body><main class="shell">
 <header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div style="display:flex;gap:14px;align-items:center"><a href="/conversations" style="color:#405a43;text-decoration:none;font-size:13px;font-weight:700">Переписки</a><div class="status">Черновики · без публикации</div></div></header>
-<section id="agent-profile-panel" class="photo-panel" style="margin:0 0 16px">
+<details id="agent-profile-panel" class="photo-panel" style="margin:0 0 16px"><summary style="cursor:pointer;font-weight:750;color:#354634">Профиль агента · заполнить один раз</summary><div style="padding-top:14px">
   <h2>Профиль ответственного агента</h2>
   <p>Заполните один раз. Имя и ответственность будут автоматически использоваться в объявлениях. Не указывайте телефон и личные контакты.</p>
   <div class="twocol"><div class="field"><label for="agent-profile-name">Имя и фамилия</label><input id="agent-profile-name" maxlength="120" autocomplete="name" placeholder="Например, Никита Иванов"></div><div class="field"><label for="agent-profile-role">Роль</label><input id="agent-profile-role" maxlength="120" placeholder="Например, специалист по новостройкам"></div></div>
   <div class="field"><label for="agent-profile-company">Агентство / компания (необязательно)</label><input id="agent-profile-company" maxlength="160" placeholder="Название агентства"></div>
   <div class="field"><label for="agent-profile-responsibility">За что отвечает агент в сделке</label><textarea id="agent-profile-responsibility" maxlength="240" placeholder="Например, подбор квартиры и сопровождение покупки"></textarea></div>
   <div class="result-actions"><button class="copy" id="agent-profile-save" type="button">Сохранить профиль</button><span class="muted" id="agent-profile-status" aria-live="polite">Загружаем профиль…</span></div>
-</section>
+</div></details>
 <section id="newbuild-workflow-intro" class="photo-panel" style="margin:0 0 16px">
   <h1 style="margin:0 0 8px">Подготовка объявления о новостройке</h1>
-  <p class="sub" style="margin:0 0 8px">Основной рабочий процесс: паспорт объекта → работа с фактами → генерация и редактура объявления. Используйте подтверждённые сведения; неподтверждённые факты не попадут в текст.</p>
-  <p class="hint" style="margin:0 0 14px">Начните с создания или открытия паспорта и загрузки имеющихся материалов. Сбор с сайта застройщика, ручное добавление фактов и профиль покупателя — дополнительные инструменты, используйте их только при необходимости.</p>
+  <p class="sub" style="margin:0 0 8px">Создайте или откройте паспорт ЖК, выберите квартиру и получите объявление. Система использует подтверждённые сведения и не добавляет неподтверждённые факты.</p>
+  <p class="hint" style="margin:0 0 14px">Начните с паспорта по ссылке на сайт застройщика. Документы и дополнительные настройки можно добавить позже — они не нужны для первого шага.</p>
   <nav aria-label="Этапы подготовки объявления" style="display:flex;flex-wrap:wrap;gap:8px">
-    <a class="copy" href="#passport-workspace">1. Паспорт объекта</a>
-    <a class="copy" href="#passport-fact-registry">2. Проверка фактов</a>
-    <a class="copy" href="#passport-copy-generation">3. Создание объявления</a>
-    <a class="copy" href="#passport-copy-results">4. Редактура и экспорт</a>
-    <a class="copy" href="#passport-version-history">5. История версий и экспорт</a>
-    <a class="copy" href="#avito-read-diagnostic">6. Диагностика Avito</a>
+    <a class="copy" href="#passport-workspace">1. Паспорт ЖК</a>
+    <a class="copy" href="#passport-fact-registry">2. Факты</a>
+    <a class="copy" href="#passport-copy-generation">3. Квартира и объявление</a>
+    <a class="copy" href="#passport-copy-results">4. Проверка и результат</a>
   </nav>
 </section>
-<section id="avito-read-diagnostic" class="photo-panel" style="margin:20px 0 0">
-  <div class="results-head"><h2>Диагностика Avito — только чтение</h2><span class="muted">Без загрузки и публикации</span></div>
-  <p class="hint">Выберите конечную категорию недвижимости. Content Studio прочитает её поля и получит один пример JSON-каталога, если он предусмотрен Avito.</p>
-  <div id="avito-diagnostic-category" style="margin:12px 0"></div>
-  <div class="result-actions"><button class="copy" id="avito-diagnostic-run" type="button" disabled>Получить пример JSON-каталога</button><span class="muted" id="avito-diagnostic-status" aria-live="polite">Нажмите «Загрузить дерево категорий».</span></div>
-  <button class="copy" id="avito-diagnostic-load" type="button">Загрузить дерево категорий</button>
-  <pre id="avito-diagnostic-output" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;padding:12px;background:#f4f5f2;border-radius:8px;font-size:12px"></pre>
-</section>
+
 <section id="passport-workspace" style="margin:24px 0 0">
-  <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
+  <div class="results-head"><h2>1. Паспорт ЖК</h2><span class="muted">Создание и открытие объекта</span></div>
   <div class="panel" style="position:static;max-width:none">
     <p class="hint" style="margin-top:0">Основной сценарий — автоматический сбор по одной ссылке выше. Документы можно добавить позже для обогащения паспорта. Ручное создание оставлено только как резервный вариант.</p>
     <details class="result" style="margin-bottom:16px;padding:12px 16px">
@@ -232,7 +223,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div class="result-top"><strong>Автоматический сбор паспорта</strong><span class="verdict">Один ввод</span></div>
       <p class="hint" style="margin:0 0 12px">Пока работает сбор по публичной ссылке. Поиск только по названию ЖК не подключён: мы не нашли бесплатный источник с подтверждённым правом коммерческого использования. Вставьте страницу проекта или ЖК; система сама определит идентичность, создаст паспорт и соберёт безопасно доступные страницы.</p>
       <div class="field"><label for="passport-auto-seed-url">Публичная ссылка на страницу ЖК или проекта</label><input id="passport-auto-seed-url" type="text" maxlength="2000" placeholder="https://застройщик.рф/project/..." autocomplete="url"></div>
-      <button class="primary" id="passport-auto-intake-button" type="button">Найти данные и создать паспорт</button>
+      <button class="primary" id="passport-auto-intake-button" type="button">Создать паспорт по ссылке</button>
       <p class="hint" id="passport-auto-intake-status" aria-live="polite"></p>
     </section>
     <details class="result" style="margin:0 0 16px;padding:14px 18px"><summary style="cursor:pointer;font-weight:700">Ручное создание паспорта — резервный вариант</summary>
@@ -388,7 +379,14 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     </div>
   </div>
 </section>
-<details class="photo-panel advanced-tools" id="advanced-tools"><summary>Дополнительные инструменты и общая история объявлений</summary><div class="advanced-tools-content" style="padding-top:16px">
+<details class="photo-panel advanced-tools" id="advanced-tools"><summary>Дополнительные инструменты и общая история объявлений</summary><div class="advanced-tools-content" style="padding-top:16px"><section id="avito-read-diagnostic" class="photo-panel" style="margin:20px 0 0">
+  <div class="results-head"><h2>Техническая диагностика Avito</h2><span class="muted">Для настройки интеграции · только чтение</span></div>
+  <p class="hint">Выберите конечную категорию недвижимости. Content Studio прочитает её поля и получит один пример JSON-каталога, если он предусмотрен Avito.</p>
+  <div id="avito-diagnostic-category" style="margin:12px 0"></div>
+  <div class="result-actions"><button class="copy" id="avito-diagnostic-run" type="button" disabled>Получить пример JSON-каталога</button><span class="muted" id="avito-diagnostic-status" aria-live="polite">Нажмите «Загрузить дерево категорий».</span></div>
+  <button class="copy" id="avito-diagnostic-load" type="button">Загрузить дерево категорий</button>
+  <pre id="avito-diagnostic-output" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;padding:12px;background:#f4f5f2;border-radius:8px;font-size:12px"></pre>
+</section>
 <section id="listing-analytics" style="margin-top:24px">
 <section class="photo-panel" id="avito-read-sync-panel" style="margin:0 0 16px">
   <h2>Данные Avito · состояние синхронизации</h2>
