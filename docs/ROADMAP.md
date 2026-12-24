@@ -1,6 +1,6 @@
 # Roadmap — Content Studio MVP
 
-## Authoritative MVP execution plan — 2026-12-23
+## Authoritative MVP execution plan — 2026-12-24
 
 > This is the current execution plan and supersedes older dated status/next-action statements below. Older sections are retained as implementation history; verify their SHAs and PR states before relying on them.
 
@@ -18,7 +18,7 @@ The ЖК passport and listing generation remain separate stages with a versioned
 |---|---|---|
 | [#379](https://github.com/geelylearning-droid/Avito/pull/379) | CSV/XLSX inventory intake, existing passport/lot model, durable 1–500-lot generation, per-lot checkpoints/recovery, copywriting orchestration and owner-selected lead-magnet handoff | Draft/open; HEAD `a41afbebaece2c7c80e980b249132328591afaea`; CI [51406872233](https://github.com/geelylearning-droid/Avito/actions/runs/51406872233) and Security [51406872213](https://github.com/geelylearning-droid/Avito/actions/runs/51406872213) passed. CI jobs: typecheck/tests and repository sanity. Not merged/deployed. |
 | [#380](https://github.com/geelylearning-droid/Avito/pull/380) | Pinned read-only Avito MCP runtime, Autoload category/schema reads and fail-closed category-aware XML preview building, inventory/read-sync capability | Draft/open; HEAD `b5468e2a5a2425b0e4618c74a5d507967e67df3e`; CI [51409052328](https://github.com/geelylearning-droid/Avito/actions/runs/51409052328) passed. Base is #379 integration branch. Not merged/deployed. |
-| [#392](https://github.com/geelylearning-droid/Avito/pull/392) | Batch-level read-only XML preview from persisted primary drafts; exact approved passport version; per-lot readiness/compliance, price/availability freshness, safe XML and batch recovery gates | Draft/open; latest code HEAD `b771c24b739c505857105780a1136d11eab1de99`; CI [51436368618](https://github.com/geelylearning-droid/Avito/actions/runs/51436368618) passed: **1,641 passed, 0 failed, 1 skipped**. Added explicit 500-lot XML preview coverage. Base is #380 branch. Not merged/deployed. |
+| [#392](https://github.com/geelylearning-droid/Avito/pull/392) | Batch-level read-only XML preview from persisted primary drafts; exact approved passport version; per-lot readiness/compliance, price/availability freshness, safe XML and batch recovery gates | Draft/open; HEAD `0f5426da3070f58f423e68e5714ce52cfac3e038`; CI [51551989476](https://github.com/geelylearning-droid/Avito/actions/runs/51551989476) passed: **1,648 passed, 1 skipped, 0 failed**. Added integrated real-HTTP CSV import → idempotent re-import → changed-lot selection → passport review/approval → durable generation → restart persistence → XML preview acceptance. The CSV-origin preview correctly remains incomplete and emits no XML while operator-confirmed fields are not VERIFIED. Base is #380 branch. Not merged/deployed. |
 
 All three PRs are candidates in a stacked integration chain, not shipped product. Do not describe a capability as available on main or in production until the relevant changes are approved and integrated.
 
@@ -30,12 +30,13 @@ All three PRs are candidates in a stacked integration chain, not shipped product
 - Owner-selected lead magnet bound to the applicable passport/lot snapshot; no implicit presentation fallback or fabricated offer.
 - Read-only Avito MCP runtime and Autoload category/schema retrieval; category-dependent field validation and local XML construction.
 - Batch XML preview from persisted primary drafts, with fail-closed handling for incomplete/failed lots, stale or unverified price/availability, unsafe XML characters and invalid category metadata.
+- Integrated CSV-to-preview HTTP acceptance using the real upload, approval, batch-generation and preview routes; verifies exact source artifact persistence, identical-file idempotency, selective changed-lot regeneration, stale-fact review and process-restart persistence. Its incomplete preview deliberately withholds XML when CSV-imported operator-confirmed attributes have not reached VERIFIED status.
 - XML preview explicitly reports `published: false`. It is not an upload, hosted feed or evidence of Avito acceptance.
 
 ### Remaining delivery stages and exit gates
 
 **Stage 1 — Prove the inventory-to-batch chain.**  
-Run representative 1-, 3- and 500-lot synthetic scenarios through import, stable lot identity, passport binding/approval, generation and persisted outcomes. Verify no cross-lot fact leakage, no duplicate completed versions, correct changed-lot selection, retry of failed lots only, restart recovery and visible terminal state for every lot. The 500-lot case must not silently truncate or report success while any lot is unresolved.
+Current evidence includes the integrated one-changed-lot CSV → approved passport → durable generation → restart → fail-closed preview path, a separate two-lot complete-preview path, and separate 500-row import, 500-lot generation/checkpoint, 500-record XML-preview, retry and restart-recovery coverage. Do not duplicate those tests. The remaining cross-stage gap is a compact mixed-outcome batch (one successful lot and one failed/retried lot) only if it exercises behavior not already covered by the existing batch-store recovery tests. Preserve per-lot identity and terminal status; never report success while a lot is unresolved.
 
 **Exit:** every input row is accounted for; every lot has a durable, explainable state; generated content remains bound to its exact lot and approved passport version.
 
@@ -61,7 +62,9 @@ Not enabled. The current MCP path is read-only; upload is intentionally blocked 
 
 ### Immediate next action
 
-Do not add another subsystem. The existing suite covers 500-lot inventory import, 500-lot generation orchestration, 500 durable PostgreSQL checkpoints, and now a 500-record XML preview (verified at #392 code HEAD `b771c24b739c505857105780a1136d11eab1de99`, CI [51436368618](https://github.com/geelylearning-droid/Avito/actions/runs/51436368618): 1,641 passed, 1 skipped). The next gap is **one integrated acceptance path** connecting these pieces: imported inventory → approved immutable passport → persisted batch generation → persisted primary drafts → batch XML preview, including a failed lot and retry/recovery. Build this with current adapters/stores and synthetic fixtures; do not introduce a second workflow or live model/API calls. Keep feed hosting and publication behind their separate access/approval gates.
+The integrated CSV handoff is now covered in #392 at HEAD `0f5426da3070f58f423e68e5714ce52cfac3e038`; CI [51551989476](https://github.com/geelylearning-droid/Avito/actions/runs/51551989476) passed (**1,648 passed, 1 skipped**). It proves real HTTP import, immutable artifact persistence, duplicate-file idempotency, changed-lot selection, explicit stale-fact review, passport approval, durable generation and restart persistence. The resulting CSV-origin preview is intentionally `valid: true`, `complete: false`, with no XML because operator-confirmed facts are not automatically VERIFIED. Do not weaken this rule or add another review fixture to make the CSV feed look publishable.
+
+The 500-item capacity, retry and restart behaviors already have separate focused coverage. Avoid another large end-to-end test unless a concrete cross-stage defect appears. The next actual delivery blocker is **the exact official Avito new-build category XML contract**: the official template catalogue, category format page and validator were inaccessible in the current research environment; template `67066` remains only an unverified lead. Do not change the serializer based on third-party examples. Obtain the exact official template or a sanitized authorized category-schema response, pin its source/hash, then adapt the existing mapper/builder and validate a synthetic feed. Only after that proceed to the immutable feed artifact and delivery design. Reuse the separate Draft PR #365 Autoload v4 status adapter rather than writing another client; upload remains disabled until account/OAuth acceptance and explicit owner authorization. No new infrastructure, Render, live account calls, upload or publication in this step.
 
 ### Frozen / excluded while the core chain is being proven
 
