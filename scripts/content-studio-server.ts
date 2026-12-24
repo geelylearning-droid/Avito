@@ -3109,7 +3109,7 @@ const server = createServer(async (req, res) => {
       catch (error) { sendJson(res, 400, { error: error instanceof Error ? error.message : "Не удалось сохранить профиль." }); }
       return;
     }
-    if (req.method === "GET" && req.url === "/") {
+    if (req.method === "GET" && new URL(req.url ?? "/", "http://content-studio.local").pathname === "/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
       res.end(html);
       return;
