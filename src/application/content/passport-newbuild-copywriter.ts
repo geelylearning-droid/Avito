@@ -337,6 +337,22 @@ export function preparePassportNewBuildCopywriterInput(
   };
   // Select one offer before generation; do not make the model or manager choose from a menu.
   const leadMagnetAssets = ownerSelectedLeadMagnetsFromPassportVersion(version, input.selectedLotId);
+  if (leadMagnetAssets.length !== 1) {
+    issues.push({
+      code: "owner_selected_lead_magnet_required",
+      severity: "BLOCK",
+      message: "В паспорте не выбрано ровно одно основное предложение для покупателя. Выберите конкретный лид-магнит и укажите его название и пользу; без этого нельзя создавать готовое продающее объявление.",
+      recordId: input.selectedLotId,
+    });
+    return {
+      status: "BLOCKED",
+      passportId: version.passportId,
+      passportVersion: version.version,
+      selectedLotId: input.selectedLotId,
+      issues,
+      intakeStatus: adapter.intakeValidation.status,
+    };
+  }
   const copywriterInput: CopywriterInput = {
     property,
     facts,
