@@ -483,6 +483,15 @@ test("generic CTA wording is flagged while a concrete buyer question remains acc
   assert.equal(specific.quality.dimensions.find((item) => item.key === "CTA")?.status, "GOOD");
 });
 
+test("agreement-to-viewing CTA counts as one primary action", () => {
+  const description = "Кухня-гостиная 18 м². Договоритесь о просмотре.";
+  assert.deepEqual(extractCtaSentences(description), ["Договоритесь о просмотре"]);
+  assert.equal(countPrimaryCtaActions(description), 1);
+  const result = analyzeDescriptionIntelligence({ content: content(description), facts });
+  assert.equal(result.quality.cta.count, 1);
+  assert.equal(result.quality.issues.some((issue) => issue.code === "multiple_cta"), false);
+});
+
 test("CTA action count ignores action verbs in non-CTA body sentences", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м² позволяет получить больше пространства для общей зоны. После регистрации собственник может получить ключи по акту. Напишите в чат, чтобы договориться о просмотре."),

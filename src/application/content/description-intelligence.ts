@@ -261,7 +261,7 @@ const CTA_SENTENCE_PATTERNS = [
   /(?:^|[^а-яё])уточн[а-яё]*/i,
   /(?:^|[^а-яё])спроси[а-яё]*/i,
 ];
-const CTA_ACTIONS = /(?:^|[^а-яё])(?:напиш[а-яё]*|позвон[а-яё]*|свяж[а-яё]*|зада[а-яё]*|запиш[а-яё]*|приходите|получ[а-яё]*|уточн[а-яё]*|спроси[а-яё]*)(?=$|[^а-яё])/gi;
+const CTA_ACTIONS = /(?:^|[^а-яё])(?:напиш[а-яё]*|позвон[а-яё]*|свяж[а-яё]*|зада[а-яё]*|запиш[а-яё]*|приходите|договор[а-яё]+|получ[а-яё]*|уточн[а-яё]*|спроси[а-яё]*)(?=$|[^а-яё])/gi;
 
 /** Returns only sentences recognized as CTA candidates; body copy is not part of CTA counting. */
 export function extractCtaSentences(description: string): string[] {
