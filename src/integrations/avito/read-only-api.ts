@@ -382,7 +382,7 @@ export class AvitoReadOnlyApi implements InventorySource {
     }
     try {
       const categorySlug = decodeURIComponent(pathMatch[1]);
-      if (!categorySlug || categorySlug.length > 200 || /[\\/\\\\]/.test(categorySlug)) {
+      if (!categorySlug || categorySlug.length > 200 || categorySlug.includes("/") || categorySlug.includes("\\")) {
         throw new Error("invalid category slug");
       }
     } catch {
