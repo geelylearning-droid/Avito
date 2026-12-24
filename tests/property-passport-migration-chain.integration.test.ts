@@ -2274,8 +2274,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           // This deliberately reuses the same disposable PostgreSQL database and restarted HTTP process.
           const inventoryCsvV1 = [
             "building;unit;property_type;rooms;area;floor;floors_total;price;availability",
-            "Корпус 1;1-101;Квартира;1;42,6;4;12;8500000;В продаже",
-            "Корпус 2;2-202;Квартира;1;43,1;5;12;8700000;В продаже",
+            "Корпус 1;1-101;Квартира;1;;4;12;8500000;",
+            "Корпус 2;2-202;Квартира;1;;5;12;8700000;",
           ].join("\n");
           const inventoryBytesV1 = Buffer.from(inventoryCsvV1, "utf8");
           const inventoryUploadV1 = await fetch(
@@ -2354,8 +2354,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
 
           const inventoryCsvV2 = [
             "building;unit;property_type;rooms;area;floor;floors_total;price;availability",
-            "Корпус 1;1-101;Квартира;1;42,6;4;12;8500000;В продаже",
-            "Корпус 2;2-202;Квартира;1;44,1;5;12;8700000;В продаже",
+            "Корпус 1;1-101;Квартира;1;;4;12;8500000;",
+            "Корпус 2;2-202;Квартира;1;44,1;5;12;8700000;",
           ].join("\n");
           const inventoryBytesV2 = Buffer.from(inventoryCsvV2, "utf8");
           const inventoryUploadV2 = await fetch(
