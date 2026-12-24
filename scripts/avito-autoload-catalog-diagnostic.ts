@@ -1,10 +1,7 @@
 import { loadAvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 
-function readExactCategoryPath(value: string | undefined): string[] {
-  if (!value?.trim()) {
-    throw new Error('Set AVITO_AUTOLOAD_CATEGORY_PATH to a JSON array of exact category names.');
-  }
+function readExactCategoryPath(value: string): string[] {
   let parsed: unknown;
   try {
     parsed = JSON.parse(value);
@@ -19,8 +16,26 @@ function readExactCategoryPath(value: string | undefined): string[] {
 }
 
 async function main(): Promise<void> {
-  const categoryPath = readExactCategoryPath(process.env.AVITO_AUTOLOAD_CATEGORY_PATH);
   const api = new AvitoReadOnlyApi(loadAvitoConfig());
+  const rawPath = process.env.AVITO_AUTOLOAD_CATEGORY_PATH?.trim();
+
+  if (!rawPath) {
+    const categories = await api.autoloadCategoryTree();
+    const simplify = (nodes: typeof categories): unknown[] => nodes.map((node) => ({
+      name: node.name,
+      ...(node.slug ? { slug: node.slug } : {}),
+      children: simplify(node.children),
+    }));
+    process.stdout.write(JSON.stringify({
+      status: "CATEGORY_TREE",
+      readOnly: true,
+      note: "Choose the exact breadcrumb path for new-build apartment sale, then rerun with AVITO_AUTOLOAD_CATEGORY_PATH as a JSON array.",
+      categories: simplify(categories),
+    }, null, 2) + "\n");
+    return;
+  }
+
+  const categoryPath = readExactCategoryPath(rawPath);
   const schema = await api.autoloadCategoryFieldsByPath(categoryPath);
   const candidates: Array<{ tag: string; label?: string; url: string }> = [];
 
