@@ -1725,6 +1725,30 @@ async function passportLoadBatchXmlCategories(container){
     container.dataset.categoryPath=JSON.stringify(selectedPath);
     previewButton.disabled=false;
     status.textContent="Категория выбрана: "+selectedPath.join(" / ")+". Можно проверить всю партию.";
+    host.querySelector("[data-catalog-diagnostic]")?.remove();
+    const diagnosticButton=document.createElement("button");
+    diagnosticButton.type="button";
+    diagnosticButton.textContent="Получить пример JSON-каталога";
+    diagnosticButton.dataset.catalogDiagnostic="true";
+    diagnosticButton.style.margin="4px 0 10px";
+    const diagnosticOutput=document.createElement("pre");
+    diagnosticOutput.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;padding:10px;background:#f4f5f2;border-radius:8px;font-size:12px";
+    diagnosticOutput.hidden=true;
+    diagnosticButton.addEventListener("click",async()=>{
+     diagnosticButton.disabled=true;
+     diagnosticOutput.hidden=false;
+     diagnosticOutput.textContent="Запрашиваем один каталог значений Avito в режиме чтения…";
+     try{
+      const response=await fetch("/api/avito/autoload/catalog-diagnostic",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categoryPath:selectedPath})});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"Не удалось получить пример каталога.");
+      diagnosticOutput.textContent=JSON.stringify(result,null,2);
+     }catch(error){
+      diagnosticOutput.textContent=error instanceof Error?error.message:"Не удалось получить пример каталога.";
+     }finally{diagnosticButton.disabled=false;}
+    });
+    host.appendChild(diagnosticButton);
+    host.appendChild(diagnosticOutput);
    });
    const savedName=restoringSavedPath?savedPath[depth]:undefined;
    if(savedName){
@@ -3587,6 +3611,62 @@ const server = createServer(async (req, res) => {
         sendJson(res,200,{...result,source:"avito-mcp",readOnly:true});
       } catch {
         sendJson(res,502,{status:"UNAVAILABLE",error:"Avito Autoload category fields are unavailable for the requested exact path"});
+      }
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/avito/autoload/catalog-diagnostic") {
+      const raw=await readBody(req,5_000);
+      if (!isObject(raw)||!Array.isArray(raw.categoryPath)||raw.categoryPath.length<1||raw.categoryPath.length>10||
+          raw.categoryPath.some((part:unknown)=>typeof part!=="string"||!part.trim()||part.length>120)) {
+        sendJson(res,400,{status:"ERROR",error:"Укажите точный путь категории: массив из 1–10 названий"});
+        return;
+      }
+      if (!avitoReadOnlyApi) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Настройте AVITO_CLIENT_ID и AVITO_CLIENT_SECRET на сервере"});
+        return;
+      }
+      await avitoMcpRuntimeReady;
+      if (!avitoMcpAutoloadSchemaSource) {
+        sendJson(res,503,{status:"NOT_CONFIGURED",error:"Avito Autoload category metadata tools are unavailable"});
+        return;
+      }
+      try {
+        const schema=await avitoMcpAutoloadSchemaSource.autoloadCategoryFieldsByPath(raw.categoryPath as string[]);
+        const candidates:Array<{tag:string;label?:string;url:string}>=[];
+        const visit=(fields:typeof schema.fields):void=>{
+          for (const field of fields) {
+            for (const rule of field.content) {
+              if (typeof rule.valuesLinkJson==="string"&&rule.valuesLinkJson.trim()) {
+                candidates.push({tag:field.tag,...(field.label?{label:field.label}:{}),url:rule.valuesLinkJson});
+              }
+            }
+            visit(field.children);
+          }
+        };
+        visit(schema.fields);
+        const uniqueCandidates=[...new Map(candidates.map((item)=>[item.url,item])).values()];
+        if (!uniqueCandidates.length) {
+          sendJson(res,404,{status:"NO_JSON_CATALOG",error:"В выбранной категории Avito не найдено поле с внешним JSON-каталогом значений"});
+          return;
+        }
+        const selected=uniqueCandidates[0]!;
+        const catalog=await avitoReadOnlyApi.autoloadJsonCatalog(selected.url);
+        sendJson(res,200,{
+          status:"AVAILABLE",
+          readOnly:true,
+          categoryPath:raw.categoryPath,
+          category:schema.node.name,
+          field:{tag:selected.tag,...(selected.label?{label:selected.label}:{})},
+          catalogUrlPath:new URL(selected.url).pathname,
+          catalog,
+          catalogCount:uniqueCandidates.length,
+          note:"Получен один реальный JSON-каталог. Ответ предназначен для анализа структуры; публикация не выполняется.",
+        });
+      } catch (error) {
+        const status=error instanceof AvitoIntegrationError&&error.status===403?403:
+          error instanceof AvitoIntegrationError&&error.status===401?401:502;
+        sendJson(res,status,{status:"UNAVAILABLE",error:"Не удалось безопасно получить JSON-каталог Avito. Проверьте права API и настройки подключения."});
       }
       return;
     }
