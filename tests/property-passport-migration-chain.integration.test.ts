@@ -605,6 +605,26 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           checkedBy: "manager-acceptance",
           checkEvidenceId: "evidence-availability-check-lot-two",
         },
+        {
+          id: "fact-price-lot-two",
+          factKey: "lot.price",
+          scope: "LOT" as const,
+          subjectId: lotTwoId,
+          rawValue: "8700000 ₽",
+          normalizedValue: 8700000,
+          unit: "RUB",
+          sourceId: inventorySourceId,
+          evidenceId: "evidence-price-lot-two",
+          status: "VERIFIED" as const,
+          extractionMethod: "MANUAL" as const,
+          confidence: 1,
+          observedAt: reviewedAt,
+          reviewedBy: "manager-acceptance",
+          reviewedAt,
+          checkedAt: reviewedAt,
+          checkedBy: "manager-acceptance",
+          checkEvidenceId: "evidence-price-lot-two",
+        },
       ];
       const applicability = [
         {
@@ -655,6 +675,13 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         locator: locator!,
         excerpt: "Synthetic migration acceptance evidence.",
       }));
+      evidence.push({
+        id: "evidence-price-lot-two",
+        sourceId: inventorySourceId,
+        locatorKind: "TEXT_EXCERPT",
+        locator: "inventory/lot/2-202/price",
+        excerpt: "Synthetic authorized inventory confirms lot 2-202 price: 8,700,000 RUB.",
+      });
       const baseSnapshot = {
         schemaVersion: "1.1" as const,
         passportId: multiPhasePassportId,
@@ -2355,7 +2382,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           const inventoryCsvV2 = [
             "building;unit;property_type;rooms;area;floor;floors_total;price;availability",
             "Корпус 1;1-101;Квартира;1;;4;12;8500000;",
-            "Корпус 2;2-202;Квартира;1;;5;12;8800000;",
+            "Корпус 2;2-202;Квартира;1;44,1;5;12;;",
           ].join("\n");
           const inventoryBytesV2 = Buffer.from(inventoryCsvV2, "utf8");
           const inventoryUploadV2 = await fetch(
