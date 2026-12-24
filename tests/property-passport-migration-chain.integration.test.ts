@@ -2371,7 +2371,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             },
           );
           assert.equal(inventoryUploadV2.status, 201,
-            "a changed inventory file must append one new immutable passport version");
+            "a changed inventory file must append one new immutable passport version: " + await inventoryUploadV2.clone().text());
           const inventoryV2 = await inventoryUploadV2.json() as {
             version: { id: string; version: number; status: string };
             importedRows: number;
