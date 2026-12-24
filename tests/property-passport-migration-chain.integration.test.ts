@@ -770,7 +770,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "history may identify drafts based on the latest passport snapshot without blocking export");
 
       const normalizedFacts = await passportStore.listNormalizedFacts(multiPhasePassportId, { limit: 20 });
-      assert.equal(normalizedFacts.total, 5);
+      assert.equal(normalizedFacts.total, 6);
       assert.deepEqual(new Set(normalizedFacts.facts.map(item => item.scope)),
         new Set(["COMPLEX", "BUILDING", "LOT"]));
       assert.ok(normalizedFacts.facts.every(item => item.version === 3),
@@ -778,7 +778,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal(normalizedFacts.facts.find(item => item.factKey === "building.elevators")?.normalizedValue, 2,
         "JSONB must preserve numeric normalized values");
       const historicalNormalizedFacts = await passportStore.listNormalizedFacts(multiPhasePassportId, { version: 2, limit: 20 });
-      assert.equal(historicalNormalizedFacts.total, 5);
+      assert.equal(historicalNormalizedFacts.total, 6);
       assert.ok(historicalNormalizedFacts.facts.every(item => item.version === 2),
         "an explicit historical query must read version 2 rather than silently returning the latest snapshot");
 
@@ -786,7 +786,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "SELECT fact_id, passport_version FROM property_passport_latest_facts WHERE passport_id=$1 ORDER BY fact_id",
         [multiPhasePassportId],
       );
-      assert.equal(latestView.rowCount, 5);
+      assert.equal(latestView.rowCount, 6);
       assert.ok(latestView.rows.every(row => Number(row.passport_version) === 3));
 
       const historicalApplicability = await pool.query<{ applicability_id: string; target_scope: string; target_subject_id: string }>(
