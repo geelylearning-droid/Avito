@@ -2152,6 +2152,41 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           }
           assert.ok(restartedReady, "Content Studio did not restart against the persisted database: " + restartedOutput);
 
+          // The durable batch itself, not only an individual edited listing, must
+          // remain readable after a real application-process restart.
+          const restartedBatchStatusResponse = await fetch(restartedUrl + "/api/property-passport/batch-draft/" + batchStart.batchId, {
+            cache: "no-store",
+          });
+          assert.equal(restartedBatchStatusResponse.status, 200);
+          const restartedBatchStatus = await restartedBatchStatusResponse.json() as {
+            passportVersion: number;
+            counts: { PENDING: number; RUNNING: number; GENERATED: number; BLOCKED: number; FAILED: number };
+          };
+          assert.equal(restartedBatchStatus.passportVersion, 10);
+          assert.deepEqual(restartedBatchStatus.counts, {
+            PENDING: 0, RUNNING: 0, GENERATED: 2, BLOCKED: 0, FAILED: 0,
+          }, "completed lot checkpoints must survive application-process restart");
+
+          const restartedBatchResultsResponse = await fetch(
+            restartedUrl + "/api/property-passport/batch-draft/" + batchStart.batchId + "/results?offset=0&limit=20",
+            { cache: "no-store" },
+          );
+          assert.equal(restartedBatchResultsResponse.status, 200);
+          const restartedBatchResults = await restartedBatchResultsResponse.json() as {
+            passportId: string;
+            passportVersion: number;
+            totalCount: number;
+            results: Array<{ lotId: string; status: string; variants: Array<{ id: string }> }>;
+          };
+          assert.equal(restartedBatchResults.passportId, multiPhasePassportId);
+          assert.equal(restartedBatchResults.passportVersion, 10);
+          assert.equal(restartedBatchResults.totalCount, 2);
+          assert.deepEqual(restartedBatchResults.results.map(item => item.lotId).sort(), [lotOneId, lotTwoId].sort());
+          for (const item of restartedBatchResults.results) {
+            assert.equal(item.status, "GENERATED");
+            assert.ok(item.variants.length > 0, "persisted batch results must retain generated draft IDs");
+          }
+
           const restartedHistoryResponse = await fetch(restartedUrl + "/api/objects/" + lotOneId + "/versions", {
             cache: "no-store",
           });
