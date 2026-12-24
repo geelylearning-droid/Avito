@@ -364,7 +364,7 @@ details>summary:focus-visible{border-radius:6px}
       <div id="passport-mapping-rows" class="cards"></div>
       <button class="primary" id="passport-map" type="button" style="margin-top:14px">Сохранить сопоставленные факты как кандидаты</button>
       <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
-      <details class="result" style="margin-top:18px;padding:18px" id="passport-lead-magnet-panel">
+      <details open class="result" style="margin-top:18px;padding:18px" id="passport-lead-magnet-panel">
         <summary style="cursor:pointer;font-weight:700">Основное предложение покупателю</summary>
         <p class="hint">Выберите основное предложение, которое вы действительно готовы предоставить покупателю. Это может быть презентация, видео, планировка, документ или другой подготовленный материал. Выбранное предложение попадёт в CTA объявления; генератор не заменяет его презентацией по умолчанию и не придумывает дополнительные услуги. Для квартиры более точный выбор перекрывает общий: предложение квартиры важнее предложения корпуса, а корпуса — предложения ЖК. Если на одном уровне выбрано несколько материалов, система не угадывает, какой использовать. Без выбранного материала черновик можно создавать, редактировать и экспортировать, но он не будет READY. Нажимая кнопку ниже, вы также подтверждаете, что вправе передавать этот материал покупателям и действительно готовы его предоставить. Система отметит права и предложение как подтверждённые.</p>
         <div class="field"><label for="passport-lead-magnet-kind">Тип материала</label><select id="passport-lead-magnet-kind"><option value="PRESENTATION">Презентация</option><option value="VIDEO">Видео</option><option value="UNIT_PLAN">Планировка квартиры</option><option value="MASTER_PLAN">Генплан</option><option value="DOCUMENT">Документ / расчёт</option><option value="OTHER">Другой материал</option></select></div>
@@ -375,13 +375,16 @@ details>summary:focus-visible{border-radius:6px}
         <button class="copy" id="passport-lead-magnet-save" type="button" disabled>Подтвердить права и выбрать предложение</button>
         <p class="hint" id="passport-lead-magnet-status" aria-live="polite">Откройте паспорт, чтобы выбрать артефакт.</p>
       </details>
-      <section class="result" style="margin-top:18px;padding:18px" id="passport-marketing-profile">
+      <details class="result" id="passport-marketing-profile-details" style="margin-top:18px;padding:14px 18px"><summary style="cursor:pointer;font-weight:700">Дополнительно: маркетинговый профиль ЖК</summary>
+<section class="result" style="margin-top:12px;padding:18px" id="passport-marketing-profile">
         <div class="results-head"><h3>Маркетинговый профиль ЖК</h3><button class="copy" type="button" id="passport-marketing-profile-refresh">Обновить профиль</button></div>
         <p class="hint">Характеристики, практические преимущества и гипотезы позиционирования показаны отдельно. Гипотезы не являются доказанным превосходством над конкурентами.</p>
         <p class="hint" id="passport-marketing-profile-status" aria-live="polite">Откройте паспорт, чтобы построить профиль.</p>
         <div id="passport-marketing-profile-content"></div>
       </section>
-      <div class="result" style="margin-top:18px" id="passport-fact-registry">
+            </details>
+<details class="result" id="passport-fact-registry-details" style="margin-top:12px;padding:14px 18px"><summary style="cursor:pointer;font-weight:700">Дополнительно: реестр фактов и источников</summary>
+<div class="result" style="margin-top:12px" id="passport-fact-registry">
         <div class="results-head"><h3>Реестр фактов и доказательств</h3><button class="copy" type="button" id="passport-facts-refresh">Обновить</button></div>
         <p class="hint">Реестр показывает факты выбранной версии паспорта. По умолчанию открывается последняя версия; исторические версии доступны только для чтения. Статус кандидата не означает подтверждение.</p>
         <div class="twocol">
@@ -404,7 +407,8 @@ details>summary:focus-visible{border-radius:6px}
         <p class="hint" id="passport-facts-meta" aria-live="polite">Реестр ещё не загружен.</p>
         <div id="passport-facts-list" class="facts"></div>
       </div>
-      <details class="result" id="passport-applicability-tools" style="margin-top:18px;padding:18px">
+            </details>
+<details class="result" id="passport-applicability-tools" style="margin-top:18px;padding:18px">
         <summary style="cursor:pointer;font-weight:700">Применимость фактов — только если сведения ЖК или корпуса относятся к выбранной квартире</summary>
         <p class="hint">Явно укажите, на какие конкретные корпуса или квартиры распространяется подтверждённый факт. Связи можно отозвать; старые версии сохраняются.</p>
         <label for="passport-app-fact">Исходный факт</label><select id="passport-app-fact" class="field"></select><div class="photo-card" id="passport-app-fact-evidence" aria-live="polite"></div>
