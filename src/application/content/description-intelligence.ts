@@ -12,7 +12,7 @@ import {
 } from "./semantic-intelligence.js";
 
 export interface ReadyLeadMagnet {
-  kind: "PRESENTATION" | "PAYMENT_CALCULATION" | "VIDEO" | "FLOOR_PLAN" | "NEIGHBORHOOD_GUIDE" | "OTHER";
+  kind: "PRESENTATION" | "PAYMENT_CALCULATION" | "VIDEO" | "FLOOR_PLAN" | "NEIGHBORHOOD_GUIDE" | "COMPARISON" | "OTHER";
   title: string;
   ready: boolean;
   approved: boolean;
