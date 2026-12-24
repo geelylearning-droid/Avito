@@ -69,12 +69,12 @@ test("an unavailable owner-selected asset never falls back to another attached o
       ],
     },
   } as unknown as PropertyPassportVersion;
-  const selected = ownerSelectedLeadMagnetsFromPassportVersion(version, "lot-1", at);
-  assert.equal(selected.length, 1, "the owner-selected offer must still reach copy generation");
-  assert.equal(selected[0]?.title, "Выбранный владельцем видеообзор");
-  assert.equal(selected[0]?.ready, false);
-  assert.equal(selected[0]?.approved, false);
-  assert.equal(selected[0]?.deliverable, false);
+  const selectedOffer = ownerSelectedLeadMagnetsFromPassportVersion(version, "lot-1", at);
+  assert.equal(selectedOffer.length, 1, "the owner-selected offer must still reach copy generation");
+  assert.equal(selectedOffer[0]?.title, "Выбранный владельцем видеообзор");
+  assert.equal(selectedOffer[0]?.ready, false);
+  assert.equal(selectedOffer[0]?.approved, false);
+  assert.equal(selectedOffer[0]?.deliverable, false);
 });
 
 test("an explicitly selected asset without an owner-provided title is not fabricated into an offer", () => {
