@@ -9,6 +9,11 @@ export interface AvitoAutoloadSnapshotSummary {
     feedName:string|null;url:string|null;messages:Array<{code:number;title:string;description:string;type:string;updatedAt:string}>}>;
 }
 
+/**
+ * Persist only the normalized allow-listed fields.
+ * Raw Avito payloads and feed/item URLs may contain private feed credentials;
+ * they must never enter durable storage, even if a future API parser changes.
+ */
 export class PostgresAvitoAutoloadSnapshotStore {
   constructor(private readonly pool:Pick<Pool,"connect"|"query">) {}
 
@@ -28,15 +33,15 @@ export class PostgresAvitoAutoloadSnapshotStore {
       await client.query("BEGIN");
       const inserted=await client.query<{id:string}>(`INSERT INTO avito_autoload_upload_snapshots
         (account_id,upload_id,status,source,started_at,captured_at,stats,events,raw_payload)
-        VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb) RETURNING id`,
+        VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,'{}'::jsonb) RETURNING id`,
         [input.accountId,input.upload.uploadId,input.upload.status,input.upload.source,input.upload.startedAt,capturedAt,
-          JSON.stringify(input.upload.stats),JSON.stringify(input.upload.events),JSON.stringify(input.upload.raw)]);
+          JSON.stringify(input.upload.stats),JSON.stringify(input.upload.events)]);
       const snapshotId=inserted.rows[0]?.id;
       if(!snapshotId) throw new Error("Autoload snapshot insert did not return an ID");
       if(input.items.length){
         const payload=input.items.map(item=>({ad_id:item.adId,avito_id:item.avitoId,avito_status:item.avitoStatus,
-          section_slug:item.section.slug,section_title:item.section.title,feed_name:item.feedName,item_url:item.url,
-          messages:item.messages,raw_payload:item.raw}));
+          section_slug:item.section.slug,section_title:item.section.title,feed_name:item.feedName,item_url:null,
+          messages:item.messages,raw_payload:{}}));
         await client.query(`INSERT INTO avito_autoload_upload_items
           (snapshot_id,ad_id,avito_id,avito_status,section_slug,section_title,feed_name,item_url,messages,raw_payload)
           SELECT $1::uuid,item.ad_id,item.avito_id,item.avito_status,item.section_slug,item.section_title,
@@ -58,13 +63,13 @@ export class PostgresAvitoAutoloadSnapshotStore {
     const result=await this.pool.query(`SELECT id,account_id,upload_id,status,source,started_at,captured_at,events
       FROM avito_autoload_upload_snapshots WHERE account_id=$1 ORDER BY captured_at DESC,id DESC LIMIT 1`,[accountId]);
     const row=result.rows[0]; if(!row)return null;
-    const itemResult=await this.pool.query(`SELECT ad_id,avito_id,avito_status,section_slug,section_title,feed_name,item_url,messages
+    const itemResult=await this.pool.query(`SELECT ad_id,avito_id,avito_status,section_slug,section_title,feed_name,messages
       FROM avito_autoload_upload_items WHERE snapshot_id=$1::uuid ORDER BY ad_id ASC`,[String(row.id)]);
     const items=itemResult.rows.map(item=>({
       adId:String(item.ad_id),avitoId:item.avito_id==null?null:Number(item.avito_id),
       avitoStatus:item.avito_status==null?null:String(item.avito_status),
       section:{slug:String(item.section_slug),title:String(item.section_title)},
-      feedName:item.feed_name==null?null:String(item.feed_name),url:item.item_url==null?null:String(item.item_url),
+      feedName:item.feed_name==null?null:String(item.feed_name),url:null,
       messages:Array.isArray(item.messages)?item.messages as AvitoAutoloadSnapshotSummary["items"][number]["messages"]:[]
     }));
     const sections:Record<string,number>={}; for(const item of items)sections[item.section.slug]=(sections[item.section.slug]??0)+1;

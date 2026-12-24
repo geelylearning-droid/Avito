@@ -2,16 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {PostgresAvitoAutoloadSnapshotStore} from "../src/infrastructure/db/postgres-avito-autoload-snapshot-store.js";
 import type {AvitoAutoloadItem,AvitoAutoloadUpload} from "../src/integrations/avito/read-only-api.js";
+const secretUrl="https://example.test/private-token.xml?access_token=secret";
 const upload:AvitoAutoloadUpload={uploadId:12345,stats:{count:1,slug:"sections_stats",title:"Processed",sections:[]},
- events:[{code:600,type:"warning",description:"Warning"}],feedUrls:[{name:"feed",url:"https://example.test/private-token.xml"}],
- source:"OpenAPI",startedAt:"2026-12-24T08:00:00Z",status:"success_warning",raw:{feed_url:"https://example.test/private-token.xml"}};
+ events:[{code:600,type:"warning",description:"Warning"}],feedUrls:[{name:"feed",url:secretUrl}],
+ source:"OpenAPI",startedAt:"2026-12-24T08:00:00Z",status:"success_warning",raw:{feed_url:secretUrl,access_token:"secret"}};
 const item:AvitoAutoloadItem={adId:"passport-1:lot-101",avitoId:null,avitoStatus:null,
  section:{slug:"error_params",title:"Ошибки параметров"},messages:[{code:4012,title:"Нет цены",description:"Поле price обязательно",type:"error",updatedAt:"2026-12-24T08:01:00Z"}],
- avitoDateEnd:null,feedName:"feed",url:null,raw:{ad_id:"passport-1:lot-101"}};
+ avitoDateEnd:null,feedName:"feed",url:secretUrl,raw:{ad_id:"passport-1:lot-101",url:secretUrl,authorization:"Bearer secret"}};
 
-test("Autoload snapshot and item diagnostics persist atomically as immutable history",async()=>{
- const calls:Array<{sql:string;params:unknown[]}>=[];
- let released=false;
+test("Autoload snapshot persists only normalized allow-listed diagnostics",async()=>{
+ const calls:Array<{sql:string;params:unknown[]}>=[];let released=false;
  const store=new PostgresAvitoAutoloadSnapshotStore({
   async query(sql:string,params:unknown[]=[]){calls.push({sql,params});return {rows:[]};},
   async connect(){return {async query(sql:string,params:unknown[]=[]){calls.push({sql,params});
@@ -21,8 +21,12 @@ test("Autoload snapshot and item diagnostics persist atomically as immutable his
  const result=await store.recordSnapshot({accountId:77,upload,items:[item],capturedAt:"2026-12-24T08:02:00Z"});
  assert.deepEqual(result,{snapshotId:"11111111-1111-4111-8111-111111111111",itemsSaved:1});
  assert.equal(calls[0]?.sql,"BEGIN");assert.match(calls[1]!.sql,/INSERT INTO avito_autoload_upload_snapshots/);
- assert.match(calls[2]!.sql,/jsonb_to_recordset/);assert.equal(calls.at(-1)?.sql,"COMMIT");assert.equal(released,true);
- assert.match(String(calls[1]!.params[8]),/private-token/);
+ assert.equal(calls[1]!.params.length,8);
+ assert.match(calls[2]!.sql,/'{}'::jsonb/);
+ const persisted=JSON.stringify(calls.map(x=>x.params));
+ assert.equal(persisted.includes("private-token"),false);assert.equal(persisted.includes("access_token"),false);
+ assert.equal(persisted.includes("authorization"),false);assert.equal(persisted.includes("secret"),false);
+ assert.equal(calls.at(-1)?.sql,"COMMIT");assert.equal(released,true);
 });
 
 test("Autoload snapshot rolls back if item persistence fails",async()=>{
@@ -36,16 +40,17 @@ test("Autoload snapshot rolls back if item persistence fails",async()=>{
 });
 
 test("Autoload read model is account-scoped and does not expose raw feed credentials",async()=>{
- const calls:Array<{sql:string;params:unknown[]}>=[];
+ const calls:Array<{sql:string;params:unknown[]}>=[];let itemQuery="";
  const store=new PostgresAvitoAutoloadSnapshotStore({async connect(){throw new Error("not used");},
   async query(sql:string,params:unknown[]=[]){calls.push({sql,params});
    if(sql.includes("FROM avito_autoload_upload_snapshots"))return {rows:[{id:"11111111-1111-4111-8111-111111111111",account_id:"77",upload_id:"12345",
     status:"success_warning",source:"OpenAPI",started_at:"2026-12-24T08:00:00Z",captured_at:"2026-12-24T08:02:00Z",events:upload.events}]};
-   if(sql.includes("FROM avito_autoload_upload_items"))return {rows:[{ad_id:item.adId,avito_id:null,avito_status:null,section_slug:item.section.slug,
-    section_title:item.section.title,feed_name:"feed",item_url:null,messages:item.messages}]};throw new Error("unexpected query");}
+   if(sql.includes("FROM avito_autoload_upload_items")){itemQuery=sql;return {rows:[{ad_id:item.adId,avito_id:null,avito_status:null,section_slug:item.section.slug,
+    section_title:item.section.title,feed_name:"feed",item_url:secretUrl,messages:item.messages}]};}throw new Error("unexpected query");}
  } as never);
  const result=await store.getLatest(77);assert.equal(calls[0]?.params[0],77);assert.equal(result?.totalItems,1);
  assert.deepEqual(result?.sections,{error_params:1});assert.equal(result?.items[0]?.messages[0]?.code,4012);
+ assert.equal(result?.items[0]?.url,null);assert.doesNotMatch(itemQuery,/item_url/);
  assert.equal(JSON.stringify(result).includes("private-token"),false);
 });
 
