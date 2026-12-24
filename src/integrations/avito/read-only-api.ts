@@ -375,7 +375,7 @@ export class AvitoReadOnlyApi implements InventorySource {
     } catch {
       throw new AvitoIntegrationError("Invalid Avito Autoload JSON catalog URL", "CONTRACT");
     }
-    const pathMatch = /^\\/autoload\\/v1\\/user-docs\\/node\\/([^/]+)\\/field\\/([A-Za-z0-9_-]+)\\/values-json$/.exec(url.pathname);
+    const pathMatch = /^\/autoload\/v1\/user-docs\/node\/([^/]+)\/field\/([A-Za-z0-9_-]+)\/values-json$/.exec(url.pathname);
     if (url.protocol !== "https:" || base.protocol !== "https:" || url.origin !== base.origin ||
         url.username || url.password || url.search || url.hash || !pathMatch) {
       throw new AvitoIntegrationError("Avito Autoload JSON catalog URL is outside the allowed endpoint", "CONTRACT");
@@ -412,7 +412,7 @@ export class AvitoReadOnlyApi implements InventorySource {
         throw new AvitoIntegrationError("Avito Autoload catalog read failed with HTTP " + response.status, "HTTP", response.status);
       }
       const contentType = response.headers.get("content-type") ?? "";
-      if (!/^application\\/(?:[a-z0-9.+-]+\\+)?json(?:\\s*;|$)/i.test(contentType)) {
+      if (!/^application\/(?:[a-z0-9.+-]+\+)?json(?:\s*;|$)/i.test(contentType)) {
         throw new AvitoIntegrationError("Avito Autoload catalog response is not JSON", "CONTRACT");
       }
       const declaredLength = Number(response.headers.get("content-length") ?? "");
