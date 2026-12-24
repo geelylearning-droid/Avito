@@ -281,10 +281,10 @@ details>summary:focus-visible{border-radius:6px}
   <p class="hint" style="margin:0 0 12px">Сбор с сайта застройщика, ручное добавление фактов и профиль покупателя — дополнительные инструменты. Основной путь состоит из пяти понятных этапов.</p>
   <nav aria-label="Этапы подготовки объявления" style="display:flex;flex-wrap:wrap;gap:8px">
     <a class="copy" href="#passport-workspace">1. Паспорт ЖК</a>
-    <a class="copy" href="#passport-fact-registry">2. Факты</a>
+    <a class="copy" href="#passport-fact-registry-details">2. Факты и источники</a>
     <a class="copy" href="#passport-copy-generation">3. Квартира и объявление</a>
     <a class="copy" href="#passport-copy-results">4. Редактура и экспорт</a>
-    <a class="copy" href="#passport-version-history">5. История версий и экспорт</a>
+    <a class="copy" href="#passport-version-history">5. История версий</a>
   </nav>
 </section>
 
