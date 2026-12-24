@@ -201,7 +201,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <a class="copy" href="#passport-workspace">1. Паспорт ЖК</a>
     <a class="copy" href="#passport-fact-registry">2. Факты</a>
     <a class="copy" href="#passport-copy-generation">3. Квартира и объявление</a>
-    <a class="copy" href="#passport-copy-results">4. Проверка и результат</a>
+    <a class="copy" href="#passport-copy-results">4. Редактура и экспорт</a>
   </nav>
 </section>
 
@@ -365,9 +365,12 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
             <p class="hint">Слова покупателя, реальные действия, выводы менеджера и гипотезы хранятся раздельно. Не записывайте лишние персональные или финансовые данные.</p>
           </details>
         </details>
-        <button class="copy" id="passport-copy-generate" type="button" disabled>Создать основной черновик</button>
-        <button class="copy" id="passport-copy-generate-batch" type="button" disabled style="width:100%;margin-top:8px">Сгенерировать объявления для всех квартир</button>
-        <p class="hint">Выбранная стадия строительства применяется ко всем квартирам партии. Перед запуском убедитесь, что она верна для каждого корпуса.</p>
+        <button class="primary" id="passport-copy-generate" type="button" disabled>Создать объявление для выбранной квартиры</button>
+        <details class="result batch-generation" style="margin-top:12px;padding:14px 18px">
+          <summary style="cursor:pointer;font-weight:700">Массовая генерация — все квартиры паспорта</summary>
+          <p class="hint">Используйте этот режим, когда нужно подготовить объявления сразу для всех квартир паспорта. Выбранная стадия строительства применяется ко всей партии — перед запуском убедитесь, что она верна для каждого корпуса.</p>
+          <button class="copy" id="passport-copy-generate-batch" type="button" disabled style="width:100%;margin-top:8px">Создать объявления для всех квартир</button>
+        </details>
         <p class="hint" id="passport-copy-status" aria-live="polite">Система подготовит основной черновик и сохранит дополнительные редакционные варианты для внутренней оценки. Сравнивать их или выбирать победителя не нужно.</p>
         <div id="passport-copy-results" class="facts"></div>
       </div>
