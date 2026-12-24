@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/passport-research-engine-v2
+      - test/metropol-real-source-intake
   workflow_dispatch:
 
 permissions:
