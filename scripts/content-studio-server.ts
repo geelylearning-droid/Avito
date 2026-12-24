@@ -3616,6 +3616,29 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && req.url === "/api/avito/autoload/catalog-diagnostic") {
+      const contentType = req.headers["content-type"] ?? "";
+      if (!/^application\\/json(?:\\s*;|\\s*$)/i.test(contentType)) {
+        sendJson(res,415,{status:"ERROR",error:"Ожидается Content-Type: application/json"});
+        return;
+      }
+      const requestHost = req.headers.host;
+      const origin = req.headers.origin;
+      if (typeof origin === "string") {
+        try {
+          if (new URL(origin).host !== requestHost) {
+            sendJson(res,403,{status:"ERROR",error:"Cross-origin request rejected"});
+            return;
+          }
+        } catch {
+          sendJson(res,403,{status:"ERROR",error:"Invalid request origin"});
+          return;
+        }
+      }
+      const fetchSite = req.headers["sec-fetch-site"];
+      if (typeof fetchSite === "string" && fetchSite !== "same-origin" && fetchSite !== "none") {
+        sendJson(res,403,{status:"ERROR",error:"Cross-site request rejected"});
+        return;
+      }
       const raw=await readBody(req,5_000);
       if (!isObject(raw)||!Array.isArray(raw.categoryPath)||raw.categoryPath.length<1||raw.categoryPath.length>10||
           raw.categoryPath.some((part:unknown)=>typeof part!=="string"||!part.trim()||part.length>120)) {
