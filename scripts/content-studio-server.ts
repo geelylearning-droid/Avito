@@ -3617,7 +3617,7 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "POST" && req.url === "/api/avito/autoload/catalog-diagnostic") {
       const contentType = req.headers["content-type"] ?? "";
-      if (!/^application\\/json(?:\\s*;|\\s*$)/i.test(contentType)) {
+      if (!/^application\/json(?:\s*;|\s*$)/i.test(contentType)) {
         sendJson(res,415,{status:"ERROR",error:"Ожидается Content-Type: application/json"});
         return;
       }
