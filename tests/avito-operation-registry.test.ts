@@ -46,3 +46,24 @@ test("Avito Autoload category documentation endpoints are read-only and executab
   assert.equal(AVITO_OPERATIONS.autoloadCategoryTree.path, "/autoload/v1/user-docs/tree");
   assert.equal(AVITO_OPERATIONS.autoloadCategoryFields.path, "/autoload/v1/user-docs/node/{node_slug}/fields");
 });
+
+
+test("Autoload v4 status reads remain fail-closed until authorized-account acceptance", () => {
+  for (const operation of [
+    AVITO_OPERATIONS.autoloadUploads,
+    AVITO_OPERATIONS.autoloadCurrent,
+    AVITO_OPERATIONS.autoloadCurrentItems,
+    AVITO_OPERATIONS.autoloadLastSuccessful,
+    AVITO_OPERATIONS.autoloadLastSuccessfulItems,
+  ]) {
+    assert.equal(operation.mutation, false);
+    assert.equal(operation.financial, false);
+    assert.equal(operation.executable, false);
+    assert.throws(() => requireExecutableOperation(operation), /not executable/);
+  }
+  assert.equal(AVITO_OPERATIONS.autoloadUploads.path, "/autoload/v4/uploads");
+  assert.equal(AVITO_OPERATIONS.autoloadCurrent.path, "/autoload/v4/uploads/current");
+  assert.equal(AVITO_OPERATIONS.autoloadCurrentItems.path, "/autoload/v4/uploads/current/items");
+  assert.equal(AVITO_OPERATIONS.autoloadLastSuccessful.path, "/autoload/v4/uploads/last_successful");
+  assert.equal(AVITO_OPERATIONS.autoloadLastSuccessfulItems.path, "/autoload/v4/uploads/last_successful/items");
+});
