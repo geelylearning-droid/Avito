@@ -1918,7 +1918,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.ok(["FACT_FIRST", "LIFESTYLE", "INVESTMENT"].includes(reReviewSource.angle));
 
         const reReviewEditedDescription =
-          "Квартира по утверждённому паспорту. Напишите в чат, чтобы получить подробную презентацию ЖК: Планировки, инфраструктура и условия покупки.";
+          "Квартира по утверждённому паспорту. Напишите в чат, чтобы получить материал «Подробная презентация ЖК» — планировки, инфраструктура и условия покупки.";
         const reReviewEditResponse = await fetch(studioUrl + "/api/property-passport/review-edit", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
