@@ -2398,7 +2398,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             },
           );
           assert.equal(inventoryApprovalResponse.status, 201,
-            "the imported DRAFT passport must be approved through the real version-bound HTTP route");
+            "the imported DRAFT passport must be approved through the real version-bound HTTP route: " + await inventoryApprovalResponse.clone().text());
           const inventoryApproval = await inventoryApprovalResponse.json() as {
             version: { version: number; status: string };
           };
