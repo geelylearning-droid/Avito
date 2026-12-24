@@ -678,7 +678,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       evidence.push({
         id: "evidence-price-lot-two",
         sourceId: inventorySourceId,
-        locatorKind: "TEXT_EXCERPT",
+        locatorKind: "MANUAL_CONFIRMATION",
         locator: "inventory/lot/2-202/price",
         excerpt: "Synthetic authorized inventory confirms lot 2-202 price: 8,700,000 RUB.",
       });
@@ -2382,7 +2382,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           const inventoryCsvV2 = [
             "building;unit;property_type;rooms;area;floor;floors_total;price;availability",
             "Корпус 1;1-101;Квартира;1;;4;12;8500000;",
-            "Корпус 2;2-202;Квартира;1;44,1;5;12;;",
+            "Корпус 2;2-202;Квартира;2;;5;12;;",
           ].join("\n");
           const inventoryBytesV2 = Buffer.from(inventoryCsvV2, "utf8");
           const inventoryUploadV2 = await fetch(
