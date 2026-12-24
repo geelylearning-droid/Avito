@@ -88,6 +88,7 @@ import { loadAvitoConversationCryptoConfig } from "../src/application/ingestion/
 import { readAvitoConversationPage } from "../src/application/ingestion/avito-conversation-query.js";
 import { PostgresAvitoConversationStore } from "../src/infrastructure/db/postgres-avito-conversation-store.js";
 import { PostgresAvitoReadSyncStatusStore } from "../src/infrastructure/db/postgres-avito-read-sync-status-store.js";
+import { PostgresAvitoAutoloadSnapshotStore } from "../src/infrastructure/db/postgres-avito-autoload-snapshot-store.js";
 import { handleAvitoWebhookIngress, type AvitoWebhookIngressConfig } from "../src/integrations/avito/webhook-ingress.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
@@ -109,6 +110,7 @@ let avitoWebhookIngressConfig: AvitoWebhookIngressConfig | undefined;
 const avitoWebhookInboxStore = pool ? new PostgresAvitoWebhookInboxStore(pool) : undefined;
 const avitoConversationStore = pool ? new PostgresAvitoConversationStore(pool) : undefined;
 const avitoReadSyncStatusStore = pool ? new PostgresAvitoReadSyncStatusStore(pool) : undefined;
+const avitoAutoloadSnapshotStore = pool ? new PostgresAvitoAutoloadSnapshotStore(pool) : undefined;
 if (avitoWebhookSecret) {
   const crypto = loadAvitoConversationCryptoConfig(process.env);
   if (!pool || !avitoWebhookInboxStore) {
@@ -384,6 +386,14 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
   <div class="photo-upload"><button class="copy" id="avito-read-sync-refresh" type="button">Обновить статус</button><span id="avito-read-sync-updated" class="muted" aria-live="polite">Статус ещё не загружен.</span></div>
   <div id="avito-read-sync-output" class="analytics-grid" style="margin-bottom:0" aria-live="polite"></div>
   <p id="avito-read-sync-error" class="analytics-error" role="alert"></p>
+</section>
+<section class="photo-panel" id="avito-autoload-status-panel" style="margin:0 0 16px">
+  <h2>Авито Автозагрузка · результаты обработки</h2>
+  <p>Показываем только сохранённый снимок последней загрузки и диагностику по каждому объявлению. Этот блок не запускает загрузку и не раскрывает приватный URL фида.</p>
+  <div class="photo-upload"><button class="copy" id="avito-autoload-status-refresh" type="button">Обновить сохранённый статус</button><span id="avito-autoload-status-updated" class="muted" aria-live="polite">Статус ещё не загружен.</span></div>
+  <div id="avito-autoload-status-summary" class="analytics-grid" style="margin-bottom:0" aria-live="polite"></div>
+  <div id="avito-autoload-status-items" style="margin-top:12px"></div>
+  <p id="avito-autoload-status-error" class="analytics-error" role="alert"></p>
 </section>
   <details class="analytics-panel">
     <summary>Аналитика объявлений — сравнение сопоставимых объектов</summary>
@@ -2221,6 +2231,35 @@ if(avitoReadSyncRefresh){
  };
  avitoReadSyncRefresh.addEventListener("click",refresh);
 }
+const avitoAutoloadStatusRefresh=document.getElementById("avito-autoload-status-refresh");
+if(avitoAutoloadStatusRefresh){
+ const summary=document.getElementById("avito-autoload-status-summary"),items=document.getElementById("avito-autoload-status-items");
+ const updated=document.getElementById("avito-autoload-status-updated"),error=document.getElementById("avito-autoload-status-error");
+ const safe=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+ const labels={processing:"Обрабатывается",success:"Успешно",success_warning:"Завершено с предупреждениями",error:"Ошибка"};
+ const refresh=async()=>{
+  avitoAutoloadStatusRefresh.disabled=true;error.textContent="";updated.textContent="Читаем сохранённый снимок…";
+  try{
+   const response=await fetch("/api/avito/autoload/status",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin"});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить статус.");
+   const snapshot=data.snapshot;
+   if(!snapshot){summary.innerHTML='<article class="analytics-kpi"><strong>Нет сохранённых данных</strong><span>История появится после подключения разрешённого чтения Autoload.</span></article>';items.innerHTML="";updated.textContent="Снимков пока нет.";return;}
+   const sectionCount=Object.entries(snapshot.sections||{}).map(([key,value])=>safe(key)+": "+Number(value).toLocaleString("ru-RU")).join(" · ")||"Нет данных по объявлениям";
+   const cards=[["Загрузка",labels[snapshot.status]||"Неизвестный статус"],["Объявлений",Number(snapshot.totalItems).toLocaleString("ru-RU")],["ID загрузки",safe(snapshot.uploadId)],["Получено",safe(new Date(snapshot.capturedAt).toLocaleString("ru-RU"))]];
+   summary.innerHTML=cards.map(([title,value])=>'<article class="analytics-kpi"><strong style="font-size:15px">'+title+'</strong><span>'+value+'</span></article>').join("");
+   const events=(snapshot.events||[]).map(event=>'<li>'+safe(event.type)+' · '+safe(event.code)+': '+safe(event.description)+'</li>').join("");
+   const rows=(snapshot.items||[]).map(item=>{
+    const messages=(item.messages||[]).map(message=>'<li><strong>'+safe(message.type)+' '+safe(message.code)+': '+safe(message.title)+'</strong><br>'+safe(message.description)+'</li>').join("");
+    return '<article class="analytics-listing"><div class="analytics-listing-head"><strong>'+safe(item.adId)+'</strong><span>'+safe(item.section.title)+'</span></div><p>Avito ID: '+safe(item.avitoId??"ещё не присвоен")+' · Статус: '+safe(item.avitoStatus??"нет")+'</p>'+(messages?'<ul>'+messages+'</ul>':'<small>Сообщений об ошибках нет.</small>')+'</article>';
+   }).join("");
+   summary.innerHTML+='<article class="analytics-kpi" style="grid-column:1/-1"><strong style="font-size:13px">Разбивка по разделам</strong><span>'+sectionCount+'</span></article>';
+   items.innerHTML=(events?'<div class="analytics-note"><strong>События загрузки</strong><ul>'+events+'</ul></div>':"")+(rows||'<p class="hint">В сохранённом снимке нет данных по отдельным объявлениям.</p>');
+   updated.textContent="Последний сохранённый снимок. Обновлено в интерфейсе: "+new Date().toLocaleString("ru-RU");
+  }catch(e){summary.innerHTML="";items.innerHTML="";updated.textContent="Состояние не загружено.";error.textContent=e instanceof Error?e.message:"Ошибка чтения сохранённого статуса.";}
+  finally{avitoAutoloadStatusRefresh.disabled=false;}
+ };
+ avitoAutoloadStatusRefresh.addEventListener("click",refresh);
+}
 const analyticsForm=document.getElementById("listing-analytics-form");
 if(analyticsForm){
  const analyticsStatus=document.getElementById("analytics-status");
@@ -2988,6 +3027,17 @@ const server = createServer(async (req, res) => {
       } catch {
         sendJson(res, 503, { error: "Не удалось прочитать историю синхронизации Avito. Проверьте применённые миграции и доступность БД." });
       }
+      return;
+    }
+
+    const avitoAutoloadStatusUrl = new URL(req.url ?? "/", "http://content-studio.local");
+    if (req.method === "GET" && avitoAutoloadStatusUrl.pathname === "/api/avito/autoload/status") {
+      if (!avitoAutoloadSnapshotStore) { sendJson(res,503,{error:"Для истории Autoload настройте DATABASE_URL и примените миграцию 0073."}); return; }
+      const accountValue=process.env.AVITO_USER_ID?.trim()||process.env.AVITO_PROFILE_ID?.trim();
+      const accountId=Number(accountValue);
+      if(!accountValue||!Number.isSafeInteger(accountId)||accountId<=0){sendJson(res,503,{error:"Для истории Autoload настройте AVITO_USER_ID или AVITO_PROFILE_ID."});return;}
+      try { sendJson(res,200,{snapshot:await avitoAutoloadSnapshotStore.getLatest(accountId)}); }
+      catch { sendJson(res,503,{error:"Не удалось прочитать сохранённую историю Autoload."}); }
       return;
     }
 
