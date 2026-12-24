@@ -182,6 +182,13 @@ function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
   if (fact.key === "floor" || fact.key === "floorsTotal") {
     return new RegExp("(?:^|\\s)" + value.replace(".", "\\.") + "\\s*(?:этаж\\w*|/)", "i").test(body);
   }
+  const rawNumericValue = String(fact.value).trim().replace(/[\s\u00a0]/gu, "").replace(",", ".");
+  if (/^\d+(?:\.\d+)?$/u.test(rawNumericValue)) {
+    const expectedNumber = Number(rawNumericValue);
+    const textNumbers = [...text.replace(/[\s\u00a0]/gu, "").replace(/,/g, ".").matchAll(/(?<!\d)\d+(?:\.\d+)?(?!\d)/gu)]
+      .map(([number]) => Number(number));
+    return textNumbers.some((number) => number === expectedNumber);
+  }
   if (body.includes(value)) return true;
   const factTokens = tokens(value).map(stem);
   const bodyTokens = new Set(tokens(body).map(stem));
