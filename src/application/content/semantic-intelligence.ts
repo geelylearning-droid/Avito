@@ -175,12 +175,19 @@ function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
     const roomPattern = new RegExp("(?:^|\\s)" + count + "\\s*комнатн[а-я]*", "i");
     return roomPattern.test(body) || tokens(body).some((token) => ROOM_WORDS[token] === count);
   }
-  if (["areaM2", "kitchenAreaM2"].includes(fact.key)) {
+  if (["areaM2", "kitchenAreaM2", "bedroomAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2", "kitchenLivingAreaM2"].includes(fact.key)) {
     const number = value.replace(".", "\\.");
     return new RegExp("(?:^|\\s)" + number + "\\s*(?:м²|м2|кв м|квадратн\\w* метр\\w*)", "i").test(body);
   }
   if (fact.key === "floor" || fact.key === "floorsTotal") {
     return new RegExp("(?:^|\\s)" + value.replace(".", "\\.") + "\\s*(?:этаж\\w*|/)", "i").test(body);
+  }
+  const rawNumericValue = String(fact.value).trim().replace(/[\s\u00a0]/gu, "").replace(",", ".");
+  if (/^\d+(?:\.\d+)?$/u.test(rawNumericValue)) {
+    const expectedNumber = Number(rawNumericValue);
+    const textNumbers = [...text.replace(/[\s\u00a0]/gu, "").replace(/,/g, ".").matchAll(/(?<!\d)\d+(?:\.\d+)?(?!\d)/gu)]
+      .map(([number]) => Number(number));
+    return textNumbers.some((number) => number === expectedNumber);
   }
   if (body.includes(value)) return true;
   const factTokens = tokens(value).map(stem);

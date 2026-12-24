@@ -14,7 +14,7 @@ test("batch content version lookup handles 1,500 IDs with one ordered UUID-array
       capturedParams = params;
       return { rows: ids.map((id) => ({
         id, title: "Заголовок " + id, description: "Описание", compliance_status: "PASSED",
-        generator: { batchVariantRank: 0 }, claims: [],
+        generator: { batchVariantRank: 0, newBuildAcceptance: { status: "READY", hardBlockers: [] }, strategyMap: { primaryArgument: "семейный сценарий" } }, claims: [],
       })) };
     },
     async connect() { throw new Error("not used"); },
@@ -28,6 +28,9 @@ test("batch content version lookup handles 1,500 IDs with one ordered UUID-array
   assert.deepEqual(capturedParams?.[0], ids);
   assert.equal(versions[0]?.id, ids[0]);
   assert.equal(versions.at(-1)?.id, ids.at(-1));
+  assert.equal(versions[0]?.complianceStatus, "PASSED");
+  assert.deepEqual(versions[0]?.newBuildAcceptance, { status: "READY", hardBlockers: [] });
+  assert.deepEqual(versions[0]?.strategyMap, { primaryArgument: "семейный сценарий" });
 });
 
 test("batch lot content version IDs are ordered by explicit variant rank, not insert timestamp", async () => {
@@ -73,9 +76,14 @@ test("batch draft content and generated checkpoint commit in one lease-fenced tr
   const versions = ids.map((id, index) => ({
     id, propertyId: property.id, title: "Вариант " + index, description: "Описание варианта " + index,
     sellingPoints: [], claims: [], complianceStatus: "PASSED" as const,
-    generator: { batchLotIdempotencyKey: "passport:1:lot-1:PLANNED:context", angle: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"][index], batchVariantRank: index },
+    generator: {
+      batchLotIdempotencyKey: "passport:1:lot-1:PLANNED:context",
+      angle: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"][index],
+      batchVariantRank: index,
+      newBuildAcceptance: { status: index === 0 ? "READY" : "NOT_READY", hardBlockers: [] },
+    },
     createdAt: "2026-12-22T10:01:00.000Z",
-  })) as ContentVersion[];
+  })) as unknown as ContentVersion[];
 
   const persistedIds = await store.saveBatchDraftWithLease({
     property, versions, batchId: "batch-1", lotId: "lot-1",
@@ -91,6 +99,10 @@ test("batch draft content and generated checkpoint commit in one lease-fenced tr
   assert.ok(sql.findIndex((query) => query.includes("INSERT INTO content_versions")) > 1);
   assert.ok(sql.findIndex((query) => query.includes("UPDATE newbuild_batch_lot_checkpoints")) > 1);
   assert.equal(sql.at(-1), "COMMIT");
+  const contentInsert = calls.find((call) => call.sql.includes("INSERT INTO content_versions"));
+  const persistedGenerator = JSON.parse(String(contentInsert?.params?.[8])) as Record<string, unknown>;
+  assert.deepEqual(persistedGenerator.newBuildAcceptance, { status: "READY", hardBlockers: [] },
+    "the primary version's editorial acceptance must be committed with the content row before GENERATED checkpoint");
   const checkpoint = calls.find((call) => call.sql.includes("UPDATE newbuild_batch_lot_checkpoints"));
   assert.match(checkpoint?.sql ?? "", /status='GENERATED'/);
   assert.match(checkpoint?.sql ?? "", /lease_token=NULL/);
@@ -185,6 +197,101 @@ test("content studio saves manual edits as a new REVIEW version and preserves th
   assert.equal(nextGenerator.newBuildAcceptance, undefined, "a changed draft must not inherit automated acceptance");
   assert.match(calls[2]?.sql ?? "", /is_selected\)/, "the edited version must not silently become the selected version");
   assert.equal(calls.some(call => call.sql.includes("content_operator_reviews")), false, "the original version's append-only manager decision must remain attached only to the original ID");
+});
+
+test("content studio persists an automated editorial review and its publication acceptance on the exact version", async () => {
+  let capturedSql = "";
+  let capturedParams: unknown[] | undefined;
+  const db = {
+    async query(sql:string,params?:unknown[]) {
+      capturedSql=sql;
+      capturedParams=params;
+      return {rows:[{id:"version-1"}],rowCount:1};
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresContentStudioStore(db);
+  const saved = await store.recordAutomatedReview({
+    versionId:"version-1",
+    complianceStatus:"REVIEW",
+    automatedReview:{
+      verdict:"REVIEW",
+      reviewedAt:"2026-12-23T12:00:00.000Z",
+      issues:[{
+        code:"cta_missing",severity:"REVIEW",message:"Не найден конкретный CTA.",
+        reason:"Покупателю не предложен следующий шаг.",
+        suggestedAction:"Добавьте один конкретный CTA в чат.",
+        route:"COMPLIANCE",
+      }],
+    },
+    newBuildAcceptance:{
+      status:"NOT_READY",score:6,maximumScore:10,threshold:9,
+      hardBlockers:["mandatory_field_missing:availability"],managerQuestions:["Подтвердить наличие лота."],
+      criteria:[{key:"COMPLIANCE",score:1,maximumScore:2}],
+      checks:[{id:"L1_READY_LEAD_MAGNET",criterion:"LEAD_MAGNET",passed:false,evidence:[],failure:"Не подтверждён материал."}],
+    },
+  });
+  assert.equal(saved,true);
+  assert.match(capturedSql,/UPDATE content_versions/);
+  assert.match(capturedSql,/generator=COALESCE\(generator,'\{\}'::jsonb\) \|\| \$2::jsonb/);
+  assert.match(capturedSql,/compliance_status=\$3/);
+  const metadata=JSON.parse(String(capturedParams?.[1]));
+  assert.equal(metadata.automatedReview.verdict,"REVIEW");
+  assert.equal(metadata.automatedReview.issues[0].code,"cta_missing");
+  assert.equal(metadata.newBuildAcceptance.status,"NOT_READY");
+  assert.equal(metadata.newBuildAcceptance.criteria[0].key,"COMPLIANCE");
+  assert.equal(metadata.newBuildAcceptance.checks[0].id,"L1_READY_LEAD_MAGNET");
+  assert.equal(capturedParams?.[2],"REVIEW");
+});
+
+test("editing a batch draft atomically replaces its checkpoint reference with the REVIEW version", async () => {
+  const calls: Array<{sql:string;params?:unknown[]}> = [];
+  const client = {
+    async query(sql:string,params?:unknown[]) {
+      calls.push({sql,params});
+      if (sql.includes("SELECT * FROM content_versions")) return {rows:[{
+        id:"version-original",property_id:"property-id",listing_id:null,title:"Старый",description:"Старое описание",
+        audience:null,selling_points:[],claims:[],generator:{batchLotIdempotencyKey:"passport%3A1%3Alot%3APLANNED%3Ahash"},
+      }],rowCount:1};
+      if (sql.includes("UPDATE newbuild_batch_lot_checkpoints")) return {rows:[],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    release() {},
+  };
+  const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
+  const store = new PostgresContentStudioStore(db);
+  const newId = await store.updateVersion("version-original","Новый заголовок","Новое описание","passport%3A1%3Alot%3APLANNED%3Ahash");
+  assert.ok(newId);
+  const checkpoint = calls.find(call=>call.sql.includes("UPDATE newbuild_batch_lot_checkpoints"));
+  assert.ok(checkpoint, "batch checkpoint must be updated in the same database transaction");
+  assert.match(checkpoint?.sql ?? "",/jsonb_array_elements_text/);
+  assert.match(checkpoint?.sql ?? "",/content_version_ids @> jsonb_build_array/);
+  assert.deepEqual(checkpoint?.params,[
+    "passport%3A1%3Alot%3APLANNED%3Ahash","version-original",newId,
+  ]);
+  assert.equal(calls.at(-1)?.sql,"COMMIT");
+});
+
+test("batch edit rolls back the new version if its checkpoint reference cannot be replaced", async () => {
+  const calls: string[] = [];
+  const client = {
+    async query(sql:string) {
+      calls.push(sql);
+      if (sql.includes("SELECT * FROM content_versions")) return {rows:[{
+        id:"version-original",property_id:"property-id",generator:{batchLotIdempotencyKey:"lot-key"},
+      }],rowCount:1};
+      if (sql.includes("UPDATE newbuild_batch_lot_checkpoints")) return {rows:[],rowCount:0};
+      return {rows:[],rowCount:1};
+    },
+    release() {},
+  };
+  const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
+  const store = new PostgresContentStudioStore(db);
+  await assert.rejects(
+    store.updateVersion("version-original","Новый заголовок","Новое описание","lot-key"),
+    /original batch draft is no longer linked to a generation checkpoint/i,
+  );
+  assert.equal(calls.at(-1),"ROLLBACK");
 });
 
 test("content studio returns a saved object's version history", async () => {

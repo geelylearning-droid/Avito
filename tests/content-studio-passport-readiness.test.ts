@@ -72,7 +72,7 @@ test("passport copywriter preparation has one unambiguous module import", () => 
 
 test("saving an edited variant does not rerun or require automated acceptance", () => {
   const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
-  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/synthetic-demo")', routeStart);
+  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-version")', routeStart);
   const route = source.slice(routeStart, routeEnd);
   assert.ok(route.includes("contentStore.updateVersion"), "edited text must be saved as an immutable successor");
   assert.ok(!route.includes("createReviewedVariants"), "saving an edit must not run Copy Critic or New Build Acceptance");
@@ -123,7 +123,7 @@ test("passport workflow presents facts and applicability before generation and e
   assert.ok(factRegistry >= 0 && applicability > factRegistry, "fact review must precede optional applicability settings");
   assert.ok(applicability > factRegistry && generation > applicability, "applicability must be available before copy generation");
   assert.ok(source.includes('href="#passport-copy-results">4. Редактура и экспорт</a>'), "the primary workflow navigation must lead to the generated result and export area");
-  assert.ok(source.includes('href="#passport-version-history">5. История версий и экспорт</a>'), "the primary workflow navigation must describe content-version history accurately");
+  assert.ok(source.includes('href="#passport-version-history">5. История версий</a>'), "the primary workflow navigation must describe content-version history accurately");
   assert.ok(source.includes("Сбор с сайта застройщика, ручное добавление фактов и профиль покупателя — дополнительные инструменты"), "optional enrichment must not look like mandatory steps in the primary journey");
   assert.ok(source.includes('id="passport-version-history"'), "passport version history must have a stable navigation target");
   assert.ok(results > generation, "the review/export destination must be inside the generation result flow");
@@ -294,10 +294,10 @@ test("Avito export has no approval state and exposes separate characteristics co
   const acceptanceStart = source.indexOf("function passportRenderNewBuildAcceptance");
   const acceptanceEnd = source.indexOf("function passportRenderCopyVariant", acceptanceStart);
   const acceptanceRenderer = source.slice(acceptanceStart, acceptanceEnd);
-  assert.ok(acceptanceRenderer.includes("Редакторская оценка и что улучшить"));
+  assert.ok(acceptanceRenderer.includes("Редакторская готовность: "));
   assert.ok(acceptanceRenderer.includes("hasGuidance?"), "non-passing editorial guidance is expanded automatically");
   assert.ok(!acceptanceRenderer.includes("Блокирующие пробелы"));
-  assert.ok(!acceptanceRenderer.includes("report.status"));
+  assert.ok(acceptanceRenderer.includes("statusLabels[report.status]"), "editorial status is explicit and distinct from XML readiness");
 });
 
 

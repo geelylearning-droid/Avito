@@ -33,7 +33,7 @@ test("Avito MCP gateway initializes, discovers tools and reads fictional data th
   }
 });
 
-test("Avito MCP gateway refuses mutation tools locally, even if a caller circumvents TypeScript", async () => {
+test("Avito MCP gateway refuses money and Autoload publication mutations locally, even if a caller circumvents TypeScript", async () => {
   const sidecar = new AvitoMcpSidecar({
     command: process.execPath,
     args: [fixture],
@@ -42,10 +42,12 @@ test("Avito MCP gateway refuses mutation tools locally, even if a caller circumv
   try {
     await sidecar.start();
     await sidecar.listTools();
-    await assert.rejects(
-      sidecar.callReadTool("items_update_price" as never),
-      /not in the read-only allowlist/,
-    );
+    for (const tool of ["items_update_price", "autoload_create_or_update_profile_v2", "autoload_upload"]) {
+      await assert.rejects(
+        sidecar.callReadTool(tool as never),
+        /not in the read-only allowlist/,
+      );
+    }
   } finally {
     await sidecar.close();
   }

@@ -1,5 +1,83 @@
 # Roadmap — Content Studio MVP
 
+## Authoritative MVP execution plan — 2026-12-24
+
+> This is the current execution plan and supersedes older dated status/next-action statements below. Older sections are retained as implementation history; verify their SHAs and PR states before relying on them.
+
+### Product outcome
+
+Deliver one repeatable workflow that prepares **300–500 distinct apartment listings** with minimal manual work:
+
+`inventory CSV/XLSX → existing ЖК passport and exact lot facts → owner-approved passport snapshot → durable per-lot generation → per-lot quality/readiness → deterministic category-specific Avito XML → stable feed artifact → authorized Autoload → per-item reconciliation`.
+
+The ЖК passport and listing generation remain separate stages with a versioned handoff. The existing single-lot copywriter, editorial references, passport model, inventory importer and batch engine must be reused. Every listing must preserve apartment-level fact isolation and the owner's explicitly selected lead magnet with its exact title/value in one strong final CTA. Missing or ambiguous facts/offers must never be invented.
+
+### Live implementation checkpoint
+
+| PR | Role in the MVP chain | Verified state on 2026-12-24 |
+|---|---|---|
+| [#379](https://github.com/geelylearning-droid/Avito/pull/379) | CSV/XLSX inventory intake, existing passport/lot model, durable 1–500-lot generation, per-lot checkpoints/recovery, copywriting orchestration and owner-selected lead-magnet handoff | Draft/open; HEAD `a41afbebaece2c7c80e980b249132328591afaea`; CI [51406872233](https://github.com/geelylearning-droid/Avito/actions/runs/51406872233) and Security [51406872213](https://github.com/geelylearning-droid/Avito/actions/runs/51406872213) passed. CI jobs: typecheck/tests and repository sanity. Not merged/deployed. |
+| [#380](https://github.com/geelylearning-droid/Avito/pull/380) | Pinned read-only Avito MCP runtime, Autoload category/schema reads and fail-closed category-aware XML preview building, inventory/read-sync capability | Draft/open; HEAD `b65b5e1c50f49928e34936f9a823848d5278f575`; CI [51559950293](https://github.com/geelylearning-droid/Avito/actions/runs/51559950293) passed. Base is #379 integration branch. Not merged/deployed. |
+| [#392](https://github.com/geelylearning-droid/Avito/pull/392) | Batch-level read-only XML preview, per-lot readiness/compliance, category validation, durable batch recovery, passport-backed edit/re-review | Draft/open; HEAD `bc0222ceb41074f897c751bd6eea49e6f8e21bdf`; CI [51578916834](https://github.com/geelylearning-droid/Avito/actions/runs/51578916834) passed: **1,672 passed, 1 skipped, 0 failed**. In addition to CSV-to-preview acceptance, now covers real HTTP generation → immutable manual edit → explicit re-review against the exact approved passport, verifying owner-selected CTA title/value and persistence without mutating edited text. Base remains the earlier #380 SHA `b5468e2`; current #380 HEAD is `b65b5e1`, so reconcile the stacked base before any integration. Not merged/deployed. |
+
+All three PRs are candidates in a stacked integration chain, not shipped product. Do not describe a capability as available on main or in production until the relevant changes are approved and integrated.
+
+### What is implemented in the candidate chain
+
+- CSV/XLSX apartment inventory intake up to 500 rows, stable external lot identity, source artifact/evidence, row-level validation, repeat-import handling and selective regeneration of changed lots.
+- Durable 1–500-lot batch generation using the existing copywriter, with per-lot persisted checkpoints, idempotency/recovery and lease protection.
+- Versioned passport approval and binding of each batch to the exact approved passport snapshot.
+- Owner-selected lead magnet bound to the applicable passport/lot snapshot; no implicit presentation fallback or fabricated offer.
+- Read-only Avito MCP runtime and Autoload category/schema retrieval; category-dependent field validation and local XML construction.
+- Batch XML preview from persisted primary drafts, with fail-closed handling for incomplete/failed lots, stale or unverified price/availability, unsafe XML characters and invalid category metadata.
+- Integrated CSV-to-preview HTTP acceptance using the real upload, approval, batch-generation and preview routes; verifies exact source artifact persistence, identical-file idempotency, selective changed-lot regeneration, stale-fact review and process-restart persistence. Its incomplete preview deliberately withholds XML when CSV-imported operator-confirmed attributes have not reached VERIFIED status.
+- XML preview explicitly reports `published: false`. It is not an upload, hosted feed or evidence of Avito acceptance.
+
+### Remaining delivery stages and exit gates
+
+**Stage 1 — Prove the inventory-to-batch chain.**  
+Current evidence includes the integrated one-changed-lot CSV → approved passport → durable generation → restart → fail-closed preview path, a separate two-lot complete-preview path, and separate 500-row import, 500-lot generation/checkpoint, 500-record XML-preview, retry and restart-recovery coverage. Do not duplicate those tests. The remaining cross-stage gap is a compact mixed-outcome batch (one successful lot and one failed/retried lot) only if it exercises behavior not already covered by the existing batch-store recovery tests. Preserve per-lot identity and terminal status; never report success while a lot is unresolved.
+
+**Exit:** every input row is accounted for; every lot has a durable, explainable state; generated content remains bound to its exact lot and approved passport version.
+
+**Stage 2 — Prove per-lot content quality and readiness.**  
+Use the existing generator, Copy Critic and New Build Acceptance. Verify headline/first-screen specificity, grounded buyer/JTBD argument, accurate structured apartment facts, no invented claims, correct broker identity where configured, and exactly one final CTA using the owner-selected deliverable's exact title and buyer value. Editorial diagnostics remain advisory for editing; XML export readiness is a separate strict gate.
+
+**Exit:** each lot is independently READY or has actionable blockers; one weak/failed lot does not erase successful drafts. The #392 HTTP regression also verifies that an explicitly re-reviewed manual edit reconstructs the owner-selected lead magnet from the exact approved passport and checks the exact CTA title/value.
+
+**Stage 3 — Prove deterministic batch XML.**  
+Use the exact selected real-estate category schema and the existing mapper/builder. Verify required/dependent fields, allowed dictionary values, stable feed IDs, correct lot-specific photo URLs/rights, escaping/CDATA, XML 1.0 safety, deterministic output and exact approved passport/version binding. Confirm all-or-nothing preview semantics and useful per-lot validation errors. A passing local test is not provider acceptance.
+
+**Exit:** repeated preview of the same immutable inputs produces the same valid XML; incomplete or stale lots block export without mutating their source data.
+
+**Stage 4 — Feed artifact and stable HTTPS delivery.**  
+Not implemented. First produce an immutable, downloadable feed artifact and define its version/identity contract. A stable access-controlled HTTPS endpoint requires a separate infrastructure/provider decision. Until that decision is explicitly approved, do not create hosting, databases, workers, cloud services or paid resources; do not use Render.
+
+**Exit:** immutable feed version can be retrieved consistently from an authorized stable URL, with access control and operational evidence.
+
+**Stage 5 — Authorized Autoload submission and reconciliation.**  
+Not enabled. The current MCP path is read-only; upload is intentionally blocked because the provider operation can publish/activate eligible ads. Before any live operation, verify the owner's own agency account, tariff, category eligibility, OAuth scopes, exact upload semantics and item-status/report contracts. Obtain separate explicit owner approval before account calls, upload or publication. Persist accepted/rejected/updated/deleted outcomes per item and never infer publication from feed creation or batch success.
+
+**Exit:** provider-confirmed item-level outcomes are reconciled against stable local lot/feed IDs, with retry rules that cannot duplicate or unintentionally republish ads.
+
+### Immediate next action
+
+The current #392 candidate is at HEAD `bc0222ceb41074f897c751bd6eea49e6f8e21bdf`; CI [51578916834](https://github.com/geelylearning-droid/Avito/actions/runs/51578916834) passed repository sanity, TypeScript, offline MCP sidecar health and **1,672 tests (1 skipped, 0 failed)**. The added PostgreSQL-backed HTTP regression covers approved passport → listing generation → immutable manual edit → explicit re-review. It proves that re-review reconstructs the owner-selected presentation from the exact approved passport, checks its exact title and configured buyer value in the final CTA, persists diagnostics against the edited version and does not rewrite the owner's text.
+
+The earlier CSV-to-batch acceptance remains green and intentionally withholds XML when imported facts are not VERIFIED. Do not repeat that suite or add more synthetic end-to-end flows without a demonstrated cross-stage defect.
+
+The next actual delivery blocker remains **the exact official Avito new-build category XML contract**. The official template catalogue, category format page and validator were inaccessible in the prior research; template `67066` remains an unverified lead. Do not change the serializer based on third-party examples. Obtain the exact official template or a sanitized authorized category-schema response, pin its source/hash, then adapt the existing mapper/builder and validate a synthetic feed. The category/catalog diagnostic is already implemented as a read-only user-triggered path; it must only be run with authorized server credentials and explicit approval for those real read-only Avito requests. Only after schema acceptance proceed to the immutable feed artifact and delivery design. Reuse the separate Draft PR #365 Autoload v4 status adapter rather than writing another client; upload remains disabled until account/OAuth acceptance and explicit owner authorization. No new infrastructure, Render, live account calls, upload or publication in this step.
+
+### Frozen / excluded while the core chain is being proven
+
+CRM integration and identity bridge; Avito Conversations ingestion/webhooks/sync; conversation intelligence, auto-replies and lead routing; advanced CPQL dashboards, A/B testing and autonomous creative/budget optimization; non-essential VAS/statistics expansion; new enrichment/discovery sources. Preserve existing work, but do not advance these streams unless a concrete security/data-loss issue blocks the MVP. Do not close frozen PRs or delete their branches as cleanup.
+
+### Non-negotiable execution boundaries
+
+No Render, new infrastructure, paid cloud/model resources, production migrations, deployments, merge to `main), live Avito account calls, feed upload/publication, outbound messages or CRM dependency without the relevant separate owner approval. No browser automation without explicit permission. Offline MCP initialize/tool discovery and deterministic fixtures are not live Avito account operations. Green CI is not browser/operator acceptance or proof of commercial impact.
+
+---
+
 > **Requirements map:** [MVP requirements, implementation inventory and research decisions](MVP_REQUIREMENTS_MAP.md) is the working decomposition for the owner journey. It separates required outcomes from existing code, GitHub research candidates and deferred scope. Update it when a requirement or implementation status materially changes.
 ## Owner direction — reuse Avito MCP as the integration reference
 
@@ -8,6 +86,21 @@ The owner directed that [elchin92/avito-mcp](https://github.com/elchin92/avito-m
 The architecture audit and adoption plan are in [Avito MCP reuse audit](AVITO_MCP_REUSE_AUDIT.md). Preferred first route: evaluate the published MCP package as an internal stdio sidecar behind a typed application gateway; fallback only if necessary is to adapt/vendor the relevant MIT modules. Keep Content Studio's real-estate workflows, analytics/CPQL algorithms, buyer-response logic, L3 approval, budget controls and durable business records in our application layer. The MCP project is an API/tool layer, not an autonomous CRM or promotion agent.
 
 First adoption slice is offline/read-only: prove the gateway with fake MCP fixtures/demo, then connect listing inventory/statistics, Autoload schema/report reads and buyer-chat reads. No live Avito API calls, mutation, publishing, OpenAI API calls, merge or deployment without explicit owner approval. Do not treat the existence of an MCP tool as proof that the agency account has the corresponding permission.
+
+## Active Avito MCP integration checkpoint — 2026-12-23
+
+**Unified inventory + statistics read sync:** implemented in [PR #380](https://github.com/geelylearning-droid/Avito/pull/380), branch `integration/mcp-runtime-vas-cutover-2026-12-23`. The candidate adds `npm run avito:read-sync`, a single read-only MCP runtime coordinating existing inventory snapshot and statistics sync pipelines. Inventory and stats retain their existing persistence; no duplicate store or migration was introduced. Stage failures are isolated, optional tool absence skips only the affected stage, and an account-scoped PostgreSQL session advisory lock prevents overlapping runs.
+
+**Read-only status:** `GET /api/avito/read-sync/status` and a collapsed Content Studio panel show the latest inventory and stats attempts, freshness, pagination completeness, requested/received/saved counts and exact-window metric totals. Missing metric values remain unknown/null, not zero. Failed inventory reads now persist a sanitized `FAILED` run record without saving partial observations. This is operational observability only; it does not feed synthetic or live metrics into content-version analysis and makes no causal claims.
+
+Latest verified code HEAD: `785473bf9054f5416f1a4f3b4af08806e4e43abb`. CI [#7209](https://github.com/geelylearning-droid/Avito/actions/runs/51335702559) passed on that exact SHA: repository sanity, TypeScript and full tests (1,595 passed, 1 skipped, 0 failed). PR remains Draft/open, mergeable, not merged or deployed.
+
+
+
+**E/F JTBD scoring correction:** the existing New Build Acceptance diagnostic now accepts the Buyer Brief's own audience context without requiring a duplicated `content.audience` value. When Buyer Brief is absent, it can score JTBD only from a provisional strategy-map hypothesis that references a trusted fact also declared as supporting evidence and expressed in both the first-screen hook and practical-use explanation. An ungrounded hypothesis remains REVIEW/failed; missing production evidence still blocks READY. Regression tests cover both paths. This improves the autonomous copy workflow without adding a generator, score engine, data model or live model call.
+
+**Next gate:** keep performance learning expansion behind source-backed real-LOT/passport-to-listing operator acceptance. Reuse existing metric windows, content assignments and conversion intelligence; do not build a parallel analytics engine or canonical listing store. No live Avito account calls, publication/upload, outbound messages, paid operations, CRM dependency, production migrations or deployment without separate authorization.
+
 
 ## Active execution checkpoint — 2026-12-22
 

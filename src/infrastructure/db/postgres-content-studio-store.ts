@@ -414,7 +414,40 @@ export class PostgresContentStudioStore {
     }));
   }
 
-  async updateVersion(id: string,title: string,description: string): Promise<string | undefined> {
+  /** Persists the automated review against this immutable content version. */
+  async recordAutomatedReview(input: {
+    versionId: string;
+    complianceStatus: "PASSED" | "REVIEW" | "BLOCKED";
+    automatedReview: {
+      verdict: "PASS" | "REVIEW" | "BLOCK";
+      issues: Array<{
+        code: string;
+        severity: "INFO" | "REVIEW" | "BLOCK";
+        message: string;
+        reason: string;
+        suggestedAction: string;
+        route: "FACT" | "BUYER_STRATEGY" | "STRUCTURE" | "EXPRESSION" | "COMPLIANCE";
+        excerpt?: string;
+      }>;
+      reviewedAt: string;
+    };
+    newBuildAcceptance: NonNullable<ContentVersion["generator"]>["newBuildAcceptance"];
+  }): Promise<boolean> {
+    const result = await this.db.query(
+      `UPDATE content_versions
+       SET generator=COALESCE(generator,'{}'::jsonb) || $2::jsonb,
+           compliance_status=$3
+       WHERE id=$1
+       RETURNING id`,
+      [input.versionId,JSON.stringify({
+        automatedReview:input.automatedReview,
+        newBuildAcceptance:input.newBuildAcceptance,
+      }),input.complianceStatus],
+    );
+    return (result.rowCount ?? result.rows.length) === 1;
+  }
+
+  async updateVersion(id: string,title: string,description: string,batchLotIdempotencyKey?: string): Promise<string | undefined> {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
@@ -439,6 +472,20 @@ export class PostgresContentStudioStore {
         [nextId,previous.property_id,previous.listing_id ?? null,title,description,previous.audience ?? null,
          JSON.stringify(previous.selling_points ?? []),JSON.stringify(previous.claims ?? []),JSON.stringify(generator)],
       );
+      if (batchLotIdempotencyKey) {
+        const checkpoint = await client.query(
+          `UPDATE newbuild_batch_lot_checkpoints
+           SET content_version_ids=(
+             SELECT jsonb_agg(CASE WHEN item.value=$2 THEN to_jsonb($3::text) ELSE to_jsonb(item.value) END ORDER BY item.ordinality)
+             FROM jsonb_array_elements_text(content_version_ids) WITH ORDINALITY AS item(value,ordinality)
+           ),updated_at=now()
+           WHERE idempotency_key=$1 AND content_version_ids @> jsonb_build_array($2::text)`,
+          [batchLotIdempotencyKey,id,nextId],
+        );
+        if ((checkpoint.rowCount ?? 0) < 1) {
+          throw new Error("The original batch draft is no longer linked to a generation checkpoint.");
+        }
+      }
       await client.query("COMMIT");
       return nextId;
     } catch (error) {

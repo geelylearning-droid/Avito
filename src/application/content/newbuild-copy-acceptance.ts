@@ -50,9 +50,9 @@ const REQUIRED_FIELDS: ReadonlyArray<{
   { id: "floorsTotal", label: "этажность дома", keys: ["floorsTotal"] },
   { id: "availability", label: "актуальное наличие конкретного лота", keys: ["availability", "lotAvailability", "availabilityStatus", "lot.availability"], valid: (value) => { const normalized = value.trim().toLocaleLowerCase("ru").replace(/[_-]/g, " "); return ["available", "in stock", "for sale", "в продаже"].includes(normalized) || normalized.startsWith("свобод") || normalized.startsWith("доступн"); }, requiresFreshCheck: true },
   { id: "price", label: "цена лота", keys: ["priceRubles", "price"] },
-  { id: "priceDate", label: "дата актуальности цены", keys: ["priceValidityDate", "priceCheckedAt"] },
+  { id: "priceDate", label: "дата актуальности цены", keys: ["priceValidityDate", "priceCheckedAt"], valid: (value) => Number.isFinite(Date.parse(value)), requiresFreshCheck: true },
   { id: "delivery", label: "срок сдачи", keys: ["delivery", "deliveryDate", "handoverDate"] },
-  { id: "deal", label: "схема сделки (ДДУ/эскроу)", keys: ["dealScheme", "transactionScheme", "contractType"], valid: (value) => /(?:дду|эскроу|договор\\s+долевого\\s+участия)/i.test(value) },
+  { id: "deal", label: "схема сделки (ДДУ/эскроу)", keys: ["dealScheme", "transactionScheme", "contractType"], valid: (value) => /(?:дду|эскроу|договор\s+долевого\s+участия)/i.test(value) },
   { id: "finish", label: "состав отделки", keys: ["finishComposition", "finishDetails"] },
   {
     id: "school",
@@ -97,7 +97,10 @@ function factExpressed(fact: VerifiedPropertyFact | undefined, text: string): bo
   if (!/^\d+(?:[.,]\d+)?$/.test(raw)) return false;
   const normalizedValue = raw.replace(/[\s\u00a0]/g, "").replace(",", ".");
   const normalizedText = text.replace(/[\s\u00a0]/g, "").replace(/,/g, ".");
-  return normalizedText.includes(normalizedValue);
+  const expectedNumber = Number(normalizedValue);
+  if (!Number.isFinite(expectedNumber)) return false;
+  return [...normalizedText.matchAll(/(?<!\d)\d+(?:\.\d+)?(?!\d)/gu)]
+    .some(([token]) => Number(token) === expectedNumber);
 }
 function complexNameRepeatedInDescription(fact: VerifiedPropertyFact | undefined, description: string): boolean {
   if (!fact) return false;
@@ -147,11 +150,16 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const { content, facts } = input;
   const asOf = input.asOf ?? new Date().toISOString();
   const description = content.description;
-  const opening = description.slice(0, 200);
+  // The first visible sentence is the hook; later text cannot rescue a weak opener.
+  const opening = (description.split(/(?<=[.!?])\s+|\n+/u).map((sentence) => sentence.trim()).find(Boolean) ?? description).slice(0, 200);
   const blockers: string[] = [];
   const questions: string[] = [];
   const required = new Map(REQUIRED_FIELDS.map((field) => {
-    const fact = factByAliases(facts, field.keys);
+    const explicitFact = factByAliases(facts, field.keys);
+    const checkedPrice = field.id === "priceDate" ? factByAliases(facts, ["priceRubles", "price"]) : undefined;
+    const fact = field.id === "priceDate" && checkedPrice?.checkedAt
+      ? { ...checkedPrice, value: checkedPrice.checkedAt }
+      : explicitFact;
     const value = fact ? String(fact.value).trim() : "";
     const checkAge = fact?.checkedAt && Number.isFinite(Date.parse(fact.checkedAt)) && Number.isFinite(Date.parse(asOf))
       ? (Date.parse(asOf) - Date.parse(fact.checkedAt)) / 86_400_000
@@ -180,6 +188,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   ]);
   const distinctiveLotFactInOpening = firstScreenFacts.some((fact) => !baselineOpeningKeys.has(fact.key));
   const openingHasCoreFacts = (hasBasicUnitIdentifier || distinctiveLotFactInOpening) && !/[?？]/u.test(opening);
+  // This is editorial review; approved-passport intake is the separate preparation gate.
   const readyAssets = (input.leadMagnetAssets ?? []).filter((asset) =>
     isOperationallyReadyLeadMagnet(asset, asOf) &&
     isLeadMagnetBoundToPassportVersion(asset, input.passportVersion) &&
@@ -200,6 +209,15 @@ export function evaluateNewBuildCopyAcceptance(input: {
     ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
   });
   const relevantBriefItems = intelligence.buyerBrief.items;
+  const hookNeedPriority = ["PRIMARY_GOAL", "HARD_REQUIREMENT", "PREFERENCE", "CONCERN"] as const;
+  const prioritizedHookItems = hookNeedPriority
+    .map((classification) => relevantBriefItems.filter((item) =>
+      item.classification === classification &&
+      item.evidenceStatus === "GROUNDED" &&
+      item.evidenceFactKeys.length > 0,
+    ))
+    .find((items) => items.length > 0) ?? [];
+  const hookRelevantBriefItems = prioritizedHookItems.length > 0 ? prioritizedHookItems : relevantBriefItems;
   const titleFacts = facts.filter((fact) =>
     trusted(fact) && factExpressed(fact, content.title),
   );
@@ -209,7 +227,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   ]);
   const buyerRelevantTitleFactKeys = titleFactKeys.filter((key) =>
     !baselineTitleFacts.has(key) &&
-    (relevantBriefItems.length === 0 || relevantBriefItems.some((item) =>
+    (hookRelevantBriefItems.length === 0 || hookRelevantBriefItems.some((item) =>
       item.evidenceStatus === "GROUNDED" && item.evidenceFactKeys.includes(key))),
   );
   // A buyer-relevant differentiator may be numeric or qualitative. It must
@@ -217,7 +235,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const titleHasDistinctiveProof = titleFacts.some((fact) =>
     buyerRelevantTitleFactKeys.includes(fact.key),
   );
-  const painFactInOpening = relevantBriefItems.some((item) =>
+  const painFactInOpening = hookRelevantBriefItems.some((item) =>
     item.evidenceStatus === "GROUNDED" &&
     item.evidenceFactKeys.some((key) => {
       const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
@@ -273,16 +291,42 @@ export function evaluateNewBuildCopyAcceptance(input: {
   ].filter(Boolean).length;
   const descriptionSentences = description.split(/[.!?]+/u).map((sentence) => sentence.trim()).filter(Boolean);
   const practicalUseIndex = descriptionSentences.findIndex((sentence) =>
-    /(?:могут\s+(?:спать|готовить|работать|учиться|отдыхать|хранить|проводить)|(?:можно|позволяет|помогает)\s+(?:разделить|организовать|разместить|хранить|готовить|работать|учиться|отдыхать|проводить)|оста[её]тся\s+(?:общей|семейной|рабочей|личной|отдельной)\s+(?:зоной|комнатой|пространством)|для\s+(?:приготовления|работы|уч[её]бы|отдыха|хранения|совместного времени)|(?:спать|готовить|работать|учиться|отдыхать)\s+(?:в|по|на))/iu.test(sentence),
+    /(?:могут\s+(?:спать|готовить|работать|учиться|отдыхать|хранить|проводить)|(?:можно|позволяет|помогает)\s+(?:разделить|отделить|организовать|разместить|хранить|готовить|работать|учиться|отдыхать|проводить)|оста[её]тся\s+(?:общей|семейной|рабочей|личной|отдельной)\s+(?:зоной|комнатой|пространством)|для\s+(?:приготовления|работы|уч[её]бы|отдыха|хранения|совместного времени)|(?:спать|готовить|работать|учиться|отдыхать)\s+(?:в|по|на))/iu.test(sentence),
   );
-  // The practical-use sentence may naturally follow the fact it explains.
-  // Evaluate it together with the immediately preceding sentence; do not
-  // require a boilerplate "подойдёт такой-то аудитории" construction.
-  const practicalUseContext = practicalUseIndex >= 0
-    ? descriptionSentences.slice(Math.max(0, practicalUseIndex - 1), practicalUseIndex + 1).join(". ")
-    : "";
-  const fitSentenceGrounded = !!practicalUseContext &&
-    facts.some((fact) => trusted(fact) && factExpressed(fact, practicalUseContext));
+  // The practical-use sentence itself must express the buyer-relevant fact.
+  // Including the previous sentence would let a bare opening hook validate an
+  // unrelated explanation that happens to follow it.
+  const practicalUseSentence = practicalUseIndex >= 0 ? descriptionSentences[practicalUseIndex] ?? "" : "";
+  const buyerTaskFactInPracticalUse = !!practicalUseSentence && relevantBriefItems.some((item) =>
+    item.evidenceStatus === "GROUNDED" &&
+    item.evidenceFactKeys.some((key) => {
+      const supportingFact = facts.find((fact) => fact.key === key && trusted(fact));
+      return factExpressed(supportingFact, practicalUseSentence);
+    }),
+  );
+  const strategyMap = content.generator?.strategyMap;
+  const buyerHypothesis = strategyMap?.buyerHypothesis;
+  const hypothesisSupportingFactKeys = strategyMap?.supportingFactKeys ?? [];
+  const hypothesisEvidenceFactKeys = (buyerHypothesis?.evidenceReferences ?? []).filter((key) =>
+    facts.some((fact) => fact.key === key && trusted(fact)) &&
+    hypothesisSupportingFactKeys.includes(key),
+  );
+  const buyerHypothesisGrounded = !!buyerHypothesis?.statement.trim() &&
+    hypothesisEvidenceFactKeys.some((key) => {
+      const supportingFact = facts.find((fact) => fact.key === key && trusted(fact));
+      return factExpressed(supportingFact, opening);
+    });
+  const buyerHypothesisPracticalUseGrounded = !!practicalUseSentence &&
+    hypothesisEvidenceFactKeys.some((key) => {
+      const supportingFact = facts.find((fact) => fact.key === key && trusted(fact));
+      return factExpressed(supportingFact, practicalUseSentence);
+    });
+  // Buyer Brief is optional enrichment. Its audience context is sufficient when
+  // supplied; without it, only a source-linked, fact-expressed strategy hypothesis
+  // may support the JTBD diagnostic. A hypothesis is never promoted to a reported need.
+  const buyerContextAvailable = !!(content.audience?.trim() || input.buyerBrief?.audienceContext?.trim());
+  const explicitBuyerJobAvailable = !!input.buyerBrief?.primaryGoal?.trim();
+  const inferredBuyerJobAvailable = !input.buyerBrief && buyerHypothesisGrounded;
   const factIntegrityPass = intelligence.factIntegrity.status === "PASS";
 
   const checks: NewBuildCopyCheck[] = [
@@ -316,7 +360,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
       id: "H2_SEGMENT_HOOK",
       criterion: "HOOK",
       passed: painFactInOpening,
-      evidence: painFactInOpening ? ["buyer-need fact is expressed in first 200 characters"] : [],
+      evidence: painFactInOpening ? ["buyer-need fact is expressed in the first visible sentence"] : [],
       failure: "В хук не вынесен подтверждённый факт, отвечающий на главную потребность выбранного сегмента.",
     },
     {
@@ -336,16 +380,33 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "J1_SEGMENT_AND_JOB",
       criterion: "JTBD",
-      passed: !!content.audience?.trim() && !!input.buyerBrief?.audienceContext?.trim() && !!input.buyerBrief?.primaryGoal?.trim(),
-      evidence: [content.audience, input.buyerBrief?.audienceContext, input.buyerBrief?.primaryGoal].filter((value): value is string => !!value?.trim()),
-      failure: "Укажите один сегмент, контекст покупателя и основную задачу покупки (JTBD).",
+      passed: (buyerContextAvailable && explicitBuyerJobAvailable) || inferredBuyerJobAvailable,
+      evidence: [
+        ...(content.audience?.trim() ? ["configured_audience:" + content.audience.trim()] : []),
+        ...(input.buyerBrief?.audienceContext?.trim() ? ["buyer_brief_context:" + input.buyerBrief.audienceContext.trim()] : []),
+        ...(input.buyerBrief?.primaryGoal?.trim() ? ["buyer_brief_goal:" + input.buyerBrief.primaryGoal.trim()] : []),
+        ...(buyerHypothesisGrounded && buyerHypothesis ? [
+          "provisional_buyer_hypothesis:" + buyerHypothesis.statement,
+          "hypothesis_evidence_facts:" + hypothesisEvidenceFactKeys.join(","),
+          "hypothesis_confidence:" + buyerHypothesis.confidence,
+        ] : []),
+      ],
+      failure: "Укажите контекст покупателя и его задачу либо используйте отдельную осторожную гипотезу, связанную с подтверждённым фактом.",
     },
     {
       id: "J2_COPY_ALIGNS_WITH_JOB",
       criterion: "JTBD",
-      passed: !!content.audience?.trim() && !!input.buyerBrief?.primaryGoal?.trim() && painFactInOpening && fitSentenceGrounded,
-      evidence: [...(painFactInOpening ? ["opening supports the stated buyer job"] : []), ...(fitSentenceGrounded ? ["fact-grounded for-whom sentence"] : [])],
-      failure: "Текст не связывает выбранный сценарий с главным подтверждённым аргументом.",
+      passed: input.buyerBrief
+        ? buyerContextAvailable && explicitBuyerJobAvailable && painFactInOpening && buyerTaskFactInPracticalUse
+        : inferredBuyerJobAvailable && buyerHypothesisPracticalUseGrounded,
+      evidence: [
+        ...(painFactInOpening ? ["opening supports the stated buyer job"] : []),
+        ...(buyerTaskFactInPracticalUse ? ["buyer-need fact is expressed in the practical-use explanation"] : []),
+        ...(inferredBuyerJobAvailable && buyerHypothesisPracticalUseGrounded
+          ? ["provisional buyer hypothesis is linked to a trusted fact expressed in the practical-use explanation"]
+          : []),
+      ],
+      failure: "Текст не связывает задачу покупателя или осторожную гипотезу с практическим объяснением на основе подтверждённого факта.",
     },
     {
       id: "L1_READY_LEAD_MAGNET",

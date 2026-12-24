@@ -46,3 +46,31 @@ test("Avito MCP Autoload adapter fails closed on unknown paths without fetching 
   );
   assert.equal(fieldCalls, 0);
 });
+
+test("Avito MCP Autoload category tree cache coalesces concurrent reads and expires after its TTL", async () => {
+  let now = 1_000;
+  let treeCalls = 0;
+  const client = {
+    async autoloadCategoryTree() {
+      treeCalls += 1;
+      return { categories: [{ name: "Недвижимость", slug: "realty" }] };
+    },
+    async autoloadCategoryFields() {
+      return { node: { name: "Недвижимость", slug: "realty" }, fields: [] };
+    },
+  } as unknown as AvitoMcpReadClient;
+  const source = new AvitoMcpAutoloadSchemaSource(client, { treeTtlMs: 1_000, now: () => now });
+
+  const [first, concurrent] = await Promise.all([
+    source.autoloadCategoryTree(),
+    source.autoloadCategoryTree(),
+  ]);
+  assert.equal(treeCalls, 1);
+  assert.deepEqual(concurrent, first);
+  await source.autoloadCategoryTree();
+  assert.equal(treeCalls, 1);
+
+  now += 1_001;
+  await source.autoloadCategoryTree();
+  assert.equal(treeCalls, 2);
+});

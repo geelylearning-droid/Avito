@@ -107,6 +107,30 @@ test("re-import identifies only apartments with semantic fact changes", () => {
   assert.equal(secondLotArea.find((fact) => fact.status === "OPERATOR_CONFIRMED")?.normalizedValue, 52);
 });
 
+test("price and availability changes target only affected lots and refresh check provenance", () => {
+  const first=run("building,unit,external_id,price,availability\nA,101,developer-1,10000000,в продаже\nA,102,developer-2,11000000,в продаже\nA,103,developer-3,12000000,в продаже");
+  const firstLot=first.passport.lots.find((lot)=>lot.unitReference==="101")!;
+  const secondLot=first.passport.lots.find((lot)=>lot.unitReference==="102")!;
+  const unchangedLot=first.passport.lots.find((lot)=>lot.unitReference==="103")!;
+  const second=run("building,unit,external_id,price,availability\nA,101,developer-1,10500000,в продаже\nA,102,developer-2,11000000,забронирована\nA,103,developer-3,12000000,в продаже",first.passport);
+
+  assert.deepEqual(second.changedLotIds,[firstLot.id,secondLot.id]);
+  assert.deepEqual(second.unchangedLotIds,[unchangedLot.id]);
+  assert.equal(second.updatedLots,2);
+  const currentPrice=second.passport.facts.find((fact)=>fact.subjectId===firstLot.id&&fact.factKey==="lot.price"&&fact.status==="OPERATOR_CONFIRMED");
+  const oldPrice=second.passport.facts.find((fact)=>fact.subjectId===firstLot.id&&fact.factKey==="lot.price"&&fact.status==="STALE");
+  const currentAvailability=second.passport.facts.find((fact)=>fact.subjectId===secondLot.id&&fact.factKey==="lot.availability"&&fact.status==="OPERATOR_CONFIRMED");
+  const oldAvailability=second.passport.facts.find((fact)=>fact.subjectId===secondLot.id&&fact.factKey==="lot.availability"&&fact.status==="STALE");
+  assert.equal(currentPrice?.normalizedValue,10500000);
+  assert.equal(currentPrice?.checkedAt,"2026-12-22T10:00:00.000Z");
+  assert.equal(currentPrice?.checkEvidenceId,currentPrice?.evidenceId);
+  assert.equal(oldPrice?.normalizedValue,10000000);
+  assert.equal(currentAvailability?.normalizedValue,"забронирована");
+  assert.equal(currentAvailability?.checkedAt,"2026-12-22T10:00:00.000Z");
+  assert.equal(currentAvailability?.checkEvidenceId,currentAvailability?.evidenceId);
+  assert.equal(oldAvailability?.normalizedValue,"в продаже");
+});
+
 test("identical file hash is idempotent and does not append another artifact", () => {
   const first = run("building,unit\nA,1");
   const second = run("building,unit\nA,1", first.passport);

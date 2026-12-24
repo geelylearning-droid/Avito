@@ -148,6 +148,15 @@ export class PostgresNewBuildBatchStore {
     const result = await this.pool.query(
       `SELECT * FROM newbuild_batch_runs
        WHERE status IN ('QUEUED','RUNNING')
+          OR (
+            status IN ('PARTIAL','FAILED')
+            AND EXISTS (
+              SELECT 1 FROM newbuild_batch_lot_checkpoints item
+              WHERE item.batch_id=newbuild_batch_runs.batch_id
+                AND item.status='FAILED'
+                AND item.attempt_count < 3
+            )
+          )
        ORDER BY created_at ASC
        LIMIT $1`,
       [Math.max(1, Math.min(200, Math.trunc(limit)))],
@@ -195,7 +204,8 @@ export class PostgresNewBuildBatchStore {
        SET status='RUNNING',lease_token=$3,attempt_count=attempt_count+1,started_at=now(),lease_expires_at=now()+interval '30 minutes',completed_at=NULL,
            error_message=NULL,updated_at=now()
        WHERE batch_id=$1 AND lot_id=$2
-         AND (status IN ('PENDING','FAILED') OR
+         AND (status='PENDING' OR
+              (status='FAILED' AND attempt_count < 3) OR
               (status='RUNNING' AND (lease_expires_at IS NULL OR lease_expires_at < now())))
        RETURNING lot_id`,
       [batchId, lotId, leaseToken],
@@ -247,6 +257,17 @@ export class PostgresNewBuildBatchStore {
       [batchId, lotId, leaseToken, error.slice(0, 4000)],
     );
     if (result.rowCount !== 1) throw new Error("Batch lot checkpoint was not found.");
+  }
+
+  /** Mark only unclaimed work as failed when batch-level preflight aborts. Active leases remain untouched. */
+  async failPendingLots(batchId: string, error: string): Promise<number> {
+    const result = await this.pool.query(
+      `UPDATE newbuild_batch_lot_checkpoints
+       SET status='FAILED',attempt_count=attempt_count+1,error_message=$2,lease_token=NULL,lease_expires_at=NULL,completed_at=now(),updated_at=now()
+       WHERE batch_id=$1 AND status='PENDING'`,
+      [batchId, error.slice(0, 4000)],
+    );
+    return result.rowCount ?? 0;
   }
 
   async finalizeRun(batchId: string): Promise<NewBuildBatchRun["status"]> {

@@ -190,6 +190,27 @@ export interface ContentVersion {
       threshold: number;
       hardBlockers: string[];
       managerQuestions: string[];
+      criteria?: Array<{ key: string; score: number; maximumScore: number }>;
+      checks?: Array<{
+        id: string;
+        criterion: "HOOK" | "BUYER_PAIN" | "JTBD" | "LEAD_MAGNET" | "COMPLIANCE";
+        passed: boolean;
+        evidence: string[];
+        failure?: string;
+      }>;
+    };
+    automatedReview?: {
+      verdict: "PASS" | "REVIEW" | "BLOCK";
+      issues: Array<{
+        code: string;
+        severity: "INFO" | "REVIEW" | "BLOCK";
+        message: string;
+        reason: string;
+        suggestedAction: string;
+        route: "FACT" | "BUYER_STRATEGY" | "STRUCTURE" | "EXPRESSION" | "COMPLIANCE";
+        excerpt?: string;
+      }>;
+      reviewedAt: ISODateTime;
     };
     strategyMap?: {
       buyerNeed: string | null;

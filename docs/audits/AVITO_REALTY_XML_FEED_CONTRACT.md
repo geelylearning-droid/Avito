@@ -2,7 +2,7 @@
 
 **Review date:** 2026-12-22  
 **Target:** new-build residential apartment sale listings, one stable feed for 300–500 lots.  
-**Decision:** do not implement an XML serializer or claim category validity yet. The public official category template and validator could not be retrieved in this research environment. The exact new-build category/template, required fields, enumerations, dependencies and lifecycle rules remain unverified.
+**Decision:** an internal, read-only XML preview serializer now exists in PR #392, but it is provisional and must not be treated as an accepted Avito feed. The public official category template and validator have not been retrieved. The exact new-build category/template, required fields, enumerations, dependencies, root structure, image representation and lifecycle rules remain unverified.
 
 ## 1. What is confirmed in the repository
 
@@ -113,7 +113,11 @@ If the account exposes the category user-docs endpoints, capture their sanitized
 6. Validate the output locally, then against Avito's official checker with synthetic data.
 7. Only then proceed to stable HTTPS hosting and the separate, explicitly authorized Autoload upload/reconciliation flow.
 
-**Current status:** research has established the official template/checker entry points and a likely read-only API route to dynamic category metadata. No exact new-build category response, official template contents or live validator result has been obtained. No XML builder, pinned schema snapshot, field mapper, live validator request, account call or publication action has been implemented.
+**Implementation status (PR #392, 2026-12-23):** a provisional read-only serializer, lot mapper and batch preview route have been implemented. The serializer consumes category fields supplied at runtime and validates required fields, types, ranges, enumerations, dependencies and catalog warnings where metadata is present. It builds an internal XML document and returns it only when every lot passes local checks. The HTTP integration test uses an offline MCP fixture with a **fictional category tree and fictional fields**, plus synthetic persisted PASSED/READY review outcomes; this proves application control flow only. It does not prove genuine Avito schema compliance, real editorial approval, official XML checker acceptance, live account eligibility or publication. The browser explicitly states that the official validator has not run.
+
+**Known provisional serializer assumptions:** the current output hardcodes the XML declaration, Ads formatVersion=3 / target=Avito.ru root attributes, Ad elements, Images with Image url attributes, CDATA for Description, and Option children for checkbox values. These are implementation choices, not verified requirements for the new-build category. Do not use the generated file for upload or describe it as Avito-valid until the official template and checker acceptance package in section 5 is complete.
+
+**Current status:** no exact new-build category response, official template contents or live validator result has been obtained. No pinned official schema snapshot exists. No live validator request, account call or publication action has been performed. The serializer and mapping are provisional internal preview functionality only.
 
 ## 7. Additional secondary evidence — new-build identity and feed readiness (2026-12-22)
 
@@ -141,3 +145,10 @@ Do not emit a production feed merely because CSV/XLSX inventory contains buildin
 7. official validator acceptance for a synthetic one-item feed and then a representative multi-item feed.
 
 The existing inventory importer intentionally does not invent these values or promote developer stock to proof of agency rights. A future feed-readiness report should distinguish **missing data**, **missing Avito directory mapping**, and **missing authority/permission evidence** rather than silently filling defaults.
+
+
+## Optional owner-confirmed Avito new-development directory ID
+
+The new-build passport UI permits recording `avito.NewDevelopmentId` as a manual candidate at either complex or building scope. This is an optional handoff for an ID obtained by the owner from Avito's directory/account; it is not inferred from a project name and is not treated as an official required-field conclusion.
+
+The fact remains excluded until separately reviewed. The feed mapper uses it only when the approved passport contains a current explicit applicability relation to the exact apartment and the selected category metadata exposes the matching XML tag. If the selected category does not expose that tag, the mapper does not emit it. This does not resolve the official new-build template/validator gap or establish that the field is mandatory for every account/category.

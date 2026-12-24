@@ -20,7 +20,10 @@
     "avito:mcp:check": "tsx scripts/check-avito-mcp-sidecar.ts",
     "avito:webhook-worker": "tsx scripts/avito-webhook-worker.ts",
     "avito:encryption-key-audit": "tsx scripts/audit-avito-encryption-key-usage.ts",
-    "avito:retention-review": "tsx scripts/review-avito-retention-age.ts"
+    "avito:retention-review": "tsx scripts/review-avito-retention-age.ts",
+    "avito:read-inventory": "tsx scripts/read-avito-inventory.ts",
+    "avito:read-sync": "tsx scripts/sync-avito-read.ts",
+    "avito:autoload:catalog-diagnostic": "tsx scripts/avito-autoload-catalog-diagnostic.ts"
   },
   "engines": {
     "node": ">=22.13.0"

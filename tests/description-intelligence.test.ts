@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { analyzeDescriptionIntelligence, countPrimaryCtaActions, extractCtaSentences, isOperationallyReadyLeadMagnet } from "../src/application/content/description-intelligence.js";
-import { analyzeSemanticCoverage } from "../src/application/content/semantic-intelligence.js";
+import { analyzeSemanticCoverage, isVerifiedFactExpressedInText } from "../src/application/content/semantic-intelligence.js";
 import type { ContentVersion } from "../src/domain/model.js";
 
 const at = "2026-11-09T10:00:00.000Z";
@@ -483,6 +483,15 @@ test("generic CTA wording is flagged while a concrete buyer question remains acc
   assert.equal(specific.quality.dimensions.find((item) => item.key === "CTA")?.status, "GOOD");
 });
 
+test("agreement-to-viewing CTA counts as one primary action", () => {
+  const description = "Кухня-гостиная 18 м². Договоритесь о просмотре.";
+  assert.deepEqual(extractCtaSentences(description), ["Договоритесь о просмотре"]);
+  assert.equal(countPrimaryCtaActions(description), 1);
+  const result = analyzeDescriptionIntelligence({ content: content(description), facts });
+  assert.equal(result.quality.cta.count, 1);
+  assert.equal(result.quality.issues.some((issue) => issue.code === "multiple_cta"), false);
+});
+
 test("CTA action count ignores action verbs in non-CTA body sentences", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м² позволяет получить больше пространства для общей зоны. После регистрации собственник может получить ключи по акту. Напишите в чат, чтобы договориться о просмотре."),
@@ -774,4 +783,15 @@ test("lead magnet readiness needs an attached passport asset and concrete buyer 
   assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, passportArtifactId: "" } }, at), false);
   assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, sha256: "bad" } }, at), false);
   assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, assetLocator: "" } }, at), false);
+});
+
+test("semantic fact matching compares numeric values exactly, not as substrings", () => {
+  const numericFact = {
+    key: "monthlyPaymentRubles",
+    value: 13.1,
+    provenance: { source: "operator" as const, observedAt: at, verifiedAt: at },
+  };
+  assert.equal(isVerifiedFactExpressedInText(numericFact, "Платёж — 113,1 ₽."), false);
+  assert.equal(isVerifiedFactExpressedInText(numericFact, "Платёж — 13,1 ₽."), true);
+  assert.equal(isVerifiedFactExpressedInText(numericFact, "Платёж — 13.10 ₽."), true);
 });

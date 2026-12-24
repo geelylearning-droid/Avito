@@ -1944,3 +1944,53 @@ test("offline passport-to-single-lot pipeline carries owner offer, broker and na
     assert.equal(variant.newBuildAcceptance?.checks.find((check) => check.id === "L2_VALUE_AND_SLA")?.passed, true);
   }
 });
+
+
+test("passport copywriter extracts destination names from natural walking-time phrases", () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    schemaVersion: "1.1",
+    facts: [...snapshot.facts, {
+      id: "fact-complex-park-natural",
+      factKey: "complex.park",
+      scope: "COMPLEX",
+      subjectId: "complex-1",
+      rawValue: "Парк Победы находится в 8 минутах ходьбы",
+      normalizedValue: "Парк Победы находится в 8 минутах ходьбы",
+      sourceId: "source-1",
+      evidenceId: "evidence-1",
+      status: "VERIFIED",
+      extractionMethod: "MANUAL",
+      confidence: 1,
+      observedAt: timestamp,
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+    applicability: [{
+      id: "applicability-park-natural-lot-1",
+      factId: "fact-complex-park-natural",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Факт относится к локации выбранного жилого комплекса.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  });
+
+  const result = preparePassportNewBuildCopywriterInput({
+    version,
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+  const destination = result.input?.marketingProfile?.nearbyDestinations.find(
+    (item) => item.id === "passport-destination-fact-complex-park-natural",
+  );
+
+  assert.equal(destination?.name, "Парк Победы");
+  assert.equal(destination?.walkingMinutes, 8);
+  assert.ok(result.input?.marketingProfile?.advantages.some((item) =>
+    item.title === "Парк Победы — примерно 8 мин пешком",
+  ));
+});

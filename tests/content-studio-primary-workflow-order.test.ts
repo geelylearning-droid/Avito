@@ -29,8 +29,10 @@ test("the owner workflow does not expose a manager passport-approval step", () =
   const introStart = source.indexOf('<section id="newbuild-workflow-intro"');
   const introEnd = source.indexOf("</section>", introStart);
   const intro = source.slice(introStart, introEnd);
-  assert.ok(intro.includes("работа с фактами"), "the workflow should describe fact handling without framing it as a publication check");
-  assert.ok(intro.includes("4. Редактура и экспорт"), "the final operator stage should focus on editing and export");
+  assert.ok(intro.includes("Создайте или откройте паспорт ЖК"), "the first step should tell the operator exactly how to begin");
+  assert.ok(intro.includes('href="#passport-fact-registry-details">2. Проверка фактов</a>'), "the facts navigation must target the visible disclosure rather than hidden contents");
+  assert.ok(intro.includes("4. Редактура и экспорт"), "the editing and export stage should remain explicit");
+  assert.ok(intro.includes('href="#passport-version-history">5. История версий</a>'), "the final stage should describe version history without duplicating export");
 
   const leadMagnetStart = source.indexOf('id="passport-lead-magnet-panel"');
   const leadMagnetEnd = source.indexOf("</details>", leadMagnetStart);
@@ -48,4 +50,18 @@ test("passport intake UI does not promise name-only search before a compliant so
   assert.ok(intake.includes("Публичная ссылка на страницу ЖК или проекта"), "the supported input must be described as a public project URL");
   assert.ok(!intake.includes("Название ЖК или ссылка на страницу проекта"), "the UI must not imply that name-only search works");
   assert.ok(!intake.includes("ЖК Речной парк или https://"), "the placeholder must not suggest an unsupported name-only path");
+});
+
+
+test("single-apartment generation is the primary action and batch generation is optional", () => {
+  const generationStart = source.indexOf('id="passport-copy-generation"');
+  const resultsStart = source.indexOf('id="passport-copy-results"', generationStart);
+  const generation = source.slice(generationStart, resultsStart);
+  assert.ok(generationStart >= 0 && resultsStart > generationStart, "the passport-backed generation stage must exist");
+  assert.match(generation, /class="primary" id="passport-copy-generate"[^>]*>Создать основной черновик/);
+  const batchStart = generation.indexOf('<details class="result batch-generation"');
+  const batchButton = generation.indexOf('id="passport-copy-generate-batch"', batchStart);
+  const batchSummary = generation.indexOf("Массовая генерация — все квартиры паспорта", batchStart);
+  assert.ok(batchStart >= 0 && batchSummary > batchStart && batchButton > batchSummary, "batch generation must stay inside its own explanatory disclosure");
+  assert.doesNotMatch(generation.slice(batchStart, batchButton), /<details[^>]*\bopen\b/, "batch generation must be collapsed by default");
 });

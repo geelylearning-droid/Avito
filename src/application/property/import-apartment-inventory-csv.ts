@@ -426,7 +426,11 @@ function importApartmentInventoryParsed(
     artifacts: [...input.passport.artifacts, artifact], evidence, facts,
   };
   const validation = validatePropertyPassportDraft(passport, input.capturedAt);
-  if (validation.status === "BLOCKED") throw new Error("Импорт создал паспорт с блокирующими ошибками структуры или происхождения данных.");
+  if (validation.status === "BLOCKED") {
+    const blockingIssues = validation.issues.filter((issue) => issue.severity === "BLOCK");
+    const diagnostic = blockingIssues.slice(0, 8).map((issue) => `${issue.code}${issue.subjectId ? ` [${issue.subjectId}]` : ""}: ${issue.message}`).join("; ");
+    throw new Error("Импорт создал паспорт с блокирующими ошибками структуры или происхождения данных: " + diagnostic);
+  }
   const version: PropertyPassportVersion = {
     id: safeId(input, "version", usedIds), passportId: passport.passportId, version: input.versionNumber,
     status: "DRAFT", snapshot: passport, createdAt: input.capturedAt, createdBy: input.uploadedBy,

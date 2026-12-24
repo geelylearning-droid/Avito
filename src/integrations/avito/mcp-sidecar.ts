@@ -183,7 +183,14 @@ export class AvitoMcpSidecar {
       throw new Error(`Avito MCP returned an invalid tools/call result for ${name}`);
     }
     if (result.isError === true) {
-      throw new Error(`Avito MCP read tool failed: ${name}`);
+      const errorText = result.content
+        .filter((item) => item.type === "text" && typeof item.text === "string")
+        .map((item) => String(item.text))
+        .join("\\n")
+        .replace(/Bearer\\s+\\S+/gi, "Bearer [REDACTED]")
+        .replace(/(client[_-]?secret|access[_-]?token|refresh[_-]?token|authorization)(\\s*[:=]\\s*)[^\\s,;]+/gi, "$1$2[REDACTED]")
+        .slice(0, 500);
+      throw new Error(`Avito MCP read tool failed: ${name}${errorText ? `: ${errorText}` : ""}`);
     }
     return {
       content: result.content.filter((item): item is Record<string, unknown> => !!asRecord(item)),

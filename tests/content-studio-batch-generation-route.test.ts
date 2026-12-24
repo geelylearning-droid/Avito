@@ -90,6 +90,32 @@ test("batch status polling stays compact and listing content is loaded through a
   assert.ok(!statusRoute.includes("listBatchLotContentVersions"), "status polling must not repeatedly download all generated copy");
 });
 
+test("editing a batch result carries its durable batch reference into the atomic version update", () => {
+  const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
+  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/export-docx")', routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(route.includes('typeof metadata.batchLotIdempotencyKey === "string"'));
+  assert.ok(route.includes("contentStore.updateVersion(original.id, raw.title.trim(), raw.description.trim(), batchLotIdempotencyKey)"));
+});
+
+test("edited batch versions can be re-reviewed against their pinned approved passport and persist the result", () => {
+  const routeStart=source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-version")');
+  const routeEnd=source.indexOf('if (req.method === "POST" && req.url === "/api/draft")',routeStart);
+  const route=source.slice(routeStart,routeEnd);
+  assert.ok(routeStart>=0);
+  assert.ok(route.includes("contentStore.listVersions(raw.selectedLotId)"));
+  assert.ok(route.includes("new PostgresPropertyPassportStore(pool).getVersion(raw.passportId,Number(raw.passportVersion))"));
+  assert.ok(route.includes('passportVersion.status !== "APPROVED"'));
+  assert.ok(route.includes("preparePassportNewBuildCopywriterInput"));
+  assert.ok(route.includes("reviewEditedNewBuildContent(saved,prepared.input"));
+  assert.ok(route.includes("contentStore.recordAutomatedReview"));
+  assert.ok(route.includes("newBuildAcceptance:reviewed.newBuildAcceptance"));
+  assert.ok(route.includes("reviewed.complianceStatus === \"PASSED\" && reviewed.newBuildAcceptance?.status === \"READY\""));
+  assert.ok(!route.includes("generateNewBuildVariantsFromLatestPassport"),"reviewing edited copy must not regenerate it");
+  assert.ok(source.includes('data-passport-edit-review>Проверить сохранённую версию'));
+  assert.ok(source.includes('fetch("/api/property-passport/review-version"'));
+});
+
 test("batch review renders saved copywriter variants with source claims and original apartment context", () => {
   assert.ok(source.includes("passportRenderCopyVariant(mapVariant(variant),true,context)"));
   assert.ok(source.includes("usedFacts:variant.claims||[]"));
@@ -147,4 +173,69 @@ test("batch CSV export includes every persisted generated draft regardless of ed
   const exportEnd = source.indexOf("const batchResultsMatch", exportStart);
   const exportRoute = source.slice(exportStart, exportEnd);
   assert.ok(!exportRoute.includes('newBuildAcceptance?.status === "READY"'), "editorial acceptance must not block export");
+});
+
+
+test("batch XML preview uses the exact approved passport version and never publishes", () => {
+  const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/avito/autoload/preview/batch")');
+  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/avito/autoload/preview/passport")', routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(routeStart >= 0);
+  assert.ok(route.includes("getVersion(run.passportId, run.passportVersion)"));
+  assert.ok(route.includes('passportVersion.status !== "APPROVED"'));
+  assert.ok(route.includes("loadCheckpoints(batchId)"));
+  assert.ok(route.includes("listBatchLotContentVersions(contentVersionIds)"));
+  assert.ok(route.includes("buildAvitoNewBuildBatchXmlFeed"));
+  assert.ok(route.includes("published: false"));
+  assert.ok(route.includes("readOnly: true"));
+  assert.ok(!route.includes("upload"));
+});
+
+
+test("batch results provide a read-only XML category picker and download only a complete validated feed", () => {
+  assert.ok(source.includes('data-batch-xml-tools'));
+  assert.ok(source.includes('data-batch-xml-load-category'));
+  assert.ok(source.includes('data-batch-xml-preview'));
+  assert.ok(source.includes('fetch("/api/avito/autoload/category-tree"'));
+  assert.ok(source.includes('fetch("/api/avito/autoload/preview/batch"'));
+  assert.ok(source.includes('if(!data.complete||typeof data.xml!=="string")'));
+  assert.ok(source.includes('link.download="avito-batch-"+batchId+".xml"'));
+  assert.ok(source.includes("Только предпросмотр: не опубликовано."));
+  assert.ok(source.includes("официальный валидатор Авито не запускался"));
+  assert.ok(source.includes("не подтверждает принятие фида площадкой"));
+
+  const categoryLoadStart = source.indexOf("async function passportLoadBatchXmlCategories(container)");
+  const previewStart = source.indexOf("async function passportPreviewBatchXml(button)", categoryLoadStart);
+  const categoryLoad = source.slice(categoryLoadStart, previewStart);
+  const previewEnd = source.indexOf("const passportCopyResults", previewStart);
+  const preview = source.slice(previewStart, previewEnd);
+  assert.ok(categoryLoad.includes("previewButton.disabled=true;"), "preview remains disabled until a leaf category is selected");
+  assert.ok(categoryLoad.includes("host.replaceChildren();"), "a category reload clears stale selectors");
+  assert.ok(source.includes("const passportBatchXmlCategoryPaths=new Map();"), "category selections are scoped and retained by batch ID across result rerenders");
+  assert.ok(categoryLoad.includes("passportBatchXmlCategoryPaths.get(batchId)||[]"), "category reload restores the saved path");
+  assert.ok(categoryLoad.includes("select.dispatchEvent(new Event(\"change\"))"), "saved category levels are replayed into the cascading selector");
+  assert.ok(categoryLoad.includes("let restoringSavedPath=true;"), "saved levels are replayed only during initial restoration, not after a new manual selection");
+  assert.ok(source.includes("if(xmlTools&&passportBatchXmlCategoryPaths.has(batchId))void passportLoadBatchXmlCategories(xmlTools);"), "the category selector is restored automatically after a batch results rerender");
+  assert.ok(categoryLoad.includes("passportBatchXmlCategoryPaths.set(batchId,[...selectedPath])"), "each category selection updates the batch-scoped path");
+  assert.ok(categoryLoad.includes("catch(error){"), "category-fetch errors are shown without terminating the page workflow");
+  assert.ok(categoryLoad.includes("status.textContent=error instanceof Error?error.message"), "category-fetch failures are visible to the operator");
+  assert.ok(source.includes("await passportLoadBatchXmlCategories(container);return;"), "the delegated category button can invoke the loader again after a failure");
+  assert.ok(preview.includes("if(!data.complete||typeof data.xml!==\"string\")"), "incomplete previews never reach the download path");
+  assert.ok(preview.includes("details.textContent=issues.slice(0,12)"), "per-lot validation errors and warnings remain visible");
+  assert.match(preview, /finally\s*\{\s*button\.disabled=false;/, "preview can be retried after a network or validation error");
+  assert.ok(preview.includes("link.click();"), "a file is downloaded only on the complete-preview branch");
+  assert.ok(!categoryLoad.includes("innerHTML")&&!preview.includes("innerHTML"), "untrusted category names and validation messages are rendered as text");
+});
+
+test("batch copy UI distinguishes editorial readiness from strict XML export readiness", () => {
+  const rendererStart = source.indexOf("function passportRenderNewBuildAcceptance(report,angleReport)");
+  const rendererEnd = source.indexOf("function passportRenderCopyVariant", rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes('Редакторская готовность: '));
+  assert.ok(renderer.includes('statusLabels[report.status]'));
+  assert.ok(renderer.includes('READY:"готово"'));
+  assert.ok(renderer.includes('NOT_READY:"требует доработки"'));
+  assert.ok(renderer.includes('NEEDS_DATA:"нужны данные"'));
+  assert.ok(renderer.includes("не заменяет строгую проверку фактов, категории и XML"));
+  assert.ok(!renderer.includes("не ограничивают сохранение или экспорт"));
 });

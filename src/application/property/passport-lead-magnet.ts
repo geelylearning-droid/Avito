@@ -6,21 +6,21 @@ import {
 } from "../content/description-intelligence.js";
 
 /**
- * Converts the owner's explicitly selected offer attachment into the one
- * lead magnet used by the exact-lot copy run. The existing passport media
- * registry remains the source of truth; no parallel offer registry is created.
+ * Converts the owner's explicitly selected offer into the one lead magnet
+ * used by the exact-lot copy run. A selected offer remains visible to the
+ * copywriter even when its file is not operationally ready; publication checks
+ * independently require a bound, retrievable artifact.
  */
-export function readyLeadMagnetsFromPassportVersion(
+export function ownerSelectedLeadMagnetsFromPassportVersion(
   version: PropertyPassportVersion,
   selectedLotId: string,
   asOf = new Date().toISOString(),
 ): ReadyLeadMagnet[] {
-  void asOf;
   if (version.status === "SUPERSEDED") return [];
   const selectedLot = version.snapshot.lots.find((lot) => lot.id === selectedLotId);
   if (!selectedLot) return [];
   const artifacts = new Map(version.snapshot.artifacts.map((artifact) => [artifact.id, artifact]));
-  const result: ReadyLeadMagnet[] = [];
+  const result = new Map<string, ReadyLeadMagnet>();
   const explicitlyPrimaryMediaIds = new Set<string>();
 
   const kindByMediaKind: Readonly<Record<PropertyPassportVersion["snapshot"]["media"][number]["kind"], ReadyLeadMagnet["kind"]>> = {
@@ -47,10 +47,8 @@ export function readyLeadMagnetsFromPassportVersion(
     if (media.leadMagnet.primary === true) explicitlyPrimaryMediaIds.add(media.id);
     const title = media.displayLabel?.trim();
     const summary = media.leadMagnet.deliverableSummary?.trim();
-    if (!title || !summary || !media.artifactId) continue;
-    const artifact = artifacts.get(media.artifactId);
-    if (!artifact) continue;
-    const assetLocator = artifact.storageRef ?? artifact.url ?? "artifact:" + artifact.id;
+    if (!title || !summary) continue;
+    const artifact = media.artifactId ? artifacts.get(media.artifactId) : undefined;
     const asset: ReadyLeadMagnet = {
       kind: media.kind === "DOCUMENT" && /расч[её]т[^.!?\n]{0,40}платеж/i.test((media.displayLabel ?? "") + " " + summary)
         ? "PAYMENT_CALCULATION"
@@ -58,24 +56,26 @@ export function readyLeadMagnetsFromPassportVersion(
           ? "NEIGHBORHOOD_GUIDE"
           : kindByMediaKind[media.kind],
       title,
-      ready: true,
-      approved: true,
-      deliverable: true,
+      ready: false,
+      approved: false,
+      deliverable: false,
       deliverableSummary: summary,
       ...(media.leadMagnet?.sla?.duration ? { deliverySla: "В течение " + media.leadMagnet.sla.duration } : {}),
-      operationalEvidence: {
-        passportMediaId: media.id,
-        passportArtifactId: artifact.id,
-        passportVersionId: version.id,
-        passportVersion: version.version,
-        assetLocator,
-        sha256: artifact.sha256,
-      },
+      ...(artifact ? {
+        operationalEvidence: {
+          passportMediaId: media.id,
+          passportArtifactId: artifact.id,
+          passportVersionId: version.id,
+          passportVersion: version.version,
+          assetLocator: artifact.storageRef ?? artifact.url ?? "artifact:" + artifact.id,
+          sha256: artifact.sha256,
+        },
+      } : {}),
     };
-    if (isOperationallyReadyLeadMagnet(asset, asOf) &&
-        isLeadMagnetBoundToPassportVersion(asset, version)) {
-      result.push(asset);
-    }
+    const readyCandidate: ReadyLeadMagnet = { ...asset, ready: true, approved: true, deliverable: true };
+    const operationallyReady = isOperationallyReadyLeadMagnet(readyCandidate, asOf) &&
+      isLeadMagnetBoundToPassportVersion(readyCandidate, version);
+    result.set(media.id, operationallyReady ? readyCandidate : asset);
   }
   // No implicit selection: only an explicit owner primary flag may enter
   // generation. If that selected asset is unavailable, fail closed rather than
@@ -93,7 +93,6 @@ export function readyLeadMagnetsFromPassportVersion(
   const highestPriorityIds = primaryMediaIds.filter((mediaId) => scopePriority(mediaId) === highestPriority);
   if (highestPriorityIds.length !== 1) return [];
   const selectedMediaId = highestPriorityIds[0]!;
-  const selected = result.find((asset) =>
-    asset.operationalEvidence?.passportMediaId === selectedMediaId);
+  const selected = result.get(selectedMediaId);
   return selected ? [selected] : [];
 }
