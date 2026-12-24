@@ -2290,7 +2290,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
               }),
             },
           );
-          assert.equal(inventoryUploadV1.status, 201, "CSV inventory must persist through the real HTTP route");
+          assert.equal(inventoryUploadV1.status, 201, "CSV inventory must persist through the real HTTP route: " + await inventoryUploadV1.clone().text());
           const inventoryV1 = await inventoryUploadV1.json() as {
             passportId: string;
             version: { id: string; version: number; status: string };
