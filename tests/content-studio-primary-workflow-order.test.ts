@@ -30,7 +30,9 @@ test("the owner workflow does not expose a manager passport-approval step", () =
   const introEnd = source.indexOf("</section>", introStart);
   const intro = source.slice(introStart, introEnd);
   assert.ok(intro.includes("Создайте или откройте паспорт ЖК"), "the first step should tell the operator exactly how to begin");
-  assert.ok(intro.includes("4. Редактура и экспорт"), "the final operator stage should focus on editing and export");
+  assert.ok(intro.includes('href="#passport-fact-registry-details">2. Факты и источники</a>'), "the facts navigation must target the visible disclosure rather than hidden contents");
+  assert.ok(intro.includes("4. Редактура и экспорт"), "the editing and export stage should remain explicit");
+  assert.ok(intro.includes('href="#passport-version-history">5. История версий</a>'), "the final stage should describe version history without duplicating export");
 
   const leadMagnetStart = source.indexOf('id="passport-lead-magnet-panel"');
   const leadMagnetEnd = source.indexOf("</details>", leadMagnetStart);
