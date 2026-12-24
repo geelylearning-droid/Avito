@@ -3626,7 +3626,9 @@ const server = createServer(async (req, res) => {
       try {
         const categories=await avitoMcpAutoloadSchemaSource.autoloadCategoryTree();
         sendJson(res,200,{categories,source:"avito-mcp",readOnly:true});
-      } catch {
+      } catch (error) {
+        const detail = error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 500) : "unknown error";
+        console.error("Avito Autoload category tree read failed:", detail);
         sendJson(res,502,{status:"UNAVAILABLE",error:"Avito Autoload category tree is temporarily unavailable"});
       }
       return;
