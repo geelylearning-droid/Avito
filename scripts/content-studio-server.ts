@@ -281,7 +281,7 @@ details>summary:focus-visible{border-radius:6px}
   <p class="hint" style="margin:0 0 12px">Сбор с сайта застройщика, ручное добавление фактов и профиль покупателя — дополнительные инструменты. Основной путь состоит из пяти понятных этапов.</p>
   <nav aria-label="Этапы подготовки объявления" style="display:flex;flex-wrap:wrap;gap:8px">
     <a class="copy" href="#passport-workspace">1. Паспорт ЖК</a>
-    <a class="copy" href="#passport-fact-registry-details">2. Факты и источники</a>
+    <a class="copy" href="#passport-fact-registry-details">2. Проверка фактов</a>
     <a class="copy" href="#passport-copy-generation">3. Квартира и объявление</a>
     <a class="copy" href="#passport-copy-results">4. Редактура и экспорт</a>
     <a class="copy" href="#passport-version-history">5. История версий</a>
@@ -385,10 +385,10 @@ details>summary:focus-visible{border-radius:6px}
         <div id="passport-marketing-profile-content"></div>
       </section>
             </details>
-<details class="result" id="passport-fact-registry-details" style="margin-top:12px;padding:14px 18px"><summary style="cursor:pointer;font-weight:700">Дополнительно: реестр фактов и источников</summary>
+<details class="result" id="passport-fact-registry-details" style="margin-top:12px;padding:14px 18px"><summary style="cursor:pointer;font-weight:700">Проверка фактов и источников перед генерацией</summary>
 <div class="result" style="margin-top:12px" id="passport-fact-registry">
         <div class="results-head"><h3>Реестр фактов и доказательств</h3><button class="copy" type="button" id="passport-facts-refresh">Обновить</button></div>
-        <p class="hint">Реестр показывает факты выбранной версии паспорта. По умолчанию открывается последняя версия; исторические версии доступны только для чтения. Статус кандидата не означает подтверждение.</p>
+        <p class="hint">Перед генерацией проверьте источник, статус и применимость фактов к выбранной квартире. В объявление попадут только факты с подходящим подтверждённым статусом. Реестр показывает факты выбранной версии паспорта; исторические версии доступны только для чтения. Статус кандидата не означает подтверждение.</p>
         <div class="twocol">
           <div class="field"><label for="passport-facts-version">Версия паспорта</label><select id="passport-facts-version"><option value="">Последняя версия</option></select></div>
           <div class="field"><label for="passport-facts-scope">Уровень объекта</label><select id="passport-facts-scope"><option value="">Все уровни</option><option value="COMPLEX">ЖК</option><option value="BUILDING">Корпус</option><option value="LOT">Квартира</option></select></div>
