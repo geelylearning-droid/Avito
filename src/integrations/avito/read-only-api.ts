@@ -384,7 +384,7 @@ export class AvitoReadOnlyApi implements InventorySource {
       const encodedCategorySlug = pathMatch[1];
       if (typeof encodedCategorySlug !== "string") throw new Error("missing category slug");
       const categorySlug = decodeURIComponent(encodedCategorySlug);
-      if (!categorySlug || categorySlug.length > 200 || categorySlug.includes("/") || categorySlug.includes("\\")) {
+      if (!/^[\p{L}\p{N}_-]{1,200}$/u.test(categorySlug)) {
         throw new Error("invalid category slug");
       }
     } catch {

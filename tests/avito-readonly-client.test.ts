@@ -241,6 +241,10 @@ test("Autoload JSON catalog rejects untrusted origins and paths before OAuth", a
     api.autoloadJsonCatalog("https://api.avito.ru/autoload/v1/user-docs/node/x/field/1/values-json?redirect=https://attacker.example"),
     /outside the allowed endpoint/,
   );
+  await assert.rejects(
+    api.autoloadJsonCatalog("https://api.avito.ru/autoload/v1/user-docs/node/%2Fattacker/field/1/values-json"),
+    /Invalid Avito Autoload JSON catalog category path/,
+  );
   assert.equal(calls, 0);
 });
 
