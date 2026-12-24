@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { validatePropertyPassportVersion, type PropertyPassportVersion } from "../src/domain/property-passport.js";
-import { readyLeadMagnetsFromPassportVersion } from "../src/application/property/passport-lead-magnet.js";
+import { ownerSelectedLeadMagnetsFromPassportVersion } from "../src/application/property/passport-lead-magnet.js";
 import { isLeadMagnetBoundToPassportVersion, isOperationallyReadyLeadMagnet, type ReadyLeadMagnet } from "../src/application/content/description-intelligence.js";
 
 const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
@@ -354,16 +354,16 @@ test("passport lead-magnet handoff uses the exact bound artifact when explicitly
   };
   assert.equal(isOperationallyReadyLeadMagnet(directAsset, now), true, "the owner-attached artifact has operational evidence");
   assert.equal(isLeadMagnetBoundToPassportVersion(directAsset, version), true, "the selected artifact is bound to this immutable passport version");
-  const assets = readyLeadMagnetsFromPassportVersion(version, "lot-1", now);
+  const assets = ownerSelectedLeadMagnetsFromPassportVersion(version, "lot-1", now);
   assert.equal(assets.length, 1);
   assert.equal(assets[0]?.operationalEvidence?.passportVersionId, version.id);
   assert.equal(assets[0]?.operationalEvidence?.passportArtifactId, "artifact-1");
   assert.equal(assets[0]?.deliverableSummary, "Презентация проекта с планировками и условиями покупки.");
   assert.equal(assets[0]?.deliverySla, "В течение 30 минут");
-  assert.equal(readyLeadMagnetsFromPassportVersion({ ...version, status: "DRAFT" }, "lot-1", now).length, 1, "DRAFT passports do not require separate approval");
-  assert.deepEqual(readyLeadMagnetsFromPassportVersion(version, "lot-unknown", now), [], "assets cannot leak across selected lots");
+  assert.equal(ownerSelectedLeadMagnetsFromPassportVersion({ ...version, status: "DRAFT" }, "lot-1", now).length, 1, "DRAFT passports do not require separate approval");
+  assert.deepEqual(ownerSelectedLeadMagnetsFromPassportVersion(version, "lot-unknown", now), [], "assets cannot leak across selected lots");
   const expired = { ...version, snapshot: { ...version.snapshot, media: version.snapshot.media.map(item => item.leadMagnet ? { ...item, leadMagnet: { ...item.leadMagnet, validUntil: "2020-01-01T00:00:00.000Z" } } : item) } };
-  assert.equal(readyLeadMagnetsFromPassportVersion(expired, "lot-1", now).length, 1, "expiry metadata is optional and does not gate the listing");
+  assert.equal(ownerSelectedLeadMagnetsFromPassportVersion(expired, "lot-1", now).length, 1, "expiry metadata is optional and does not gate the listing");
   const invalidAttestation = {
     ...version,
     snapshot: {
@@ -393,7 +393,7 @@ test("lead-magnet attachment endpoint binds the owner-selected material without 
   assert.ok(source.includes('id="passport-lead-magnet-save"'));
   assert.ok(!source.includes('confirmRights:true,confirmApproval:true'));
   const copywriter = readFileSync(new URL("../src/application/content/passport-newbuild-copywriter.ts", import.meta.url), "utf8");
-  assert.ok(copywriter.includes("readyLeadMagnetsFromPassportVersion"), "owner-attached lead-magnet assets must enter the existing copywriter pipeline");
+  assert.ok(copywriter.includes("ownerSelectedLeadMagnetsFromPassportVersion"), "owner-attached lead-magnet assets must enter the existing copywriter pipeline");
   const aiCopywriter = readFileSync(new URL("../src/application/content/ai-copywriter.ts", import.meta.url), "utf8");
   assert.ok(aiCopywriter.includes("leadMagnetAttestations"), "the generated content version must retain the exact operational asset evidence for re-review");
 });

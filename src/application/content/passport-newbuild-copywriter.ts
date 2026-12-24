@@ -7,7 +7,7 @@ import type { BuyerBriefInput } from "./description-intelligence.js";
 import { loadPassportOwnerContext } from "../property/passport-owner-context.js";
 import type { NewBuildConstructionStage } from "./newbuild-intake.js";
 import { toNewBuildIntakeProfile } from "../../integrations/property-collector/passport-newbuild-intake-adapter.js";
-import { readyLeadMagnetsFromPassportVersion } from "../property/passport-lead-magnet.js";
+import { ownerSelectedLeadMagnetsFromPassportVersion } from "../property/passport-lead-magnet.js";
 import type { ListingConversionObservation } from "./listing-conversion-intelligence.js";
 import { buildCopywriterPerformanceContext } from "./copywriter-performance-context.js";
 import { requiredNewBuildCopyAngles } from "./copy-critic.js";
@@ -336,7 +336,7 @@ export function preparePassportNewBuildCopywriterInput(
     updatedAt: version.createdAt,
   };
   // Select one offer before generation; do not make the model or manager choose from a menu.
-  const leadMagnetAssets = readyLeadMagnetsFromPassportVersion(version, input.selectedLotId);
+  const leadMagnetAssets = ownerSelectedLeadMagnetsFromPassportVersion(version, input.selectedLotId);
   const copywriterInput: CopywriterInput = {
     property,
     facts,
