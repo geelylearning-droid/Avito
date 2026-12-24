@@ -2389,12 +2389,42 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             "only the apartment whose area changed may be selected for regeneration");
           assert.deepEqual(inventoryV2.unchangedLotIds, [lotOneId]);
 
+          // A changed inventory value supersedes the earlier observation. Retire
+          // only stale observations through the normal, version-bound review route;
+          // approval must not bypass the passport's stale-fact review gate.
+          let inventoryApprovalExpectedVersion = 12;
+          const inventoryDraft = await passportStore.getLatestVersion(multiPhasePassportId);
+          assert.equal(inventoryDraft?.version, inventoryApprovalExpectedVersion);
+          const staleInventoryFacts = (inventoryDraft?.snapshot.facts ?? []).filter((fact) => fact.status === "STALE");
+          assert.ok(staleInventoryFacts.length > 0,
+            "changing an imported price must leave the superseded observation explicitly stale");
+          for (const staleFact of staleInventoryFacts) {
+            const staleReviewResponse = await fetch(
+              restartedUrl + "/api/property-passport/" + multiPhasePassportId + "/review",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  expectedVersion: inventoryApprovalExpectedVersion,
+                  factId: staleFact.id,
+                  action: "REJECT",
+                  rationale: "Устаревшее наблюдение цены заменено более новым импортом инвентаря.",
+                }),
+              },
+            );
+            assert.equal(staleReviewResponse.status, 201,
+              "superseded inventory observations must be explicitly retired before approval: " + await staleReviewResponse.clone().text());
+            const staleReview = await staleReviewResponse.json() as { version: { version: number; status: string } };
+            inventoryApprovalExpectedVersion = staleReview.version.version;
+            assert.equal(staleReview.version.status, "DRAFT");
+          }
+
           const inventoryApprovalResponse = await fetch(
             restartedUrl + "/api/property-passport/" + multiPhasePassportId + "/approve",
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ confirmApproval: true, expectedVersion: 12 }),
+              body: JSON.stringify({ confirmApproval: true, expectedVersion: inventoryApprovalExpectedVersion }),
             },
           );
           assert.equal(inventoryApprovalResponse.status, 201,
@@ -2402,7 +2432,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           const inventoryApproval = await inventoryApprovalResponse.json() as {
             version: { version: number; status: string };
           };
-          assert.equal(inventoryApproval.version.version, 13);
+          assert.equal(inventoryApproval.version.version, inventoryApprovalExpectedVersion + 1);
           assert.equal(inventoryApproval.version.status, "APPROVED");
 
           const inventoryBatchResponse = await fetch(restartedUrl + "/api/property-passport/batch-draft", {
@@ -2410,7 +2440,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               passportId: multiPhasePassportId,
-              expectedPassportVersion: 13,
+              expectedPassportVersion: inventoryApproval.version.version,
               selectedLotIds: inventoryV2.changedLotIds,
               constructionStage: "UNDER_CONSTRUCTION",
               buyerBrief: { primaryGoal: "Подобрать квартиру с подтверждёнными характеристиками." },
@@ -2442,7 +2472,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             await new Promise(resolve => setTimeout(resolve, 50));
           }
           assert.ok(inventoryBatchStatus, "CSV-derived batch must expose durable status");
-          assert.equal(inventoryBatchStatus.passportVersion, 13);
+          assert.equal(inventoryBatchStatus.passportVersion, inventoryApproval.version.version);
           assert.deepEqual(inventoryBatchStatus.counts, {
             PENDING: 0, RUNNING: 0, GENERATED: 1, BLOCKED: 0, FAILED: 0,
           }, "only the changed apartment must be generated from the approved imported snapshot");
@@ -2459,7 +2489,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             results: Array<{ lotId: string; status: string; variants: Array<{ id: string }> }>;
           };
           assert.equal(inventoryBatchResults.passportId, multiPhasePassportId);
-          assert.equal(inventoryBatchResults.passportVersion, 13);
+          assert.equal(inventoryBatchResults.passportVersion, inventoryApproval.version.version);
           assert.equal(inventoryBatchResults.totalCount, 1);
           assert.deepEqual(inventoryBatchResults.results.map(item => item.lotId), [lotTwoId]);
           assert.equal(inventoryBatchResults.results[0]?.status, "GENERATED");
