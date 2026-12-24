@@ -297,7 +297,7 @@ test("Avito export has no approval state and exposes separate characteristics co
   assert.ok(acceptanceRenderer.includes("Редакторская готовность: "));
   assert.ok(acceptanceRenderer.includes("hasGuidance?"), "non-passing editorial guidance is expanded automatically");
   assert.ok(!acceptanceRenderer.includes("Блокирующие пробелы"));
-  assert.ok(!acceptanceRenderer.includes("report.status"));
+  assert.ok(acceptanceRenderer.includes("statusLabels[report.status]"), "editorial status is explicit and distinct from XML readiness");
 });
 
 
