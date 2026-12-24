@@ -226,3 +226,16 @@ test("batch results provide a read-only XML category picker and download only a 
   assert.ok(preview.includes("link.click();"), "a file is downloaded only on the complete-preview branch");
   assert.ok(!categoryLoad.includes("innerHTML")&&!preview.includes("innerHTML"), "untrusted category names and validation messages are rendered as text");
 });
+
+test("batch copy UI distinguishes editorial readiness from strict XML export readiness", () => {
+  const rendererStart = source.indexOf("function passportRenderNewBuildAcceptance(report,angleReport)");
+  const rendererEnd = source.indexOf("function passportRenderCopyVariant", rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes('Редакторская готовность: '));
+  assert.ok(renderer.includes('statusLabels[report.status]'));
+  assert.ok(renderer.includes('READY:"готово"'));
+  assert.ok(renderer.includes('NOT_READY:"требует доработки"'));
+  assert.ok(renderer.includes('NEEDS_DATA:"нужны данные"'));
+  assert.ok(renderer.includes("не заменяет строгую проверку фактов, категории и XML"));
+  assert.ok(!renderer.includes("не ограничивают сохранение или экспорт"));
+});

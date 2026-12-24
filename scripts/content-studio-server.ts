@@ -1302,12 +1302,13 @@ function passportRenderNewBuildAcceptance(report,angleReport){
  const blockers=(report?.hardBlockers||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
  const questions=(report?.managerQuestions||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
  const hasGuidance=!!(report&&(report.hardBlockers?.length||report.managerQuestions?.length||report.checks?.some(check=>!check.passed))||angleReport?.checks?.some(check=>!check.passed));
- return '<details data-new-build-acceptance style="margin-top:10px"'+(hasGuidance?' open':"")+'><summary>'+(report?'Редакторская оценка и что улучшить: '+esc(String(report.score))+'/10':'Подсказки по углу продажи')+'</summary>'+
+ const statusLabels={READY:"готово",NOT_READY:"требует доработки",NEEDS_DATA:"нужны данные"};
+ return '<details data-new-build-acceptance style="margin-top:10px"'+(hasGuidance?' open':"")+'><summary>'+(report?'Редакторская готовность: '+esc(statusLabels[report.status]||report.status)+' · '+esc(String(report.score))+'/10':'Подсказки по углу продажи')+'</summary>'+
   (criteria?'<p><strong>Критерии</strong></p><ul>'+criteria+'</ul>':'')+
   (blockers?'<p><strong>Что можно улучшить</strong></p><ul>'+blockers+'</ul>':'')+
   (questions?'<p><strong>Что уточнить</strong></p><ul>'+questions+'</ul>':'')+
   (angleReport?'<p><strong>Соответствие углу продажи: '+esc(angleReport.angle)+'</strong></p>'+(angleReport.checks||[]).map(check=>'<p>'+(check.passed?'✓ ':'! ')+esc(check.id)+' — '+(check.evidence||[]).map(esc).join(', ')+(check.passed?'':'<br>'+esc(check.failure||'Требуется проверка'))+'</p>').join('')+'<p class="muted">'+esc(angleReport.limitation||'')+'</p>':'')+
-  '<p class="muted">Подсказки справочные и не ограничивают сохранение или экспорт. Решение о содержании и размещении остаётся за владельцем.</p></details>';
+  '<p class="muted">Эта оценка помогает улучшить текст, но не заменяет строгую проверку фактов, категории и XML перед экспортом. Сохранение черновика не означает готовность к публикации.</p></details>';
 }
 function passportRenderCopyVariant(variant,saved,context={}){
  const strategy=variant.strategyMap||{};
