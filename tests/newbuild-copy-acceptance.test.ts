@@ -952,3 +952,51 @@ test("acceptance recognizes the full legal name Договор долевого 
   assert.ok(!report.hardBlockers.includes("mandatory_field_missing:deal"));
   assert.ok(!report.managerQuestions.some((question) => question.includes("схема сделки")));
 });
+
+test("numeric fact matching rejects a smaller value embedded in a larger number", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: {
+      ...content("Общая площадь квартиры — 113,1 м². Планировка позволяет разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю «Подробная презентация ЖК»: планировку с размерами и условия сделки."),
+      title: "Отдельная спальня 13,1 м²",
+    },
+    facts: [fact("bedroomAreaM2", 13.1)],
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Покупатель ищет квартиру с отдельной спальней",
+      primaryGoal: "Нужна планировка с отдельной спальней",
+    },
+  });
+  assert.equal(
+    report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed,
+    false,
+    "113,1 must not be treated as evidence for a 13,1 m² bedroom",
+  );
+  assert.equal(
+    report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed,
+    false,
+    "a larger unrelated number must not satisfy the first-screen fact requirement",
+  );
+});
+
+test("numeric fact matching accepts exact decimal values with comma or dot", () => {
+  const withComma = evaluateNewBuildCopyAcceptance({
+    content: content("Отдельная спальня 13,1 м² позволяет разделить личное и общее пространство."),
+    facts: [fact("bedroomAreaM2", 13.1)],
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Покупатель ищет квартиру с отдельной спальней",
+      primaryGoal: "Нужна планировка с отдельной спальней",
+    },
+  });
+  const withDot = evaluateNewBuildCopyAcceptance({
+    content: content("Отдельная спальня 13.1 м² позволяет разделить личное и общее пространство."),
+    facts: [fact("bedroomAreaM2", 13.1)],
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Покупатель ищет квартиру с отдельной спальней",
+      primaryGoal: "Нужна планировка с отдельной спальней",
+    },
+  });
+  assert.ok(withComma.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed);
+  assert.ok(withDot.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed);
+});

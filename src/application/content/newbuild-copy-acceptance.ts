@@ -97,7 +97,10 @@ function factExpressed(fact: VerifiedPropertyFact | undefined, text: string): bo
   if (!/^\d+(?:[.,]\d+)?$/.test(raw)) return false;
   const normalizedValue = raw.replace(/[\s\u00a0]/g, "").replace(",", ".");
   const normalizedText = text.replace(/[\s\u00a0]/g, "").replace(/,/g, ".");
-  return normalizedText.includes(normalizedValue);
+  const expectedNumber = Number(normalizedValue);
+  if (!Number.isFinite(expectedNumber)) return false;
+  return [...normalizedText.matchAll(/(?<!\\d)\\d+(?:\\.\\d+)?(?!\\d)/gu)]
+    .some(([token]) => Number(token) === expectedNumber);
 }
 function complexNameRepeatedInDescription(fact: VerifiedPropertyFact | undefined, description: string): boolean {
   if (!fact) return false;
