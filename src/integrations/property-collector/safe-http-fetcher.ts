@@ -5,6 +5,7 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import type { LookupFunction } from "node:net";
+import { evaluateRobotsPolicy } from "./robots-policy.js";
 
 export interface ResolvedPublicAddress {
   address: string;
@@ -43,6 +44,12 @@ export interface SafeHtmlFetchOptions {
   now?: () => Date;
   onCacheHit?: () => void | Promise<void>;
   onNetworkFetch?: () => void | Promise<void>;
+  /** Enforce robots.txt before cache reads and every network request. */
+  respectRobotsTxt?: boolean;
+  /** Share policy responses across the seed and discovered pages in one intake. */
+  robotsCache?: Map<string, { checkedAt: number; body: string | null }>;
+  robotsCacheTtlMs?: number;
+  robotsUserAgent?: string;
 }
 
 export interface RawHttpResponse {
@@ -162,7 +169,7 @@ function requestPinned(
     const request = transport(url, {
       method: "GET",
       headers: {
-        accept: "text/html,application/xhtml+xml",
+        accept: "text/html,application/xhtml+xml,text/plain,application/octet-stream",
         "accept-encoding": "identity",
         "user-agent": "AvitoContentStudio/1.0 (+public-page-fetch)",
         ...(options.headers ?? {}),
@@ -225,9 +232,64 @@ function requestPinned(
   });
 }
 
-export async function fetchPublicHtml(
+/**
+ * Checks a public URL against the origin's robots.txt. Only an explicit HTTP
+ * 404 is treated as an absent policy; all other retrieval failures fail closed.
+ * The optional cache is intended to be shared for one bounded intake.
+ */
+export async function assertRobotsTxtAllows(
   input: string,
   options: SafeHtmlFetchOptions = {},
+): Promise<void> {
+  const target = validatePublicHttpUrl(input);
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const resolveHost = options.resolveHost ?? resolvePublicHost;
+  const request = options.request ?? requestPinned;
+  const now = options.now ?? (() => new Date());
+  const robotsCache = options.robotsCache ?? new Map<string, { checkedAt: number; body: string | null }>();
+  const cacheTtlMs = options.robotsCacheTtlMs ?? 5 * 60 * 1000;
+  if (!Number.isSafeInteger(cacheTtlMs) || cacheTtlMs < 0) {
+    throw new Error("robots.txt cache TTL must be a non-negative safe integer.");
+  }
+
+  const cached = robotsCache.get(target.origin);
+  let body: string | null;
+  if (cached && now().getTime() - cached.checkedAt <= cacheTtlMs) {
+    body = cached.body;
+  } else {
+    try {
+      const robots = await fetchPublicHtmlInternal(new URL("/robots.txt", target.origin).toString(), {
+        timeoutMs: Math.min(timeoutMs, 8_000),
+        maxBytes: 128 * 1024,
+        maxRedirects: 2,
+        hostLimiter: options.hostLimiter,
+        allowedOrigins: [target.origin],
+        resolveHost,
+        request,
+        acceptedContentTypes: ["text/plain", "text/html", "application/octet-stream"],
+        researchStore: options.researchStore,
+        cacheTtlMs,
+      }, true);
+      body = robots.body;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!message.includes("HTTP 404")) {
+        throw new Error("robots.txt could not be verified; collection is blocked: " + message);
+      }
+      body = null;
+    }
+    robotsCache.set(target.origin, { checkedAt: now().getTime(), body });
+  }
+
+  if (body === null) return;
+  const decision = evaluateRobotsPolicy(body, target, options.robotsUserAgent ?? "AvitoContentStudio");
+  if (!decision.allowed) throw new Error("robots.txt disallows this resource; collection is blocked: " + decision.reason);
+}
+
+async function fetchPublicHtmlInternal(
+  input: string,
+  options: SafeHtmlFetchOptions = {},
+  skipRobotsCheck = false,
 ): Promise<SafeHtmlFetchResponse> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
@@ -248,6 +310,10 @@ export async function fetchPublicHtml(
   const allowedOrigins = options.allowedOrigins?.map((origin) => validatePublicHttpUrl(origin).origin);
   if (allowedOrigins && !allowedOrigins.includes(currentUrl.origin)) {
     throw new Error("Requested URL is outside the configured allowed origins.");
+  }
+
+  if (options.respectRobotsTxt && !skipRobotsCheck) {
+    await assertRobotsTxtAllows(currentUrl.toString(), options);
   }
   let staleCached: Awaited<ReturnType<PostgresPropertyResearchStore["getFreshResponse"]>> = null;
   if (options.researchStore) {
@@ -334,6 +400,7 @@ export async function fetchPublicHtml(
         if (allowedOrigins && !allowedOrigins.includes(nextUrl.origin)) {
           throw new Error("Redirect target is outside the configured allowed origins.");
         }
+        if (options.respectRobotsTxt && !skipRobotsCheck) await assertRobotsTxtAllows(nextUrl.toString(), options);
         currentUrl = nextUrl;
         continue;
       }
@@ -385,4 +452,12 @@ export async function fetchPublicHtml(
   } finally {
     for (const lease of leases.values()) lease.release();
   }
+}
+
+
+export async function fetchPublicHtml(
+  input: string,
+  options: SafeHtmlFetchOptions = {},
+): Promise<SafeHtmlFetchResponse> {
+  return fetchPublicHtmlInternal(input, options);
 }
