@@ -2,7 +2,7 @@
 
 > **Historical/evidence document, not the live project brief or task queue.** It contains chronological implementation notes and CI references. Do not read it end-to-end at the start of each cycle. Current product state and priorities are in [Project context](PROJECT_CONTEXT.md) and [Roadmap](ROADMAP.md). Some early entries may describe intermediate UI states later superseded; use current code and authoritative product decisions when they conflict.
 
-Updated: 2026-12-22
+Updated: 2026-12-24
 
 This document separates implemented functionality from a completed manager acceptance run. It does not claim that Content Studio is production-ready.
 
@@ -30,6 +30,14 @@ This current rule supersedes earlier notes below that permit a generic property-
 
 - The current `review-edit` route performs a direct immutable version save. The UI explicitly reports that automatic diagnostics were not run for the edited version; it removes prior-version diagnostic output so stale results are not presented as applying to the successor.
 - Focused regressions in `tests/content-studio-passport-readiness.test.ts` and `tests/content-studio-passport-edit-refresh.test.ts` protect the direct-save contract, preserved source lineage/characteristics and removal of stale acceptance metadata. Earlier chronological notes below describing mandatory re-review or manager approval are superseded by this current contract.
+
+## Passport-backed edit re-review — 2026-12-24
+
+- Extended the existing disposable-PostgreSQL migration-chain HTTP test through approved passport → generated listing → immutable manual edit → explicit `POST /api/property-passport/review-version`.
+- The re-review reconstructs the selected presentation from the exact approved passport version and verifies the exact owner-selected title and configured buyer value in the final CTA. It persists the review result on the edited version without changing the saved title or description.
+- Commit `f1c410657570564aac6584e08ee458626cc26505` introduced the route scenario; follow-up fixture correction `bc0222ceb41074f897c751bd6eea49e6f8e21bdf` uses the exact owner-provided offer title rather than an inflected paraphrase.
+- CI run [51578916834](https://github.com/geelylearning-droid/Avito/actions/runs/51578916834) passed repository sanity, TypeScript, offline MCP sidecar health and **1,672 tests (1 skipped, 0 failed)**.
+- This is synthetic HTTP/PostgreSQL integration evidence. It does not establish browser usability, live file fulfilment, buyer receipt or Avito publication.
 
 ## Latest repository verification — 2026-12-20
 
@@ -407,7 +415,7 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - The route requires explicit rights and delivery-readiness confirmations, checks the exact expected DRAFT version, verifies the artifact/source/subject relationship, rejects duplicate attachments and expired assets, and appends a new immutable DRAFT snapshot. Rights and operational approval are attributed to the authenticated manager.
 - Passport approval is a separate gate: editorial single-lot drafts may inspect a DRAFT version, but batch generation and XML export require the exact APPROVED passport version.
 - ownerSelectedLeadMagnetsFromPassportVersion resolves exactly one explicit owner selection for the selected lot, respecting LOT over BUILDING over COMPLEX scope. It passes the selected title and buyer-value summary to the copywriter even when the file is not operationally ready; no fallback offer is substituted.
-- Operational readiness remains separate. Only a retrievable artifact with valid SHA-256 and exact passport-version/media binding can satisfy the lead-magnet readiness check. The batch XML feed additionally requires compliance PASSED, editorial acceptance READY, an approved non-superseded passport, and valid Avito category fields. No client-supplied operational evidence is accepted.
+- Operational readiness remains separate. Only an asset with ready/approved/deliverable metadata, a passport-linked artifact reference, a syntactically valid SHA-256 value and exact passport-version/media binding can satisfy the lead-magnet readiness check. This is a metadata/reference check: the current readiness function does not fetch the file to prove that it can be retrieved, nor does it prove that a buyer received it. The batch XML feed additionally requires compliance PASSED, editorial acceptance READY, an approved non-superseded passport, and valid Avito category fields. No client-supplied operational evidence is accepted.
 - Generated content versions retain any available exact asset attestation in generator metadata. Re-review reconstructs evidence from the exact passport snapshot; stale or unapproved passport versions remain blocked from XML export.
 - Regression coverage: exact owner selection and scope precedence, preserving the selected CTA input when its artifact is missing or invalid, strict readiness blocking, and approved-passport/XML gates.
 - Scope boundary: this is a manager-attested operational promise for manual delivery in Avito chat. It does not send files automatically, verify buyer receipt, or publish listings. Browser acceptance and real operator delivery remain deferred.
